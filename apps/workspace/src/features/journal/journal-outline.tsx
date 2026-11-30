@@ -31,8 +31,8 @@ function prefersReducedMotion(): boolean {
 
 /**
  * The sidebar outline of the journal page. Two views, the open day and the
- * history, each expand into the groups on screen; scroll-spy keeps the view
- * that holds the visible group open and folds the other.
+ * history, each list the groups on screen. Scroll-spy highlights the view that
+ * holds the visible group; the history stays open and the day folds.
  */
 export function JournalOutline() {
   const groups = useSyncExternalStore(
@@ -133,7 +133,8 @@ export function JournalOutline() {
       className="flex flex-col gap-px"
     >
       {JOURNAL_VIEWS.map((view) => {
-        const open = view.id === activeView;
+        const selected = view.id === activeView;
+        const open = selected || view.id === "history";
         const viewGroups = groups.filter((group) => journalViewOf(group.id) === view.id);
         const Icon = VIEW_ICONS[view.id];
         const outlineId = `journal-outline-${view.id}`;
@@ -151,7 +152,7 @@ export function JournalOutline() {
               }}
               className={cn(
                 "flex min-h-8 w-full cursor-pointer items-center gap-[9px] rounded-[7px] px-[9px] py-[5px] text-left text-[12.5px] hover:bg-theme-hover/55 hover:text-foreground active:scale-[0.97] motion-reduce:active:scale-100",
-                open ? "bg-theme-hover text-foreground" : "text-theme-secondary",
+                selected ? "bg-theme-hover text-foreground" : "text-theme-secondary",
                 journalTransition,
               )}
             >

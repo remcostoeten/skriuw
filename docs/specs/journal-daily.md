@@ -41,8 +41,8 @@ inside the prose.
 
 The sidebar keeps search, the calendar and an outline. The outline lists the
 groups that are on screen, in two views. The view that holds the group at the
-top of the scroller is open and the other is folded, and a click on a group or
-view scrolls to it. The editor is mounted once per day change and never
+top of the scroller is highlighted. History stays open, This day folds while
+History is highlighted, and a click on a group or view scrolls to it. The editor is mounted once per day change and never
 remounted by scrolling or by outline clicks.
 
 ## Starting from a template
