@@ -8,6 +8,7 @@ import { databaseCommands } from "@/features/database/commands";
 import { editorCommands } from "@/features/editor/commands";
 import { journalCommands } from "@/features/journal/commands";
 import { lockCommands } from "@/features/lock/commands";
+import { mediaCommands } from "@/features/media/commands";
 import { referenceCommands } from "@/features/references/commands";
 import { settingsCommands } from "@/features/settings-dialog/commands";
 import { sharingCommands } from "@/features/sharing/commands";
@@ -59,6 +60,7 @@ export function createAppCommands(
     ...shellCommands(store, controls),
     ...databaseCommands(store),
     ...journalCommands(controls.openSidebar),
+    ...mediaCommands(),
     ...aiCommands(
       aiEnabled,
       () => controls.openSettingsAt("ai"),

@@ -50,7 +50,7 @@ type Props = {
  * the binding, so a key never fires into a command that would refuse it:
  * `notes-route` and `sidebar-route` match `onNotesRoute` and `onSidebarRoute`
  * in the command table, `tags-route` gates keys that only make sense inside the
- * tag manager, and `journal` gates the plain day-navigation keys so they never
+ * tag manager, and `journal` and `media` gate their plain keys so they never
  * steal a character anywhere else.
  */
 function activeScopesForRoute(route: AppRoute): string[] {
@@ -66,6 +66,9 @@ function activeScopesForRoute(route: AppRoute): string[] {
   }
   if (route === "journal") {
     scopes.push("journal");
+  }
+  if (route === "media") {
+    scopes.push("media");
   }
   return scopes;
 }

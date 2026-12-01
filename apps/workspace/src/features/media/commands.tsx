@@ -1,0 +1,41 @@
+import type { ShortcutActionId } from "@/commands/definitions";
+import { onRoute, type AppCommand } from "@/commands/registry";
+import { ImageIcon, UploadIcon } from "@/shared/icons/static";
+import { requestMediaAdd, setMediaViewMode, type MediaViewMode } from "./view-mode";
+
+const onMediaRoute = onRoute("media");
+
+const VIEW_COMMANDS: readonly {
+  mode: MediaViewMode;
+  label: string;
+  shortcut: ShortcutActionId;
+}[] = [
+  { mode: "wall", label: "Media wall", shortcut: "mediaViewWall" },
+  { mode: "desk", label: "Media desk", shortcut: "mediaViewDesk" },
+  { mode: "context", label: "Media by context", shortcut: "mediaViewContext" },
+];
+
+export function mediaCommands(): AppCommand[] {
+  return [
+    ...VIEW_COMMANDS.map(({ mode, label, shortcut }): AppCommand => ({
+      id: `media-view-${mode}`,
+      label,
+      group: "Media",
+      keywords: ["media", "gallery", "images", "view"],
+      icon: <ImageIcon size={15} />,
+      shortcut,
+      enabled: onMediaRoute,
+      run: () => setMediaViewMode(mode),
+    })),
+    {
+      id: "media-add",
+      label: "Add media",
+      group: "Media",
+      keywords: ["media", "upload", "image", "video", "file"],
+      icon: <UploadIcon size={15} />,
+      shortcut: "mediaAdd",
+      enabled: onMediaRoute,
+      run: requestMediaAdd,
+    },
+  ];
+}

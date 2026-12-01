@@ -83,6 +83,10 @@ export type ShortcutActionId =
   | "journalPreviousYear"
   | "journalNextYear"
   | "journalGoToDate"
+  | "mediaViewWall"
+  | "mediaViewDesk"
+  | "mediaViewContext"
+  | "mediaAdd"
   | "toggleMaximize"
   | "quitApp"
   | "zoomIn"
@@ -188,7 +192,8 @@ export type ShortcutDefinition = {
    * An action this binding deliberately shares a combo with. Legal only when
    * the two are arbitrated per keypress rather than by scopes or guards: the
    * editor-bound holder claims the event when it can act on it and otherwise
-   * leaves it alone to reach the window binding. The overlap tests exempt the
+   * leaves it alone to reach the window binding, or the holder's surface never
+   * mounts on the route that scopes the window binding. The overlap tests exempt the
    * declared pair, so nothing else can share a combo by accident.
    */
   sharesComboWith?: ShortcutActionId;
@@ -780,6 +785,38 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
     scopes: "journal",
   },
   {
+    id: "mediaViewWall",
+    keys: "1",
+    label: "Wall view",
+    group: "Media",
+    guards: ["modal"],
+    scopes: "media",
+  },
+  {
+    id: "mediaViewDesk",
+    keys: "2",
+    label: "Desk view",
+    group: "Media",
+    guards: ["modal"],
+    scopes: "media",
+  },
+  {
+    id: "mediaViewContext",
+    keys: "3",
+    label: "Context view",
+    group: "Media",
+    guards: ["modal"],
+    scopes: "media",
+  },
+  {
+    id: "mediaAdd",
+    keys: "a",
+    label: "Add media",
+    group: "Media",
+    guards: ["modal"],
+    scopes: "media",
+  },
+  {
     id: "toggleMaximize",
     keys: "mod+enter",
     label: "Toggle maximize",
@@ -1101,6 +1138,7 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
     guards: ["modal"],
     scopes: "drawing",
     boundInEditor: true,
+    sharesComboWith: "mediaViewWall",
   },
   {
     id: "drawInkRed",
@@ -1110,6 +1148,7 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
     guards: ["modal"],
     scopes: "drawing",
     boundInEditor: true,
+    sharesComboWith: "mediaViewDesk",
   },
   {
     id: "drawInkOrange",
@@ -1119,6 +1158,7 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
     guards: ["modal"],
     scopes: "drawing",
     boundInEditor: true,
+    sharesComboWith: "mediaViewContext",
   },
   {
     id: "drawInkYellow",

@@ -10,7 +10,15 @@ import type { AppRoute } from "@skriuw/renderer-core/route/app-route";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { rememberAiAction } from "@/features/ai/actions/controller";
 
-const ROUTES: readonly AppRoute[] = ["notes", "trash", "tags", "people", "history", "journal"];
+const ROUTES: readonly AppRoute[] = [
+  "notes",
+  "trash",
+  "tags",
+  "people",
+  "history",
+  "journal",
+  "media",
+];
 
 /**
  * State permissive enough that every non-route gate passes: a focused note, two
