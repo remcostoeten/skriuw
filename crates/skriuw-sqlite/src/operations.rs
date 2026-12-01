@@ -369,7 +369,8 @@ fn apply_operation(
             placement,
             at,
         } => {
-            require_parent_folder(transaction, placement.parent_id.as_deref())?;
+            require_parent_folder(transaction, placement.parent_id.as_deref(), provenance)?;
+            let placement = &effective_placement(transaction, placement, provenance)?;
             let rank = allocate_rank(transaction, id, placement, rank_changes)?;
             transaction
                 .execute(
@@ -389,7 +390,8 @@ fn apply_operation(
             markdown,
             at,
         } => {
-            require_parent_folder(transaction, placement.parent_id.as_deref())?;
+            require_parent_folder(transaction, placement.parent_id.as_deref(), provenance)?;
+            let placement = &effective_placement(transaction, placement, provenance)?;
             let rank = allocate_rank(transaction, id, placement, rank_changes)?;
             transaction
                 .execute(
@@ -425,7 +427,7 @@ fn apply_operation(
             record_rank_change(rank_changes, id, &placement.parent_id, rank);
         }
         WorkspaceOperation::RenameNode { id, title, at } => {
-            require_available_node(transaction, id)?;
+            require_node_for(transaction, id, provenance)?;
             let changed = transaction
                 .execute(
                     "UPDATE workspace_nodes SET title = ?2, updated_at = ?3 WHERE id = ?1",
@@ -448,7 +450,7 @@ fn apply_operation(
             image_id,
             at,
         } => {
-            require_note(transaction, note_id)?;
+            require_note_for(transaction, note_id, provenance)?;
             let previous_image_id = transaction
                 .query_row(
                     "SELECT cover_image_id FROM workspace_nodes WHERE id = ?1",
@@ -475,11 +477,11 @@ fn apply_operation(
                 .execute(
                     "UPDATE workspace_nodes \
                      SET cover_image_id = ?2, \
-                         cover_gradient = CASE WHEN ?2 IS NULL THEN cover_gradient ELSE NULL END, \
-                         cover_full_width = CASE WHEN ?2 IS NULL AND cover_gradient IS NULL THEN 0 ELSE cover_full_width END, \
-                         cover_position_x = CASE WHEN cover_image_id IS NOT ?2 THEN 50 ELSE cover_position_x END, \
-                         cover_position_y = CASE WHEN cover_image_id IS NOT ?2 THEN 50 ELSE cover_position_y END, \
-                         cover_zoom = CASE WHEN cover_image_id IS NOT ?2 THEN 1 ELSE cover_zoom END, \
+                         cover_gradient = NULL, \
+                         cover_full_width = CASE WHEN ?2 IS NULL THEN 0 ELSE cover_full_width END, \
+                         cover_position_x = 50, \
+                         cover_position_y = 50, \
+                         cover_zoom = 1, \
                          updated_at = ?3 \
                      WHERE id = ?1",
                     params![note_id, image_id, at],
@@ -494,7 +496,7 @@ fn apply_operation(
             gradient,
             at,
         } => {
-            require_note(transaction, note_id)?;
+            require_note_for(transaction, note_id, provenance)?;
             let previous_image_id = transaction
                 .query_row(
                     "SELECT cover_image_id FROM workspace_nodes WHERE id = ?1",
@@ -506,8 +508,8 @@ fn apply_operation(
                 .execute(
                     "UPDATE workspace_nodes \
                      SET cover_gradient = ?2, \
-                         cover_image_id = CASE WHEN ?2 IS NULL THEN cover_image_id ELSE NULL END, \
-                         cover_full_width = CASE WHEN ?2 IS NULL AND cover_image_id IS NULL THEN 0 ELSE cover_full_width END, \
+                         cover_image_id = NULL, \
+                         cover_full_width = CASE WHEN ?2 IS NULL THEN 0 ELSE cover_full_width END, \
                          cover_position_x = 50, \
                          cover_position_y = 50, \
                          cover_zoom = 1, \
@@ -516,16 +518,14 @@ fn apply_operation(
                     params![note_id, gradient, at],
                 )
                 .map_err(backend)?;
-            if gradient.is_some() {
-                detach_unreferenced_cover(transaction, note_id, previous_image_id)?;
-            }
+            detach_unreferenced_cover(transaction, note_id, previous_image_id)?;
         }
         WorkspaceOperation::SetNoteCoverFullWidth {
             note_id,
             full_width,
             at,
         } => {
-            require_note(transaction, note_id)?;
+            require_note_for(transaction, note_id, provenance)?;
             if *full_width {
                 let has_cover = transaction
                     .query_row(
@@ -555,7 +555,7 @@ fn apply_operation(
             zoom,
             at,
         } => {
-            require_note(transaction, note_id)?;
+            require_note_for(transaction, note_id, provenance)?;
             let has_cover = transaction
                 .query_row(
                     "SELECT cover_image_id IS NOT NULL FROM workspace_nodes WHERE id = ?1",
@@ -579,7 +579,7 @@ fn apply_operation(
                 .map_err(backend)?;
         }
         WorkspaceOperation::SetNodePinned { id, pinned, at } => {
-            require_available_node(transaction, id)?;
+            require_node_for(transaction, id, provenance)?;
             let pinned_at = pinned.then_some(*at);
             let changed = transaction
                 .execute(
@@ -590,7 +590,7 @@ fn apply_operation(
             require_changed(changed, id)?;
         }
         WorkspaceOperation::SetNodeLocked { id, locked, at } => {
-            require_available_node(transaction, id)?;
+            require_node_for(transaction, id, provenance)?;
             set_node_locked(transaction, id, *locked, *at, key, revisions)?;
         }
         WorkspaceOperation::SaveSealedDocument {
@@ -599,11 +599,7 @@ fn apply_operation(
             expected_revision,
             at,
         } => {
-            if provenance == HistoryProvenance::Remote {
-                require_note_any_availability(transaction, note_id)?;
-            } else {
-                require_note(transaction, note_id)?;
-            }
+            require_note_for(transaction, note_id, provenance)?;
             save_sealed_document(
                 transaction,
                 note_id,
@@ -633,8 +629,9 @@ fn apply_operation(
             lock::delete_lock(transaction)?;
         }
         WorkspaceOperation::MoveNode { id, placement, at } => {
-            require_available_node(transaction, id)?;
-            require_parent_folder(transaction, placement.parent_id.as_deref())?;
+            require_node_for(transaction, id, provenance)?;
+            require_parent_folder(transaction, placement.parent_id.as_deref(), provenance)?;
+            let placement = &effective_placement(transaction, placement, provenance)?;
             require_acyclic_parent(transaction, id, placement.parent_id.as_deref())?;
             let rank = allocate_rank(transaction, id, placement, rank_changes)?;
             let changed = transaction
@@ -670,7 +667,7 @@ fn apply_operation(
             )?;
         }
         WorkspaceOperation::TrashSubtree { root_id, at } => {
-            require_available_node(transaction, root_id)?;
+            require_node_for(transaction, root_id, provenance)?;
             clear_active_note_in_subtree(transaction, root_id)?;
             let changed = transaction
                 .execute(
@@ -685,8 +682,13 @@ fn apply_operation(
             placement,
             at,
         } => {
-            require_directly_trashed(transaction, root_id)?;
-            require_parent_folder(transaction, placement.parent_id.as_deref())?;
+            if provenance == HistoryProvenance::Local {
+                require_directly_trashed(transaction, root_id)?;
+            } else {
+                require_node_for(transaction, root_id, provenance)?;
+            }
+            require_parent_folder(transaction, placement.parent_id.as_deref(), provenance)?;
+            let placement = &effective_placement(transaction, placement, provenance)?;
             require_acyclic_parent(transaction, root_id, placement.parent_id.as_deref())?;
             let rank = allocate_rank(transaction, root_id, placement, rank_changes)?;
             let changed = transaction
@@ -866,7 +868,7 @@ fn apply_operation(
             }
         }
         WorkspaceOperation::AttachImage { image } => {
-            require_note(transaction, &image.note_id)?;
+            require_note_for(transaction, &image.note_id, provenance)?;
             transaction
                 .execute(
                     "INSERT INTO note_images \
@@ -911,7 +913,7 @@ fn apply_operation(
             }
         }
         WorkspaceOperation::SetNoteProperty { property, at } => {
-            require_note(transaction, &property.note_id)?;
+            require_note_for(transaction, &property.note_id, provenance)?;
             require_property_people(transaction, &property.field)?;
             let existing_position = transaction
                 .query_row(
@@ -960,7 +962,7 @@ fn apply_operation(
             property_id,
             at,
         } => {
-            require_note(transaction, note_id)?;
+            require_note_for(transaction, note_id, provenance)?;
             let position = transaction
                 .query_row(
                     "SELECT position FROM note_properties WHERE note_id = ?1 AND id = ?2",
@@ -1095,7 +1097,7 @@ fn apply_operation(
             }
         }
         WorkspaceOperation::CreateTask { task } => {
-            insert_task(transaction, task)?;
+            insert_task(transaction, task, provenance)?;
         }
         WorkspaceOperation::PromoteChecklistTask { task, document } => {
             save_task_document(
@@ -1105,12 +1107,14 @@ fn apply_operation(
                 provenance,
                 revisions,
             )?;
-            insert_task(transaction, task)?;
+            insert_task(transaction, task, provenance)?;
         }
         WorkspaceOperation::UpdateTask { task, document } => {
             let stored = read_task(transaction, &task.id)?
                 .ok_or_else(|| StorageError::NotFound(task.id.clone()))?;
-            if stored.source != task.source || stored.detached_at != task.detached_at {
+            if provenance == HistoryProvenance::Local
+                && (stored.source != task.source || stored.detached_at != task.detached_at)
+            {
                 return Err(StorageError::InvalidOperation(format!(
                     "task {} source link changes only through promotion or detachment",
                     task.id
@@ -1163,7 +1167,7 @@ fn apply_operation(
             save_task_document(transaction, document.as_deref(), *at, provenance, revisions)?;
         }
         WorkspaceOperation::CreateAnnotation { annotation } => {
-            require_note(transaction, &annotation.note_id)?;
+            require_note_for(transaction, &annotation.note_id, provenance)?;
             transaction
                 .execute(
                     "INSERT INTO note_annotations \
@@ -1406,10 +1410,14 @@ fn insert_annotation_comment(
     Ok(())
 }
 
-fn insert_task(transaction: &Transaction<'_>, task: &WorkspaceTask) -> Result<(), StorageError> {
+fn insert_task(
+    transaction: &Transaction<'_>,
+    task: &WorkspaceTask,
+    provenance: HistoryProvenance,
+) -> Result<(), StorageError> {
     require_task_references(transaction, task)?;
     if let Some(source) = &task.source {
-        require_note(transaction, &source.note_id)?;
+        require_note_for(transaction, &source.note_id, provenance)?;
         require_document_task_link(transaction, task)?;
     }
     transaction
@@ -1544,11 +1552,7 @@ fn save_document(
     key: Option<&ContentKey>,
     revisions: &mut Vec<EntityRevision>,
 ) -> Result<(), StorageError> {
-    if provenance == HistoryProvenance::Remote {
-        require_note_any_availability(transaction, note_id)?;
-    } else {
-        require_note(transaction, note_id)?;
-    }
+    require_note_for(transaction, note_id, provenance)?;
     if lock::node_locked(transaction, note_id)? {
         let Some(key) = key else {
             return Err(StorageError::InvalidOperation(format!(
@@ -1707,7 +1711,7 @@ fn set_node_locked(
 /// just landed. The document owns the checklist item, so its text, checkbox,
 /// and due date win, and a link the document no longer carries detaches its task instead of
 /// deleting it.
-fn reconcile_note_tasks(
+pub(crate) fn reconcile_note_tasks(
     transaction: &Transaction<'_>,
     note_id: &str,
     document_json: &serde_json::Value,
@@ -2141,6 +2145,7 @@ fn record_rank_change(
 fn require_parent_folder(
     transaction: &Transaction<'_>,
     parent_id: Option<&str>,
+    provenance: HistoryProvenance,
 ) -> Result<(), StorageError> {
     let Some(parent_id) = parent_id else {
         return Ok(());
@@ -2154,7 +2159,12 @@ fn require_parent_folder(
         .optional()
         .map_err(backend)?;
     match kind.as_deref() {
-        Some("folder") if node_is_available(transaction, parent_id)? => Ok(()),
+        Some("folder")
+            if provenance == HistoryProvenance::Remote
+                || node_is_available(transaction, parent_id)? =>
+        {
+            Ok(())
+        }
         Some("folder") => Err(StorageError::InvalidOperation(format!(
             "parent {parent_id} is unavailable"
         ))),
@@ -2247,6 +2257,62 @@ fn database_view_folders(
         }
     }
     Ok(folders)
+}
+
+/// A remote placement names a neighbour this device may have moved, trashed
+/// or purged. Sibling order is the author's hint, the parent is the fact.
+fn effective_placement(
+    transaction: &Transaction<'_>,
+    placement: &NodePlacement,
+    provenance: HistoryProvenance,
+) -> Result<NodePlacement, StorageError> {
+    let (NodePosition::Before { anchor_id } | NodePosition::After { anchor_id }) =
+        &placement.position
+    else {
+        return Ok(placement.clone());
+    };
+    if provenance == HistoryProvenance::Local {
+        return Ok(placement.clone());
+    }
+    let usable = transaction
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM workspace_nodes \
+             WHERE id = ?1 AND parent_id IS ?2 AND deleted_at IS NULL)",
+            params![anchor_id, placement.parent_id],
+            |row| row.get::<_, bool>(0),
+        )
+        .map_err(backend)?;
+    if usable && node_is_available(transaction, anchor_id)? {
+        return Ok(placement.clone());
+    }
+    Ok(NodePlacement::last(placement.parent_id.clone()))
+}
+
+/// Trash is one field of a node, so a remote write to another field lands in
+/// the trash as well. Local commands keep requiring an available node.
+fn require_node_for(
+    transaction: &Transaction<'_>,
+    id: &str,
+    provenance: HistoryProvenance,
+) -> Result<(), StorageError> {
+    if provenance == HistoryProvenance::Remote {
+        node_kind(transaction, id)?.ok_or_else(|| StorageError::NotFound(id.into()))?;
+    } else {
+        require_available_node(transaction, id)?;
+    }
+    Ok(())
+}
+
+fn require_note_for(
+    transaction: &Transaction<'_>,
+    id: &str,
+    provenance: HistoryProvenance,
+) -> Result<(), StorageError> {
+    if provenance == HistoryProvenance::Remote {
+        require_note_any_availability(transaction, id)
+    } else {
+        require_note(transaction, id)
+    }
 }
 
 fn require_note(transaction: &Transaction<'_>, id: &str) -> Result<(), StorageError> {

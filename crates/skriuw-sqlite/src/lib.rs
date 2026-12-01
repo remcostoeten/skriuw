@@ -31,6 +31,9 @@ mod operations;
 mod queries;
 mod recovery;
 mod sync;
+mod sync_discard;
+mod sync_heads;
+mod sync_restore;
 
 #[cfg(test)]
 mod tests;
@@ -169,6 +172,7 @@ impl SqliteWorkspace {
                     .map_err(backend)?;
             }
             strip_device_secrets(&destination)?;
+            sync_restore::mark_restored(&destination)?;
             normalize_backup(&destination)?;
             verify_database(&destination)?;
             drop(destination);
@@ -270,6 +274,7 @@ impl SqliteWorkspace {
         let transaction = connection
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(backend)?;
+        crate::sync_heads::backfill_outbox_targets(&transaction)?;
         crate::sync::replicate_legacy_database_views(&transaction)?;
         transaction.commit().map_err(backend)
     }
@@ -951,6 +956,7 @@ pub(crate) fn replace_workspace_in_transaction(
              DELETE FROM sync_outbox;\
              DELETE FROM sync_received_operations;\
              DELETE FROM sync_document_heads;\
+             DELETE FROM sync_entity_heads;\
              DELETE FROM sync_dangling_references;\
              DELETE FROM history_cache;\
              DELETE FROM documents_fts;\

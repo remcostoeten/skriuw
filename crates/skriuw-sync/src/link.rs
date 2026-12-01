@@ -114,6 +114,7 @@ mod tests {
             observed_server_sequence: 42,
             next_client_sequence: 7,
             rehydrated_through: 0,
+            restored: false,
         }
     }
 

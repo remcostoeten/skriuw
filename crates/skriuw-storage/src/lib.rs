@@ -431,6 +431,9 @@ pub struct SyncConnection {
     /// operations above it with no outbox or received row are re-applied as
     /// remote operations.
     pub rehydrated_through: u64,
+    /// The database came from a backup and has not caught up with the log
+    /// yet. Nothing is pushed while this is set.
+    pub restored: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -610,6 +613,17 @@ pub trait WorkspaceSyncQueue: Send + Sync {
         operations: &[ReplicatedWorkspaceOperation],
         received_at: i64,
     ) -> Result<Vec<RemoteSyncApplyOutcome>, StorageError>;
+
+    /// Ends the pull-first phase of a restored database and continues the
+    /// client sequence after the last one the server has seen. `server_last`
+    /// is the server's own answer. Returns false, and changes nothing, while
+    /// the log is too short to tell and no answer was given.
+    fn finish_restore(&self, server_last: Option<u64>) -> Result<bool, StorageError>;
+
+    /// Moves every unsent operation of a restored database to the blocked
+    /// list and its body into history, because the log no longer reaches back
+    /// to the backup and the database must be rebuilt from a checkpoint.
+    fn park_restored_outbox(&self, now_ms: i64) -> Result<(), StorageError>;
 
     fn sync_tombstones(&self) -> Result<Vec<SyncTombstone>, StorageError>;
 
@@ -946,6 +960,14 @@ where
     ) -> Result<Vec<RemoteSyncApplyOutcome>, StorageError> {
         self.as_ref()
             .apply_remote_operations(operations, received_at)
+    }
+
+    fn finish_restore(&self, server_last: Option<u64>) -> Result<bool, StorageError> {
+        self.as_ref().finish_restore(server_last)
+    }
+
+    fn park_restored_outbox(&self, now_ms: i64) -> Result<(), StorageError> {
+        self.as_ref().park_restored_outbox(now_ms)
     }
 
     fn sync_tombstones(&self) -> Result<Vec<SyncTombstone>, StorageError> {

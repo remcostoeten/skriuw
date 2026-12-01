@@ -121,6 +121,12 @@ pub struct RemoteTargetState {
     /// newest document write this device has already incorporated for the
     /// note.
     pub incoming_outranks_head: bool,
+    /// A local write of the operation's primary field group has no server
+    /// sequence yet, or has one above the incoming sequence.
+    pub local_write_outranks: bool,
+    /// A local create of the same identity is unsent, or was accepted above
+    /// the incoming sequence.
+    pub local_create_outranks: bool,
 }
 
 /// Decide how a validated replicated remote operation reconciles against
@@ -222,6 +228,9 @@ fn reconcile_scalar_update(state: &RemoteTargetState) -> RemoteOperationDecision
     if state.state_equivalent {
         return RemoteOperationDecision::AlreadyApplied;
     }
+    if state.local_write_outranks {
+        return superseded(SyncConflictReason::ConcurrentFieldEdit);
+    }
     RemoteOperationDecision::Apply
 }
 
@@ -245,11 +254,11 @@ fn reconcile_node_update(state: &RemoteTargetState) -> RemoteOperationDecision {
     if !state.target_exists {
         return superseded(SyncConflictReason::MissingDependency);
     }
-    if state.target_trashed {
-        return superseded(SyncConflictReason::TombstoneBlocked);
-    }
     if state.state_equivalent {
         return RemoteOperationDecision::AlreadyApplied;
+    }
+    if state.local_write_outranks {
+        return superseded(SyncConflictReason::ConcurrentFieldEdit);
     }
     RemoteOperationDecision::Apply
 }
@@ -300,6 +309,9 @@ fn reconcile_trash(state: &RemoteTargetState) -> RemoteOperationDecision {
     if state.state_equivalent {
         return RemoteOperationDecision::AlreadyApplied;
     }
+    if state.local_write_outranks {
+        return superseded(SyncConflictReason::ConcurrentFieldEdit);
+    }
     RemoteOperationDecision::Apply
 }
 
@@ -312,6 +324,9 @@ fn reconcile_restore(state: &RemoteTargetState) -> RemoteOperationDecision {
     }
     if !state.target_exists {
         return superseded(SyncConflictReason::MissingDependency);
+    }
+    if state.local_write_outranks {
+        return superseded(SyncConflictReason::ConcurrentFieldEdit);
     }
     RemoteOperationDecision::Apply
 }
@@ -330,11 +345,11 @@ fn reconcile_field_upsert(state: &RemoteTargetState) -> RemoteOperationDecision 
     if state.target_tombstoned || state.dependency_tombstoned {
         return superseded(SyncConflictReason::TombstoneBlocked);
     }
-    if state.target_trashed {
-        return superseded(SyncConflictReason::TombstoneBlocked);
-    }
     if state.state_equivalent {
         return RemoteOperationDecision::AlreadyApplied;
+    }
+    if state.local_write_outranks {
+        return superseded(SyncConflictReason::ConcurrentFieldEdit);
     }
     RemoteOperationDecision::Apply
 }
@@ -721,5 +736,94 @@ mod tests {
                     | "domain_conflict"
             ));
         }
+    }
+
+    fn field_writes() -> Vec<WorkspaceOperation> {
+        vec![
+            WorkspaceOperation::RenameTag {
+                id: "tag-1".into(),
+                name: "Renamed".into(),
+            },
+            WorkspaceOperation::RenameNode {
+                id: "note-1".into(),
+                title: "Renamed".into(),
+                at: 1,
+            },
+            WorkspaceOperation::SetMathMacros {
+                macros: Default::default(),
+            },
+            WorkspaceOperation::TrashSubtree {
+                root_id: "note-1".into(),
+                at: 1,
+            },
+            WorkspaceOperation::RestoreSubtree {
+                root_id: "note-1".into(),
+                placement: NodePlacement::last(None),
+                at: 1,
+            },
+        ]
+    }
+
+    #[test]
+    fn an_outranked_field_write_is_superseded_as_concurrent_field_edit() {
+        let state = RemoteTargetState {
+            target_exists: true,
+            local_write_outranks: true,
+            ..RemoteTargetState::default()
+        };
+        for operation in field_writes() {
+            assert_eq!(
+                reconcile_remote_operation(&operation, &state),
+                superseded(SyncConflictReason::ConcurrentFieldEdit)
+            );
+        }
+    }
+
+    #[test]
+    fn a_trashed_target_takes_field_writes() {
+        let state = RemoteTargetState {
+            target_exists: true,
+            target_trashed: true,
+            ..RemoteTargetState::default()
+        };
+        for operation in field_writes() {
+            assert_eq!(
+                reconcile_remote_operation(&operation, &state),
+                RemoteOperationDecision::Apply
+            );
+        }
+    }
+
+    #[test]
+    fn an_equivalent_field_write_is_a_no_op_even_when_outranked() {
+        let state = RemoteTargetState {
+            target_exists: true,
+            state_equivalent: true,
+            local_write_outranks: true,
+            ..RemoteTargetState::default()
+        };
+        for operation in field_writes().into_iter().take(4) {
+            assert_eq!(
+                reconcile_remote_operation(&operation, &state),
+                RemoteOperationDecision::AlreadyApplied
+            );
+        }
+    }
+
+    #[test]
+    fn a_delete_ignores_local_writes() {
+        let state = RemoteTargetState {
+            target_exists: true,
+            local_write_outranks: true,
+            local_create_outranks: true,
+            ..RemoteTargetState::default()
+        };
+        assert_eq!(
+            reconcile_remote_operation(
+                &WorkspaceOperation::DeleteTag { id: "tag-1".into() },
+                &state
+            ),
+            RemoteOperationDecision::Apply
+        );
     }
 }

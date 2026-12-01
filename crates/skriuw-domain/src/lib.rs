@@ -105,9 +105,11 @@ pub use sync::{
 pub use sync_policy::{
     BlockedSyncReason, CanonicalDocument, InitialSyncError, OutboxAdmission, OutboxTail,
     ParkedSyncOperation, RemoteApplyErrorKind, RemoteApplyFailure, SupersededDocumentPlan,
-    SupersededNoteState, blocked_reason_is_retryable, blocking_requires_release,
-    coalesces_into_tail, document_write_target, documents_equivalent, initial_sync_operations,
-    outbox_admission, remote_apply_failure, requeued_operation, superseded_document_plan,
+    SupersededNoteState, SyncWriteTarget, blocked_reason_is_retryable, blocking_requires_release,
+    carried_document, coalesces_into_tail, created_field, document_write_target,
+    documents_equivalent, initial_sync_operations, outbox_admission, primary_write_target,
+    remote_apply_failure, requeued_operation, secondary_write, superseded_document_plan,
+    sync_write_targets, task_record_half,
 };
 pub use task::{
     DocumentTaskLink, MAX_TASK_ASSIGNEES, MAX_TASK_DESCRIPTION_BYTES, MAX_TASK_TAGS, TaskPriority,

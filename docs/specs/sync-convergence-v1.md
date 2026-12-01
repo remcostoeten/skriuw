@@ -3,7 +3,9 @@
 Status: normative product contract, implemented in `skriuw-domain::reconcile`,
 `skriuw-domain::sync_policy`,
 the SQLite inbound adapter, `skriuw-sync`, and the browser worker runtime.
-[ADR-0037](../adr/0037-automatic-sync-convergence.md) records the decision.
+[ADR-0037](../adr/0037-automatic-sync-convergence.md) records the decision,
+[ADR-0067](../adr/0067-field-writes-converge-by-server-order.md) its extension
+to every field outside documents.
 
 - **implemented** — pre-apply reconciliation decisions (apply / no-op /
   superseded / protocol-invalid) for every replicated operation family; the
@@ -14,7 +16,7 @@ the SQLite inbound adapter, `skriuw-sync`, and the browser worker runtime.
   detail; history preservation of every losing document body with
   provenance `superseded`; batching-independent deterministic replay;
   rehydration from a checkpoint after server log truncation.
-- **not offered** — field transforms, reorder merges, placement substitution,
+- **not offered** — field transforms, reorder merges, parent substitution,
   and any user-facing conflict state. Divergent same-record edits outside
   documents converge as last-writer-by-server-sequence; the earlier record is
   retained in the received-operation record only.
@@ -52,11 +54,10 @@ Related constraints remain authoritative:
   current canonical local behavior.
 - [Recovery](../recovery.md) defines verified native backup and restore.
 
-Protocol v1 contains 44 operations: 41 replicated workspace-content
+Protocol v1 contains 52 operations: 49 replicated workspace-content
 operations and three device-local operations (`SetActiveNote`,
 `UpdateSettings`, `RecordProviderImport`). No operation is unsupported by
-sync v1. This document accounts for all 44, while merge behavior applies only
-to the 41 replicated operations.
+sync v1. Merge behavior applies only to the 49 replicated operations.
 
 ### Ordering, causality, and cursors
 
@@ -145,18 +146,18 @@ the final word.
 | `RenamePerson` / replicated | Existing live person | Later server sequence wins; name and color commute | **Apply** | Delete wins availability | Apply/no-op or `R(tombstone_blocked)` | rename/rename, rename/recolor, rename/delete |
 | `RecolorPerson` / replicated | Existing live person | Later server sequence wins; name and color commute | **Apply** | Same as person rename | Apply/no-op or `R(tombstone_blocked)` | recolor/recolor; different-field edit; deleted target |
 | `DeletePerson` / replicated | Existing person; no surviving property/template person reference | Duplicate with matching tombstone is **No-op** | Different persons commute. A concurrent property/template reference arriving later is superseded, matching referential safety | Creates terminal `T(person, id)`; stale references and recreates are blocked | Apply plus tombstone; blocked reference → `R(tombstone_blocked)` or `R(domain_conflict)` | referenced delete; delete versus property/template; stale recreate |
-| `CreateFolder` / replicated | New node ID; active folder parent; active direct-child anchor | Equivalent create is **No-op**; divergent title/placement/kind keeps the first record | **Apply** when prerequisites exist | Ancestor trash blocks canonical creation under it; purged parent or reused tombstoned ID is superseded | Apply/no-op, `R(identity_conflict)`, `R(missing_dependency)`, or `R(tombstone_blocked)`; create establishes lineage tracked by `T(node, id)` | same-ID collision; missing parent/anchor; create under trashed/purged parent |
+| `CreateFolder` / replicated | New node ID; active folder parent; active direct-child anchor | Equivalent create is **No-op**; divergent title/placement/kind keeps the first record | **Apply** when prerequisites exist | A trashed parent takes the folder, which is then part of that trash; purged parent or reused tombstoned ID is superseded; an unusable anchor means last | Apply/no-op, `R(identity_conflict)`, `R(missing_dependency)`, or `R(tombstone_blocked)`; create establishes lineage tracked by `T(node, id)` | same-ID collision; missing parent/anchor; create under trashed/purged parent |
 | `CreateNote` / replicated | New node ID; parent/anchor; valid complete document and references | Node fields keep the first server-ordered record; the incoming document body goes through **Rules 1–4** as a `SaveDocument` of that body | **Apply** when prerequisites exist | Same structural rule as folder; purged ID cannot return | Node: apply/no-op or `R(identity_conflict)`; body: apply, no-op, or `R(concurrent_document_version)` + `Hist(body)`; purged ID → `R(tombstone_blocked)` with the body retained in the received record | two devices create same ID with different bodies; missing reference; tombstoned ID reuse |
 | `RenameNode` / replicated | Existing node, trashed or active | Later server sequence wins; exact value is **No-op**. Rename and move/pin operate on distinct fields | Different nodes commute | Rename applies to a trashed node without restoring it; purge blocks | Apply/no-op or `R(tombstone_blocked)` | rename/rename; rename/move; rename versus trash and purge |
 | `SetNoteCover` / replicated | Note; non-null image metadata and verified bytes owned by that note | Later server sequence wins; exact selection is **No-op** | Different notes commute | Purge or asset tombstone blocks; a stale cover change cannot recreate note or asset | Apply/no-op or `R(missing_dependency)` / `R(tombstone_blocked)` with the cover reference in the received record | two covers; clear versus select; missing bytes; edit versus purge |
 | `SetNoteCoverGradient` / replicated | Note; a gradient id this build knows | Later server sequence wins; the same gradient is **No-op**; a non-null gradient clears the image cover in the same step | Different notes commute | Purge blocks without resurrection | Apply/no-op or `R(domain_conflict)` / `R(tombstone_blocked)` | gradient versus image cover; gradient/gradient; unknown id from a newer build; purged note |
 | `SetNoteCoverFullWidth` / replicated | Note and current cover when setting true | Later server sequence wins | Different notes commute | Purge blocks without resurrection | Apply/no-op or `R(domain_conflict)` / `R(tombstone_blocked)` | full-width before cover across batches; clear-cover race; purged note |
 | `SetNoteCoverTransform` / replicated | Note and current cover | The `(positionX, positionY, zoom)` tuple is one scalar; later server sequence wins | Different notes commute | Purge or removed cover blocks; never retarget to a different image implicitly | Apply/no-op or `R(domain_conflict)` / `R(tombstone_blocked)` | transform/transform; transform versus cover replacement/clear; purge |
-| `MoveNode` / replicated | Available source; active folder parent; active sibling anchor; acyclic result | Later valid move wins; exact destination is **No-op**; never timestamps | Moves of different nodes apply in server order if each remains valid; a resulting cycle or invalid anchor is superseded | Move never restores. Trash/purge of source or destination blocks it; a deleted anchor is not silently replaced | Apply/no-op, `R(tree_conflict)`, `R(missing_dependency)`, or `R(tombstone_blocked)` with the requested placement in the received record | move/move; crossed parent moves; parent deletion; missing anchor; cycle; batch-independent ranks |
-| `SetNodePinned` / replicated | Existing available node | Later server sequence wins; commutes with rename/move | Different nodes commute | Trash rejects pin changes until restore; purge blocks | Apply/no-op, `R(domain_conflict)`, or `R(tombstone_blocked)` | pin/unpin; pin/move; trash then restore; purge |
+| `MoveNode` / replicated | Source node; folder parent; acyclic result | Later valid move wins; exact destination is **No-op**; never timestamps | Moves of different nodes apply in server order if each remains valid; a resulting cycle or invalid anchor is superseded | Move never restores. A trashed source or destination takes it, a purged one blocks it; a missing, trashed, or foreign anchor means last in the named parent | Apply/no-op, `R(tree_conflict)`, `R(missing_dependency)`, or `R(tombstone_blocked)` with the requested placement in the received record | move/move; crossed parent moves; parent deletion; missing anchor; cycle; batch-independent ranks |
+| `SetNodePinned` / replicated | Existing available node | Later server sequence wins; commutes with rename/move | Different nodes commute | A trashed node takes the change; purge blocks | Apply/no-op, `R(domain_conflict)`, or `R(tombstone_blocked)` | pin/unpin; pin/move; trash then restore; purge |
 | `SaveDocument` / replicated | Existing note, active or trashed; valid full JSON/Markdown/reference set; expected revision rebased | **Rules 1–4**: equivalent body → No-op; unsequenced local write pending → local wins; else the greater server sequence wins | Different notes commute; late note references are tolerated on the sync path through `sync_dangling_references` | An edit of a trashed note applies and becomes visible on restore; purge blocks and the body stays in the received record beside `T(node, id)` | Apply (history provenance `remote`), no-op, or `R(concurrent_document_version)` + `Hist(body)`; purged → `R(tombstone_blocked)` | two offline writers in either order; edit/trash then restore; edit/purge; references arriving late; restart/backup recovery |
-| `TrashSubtree` / replicated | Available root and complete current subtree lineage | Duplicate matching trash is **No-op**; a later restore in server order wins | Disjoint subtrees commute. Ancestor/descendant trash collapses to unavailable state while preserving every direct marker | Sets `deleted_at`; this is not a tombstone. Concurrent document edits to trashed notes apply; concurrent moves/pins of trashed nodes are superseded | Apply; preserve direct nested trash markers; superseded structural edits → `R(domain_conflict)` | duplicate trash; nested trash; edit/move versus trash; active-note clearing |
-| `RestoreSubtree` / replicated | Direct trash marker; active destination/anchor; acyclic result | Later restore in server order wins; identical destination is **No-op** | Disjoint roots commute | Cannot reverse purge. Missing/trashed/purged destination or anchor is superseded; root is not auto-moved. Document edits applied while trashed are visible after restore | Apply/no-op or `R(tree_conflict)` / `R(tombstone_blocked)` retaining the requested placement | restore destination loss; two restores; independently trashed descendant; restore after purge; edit while trashed then restore |
+| `TrashSubtree` / replicated | Available root and complete current subtree lineage | Duplicate matching trash is **No-op**; a later restore in server order wins | Disjoint subtrees commute. Ancestor/descendant trash collapses to unavailable state while preserving every direct marker | Sets `deleted_at`; this is not a tombstone. Concurrent document edits to trashed notes apply; so do concurrent writes to any other field | Apply; preserve direct nested trash markers | duplicate trash; nested trash; edit/move versus trash; active-note clearing |
+| `RestoreSubtree` / replicated | Direct trash marker; active destination/anchor; acyclic result | Later restore in server order wins; identical destination is **No-op** | Disjoint roots commute | Cannot reverse purge. A purged or missing destination is superseded, a trashed one takes the subtree; root is not auto-moved. Restoring a node that is not trashed applies the placement. Document edits applied while trashed are visible after restore | Apply/no-op or `R(tree_conflict)` / `R(tombstone_blocked)` retaining the requested placement | restore destination loss; two restores; independently trashed descendant; restore after purge; edit while trashed then restore |
 | `PurgeSubtree` / replicated | Directly trashed root and retention intent | Duplicate purge is **No-op** against the terminal tombstone. A later restore or edit in server order is superseded: purge is terminal | Disjoint purges commute | Converts trash to terminal `T(node, root)` covering every descendant identity | Apply plus tombstone; later edits → `R(tombstone_blocked)` with body retained in the received record | edit/restore versus purge; nested markers newer than cutoff; delayed device; restart |
 | `SetActiveNote` / device-local | Available local note or `None` | No cross-device merge meaning | Local only | Local availability rules clear invalid selection; no sync tombstone | Never admitted to v1 log | outbox rejects class while local state commits; archive behavior remains local contract |
 | `UpdateSettings` / device-local | Valid whole `WorkspaceSettings` document | No cross-device merge meaning | Local only | None | Never admitted to v1 log | two devices retain different settings; outbox rejects class; archive round trip |
@@ -169,7 +170,7 @@ the final word.
 | `ReorderNotePropertyTemplates` / replicated | Exact surviving template-ID set | Identical order is **No-op**; later matching-set order wins; mismatched set is superseded | One workspace template list, so all such operations share a target | Deleted IDs remain tombstoned | Apply/no-op or `R(collection_conflict)` | two reorders; reorder plus create/delete; batching independence |
 | `RecordProviderImport` / device-local | Local provider/source receipt and local note | No cross-device merge meaning | Local only; imported canonical operations sync independently | Receipt cascades locally with purged note; no cloud tombstone | Never admitted to v1 log | receipt stays local; imported note/property operations replicate by their own classes |
 | `CreateTask` / replicated | Task ID; valid tag/assignee references; optional paired source link | Equivalent create is **No-op**; divergent record keeps the first | **Apply** | `T(task, id)` blocks recreation; a purged source note detaches, never deletes | Apply/no-op or `R(identity_conflict)` / `R(tombstone_blocked)` | identical/divergent collision; stale create after delete |
-| `UpdateTask` / replicated | Existing task; optional source-document rewrite for the linked note | Later server sequence wins whole-record; the embedded source rewrite lands with it or the whole operation is superseded | Different tasks commute | Deleted task blocks; a trashed source note still accepts the rewrite; a purged source note is superseded | Apply/no-op or `R(tombstone_blocked)` / `R(domain_conflict)` | update/update; update/delete; update with purged source |
+| `UpdateTask` / replicated | Existing task; optional source-document rewrite for the linked note | Later server sequence wins whole-record; the note body it carries is decided on its own by **Rules 1–4** | Different tasks commute | Deleted task blocks; a trashed source note still accepts the rewrite; a purged source note is superseded | Apply/no-op or `R(tombstone_blocked)` / `R(domain_conflict)` | update/update; update/delete; update with purged source |
 | `DeleteTask` / replicated | Existing task; optional source-document rewrite | Duplicate is **No-op** with tombstone; a later update is superseded | Different tasks commute | Creates `T(task, id)` | Apply/no-op plus tombstone; later update → `R(tombstone_blocked)` | delete/update; duplicate delete |
 | `DetachTask` / replicated | Existing linked task; optional source-document rewrite | Later server sequence wins; detaching an unlinked task is **No-op** | Different tasks commute | Deleted task blocks | Apply/no-op or `R(tombstone_blocked)` | detach/update; detach/delete |
 | `PromoteChecklistTask` / replicated | Source note and block; new task ID; source-document rewrite proving the link | Equivalent promotion is **No-op**; a second promotion of the same block is superseded by the unique source-link rule | Different blocks commute | Purged source note blocks; `T(task, id)` blocks recreation | Apply/no-op or `R(identity_conflict)` / `R(tombstone_blocked)` | promote on two devices; promote versus purge |
@@ -188,8 +189,9 @@ No row authorizes an operation to bypass normal domain validation. Server
 order selects between two otherwise-valid intents, but it cannot legalize a
 cycle, dangling reference, unavailable parent, invalid typed value, or
 unsupported content reference. The one deliberate relaxation is the
-availability check for `SaveDocument` on the sync apply path, which accepts a
-trashed target so that a document edit is never lost to a concurrent trash.
+availability check on the sync apply path, which accepts a trashed target for
+every field write and every document write, so that no edit is lost to a
+concurrent trash. Local commands keep the check.
 
 ## 3. Superseded reasons
 
@@ -207,7 +209,7 @@ The reason vocabulary is `SyncConflictReason` in `skriuw-domain`:
 | `missing_dependency` | Storage returned `NotFound` for a non-tombstoned prerequisite | Canonical state unchanged; the ordered log guarantees no later delivery will supply it |
 | `identity_conflict` | Storage returned `AlreadyExists` for a divergent same-ID create | The first server-ordered record stays canonical |
 | `tree_conflict` | A move or restore would form a cycle or names an invalid parent/anchor | Last valid placement stays canonical |
-| `concurrent_field_edit` | A whole-record write for a property, template, task, or prompt failed validation against the current record | The current record stays canonical |
+| `concurrent_field_edit` | A later local write of the same field group outranks the incoming one (section 5), or a whole-record write failed validation against the current record | The current record stays canonical |
 | `collection_conflict` | A reorder named an ID set that differs from the surviving set | The current order stays canonical, positions contiguous |
 | `content_unavailable` | Referenced content-addressed bytes could not be fetched or verified | The pull fails before applying; this reason appears only in status detail, never as a superseded row |
 | `unsupported_capability` | The envelope depends on a protocol capability this client lacks | The pull is rejected at the trust boundary; never a superseded row |
@@ -246,7 +248,8 @@ For an incoming remote document write `W` (a `SaveDocument`, or the body of a
   write this device has incorporated for `N`, or `0`.
 - `P` holds when an unresolved local document write for `N` exists in
   `sync_outbox` or as an unresolved `sync_blocked_operations` row
-  (`SaveDocument` or `CreateNote` for `N`).
+  (`SaveDocument`, `CreateNote`, or a task operation that carries the body
+  of `N`).
 
 | Rule | Condition | Outcome | `H` | History |
 | --- | --- | --- | --- | --- |
@@ -280,7 +283,8 @@ When a blocked `SaveDocument` or `CreateNote` is requeued and its parked body
 differs from the current canonical body, the queue enqueues a fresh
 `SaveDocument` of the current canonical body instead of the stale one and
 resolves the parked row. A device therefore never publishes a body it has
-already moved past.
+already moved past. A task operation that carries a body is requeued with the
+current body; for a locked note it is requeued without one.
 
 ### History provenance
 
@@ -318,10 +322,82 @@ Portable archives carry canonical state only; superseded bodies live in the
 history backend, which each device rebuilds locally. Export is never refused
 on account of sync state. Native raw-database backup contains
 `history_outbox`, `sync_received_operations`, `sync_tombstones`,
-`sync_document_heads`, and `sync_blocked_operations`, so verified restore
+`sync_document_heads`, `sync_entity_heads`, and `sync_blocked_operations`, so
+verified restore
 keeps every superseded body and its provenance.
 
-## 5. Tombstone, hydration, and retention contract
+## 5. Field heads, tombstones, hydration, and retention
+
+### Field heads
+
+Every field outside documents converges by the same rule as documents: the
+greatest server sequence wins, and a local write without a sequence wins until
+it has one. `sync_write_targets` in `skriuw-domain` names the field groups an
+operation writes as `(entity kind, entity ID, scope ID, group)`. The first is
+the primary target and decides the operation. The others are fields it resets
+along the way.
+
+For an incoming operation with sequence `S` and primary target `T`, after the
+tombstone and missing-target rules:
+
+1. Equivalent state is a no-op.
+2. `T` has a local write without a sequence, in `sync_outbox_targets` or an
+   unresolved blocked row: superseded (`concurrent_field_edit`).
+3. `sync_entity_heads[T] > S`: superseded (`concurrent_field_edit`).
+4. Otherwise it applies.
+
+Deletes ignore pending writes and win in either order. A create writes only
+the group `created`, which no update shares, so a pending create never blocks
+a remote update of the same identity.
+
+A head exists only for an acknowledged local write above the pull cursor.
+Every incoming sequence is cursor + 1, so a head at or below the cursor can
+decide nothing and is deleted when the cursor passes it.
+
+An applied operation that resets a field a later local write owns is followed
+by that local write again. An operation that lost its primary target still
+resets the secondary fields nobody here wrote later. A task operation and the
+note body it carries are decided separately. After either half applies, the
+half this device wrote later is applied once more, because a body and the
+tasks linked from it write each other's title, status, and due date.
+
+Discarding a blocked operation puts each of its fields back to the last value
+in `sync_received_operations` that applied, echoed, or lost only to a local
+field write. Without such a row the value the entity was created with returns.
+Without that either, because it came from a checkpoint, the local value stays.
+
+### First sync after a restored backup
+
+A restored database keeps its device identity but not the client sequences it
+used after the backup. `sync_connection.restored` makes the next cycles pull
+before they push, and stops new text from joining an outbox row that may
+already be on the server. An own operation that comes back with other content
+replaces its outbox row. When the log is drained the queue is renumbered after
+the greatest client sequence found, and the same cycle pushes.
+
+When the log no longer reaches back to the backup, every unsent body enters
+history, every unsent operation moves to the blocked list as
+`restored_backup`, and the database rehydrates from the checkpoint. The status
+stays `restored_backup_waiting` and nothing is pushed until the server reports
+the last client sequence it has from this device.
+
+### Known limits
+
+Each has an ignored characterization test.
+
+- Sibling order. A move is relative to anchors and ranks are recomputed per
+  device. Parent and lifecycle converge.
+- A reorder of properties or templates next to a concurrent add or remove.
+- Two devices that create the same ID independently.
+- Purge of a folder that another device moved a child out of.
+- Two moves that together form a cycle.
+- The title, status, and due date of a task that one device detaches while
+  another edits the body it came from.
+
+Two more follow from the note image table and have no test: removing a cover
+next to selecting the same image again, and a full-width change between a
+removed and a re-selected cover on three devices.
+
 
 ### Tombstones
 
@@ -478,12 +554,13 @@ same ordered log produces identical parent and sibling order.
 
 #### S10 — Move against deleted parent or anchor
 
-**Given** a move targets a parent/anchor concurrently trashed or purged;
+**Given** a move targets a parent concurrently purged;
 **when** domain validation cannot apply it; **then** the source remains at its
 last valid canonical placement (or remains unavailable if itself deleted),
 cursor advances with a `tree_conflict` or `tombstone_blocked` superseded
-record, and the requested placement remains in that record. The adapter does
-not guess workspace root or “last”.
+record, and the requested placement remains in that record. A parent that is
+only trashed takes the move. An anchor that is missing, trashed, or no longer
+a child of the named parent means last in that parent.
 
 #### S11 — Crossed moves would form a cycle
 
@@ -504,7 +581,7 @@ divergent and the first record stays.
 
 #### S13 — Restore destination loss
 
-**Given** a directly trashed subtree and a restore naming a destination deleted
+**Given** a directly trashed subtree and a restore naming a destination purged
 concurrently; **when** the restore arrives; **then** the subtree stays trashed,
 cursor advances with `tree_conflict`/`tombstone_blocked`, the trash marker
 and requested placement survive, and a later explicit restore to an active
@@ -651,6 +728,34 @@ blocked row and the parked body no longer equals the canonical body, a fresh
 `SaveDocument` of the canonical body is enqueued instead and the parked row is
 resolved; the next cycle pushes it and the other devices apply it by rule 3.
 
+#### S32 — Concurrent field writes
+
+**Given** A and B change the same field offline; **when** they reconnect in
+either order; **then** the write with the greater server sequence is canonical
+on both, and the other is `concurrent_field_edit` where it arrived second.
+
+#### S33 — Field write next to a trash
+
+**Given** B trashes a note and A renames it; **when** both are delivered in
+either order; **then** both devices hold the new title in the trash.
+
+#### S34 — Task record and note body
+
+**Given** A changes only a linked task and B changes the task with its line;
+**when** A's write has the greater sequence; **then** both devices show A's
+record and B's body.
+
+#### S35 — Discarded field write
+
+**Given** a parked local write superseded a remote one; **when** the user
+discards the parked write; **then** the remote value becomes canonical.
+
+#### S36 — Restored backup
+
+**Given** a device restores a backup older than its last push; **when** it
+syncs; **then** it pulls first, keeps every edit made after the backup, and
+pushes new edits after the last client sequence the server has.
+
 Property tests generate two-device histories over all replicated families,
 vary operation grouping, sub-batch size, and restart points, and assert:
 contiguous cursor monotonicity; idempotency; deterministic canonical hashes;
@@ -671,10 +776,10 @@ document body.
   preserved in history, never discarded and never presented for resolution.
 - `expectedRevision` remains device-local optimistic concurrency and is rebased
   on the sync apply path; `baseServerSequence` is diagnostic provenance only.
-- Missing anchors/destinations are not substituted; explicit root restore
-  remains a caller decision.
-- Trash is reversible and preserves content; document edits apply to trashed
-  notes. Purge creates terminal identity intent and is never overridden by a
+- A missing destination is not substituted; explicit root restore remains a
+  caller decision. A missing anchor means last in the named parent.
+- Trash is reversible and preserves content; document edits and field writes
+  apply to trashed nodes. Purge creates terminal identity intent and is never overridden by a
   later-delivered edit or restore.
 - Cursor advancement across a superseded operation requires its history row,
   received record, and reason to be durable in the same transaction.
@@ -693,8 +798,8 @@ document body.
    ship in v1; whole-record last-writer-by-server-sequence is the contract.
 2. Reorder intents do not merge; a reorder applies when its ID set matches
    the surviving set and is superseded otherwise.
-3. A missing placement anchor is never transformed; the move or restore is
-   superseded.
+3. A missing placement anchor means last in the named parent; the parent is
+   the fact and the anchor a hint.
 4. Superseded document bodies are recovered through note history, not a
    dedicated surface.
 5. Portable archives carry canonical state only; superseded bodies travel

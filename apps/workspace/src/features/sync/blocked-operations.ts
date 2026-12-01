@@ -52,6 +52,8 @@ export function blockedCauseText(reasonCode: string): string {
       return "This change is too large for the current sync protocol, so it can only be discarded.";
     case "unsupported_operation":
       return "This change is not supported by the current sync protocol, so it can only be discarded.";
+    case "restored_backup":
+      return "Waiting from a restored backup.";
     default:
       return "The server rejected this change.";
   }
