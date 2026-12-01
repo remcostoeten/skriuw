@@ -10,7 +10,7 @@
     <projectSourceUrl>https://github.com/remcostoeten/skriuw</projectSourceUrl>
     <packageSourceUrl>https://github.com/remcostoeten/skriuw/tree/daddy/tools/packaging/chocolatey</packageSourceUrl>
     <bugTrackerUrl>https://github.com/remcostoeten/skriuw/issues</bugTrackerUrl>
-    <iconUrl>https://raw.githubusercontent.com/remcostoeten/skriuw/daddy/apps/workspace/src-tauri/icons/128x128.png</iconUrl>
+    <iconUrl>https://cdn.jsdelivr.net/gh/remcostoeten/skriuw@v2-v@VERSION@/apps/workspace/src-tauri/icons/128x128.png</iconUrl>
     <licenseUrl>https://github.com/remcostoeten/skriuw/blob/daddy/LICENSE</licenseUrl>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
     <copyright>Remco Stoeten</copyright>
