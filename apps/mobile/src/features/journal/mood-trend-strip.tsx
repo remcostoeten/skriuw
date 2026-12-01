@@ -11,7 +11,11 @@ import {
 import { useTheme } from "../../shell/theme";
 import { formatLongDate, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import { MOOD_OPTIONS } from "./model";
-import { moodBarLevel, moodTrendSummary, type MoodTrend } from "./mood-trend";
+import {
+  moodBarLevel,
+  moodTrendSummary,
+  type MoodTrend,
+} from "@skriuw/renderer-core/journal/mood-trend";
 
 type Props = {
   trend: MoodTrend;

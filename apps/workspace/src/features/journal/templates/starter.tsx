@@ -4,11 +4,11 @@ import type { NoteTemplate } from "@/features/templates/model";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import type { DateKey } from "@skriuw/renderer-core/journal/dates";
+import { ensureJournalEntry } from "../actions";
 import { applyJournalTemplate, journalTemplates, rememberedJournalTemplate } from "./fill-entry";
 
 type EntryStarterProps = {
   store: RendererStore;
-  noteId: string;
   dateKey: DateKey;
 };
 
@@ -47,7 +47,7 @@ function reportRejection(error: unknown): void {
  * remembered one. Browsing days never applies anything on its own, so an
  * unvisited day stays empty and out of the entry lists.
  */
-export function EntryStarter({ store, noteId, dateKey }: EntryStarterProps) {
+export function EntryStarter({ store, dateKey }: EntryStarterProps) {
   const choices = useRendererSelector(store, selectChoices, sameChoices);
   const rememberedId = useRendererSelector(store, selectRememberedId);
   const [choosing, setChoosing] = useState(false);
@@ -62,6 +62,7 @@ export function EntryStarter({ store, noteId, dateKey }: EntryStarterProps) {
       return;
     }
     setChoosing(false);
+    const noteId = ensureJournalEntry(store, dateKey);
     applyJournalTemplate(store, noteId, dateKey, template).catch(reportRejection);
   }
 

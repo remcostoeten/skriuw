@@ -9,16 +9,20 @@ Keyboard navigation and the date grammar are in
 | --- | --- |
 | `apps/workspace/src/features/journal/templates/fill-entry.ts` | Template list, the remembered choice, and the plan that fills an entry. |
 | `apps/workspace/src/features/journal/templates/starter.tsx` | The empty-entry affordance. |
-| `apps/workspace/src/features/journal/history/on-this-day.ts` | Which earlier entries a day recalls, and their excerpts. Pure. |
+| `packages/renderer-core/src/journal/on-this-day.ts` | Which earlier entries a day recalls, and their excerpts. Pure. |
 | `apps/workspace/src/features/journal/navigation/day-swipe.ts` | The heading swipe recognizer. Pure. |
-| `apps/workspace/src/features/journal/model.ts` | The entry projection every view reads. |
-| `apps/workspace/src/features/journal/word-goal.ts` | The daily word goal history, progress milestones, and goal stats. Pure. |
+| `packages/renderer-core/src/journal/days.ts` | The notes of each day and which one is primary. |
+| `packages/renderer-core/src/journal/entries.ts` | The entry projection every view reads, on desktop and phone. |
+| `packages/renderer-core/src/journal/operations.ts` | The operations that create an entry and set its mood. |
+| `apps/workspace/src/features/journal/day-state.ts` | Whether a day is unwritten, sealed or open. |
+| `apps/workspace/src/features/journal/merge-day.ts` | Merging an extra page into its day, and the undo. |
+| `packages/renderer-core/src/journal/word-goal.ts` | The daily word goal history, progress milestones, and goal stats. Pure. |
 | `apps/workspace/src/features/journal/entry/word-goal-control.tsx` | The goal ring and menu. |
 | `apps/workspace/src/features/journal/entry/entry-editor.tsx` | The entry's editor, its template starter and its focus rules. |
 | `apps/workspace/src/features/journal/entry/controls.tsx` | The mood row and menu, the word goal and the entry actions. |
 | `apps/workspace/src/features/journal/view-mode.ts` | The chosen view, remembered on the device. |
 | `apps/workspace/src/features/journal/views/` | The Page, Stream and Month views and their pure day models. |
-| `apps/workspace/src/features/journal/history/totals.ts` | Totals and the month grouping. Pure. |
+| `packages/renderer-core/src/journal/totals.ts` | Totals and the month grouping. Pure. |
 
 ## Views
 
@@ -58,12 +62,37 @@ the entry. Escape takes it out, except in Vim mode, while text is selected, or
 while a menu is open. The "New journal entry" launch shortcut puts the caret in
 today's entry. Notes still take focus when they open.
 
-After an entry is moved to the trash, its day shows "Write about this day"
-instead of creating a new entry at once.
+On a day without a note, Enter with nothing focused focuses the write surface.
+
+## Unwritten, sealed and duplicate days
+
+Opening a day never creates a note. An unwritten day shows a write surface
+named "Write about" and the date. A press, the first character, Enter, a paste
+or the start of a composition creates the note and puts the caret in it. The
+first character lands in the entry. Tabbing past the surface creates nothing,
+and shortcut letters typed on it are text. Choosing a mood or a template
+creates the note too. In Stream, opening a day through search, Today or a link
+creates nothing, while a press on an unwritten day does.
+
+A sealed entry shows the unlock pane instead of the editor. Its starter and
+word goal are hidden and its mood controls are disabled.
+
+Two devices that were offline can each create a note for one day. The primary
+is the note with the lowest creation time, then the lowest id compared as a
+plain string, so every device shows the same one. Views, totals and word goals
+read the primary. The other pages are listed under the entry as "Also written
+on this day".
+
+Merge adds the blocks of an extra after those of the primary and moves the
+extra to the trash in one batch. Annotation marks of the extra are dropped, its
+task lines get new identities, and its mood is kept only when the primary has
+none. A locked page, a page with ink, and a page that changed twice during the
+merge are refused in the row. Undo restores both pages while the primary is
+still at the merged revision.
 
 ## Starting from a template
 
-An entry with no words shows a starter under the caret. It offers
+A day with no words shows a starter under the caret. It offers
 every built-in note template except the blank one, followed by the personal
 templates saved from notes.
 
@@ -127,7 +156,7 @@ tab does no I/O.
 
 ## Word goal
 
-`apps/workspace/src/features/journal/word-goal.ts` holds the goal history and
+`packages/renderer-core/src/journal/word-goal.ts` holds the goal history and
 the goal statistics; `entry/word-goal-control.tsx` is the control each view shows.
 
 The workspace setting `journalWordGoals` is a list of changes, each

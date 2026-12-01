@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { JournalEntry } from "@/features/journal/model";
-import { groupEntriesByMonth, journalTotals } from "@/features/journal/history/totals";
+import type { JournalEntry } from "../../../../../packages/renderer-core/src/journal/entries";
+import {
+  groupEntriesByMonth,
+  journalTotals,
+} from "../../../../../packages/renderer-core/src/journal/totals";
 
 function entry(dateKey: string, wordCount = 100): JournalEntry {
   return {

@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { JournalEntry } from "@/features/journal/model";
-import { entryExcerpt, onThisDay } from "@/features/journal/history/on-this-day";
+import type { JournalEntry } from "../../../../../packages/renderer-core/src/journal/entries";
+import {
+  entryExcerpt,
+  onThisDay,
+} from "../../../../../packages/renderer-core/src/journal/on-this-day";
 
 function entry(dateKey: string): JournalEntry {
   return {

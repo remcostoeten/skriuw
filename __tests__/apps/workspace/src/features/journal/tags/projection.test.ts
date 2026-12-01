@@ -6,10 +6,13 @@ import type {
   WorkspaceSnapshot,
 } from "@skriuw/renderer-core/contracts/workspace";
 import { JOURNAL_DATE_PROPERTY_ID, JOURNAL_ROOT_ID } from "@skriuw/renderer-core/journal/constants";
-import { sameJournalEntries, selectJournalEntries } from "@/features/journal/model";
+import {
+  journalEntryTagIds,
+  sameJournalEntries,
+  selectJournalEntries,
+} from "@skriuw/renderer-core/journal/entries";
 import {
   entriesWithTag,
-  journalEntryTagIds,
   projectJournalTags,
   tagIdsMatchingQuery,
 } from "@/features/journal/tags/projection";

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { JournalEntry } from "@/features/journal/model";
+import type { JournalEntry } from "@skriuw/renderer-core/journal/entries";
 import { STREAM_STEP, rangeShowing, streamItems } from "@/features/journal/views/stream-items";
 
 function entry(dateKey: string): JournalEntry {

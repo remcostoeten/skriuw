@@ -24,8 +24,10 @@ import { flushPendingWork } from "@/store/pending-work";
 import { ensureJournalEntry } from "../actions";
 import { EntryMenu, MoodMenu, WordGoal } from "../entry/controls";
 import { EntryEditor } from "../entry/entry-editor";
-import { groupEntriesByMonth } from "../history/totals";
-import { MOOD_LEVELS, MOOD_OPTIONS, type JournalEntry, type MoodLevel } from "../model";
+import { groupEntriesByMonth } from "@skriuw/renderer-core/journal/totals";
+import { MOOD_LEVELS, type MoodLevel } from "@skriuw/renderer-core/journal/moods";
+import { MOOD_OPTIONS } from "../model";
+import { type JournalEntry } from "@skriuw/renderer-core/journal/entries";
 import { openJournalDay } from "../navigation";
 import { FindField, useFind } from "./find";
 import { useEntries, useRecalled, useTotals } from "./hooks";
@@ -127,10 +129,6 @@ export function StreamView({ store, selected, headerSlot }: JournalViewProps) {
   }
 
   useLayoutEffect(() => {
-    if (open !== null) ensureJournalEntry(store, open);
-  }, [store, open]);
-
-  useLayoutEffect(() => {
     const root = scroller.current;
     if (root && heightBefore.current !== null) {
       root.scrollTop += root.scrollHeight - heightBefore.current;
@@ -185,7 +183,7 @@ export function StreamView({ store, selected, headerSlot }: JournalViewProps) {
   const edit = useCallback(
     (key: DateKey, point: Point | null) => {
       void flushPendingWork().catch(reportRejection);
-      ensureJournalEntry(store, key);
+      if (point !== null) ensureJournalEntry(store, key);
       setOpen(key);
       setEditing(key);
       setScroll({ key, point });

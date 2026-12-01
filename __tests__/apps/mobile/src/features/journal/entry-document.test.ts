@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import {
-  appendParagraphs,
-  countWords,
-  emptyEntryDocument,
-} from "@/features/journal/entry-document";
+import { appendParagraphs, countWords } from "@/features/journal/entry-document";
+import { emptyEntryDocument } from "@skriuw/renderer-core/journal/operations";
 
 test("the first capture replaces the empty paragraph a fresh entry carries", () => {
   const appended = appendParagraphs(emptyEntryDocument(), "", ["Caught this"]);

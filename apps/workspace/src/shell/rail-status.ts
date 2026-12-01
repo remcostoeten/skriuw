@@ -1,7 +1,7 @@
 import { isDueDate } from "@skriuw/renderer-core/tasks/due-dates";
 import type { DateKey } from "@skriuw/renderer-core/journal/dates";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
-import { selectJournalEntries } from "@/features/journal/model";
+import { selectJournalEntries } from "@skriuw/renderer-core/journal/entries";
 
 let dueCache: { tasks: RendererState["tasks"]; today: DateKey; count: number } | null = null;
 

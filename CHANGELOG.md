@@ -42,6 +42,11 @@ repository root, tagged `v2-v*`), which continues the version line the v1 deskto
 
 ### Fixed
 
+- **Journal:** looking at a day no longer creates an empty entry. Writing,
+  pressing the page, choosing a mood or starting from a template does. A locked
+  entry shows the unlock pane.
+- **Journal:** a day that two offline devices both wrote shows the same main
+  page everywhere. The other pages are listed under it and can be merged.
 - **Sync:** two devices that change the same tag, note, property, task, prompt
   or comment while offline end with the same value. Renames and other changes
   reach a note another device trashed, a task change no longer loses the note

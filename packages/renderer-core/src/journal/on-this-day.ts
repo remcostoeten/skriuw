@@ -1,5 +1,5 @@
 import { shiftDay, shiftMonthKeepingDay, type DateKey } from "@skriuw/renderer-core/journal/dates";
-import type { JournalEntry } from "../model";
+import type { JournalEntry } from "./entries";
 
 export type Anniversary = {
   entry: JournalEntry;

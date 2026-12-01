@@ -626,17 +626,100 @@ async function pressOutsideEntry(cdp, sessionId, key, code, virtualKeyCode, text
   await dispatchKey(cdp, sessionId, key, code, virtualKeyCode, text, modifiers);
 }
 
-async function checkJournalNavigation(cdp, sessionId, checks) {
-  const openDialog = "document.querySelector('dialog[open] input[aria-label=\"Date to go to\"]')";
-  const preview = "(document.querySelector('dialog[open] [role=status]')?.textContent ?? '')";
+const WRITE_SURFACE = "document.querySelector('[data-journal-write]')";
+const JOURNAL_EDITOR =
+  "document.querySelector('[data-journal-entry] .ProseMirror[contenteditable=\"true\"]')";
+
+async function journalCommits(cdp, sessionId) {
+  const { bridgeCommands } = await evaluate(
+    cdp,
+    sessionId,
+    "window.__SKRIUW_WORKFLOW_E2E__.state()",
+  );
+  return bridgeCommands.filter((command) => command === "apply_workspace_operations").length;
+}
+
+/**
+ * Looking at a day writes nothing: not on open, not while tabbing past the
+ * write surface and not while stepping. A click and a first key do.
+ */
+async function checkUnwrittenDays(cdp, sessionId, checks) {
+  await evaluate(cdp, sessionId, "window.location.hash = '#/journal/2025-06-15'");
+  await waitFor(cdp, sessionId, `${WRITE_SURFACE} !== null`, "write surface");
+  await evaluate(cdp, sessionId, "window.__SKRIUW_WORKFLOW_E2E__.settle()");
+  const before = await journalCommits(cdp, sessionId);
+  for (let step = 0; step < 20; step += 1) {
+    await pressOutsideEntry(cdp, sessionId, "]", "BracketRight", 221, "]", 0);
+  }
+  await waitFor(cdp, sessionId, "window.location.hash === '#/journal/2025-07-05'", "20 day steps");
+  await evaluate(cdp, sessionId, `${WRITE_SURFACE}.focus(); true`);
+  await dispatchKey(cdp, sessionId, "Tab", "Tab", 9);
+  await waitFor(
+    cdp,
+    sessionId,
+    `document.activeElement !== ${WRITE_SURFACE}`,
+    "Tab leaves the write surface",
+  );
+  await dispatchKey(cdp, sessionId, "Tab", "Tab", 9, undefined, SHIFT);
+  await waitFor(
+    cdp,
+    sessionId,
+    `document.activeElement === ${WRITE_SURFACE}`,
+    "Shift+Tab returns to the write surface",
+  );
+  await evaluate(cdp, sessionId, "window.__SKRIUW_WORKFLOW_E2E__.settle()");
+  const after = await journalCommits(cdp, sessionId);
+  assert(
+    checks,
+    "journal-view-creates-nothing",
+    after === before && (await evaluate(cdp, sessionId, `${JOURNAL_EDITOR} === null`)),
+    `${after - before} commits after 20 steps and tabbing past the surface`,
+  );
+
+  for (const [key, code, virtualKeyCode, date] of [
+    ["h", "KeyH", 72, "2025-07-05"],
+    ["t", "KeyT", 84, "2025-07-06"],
+  ]) {
+    await evaluate(cdp, sessionId, `window.location.hash = '#/journal/${date}'`);
+    await waitFor(
+      cdp,
+      sessionId,
+      `${WRITE_SURFACE}?.ariaLabel.includes('July ${Number(date.slice(8))}') === true`,
+      `write surface of ${date}`,
+    );
+    await evaluate(cdp, sessionId, `${WRITE_SURFACE}.focus(); true`);
+    await dispatchKey(cdp, sessionId, key, code, virtualKeyCode, key);
+    await waitFor(
+      cdp,
+      sessionId,
+      `${JOURNAL_EDITOR}?.textContent === '${key}' && window.location.hash === '#/journal/${date}'`,
+      `first key ${key} lands in the entry`,
+    );
+    await evaluate(cdp, sessionId, "window.__SKRIUW_WORKFLOW_E2E__.settle()");
+  }
+  assert(checks, "journal-first-key", true, "the first key is the entry's text, also for T");
+
   await evaluate(cdp, sessionId, "window.location.hash = '#/journal/2026-01-31'");
   await waitFor(
     cdp,
     sessionId,
-    'document.querySelector(\'main[aria-label="Journal"] .ProseMirror[contenteditable="true"]\') !== null',
-    "journal entry editor",
+    `${WRITE_SURFACE}?.ariaLabel.includes('January 31, 2026') === true`,
+    "unwritten January 31",
   );
-  await evaluate(cdp, sessionId, "window.__SKRIUW_WORKFLOW_E2E__.settle()");
+  await evaluate(cdp, sessionId, `${WRITE_SURFACE}.click(); true`);
+  await waitFor(
+    cdp,
+    sessionId,
+    `${JOURNAL_EDITOR} !== null && document.activeElement === ${JOURNAL_EDITOR}`,
+    "a click opens the entry with the caret in it",
+  );
+  assert(checks, "journal-click-creates", true, "a click creates the entry and focuses it");
+}
+
+async function checkJournalNavigation(cdp, sessionId, checks) {
+  const openDialog = "document.querySelector('dialog[open] input[aria-label=\"Date to go to\"]')";
+  const preview = "(document.querySelector('dialog[open] [role=status]')?.textContent ?? '')";
+  await checkUnwrittenDays(cdp, sessionId, checks);
   await evaluate(
     cdp,
     sessionId,
@@ -779,7 +862,14 @@ async function checkJournalViews(cdp, sessionId, checks) {
   );
   assert(checks, "journal-repeated-steps", true, await journalHash(cdp, sessionId));
   await dispatchKey(cdp, sessionId, "Enter", "Enter", 13);
-  await waitFor(cdp, sessionId, focused, "Enter puts the caret in the entry");
+  await waitFor(
+    cdp,
+    sessionId,
+    `document.activeElement === ${WRITE_SURFACE}`,
+    "Enter focuses the unwritten day",
+  );
+  await dispatchKey(cdp, sessionId, "Enter", "Enter", 13);
+  await waitFor(cdp, sessionId, focused, "a second Enter opens the entry");
   await typeText(cdp, sessionId, "Second draft");
   await dispatchKey(cdp, sessionId, "Escape", "Escape", 27);
   await waitFor(cdp, sessionId, `!(${focused})`, "Escape leaves the entry");

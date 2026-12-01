@@ -1,4 +1,5 @@
-import { JOURNAL_ROOT_ID, journalEntryDateKey } from "@/features/journal/model";
+import { JOURNAL_ROOT_ID } from "@skriuw/renderer-core/journal/constants";
+import { journalEntryDateKey } from "@skriuw/renderer-core/journal/days";
 import { formatListDate } from "@skriuw/renderer-core/journal/dates";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
 import {

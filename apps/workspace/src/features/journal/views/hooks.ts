@@ -3,17 +3,18 @@ import type { DateKey } from "@skriuw/renderer-core/journal/dates";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { useToday } from "@/shared/format/use-today";
-import { onThisDay } from "../history/on-this-day";
-import { journalTotals } from "../history/totals";
+import { onThisDay } from "@skriuw/renderer-core/journal/on-this-day";
+import { journalTotals } from "@skriuw/renderer-core/journal/totals";
 import {
   journalEntryMood,
-  journalNoteIdForDate,
   sameJournalEntries,
   selectJournalEntries,
   type JournalEntry,
-} from "../model";
+} from "@skriuw/renderer-core/journal/entries";
+import { journalNoteIdForDate } from "@skriuw/renderer-core/journal/days";
+import { journalDayState } from "../day-state";
 import { projectJournalTags } from "../tags/projection";
-import { selectWordGoalHistory, wordGoalStats } from "../word-goal";
+import { selectWordGoalHistory, wordGoalStats } from "@skriuw/renderer-core/journal/word-goal";
 
 function selectTagRecords(state: RendererState) {
   return state.tags;
@@ -44,7 +45,8 @@ export function useEntry(store: RendererStore, dateKey: DateKey) {
   const wordCount = useRendererSelector(store, (state) =>
     noteId === null ? 0 : (state.metadata.get(noteId)?.wordCount ?? 0),
   );
-  return { selectNoteId, noteId, mood, wordCount };
+  const dayState = useRendererSelector(store, (state) => journalDayState(state, dateKey));
+  return { selectNoteId, noteId, mood, wordCount, dayState };
 }
 
 export function useTotals(store: RendererStore, entries: readonly JournalEntry[]) {

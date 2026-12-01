@@ -32,7 +32,7 @@ import {
   type MonthKey,
 } from "@skriuw/renderer-core/journal/dates";
 import { JournalCalendar } from "./month-calendar";
-import { sameDateKeySet, selectEntryDateKeys } from "../model";
+import { sameDateKeySet, selectEntryDateKeys } from "@skriuw/renderer-core/journal/entries";
 import { openJournalToday } from "../navigation";
 
 type Props = {

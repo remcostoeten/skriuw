@@ -4,22 +4,22 @@ import type {
   NoteProperty,
   WorkspaceNode,
   WorkspaceSnapshot,
-} from "@skriuw/renderer-core/contracts/workspace";
-import { setJournalMood } from "@/features/journal/actions";
+} from "../../../../../packages/renderer-core/src/contracts/workspace";
 import {
   JOURNAL_DATE_PROPERTY_ID,
   JOURNAL_MOOD_PROPERTY_ID,
   JOURNAL_ROOT_ID,
-} from "@skriuw/renderer-core/journal/constants";
+} from "../../../../../packages/renderer-core/src/journal/constants";
+import { journalMoodProperty } from "../../../../../packages/renderer-core/src/journal/operations";
+import { journalNoteIdForDate } from "../../../../../packages/renderer-core/src/journal/days";
 import {
-  journalNoteIdForDate,
   selectEntryDateKeys,
   selectJournalEntries,
-} from "@/features/journal/model";
-import { createInitialState, createRendererStore } from "@skriuw/renderer-core/store/store";
-import { setupTauriInvokeStub } from "../../shared/tauri-stub";
-
-setupTauriInvokeStub();
+} from "../../../../../packages/renderer-core/src/journal/entries";
+import {
+  createInitialState,
+  createRendererStore,
+} from "../../../../../packages/renderer-core/src/store/store";
 
 function node(partial: Partial<WorkspaceNode> & Pick<WorkspaceNode, "id" | "kind">): WorkspaceNode {
   return {
@@ -152,7 +152,9 @@ test("selectJournalEntries reuses its projection until a map it reads changes", 
   const first = selectJournalEntries(store.getState());
   store.setActiveNote(null);
   assert.equal(selectJournalEntries(store.getState()), first);
-  setJournalMood(store, "entry-a", "great");
+  store.applyOperations([
+    { type: "set_note_property", property: journalMoodProperty("entry-a", "great", 1), at: 2 },
+  ]);
   const next = selectJournalEntries(store.getState());
   assert.notEqual(next, first);
   assert.equal(next.find((entry) => entry.noteId === "entry-a")?.mood, "great");

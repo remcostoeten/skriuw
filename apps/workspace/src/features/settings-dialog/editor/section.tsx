@@ -22,7 +22,7 @@ import {
   parseWordGoalInput,
   selectWordGoalHistory,
   wordGoalOn,
-} from "@/features/journal/word-goal";
+} from "@skriuw/renderer-core/journal/word-goal";
 import {
   SettingSegmented,
   SettingToggle,
