@@ -217,7 +217,7 @@ type Gesture =
  * swipe-down dismiss at rest. The transform is written straight to the DOM so
  * a gesture never re-renders React.
  */
-function ZoomableImage({ src, alt }: { src: string; alt: string }) {
+export function ZoomableImage({ src, alt }: { src: string; alt: string }) {
   const close = useDialogClose();
   const stageRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
@@ -373,7 +373,7 @@ function sliderTrackStyle(fraction: number): { background: string } {
   };
 }
 
-function MediaLightboxVideo({ src, onError }: { src: string; onError?: () => void }) {
+export function MediaLightboxVideo({ src, onError }: { src: string; onError?: () => void }) {
   const playerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);

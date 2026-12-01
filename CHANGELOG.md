@@ -24,6 +24,9 @@ repository root, tagged `v2-v*`), which continues the version line the v1 deskto
   The raw Markdown line number setting is now in Settings. `Mod+Shift+S` opens
   the sidebar note search and `Mod+Alt+C` opens the language picker of the
   code block under the caret. Elixir is highlighted.
+- **Media:** the Media page has three views, Wall, Desk and Context, on `1`, `2`
+  and `3`, and `A` adds files. The keys work only on that page, show beside
+  their buttons and can be changed in Settings.
 
 ### Changed
 

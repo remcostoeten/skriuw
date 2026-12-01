@@ -1,22 +1,66 @@
+import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
-import { replaceRouteHash } from "@/shared/routing/app-route";
+import type { ShortcutActionId } from "@/commands/definitions";
+import { useShortcutHints } from "@/commands/hints";
 import { journalEntryDateKey } from "@/features/journal/model";
 import { openJournalDay } from "@/features/journal/navigation";
 import type { MediaUsage } from "@/features/media/media-library-model";
-import { MediaSection } from "@/features/media/media-library-section";
-import { WindowControlsSlot } from "@/shared/ui/window-controls-slot";
+import { useMediaLibrary } from "@/features/media/use-media-library";
+import { ContextView } from "@/features/media/views/context";
+import { DeskView } from "@/features/media/views/desk";
+import type { MediaFilter } from "@/features/media/views/model";
+import { quietButton, solidButton, type MediaViewProps } from "@/features/media/views/parts";
+import { WallView } from "@/features/media/views/wall";
 import { activateNote } from "@/features/notes/navigation";
+import { isBrowserRuntime } from "@/platform/runtime/runtime";
+import { AppIcon } from "@/shared/icons/app-icon";
+import { replaceRouteHash } from "@/shared/routing/app-route";
+import { cn } from "@/shared/styling/class-names";
+import { KeyCaps } from "@/shared/ui/key-caps";
+import { WindowControlsSlot } from "@/shared/ui/window-controls-slot";
+import {
+  MEDIA_VIEW_MODES,
+  mediaViewMode,
+  requestMediaAdd,
+  setMediaViewMode,
+  subscribeMediaAdd,
+  subscribeMediaViewMode,
+  type MediaViewMode,
+} from "./view-mode";
+
+const ACCEPTED_TYPES =
+  "image/png,image/jpeg,image/gif,image/webp,image/svg+xml,video/mp4,video/webm";
+
+const SHORTCUT_IDS = ["mediaViewWall", "mediaViewDesk", "mediaViewContext", "mediaAdd"] as const;
+
+type MediaView = {
+  label: string;
+  shortcut: Extract<ShortcutActionId, (typeof SHORTCUT_IDS)[number]>;
+  View: ComponentType<MediaViewProps>;
+};
+
+const VIEWS: Record<MediaViewMode, MediaView> = {
+  wall: { label: "Wall", shortcut: "mediaViewWall", View: WallView },
+  desk: { label: "Desk", shortcut: "mediaViewDesk", View: DeskView },
+  context: { label: "Context", shortcut: "mediaViewContext", View: ContextView },
+};
 
 type Props = {
   store: RendererStore;
 };
 
-/**
- * Full-screen home for the media library, so a phone gets the whole viewport
- * instead of a settings panel. The content is the settings section itself.
- */
 export function MediaLibraryView({ store }: Props) {
-  function openReference(usage: MediaUsage): void {
+  const library = useMediaLibrary(store);
+  const mode = useSyncExternalStore(subscribeMediaViewMode, mediaViewMode);
+  const hints = useShortcutHints(store, SHORTCUT_IDS);
+  const [filter, setFilter] = useState<MediaFilter>("all");
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const { View } = VIEWS[mode];
+
+  useEffect(() => subscribeMediaAdd(() => inputRef.current?.click()), []);
+
+  function openUsage(usage: MediaUsage): void {
     if (usage.surface === "journal") {
       const dateKey = journalEntryDateKey(store.getState(), usage.noteId);
       if (dateKey !== null) openJournalDay(dateKey);
@@ -28,11 +72,99 @@ export function MediaLibraryView({ store }: Props) {
 
   return (
     <main
-      className="relative col-[2/-1] min-h-0 min-w-0 overflow-y-auto bg-theme-editor px-4 pb-6 pt-[26px]"
+      className="col-[2/-1] flex min-h-0 min-w-0 flex-col overflow-hidden bg-theme-editor"
       aria-label="Media library"
     >
-      <WindowControlsSlot className="absolute right-0 top-0" />
-      <MediaSection store={store} onOpenReference={openReference} />
+      <header
+        data-tauri-drag-region
+        className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-3 max-[1099px]:pt-2 pl-4 max-[899px]:pl-3"
+      >
+        <h1 className="m-0 text-[15px] font-semibold text-foreground">Media</h1>
+        <div
+          ref={setHeaderSlot}
+          data-tauri-drag-region
+          className="flex h-14 min-w-0 flex-1 items-center gap-2 max-[1099px]:order-last max-[1099px]:h-11 max-[1099px]:basis-full max-[1099px]:pr-3"
+        />
+        <div
+          role="group"
+          aria-label="Media view"
+          className="flex shrink-0 items-center gap-0.5 max-[1099px]:ml-auto"
+        >
+          {MEDIA_VIEW_MODES.map((candidate) => {
+            const { label, shortcut } = VIEWS[candidate];
+            return (
+              <button
+                key={candidate}
+                type="button"
+                aria-pressed={candidate === mode}
+                className={cn(quietButton, candidate === mode && "bg-theme-hover text-foreground")}
+                onClick={() => setMediaViewMode(candidate)}
+              >
+                {label}
+                <ShortcutCaps hint={hints[shortcut]} />
+              </button>
+            );
+          })}
+        </div>
+        <span className="flex shrink-0 items-center gap-1 pr-3">
+          {!isBrowserRuntime() && (
+            <button
+              type="button"
+              className={cn(quietButton, "max-[899px]:hidden")}
+              aria-label="Show media folder in file manager"
+              title="Show media folder in file manager"
+              onClick={library.revealFolder}
+            >
+              <AppIcon name="folder" size={16} />
+            </button>
+          )}
+          <input
+            ref={inputRef}
+            type="file"
+            multiple
+            hidden
+            accept={ACCEPTED_TYPES}
+            onChange={(event) => {
+              library.add([...(event.currentTarget.files ?? [])]);
+              event.currentTarget.value = "";
+            }}
+          />
+          <button type="button" className={solidButton} onClick={requestMediaAdd}>
+            <AppIcon name="plus" size={16} className="max-[899px]:hidden" />
+            Add
+            <ShortcutCaps hint={hints.mediaAdd} />
+          </button>
+        </span>
+        <WindowControlsSlot className="ml-auto self-start" />
+      </header>
+      {library.status === "failed" ? (
+        <div
+          role="alert"
+          className="grid flex-1 place-content-center justify-items-center gap-2 text-[13px] text-muted-foreground"
+        >
+          The media library could not be listed.
+          <button type="button" className={solidButton} onClick={library.retry}>
+            Try again
+          </button>
+        </div>
+      ) : library.status === "ready" ? (
+        <View
+          library={library}
+          filter={filter}
+          onFilterChange={setFilter}
+          onOpenUsage={openUsage}
+          headerSlot={headerSlot}
+        />
+      ) : null}
     </main>
+  );
+}
+
+function ShortcutCaps({ hint }: { hint: string | undefined }) {
+  if (!hint) return null;
+  return (
+    <span aria-hidden="true" className="max-[899px]:hidden pointer-coarse:hidden">
+      <KeyCaps keys={hint.split(/\s+/)} />
+    </span>
   );
 }

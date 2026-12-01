@@ -43,6 +43,21 @@ test("the journal scope follows the journal route and nothing else", () => {
   assert.deepEqual(activeShortcutScopes("people", false, false, false), []);
 });
 
+test("the media scope follows the media route and holds the view and add keys", () => {
+  assert.deepEqual(activeShortcutScopes("media", false, true, true), ["media"]);
+  assert.deepEqual(
+    SHORTCUT_DEFINITIONS.filter((definition) => definition.scopes === "media").map(
+      ({ id, keys }) => [id, keys],
+    ),
+    [
+      ["mediaViewWall", "1"],
+      ["mediaViewDesk", "2"],
+      ["mediaViewContext", "3"],
+      ["mediaAdd", "a"],
+    ],
+  );
+});
+
 test("the split scope needs the notes route and a second pane", () => {
   assert.deepEqual(activeShortcutScopes("notes", false, false, true), [
     "notes-route",

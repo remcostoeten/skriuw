@@ -57,6 +57,7 @@ const SCOPE_WHEN: Record<string, string> = {
   "note-focus": "Editor focused",
   "tags-route": "Tags view",
   journal: "Journal view",
+  media: "Media view",
 };
 
 /**

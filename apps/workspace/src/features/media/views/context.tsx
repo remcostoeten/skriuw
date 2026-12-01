@@ -1,0 +1,307 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
+import { createPortal } from "react-dom";
+import { mediaDisplayName, type MediaLibraryEntry } from "@/features/media/media-library-model";
+import type { MediaLibrary } from "@/features/media/use-media-library";
+import { cn } from "@/shared/styling/class-names";
+import {
+  JOURNAL_GROUP_ID,
+  countFiles,
+  groupMediaByNote,
+  isDeletableMedia,
+  mediaFacts,
+  mediaRatio,
+} from "./model";
+import {
+  DeleteButton,
+  EmptyMedia,
+  FileActions,
+  NameAndAlt,
+  UsageLinks,
+  formatDay,
+  quietButton,
+  usePaged,
+  type MediaViewProps,
+  type OpenUsage,
+} from "./parts";
+import { Picture } from "./picture";
+import { tileNeighbour } from "./tile-focus";
+import { Viewer } from "./viewer";
+
+const UNUSED_GROUP_ID = "unused";
+const GROUP_PAGE_SIZE = 12;
+const STRIP_PAGE_SIZE = 60;
+
+type Shown = {
+  group: string;
+  hash: string;
+};
+
+export function ContextView({ library, onOpenUsage, headerSlot }: MediaViewProps) {
+  const groups = useMemo(() => groupMediaByNote(library.entries), [library.entries]);
+  const unused = useMemo(
+    () => library.entries.filter((entry) => entry.usages.length === 0),
+    [library.entries],
+  );
+  const deletable = unused.filter(isDeletableMedia);
+  const page = usePaged(groups, GROUP_PAGE_SIZE);
+  const [allGroups, setAllGroups] = useState(false);
+  const [jumps, setJumps] = useState(0);
+  const [open, setOpen] = useState<Shown | null>(null);
+  const [full, setFull] = useState<Shown | null>(null);
+  const [marked, setMarked] = useState<ReadonlySet<string> | null>(null);
+  const unusedRef = useRef<HTMLElement>(null);
+  const shownGroups = allGroups ? groups : page.shown;
+  const markedEntries = deletable.filter((entry) => marked?.has(entry.contentHash));
+  const fullEntries =
+    full?.group === UNUSED_GROUP_ID
+      ? unused
+      : (groups.find((group) => group.id === full?.group)?.entries ?? []);
+
+  useEffect(() => {
+    if (jumps > 0) unusedRef.current?.scrollIntoView({ block: "start" });
+  }, [jumps]);
+
+  function pick(group: string, entry: MediaLibraryEntry): void {
+    if (group === UNUSED_GROUP_ID && marked) {
+      if (!isDeletableMedia(entry)) return;
+      const next = new Set(marked);
+      if (!next.delete(entry.contentHash)) next.add(entry.contentHash);
+      setMarked(next);
+      return;
+    }
+    const same = open?.group === group && open.hash === entry.contentHash;
+    setOpen(same ? null : { group, hash: entry.contentHash });
+  }
+
+  const strip = { library, onOpenUsage, open, onPick: pick, onFull: setFull };
+  const controls = unused.length > 0 && (
+    <button
+      type="button"
+      className={cn(quietButton, "ml-auto")}
+      onClick={() => {
+        setAllGroups(true);
+        setJumps((count) => count + 1);
+      }}
+    >
+      {unused.length} unused
+    </button>
+  );
+
+  return (
+    <div
+      className="min-h-0 flex-1 overflow-y-auto"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !event.defaultPrevented) {
+          setOpen(null);
+          setMarked(null);
+        }
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
+        tileNeighbour(event)?.focus();
+      }}
+    >
+      {headerSlot && createPortal(controls, headerSlot)}
+      <div className="mx-auto max-w-[1180px] px-8 pb-10 max-[899px]:px-4">
+        {library.entries.length === 0 && <EmptyMedia library={library} />}
+        {shownGroups.map(({ id, usage, entries }) => (
+          <Section
+            key={id}
+            label={id === JOURNAL_GROUP_ID ? "Journal" : usage.title}
+            count={entries.length}
+            heading={
+              id === JOURNAL_GROUP_ID ? (
+                "Journal"
+              ) : (
+                <button
+                  type="button"
+                  className="-mx-2 cursor-pointer rounded-md border-0 bg-transparent px-2 py-1 text-left text-[15px] leading-5 text-foreground transition-colors duration-150 hover:bg-theme-hover pointer-coarse:min-h-11"
+                  onClick={() => onOpenUsage(usage)}
+                >
+                  {usage.title || "Untitled note"}
+                </button>
+              )
+            }
+          >
+            <Strip group={id} entries={entries} marked={null} {...strip} />
+          </Section>
+        ))}
+        {!allGroups && page.more}
+        {unused.length > 0 && (
+          <Section
+            sectionRef={unusedRef}
+            label="Not in any note"
+            count={unused.length}
+            heading="Not in any note"
+            aside={
+              deletable.length > 0 && (
+                <button
+                  type="button"
+                  className={cn(quietButton, "mt-2 -ml-2.5")}
+                  onClick={() => {
+                    setOpen(null);
+                    setMarked(
+                      marked === null ? new Set(deletable.map((entry) => entry.contentHash)) : null,
+                    );
+                  }}
+                >
+                  {marked === null ? "Clean up" : "Cancel"}
+                </button>
+              )
+            }
+          >
+            <Strip group={UNUSED_GROUP_ID} entries={unused} marked={marked} {...strip} />
+            {marked !== null && (
+              <div className="mt-3 flex min-h-8 items-center gap-2">
+                <span className="mr-auto text-[13px] text-muted-foreground" role="status">
+                  {markedEntries.length === 0
+                    ? "Nothing will be deleted."
+                    : `${countFiles(markedEntries.length)} will be deleted. Click one to keep it.`}
+                </span>
+                <DeleteButton
+                  count={markedEntries.length}
+                  label={`Delete ${markedEntries.length}`}
+                  onConfirm={() => {
+                    library.remove(markedEntries);
+                    setMarked(null);
+                  }}
+                />
+              </div>
+            )}
+          </Section>
+        )}
+      </div>
+      {full && (
+        <Viewer
+          entries={fullEntries}
+          hash={full.hash}
+          onMove={(hash) => {
+            setFull({ ...full, hash });
+            setOpen({ ...full, hash });
+          }}
+          onClose={() => setFull(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+type SectionProps = {
+  label: string;
+  count: number;
+  heading: ReactNode;
+  aside?: ReactNode;
+  children: ReactNode;
+  sectionRef?: Ref<HTMLElement>;
+};
+
+function Section({ label, count, heading, aside, children, sectionRef }: SectionProps) {
+  return (
+    <section
+      ref={sectionRef}
+      aria-label={label}
+      className="grid grid-cols-[200px_minmax(0,1fr)] gap-x-8 py-6 max-[899px]:grid-cols-1 max-[899px]:gap-y-2"
+    >
+      <div className="self-start min-[900px]:sticky min-[900px]:top-6">
+        <h2 className="m-0 text-[15px] leading-7 font-normal text-foreground">{heading}</h2>
+        <p className="m-0 text-[12px] text-muted-foreground">{countFiles(count)}</p>
+        {aside}
+      </div>
+      <div>{children}</div>
+    </section>
+  );
+}
+
+type StripProps = {
+  group: string;
+  entries: readonly MediaLibraryEntry[];
+  marked: ReadonlySet<string> | null;
+  open: Shown | null;
+  library: MediaLibrary;
+  onOpenUsage: OpenUsage;
+  onPick: (group: string, entry: MediaLibraryEntry) => void;
+  onFull: (shown: Shown) => void;
+};
+
+function Strip({ group, entries, marked, open, library, onOpenUsage, onPick, onFull }: StripProps) {
+  const [limit, setLimit] = useState(STRIP_PAGE_SIZE);
+  const shown = entries.slice(0, limit);
+  const detailsRef = useRef<HTMLDivElement>(null);
+  const current =
+    open?.group === group ? entries.find((entry) => entry.contentHash === open.hash) : undefined;
+  const currentHash = current?.contentHash;
+
+  useEffect(() => {
+    if (currentHash) detailsRef.current?.scrollIntoView({ block: "nearest" });
+  }, [currentHash]);
+
+  return (
+    <div>
+      <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+        {shown.map((entry) => {
+          const active = entry.contentHash === currentHash;
+          const dimmed = marked ? marked.has(entry.contentHash) : current !== undefined && !active;
+          return (
+            <li key={entry.contentHash} className="max-w-full">
+              <button
+                type="button"
+                data-tile
+                aria-label={mediaDisplayName(entry)}
+                aria-expanded={marked ? undefined : active}
+                aria-pressed={marked ? marked.has(entry.contentHash) : undefined}
+                className="group relative block h-[148px] max-w-full cursor-pointer overflow-hidden rounded-md border-0 bg-theme-hover p-0"
+                style={{ aspectRatio: mediaRatio(entry) }}
+                onClick={() => onPick(group, entry)}
+                onDoubleClick={() => !marked && onFull({ group, hash: entry.contentHash })}
+              >
+                <Picture
+                  entry={entry}
+                  className={cn(
+                    "h-full w-full transition-opacity duration-150 group-hover:opacity-90 group-focus-visible:opacity-70",
+                    dimmed && "opacity-35 group-hover:opacity-60 group-focus-visible:opacity-60",
+                  )}
+                />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {entries.length > limit && (
+        <button
+          type="button"
+          className={cn(quietButton, "mt-2 -ml-2.5")}
+          onClick={() => setLimit((current) => current + STRIP_PAGE_SIZE)}
+        >
+          Show {Math.min(STRIP_PAGE_SIZE, entries.length - limit)} more
+        </button>
+      )}
+      {current && (
+        <div
+          ref={detailsRef}
+          className="grid scroll-mb-6 grid-cols-[minmax(0,1fr)_minmax(0,260px)] gap-x-10 gap-y-3 pt-4 max-[899px]:grid-cols-1"
+        >
+          <div className="px-2">
+            <NameAndAlt entry={current} library={library} />
+            <p className="m-0 mt-1 text-[12px] leading-5 text-muted-foreground">
+              {mediaFacts(current)}, {formatDay(current.modifiedAt)}
+            </p>
+            <span className="mt-1 -ml-2.5 flex flex-wrap items-center">
+              <button
+                type="button"
+                className={quietButton}
+                onClick={() => onFull({ group, hash: current.contentHash })}
+              >
+                View full size
+              </button>
+              <FileActions entry={current} library={library} />
+            </span>
+          </div>
+          {current.usages.length > 0 && (
+            <div className="px-2">
+              <p className="m-0 flex h-8 items-center text-[12px] text-muted-foreground">Used in</p>
+              <UsageLinks entry={current} onOpenUsage={onOpenUsage} />
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
