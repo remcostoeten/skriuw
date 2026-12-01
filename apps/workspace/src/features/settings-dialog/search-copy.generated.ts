@@ -366,7 +366,7 @@ export const SETTINGS_SEARCH_GROUPS = {
       hint: "",
       keywords: "daily word goal target count streak",
       rows: [
-        { label: "Daily word goal", detail: "Shows progress in the journal day header and counts goal days in the stats. A change applies from today. Earlier days keep the goal they had." },
+        { label: "Daily word goal", detail: "Shows progress beside the journal entry and counts goal days in the stats. A change applies from today. Earlier days keep the goal they had." },
       ],
     },
     {

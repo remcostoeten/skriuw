@@ -14,11 +14,43 @@ import {
   requestJournalGoToDate,
   requestJournalSearchFocus,
 } from "./navigation";
+import {
+  JOURNAL_VIEW_MODES,
+  journalViewMode,
+  nextJournalViewMode,
+  setJournalViewMode,
+  type JournalViewMode,
+} from "./view-mode";
 
 const onJournalRoute = onRoute("journal");
 
-export function journalCommands(openSidebar: () => void): AppCommand[] {
+const VIEW_LABELS: Record<JournalViewMode, string> = {
+  page: "Journal page",
+  stream: "Journal stream",
+  month: "Journal month",
+};
+
+export function journalCommands(): AppCommand[] {
   return [
+    ...JOURNAL_VIEW_MODES.map((mode): AppCommand => ({
+      id: `journal-view-${mode}`,
+      label: VIEW_LABELS[mode],
+      group: "Journal",
+      keywords: ["journal", "view", "layout"],
+      icon: <CalendarDaysIcon size={15} />,
+      enabled: onJournalRoute,
+      run: () => setJournalViewMode(mode),
+    })),
+    {
+      id: "journal-next-view",
+      label: "Next journal view",
+      group: "Journal",
+      keywords: ["journal", "view", "switch", "page", "stream", "month"],
+      icon: <CalendarDaysIcon size={15} />,
+      shortcut: "journalNextView",
+      enabled: onJournalRoute,
+      run: () => setJournalViewMode(nextJournalViewMode(journalViewMode())),
+    },
     {
       id: "journal-focus-search",
       label: "Search journal entries",
@@ -28,10 +60,7 @@ export function journalCommands(openSidebar: () => void): AppCommand[] {
       shortcut: "journalFocusSearch",
       hint: shortcutDefinition("journalFocusSearch").description,
       enabled: onJournalRoute,
-      run: () => {
-        openSidebar();
-        requestJournalSearchFocus();
-      },
+      run: requestJournalSearchFocus,
     },
     {
       id: "journal-today",

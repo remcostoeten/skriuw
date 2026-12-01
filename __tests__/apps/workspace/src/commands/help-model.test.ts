@@ -103,7 +103,7 @@ test("the when column is derived from scopes, guards, and editor binding", () =>
     shortcutWhenLabel(definition("trashCurrentNote")),
     "Notes view · Not while typing · Outside the sidebar tree",
   );
-  assert.equal(shortcutWhenLabel(definition("toggleSidebar")), "Notes or journal view");
+  assert.equal(shortcutWhenLabel(definition("toggleSidebar")), "Notes or database view");
   assert.equal(shortcutWhenLabel(definition("toggleCommandPalette")), undefined);
   assert.equal(shortcutWhenLabel(definition("showShortcutHelp")), undefined);
 });

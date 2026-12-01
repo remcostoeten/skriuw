@@ -59,7 +59,7 @@ export function createAppCommands(
     shortcutHelpCommand(controls.showShortcutHelp),
     ...shellCommands(store, controls),
     ...databaseCommands(store),
-    ...journalCommands(controls.openSidebar),
+    ...journalCommands(),
     ...mediaCommands(),
     ...aiCommands(
       aiEnabled,

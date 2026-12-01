@@ -36,10 +36,7 @@ test("the tabs scope needs the notes route and the tabbed workspace switched on"
 });
 
 test("the journal scope follows the journal route and nothing else", () => {
-  assert.deepEqual(activeShortcutScopes("journal", false, true, true), [
-    "sidebar-route",
-    "journal",
-  ]);
+  assert.deepEqual(activeShortcutScopes("journal", false, true, true), ["journal"]);
   assert.deepEqual(activeShortcutScopes("people", false, false, false), []);
 });
 

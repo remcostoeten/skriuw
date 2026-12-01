@@ -1,4 +1,5 @@
 import { appRouteHash, journalDayHash } from "@skriuw/renderer-core/route/app-route";
+import { requestJournalWriting } from "@/features/journal/navigation";
 import { todayKey } from "@skriuw/renderer-core/journal/dates";
 import { planMarkdownImport, sanitizeFileName } from "@/features/transfer/markdown";
 import { commitOperations } from "@/store/commit";
@@ -105,6 +106,7 @@ function urlHost(value: string): string | null {
  */
 export function applyLaunchCapture(store: RendererStore, capture: LaunchCapture): Promise<void> {
   if (capture.kind === "journal") {
+    requestJournalWriting();
     window.location.hash = journalDayHash(todayKey());
     return Promise.resolve();
   }

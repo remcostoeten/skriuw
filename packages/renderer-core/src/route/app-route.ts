@@ -15,7 +15,7 @@ export type AppRoute =
  * collapse state and resize handle across them, only its content swaps.
  */
 export function routeHasSidebar(route: AppRoute): boolean {
-  return route === "notes" || route === "journal" || route === "database";
+  return route === "notes" || route === "database";
 }
 
 export function resolveAppRoute(hash: string): AppRoute {

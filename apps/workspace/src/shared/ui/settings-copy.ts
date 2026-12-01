@@ -63,7 +63,7 @@ export const settingsCopy = {
     shownBeforeANoteHasContent: "Shown before a note has content.",
     dailyWordGoal: "Daily word goal",
     showsQuietProgressInTheJournal:
-      "Shows progress in the journal day header and counts goal days in the stats. A change applies from today. Earlier days keep the goal they had.",
+      "Shows progress beside the journal entry and counts goal days in the stats. A change applies from today. Earlier days keep the goal they had.",
     mathMacrosSaved: "Math macros saved.",
     mathMacrosCouldNotBeSaved: "Math macros could not be saved. Try again.",
     rMathbbrnormLeftlvert1Rightrvert: "\\R = \\mathbb{R}\n\\norm = \\left\\lVert #1 \\right\\rVert",

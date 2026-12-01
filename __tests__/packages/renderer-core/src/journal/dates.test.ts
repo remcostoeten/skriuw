@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import {
   dateKeyOf,
+  dayDistance,
   formatDayHeading,
   isDateKey,
   monthGrid,
@@ -100,4 +101,11 @@ test("date keys pad years below 1000", () => {
   const date = new Date(2000, 0, 1);
   date.setFullYear(999);
   assert.equal(dateKeyOf(date), "0999-01-01");
+});
+
+test("day distance counts calendar days across clock changes", () => {
+  assert.equal(dayDistance("2026-12-01", "2026-12-01"), 0);
+  assert.equal(dayDistance("2026-03-28", "2026-03-30"), 2);
+  assert.equal(dayDistance("2026-10-26", "2026-10-24"), -2);
+  assert.equal(dayDistance("2024-02-28", "2024-03-01"), 2);
 });

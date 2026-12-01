@@ -62,3 +62,32 @@ export function onJournalSearchFocus(listener: () => void): () => void {
   window.addEventListener(FOCUS_SEARCH_EVENT, listener);
   return () => window.removeEventListener(FOCUS_SEARCH_EVENT, listener);
 }
+
+let writingRequested = false;
+
+/**
+ * @name requestJournalWriting
+ * @description Asks the next entry the journal opens to take the caret. Days
+ * opened any other way leave focus alone.
+ *
+ * @example
+ * requestJournalWriting();
+ * openJournalToday();
+ */
+export function requestJournalWriting(): void {
+  writingRequested = true;
+}
+
+/**
+ * @name takeJournalWriting
+ * @description Whether the opening entry should take the caret. Reading the
+ * request clears it.
+ *
+ * @example
+ * if (takeJournalWriting()) editable.focus();
+ */
+export function takeJournalWriting(): boolean {
+  const requested = writingRequested;
+  writingRequested = false;
+  return requested;
+}

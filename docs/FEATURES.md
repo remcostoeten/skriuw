@@ -141,32 +141,28 @@ Checklist items in any note can become tasks with due dates and repeats, gathere
 
 One entry per day, written in the same editor as notes, with a mood, a calendar, templates, and an optional word goal.
 
-- **Journal ledger page**: the journal is one page of groups around the entry. The entry keeps a single writing column; Mood, Word goal, On this day and Tags follow it, then History with Totals, a 30 day Mood trend and the Entries list by month. The sidebar holds search, the calendar and an outline with two views, This day and History, that list the groups on screen and follow scrolling. History stays open ([details](specs/journal-daily.md#page-layout)).
+- **Three journal views**: Page shows one day with a strip of seven days, and keeps search, the calendar, the mood trend, totals, tags and every entry behind **Look back**. Stream shows every day in one scroll, with search, mood and tag filters; click any day to edit it there. Month makes the calendar the page with the day beside it, and its year view colours days by mood. Press `w` to switch. The last view is remembered on the device ([details](specs/journal-daily.md#views)).
 - **Daily journal**: a dedicated `#/journal` route holds one entry per calendar day, written in the same ProseMirror editor as notes. Tags, people mentions, note links, slash commands, raw Markdown mode, and version history all work. Entities created in the journal are the same entities the notes workspace uses.
 - **Mood per day**: a five-level mood selector (Great, Good, Neutral, Low, Rough) is stored as a typed note property, so it travels with archives, exports, and backups.
-- **Calendar**: a Monday-first month calendar with entry-dot indicators appears in the journal's own sidebar and as a collapsible section at the bottom of the workspace sidebar. Picking a day opens that entry.
+- **Calendar**: a Monday-first month calendar with entry-dot indicators appears in Look back, as the Month view, and as a collapsible section at the bottom of the workspace sidebar. Picking a day opens that entry.
 - **Keyboard-first journaling**: the journal has these keys.
-  - `/` opens the sidebar search with the caret in the field.
+  - `/` puts the caret in the search field, which also accepts dates. `w` switches view.
+  - `Enter` puts the caret in the entry and `Escape` takes it out. Opening a day never takes focus.
   - `t` jumps to today.
   - `[` and `]` step a day, with Shift a week, with Alt a month, and with Alt+Shift a year.
   - `d` opens **Go to date…**, which accepts flexible expressions such as `next week thursday`, `312`, `3/12`, `2-12-2025`, or `dec 2025`. It previews the exact destination as you type and offers suggestions while empty.
   - Every journal key is rebindable in Settings with conflict warnings ([grammar and bindings](specs/journal-navigation.md)).
   - Escape backs out of the search field, the Go to date dialog, and the delete confirmation.
   - The month calendar keeps a single tab stop. Arrows move a day or a week, Home and End span the week, PageUp/PageDown step a month, and Enter opens the focused day.
-  - Tabs, the mood radio group, and every entry row are reachable and announced.
+  - The mood radio group, and every entry row are reachable and announced.
 - **Start from a template**: an empty day offers the built-in and personal note templates. The one you pick fills the entry, stamps it with that day's date, and is remembered, so the next empty day starts from it in a single press. Browsing days never applies a template, so unwritten days stay empty ([details](specs/journal-daily.md)).
 - **Automatic journal titles**: off by default, under Settings, AI, Automation. When on, the default model names journal entries that have no title yet, one at a time in the background, newest first. Only past days with at least twenty words are sent; locked entries never are, and an entry you titled yourself is never changed. Each request shows up in AI history, and a failure pauses the work with a notice instead of retrying. See [ADR-0063](adr/0063-opt-in-automatic-journal-titles.md).
-- **Daily word goal**: off by default. Pick 250, 500, 750, or a custom number of words from the Word goal row on the journal page or under Settings, Editor, Journal ([details](specs/journal-daily.md#word-goal)).
-  - The row then shows a progress ring with "312 / 500", and the margin shows a progress meter. The ring fills in when the day meets the goal.
+- **Daily word goal**: off by default. Pick 250, 500, 750, or a custom number of words from the ring on the journal page or under Settings, Editor, Journal ([details](specs/journal-daily.md#word-goal)).
+  - The ring then shows "312 / 500". It fills in when the day meets the goal.
   - Screen readers hear a polite note only at halfway and at the goal.
-  - The journal calendar shows a goal day's dot as a dash, and the Word goal and Totals groups add goal days and the current goal streak.
+  - The journal calendars show a goal day's dot as a dash, and the totals add goal days and the current goal streak.
   - A goal change applies from that day on, so earlier days keep the goal they had.
-- **On this day**: below the mood and word goal, the journal lists what you wrote a week ago, a month ago, and on the same date in earlier years, each with its mood and a short excerpt. A row opens that day.
-- **Sidebar views**: the journal sidebar has four views.
-  - A calendar with a this-month entry list.
-  - Stats: entries, words, streak, and mood distribution.
-  - Full-text entry search.
-  - An all-entries timeline.
+- **On this day**: with the entry, the journal lists what you wrote a week ago, a month ago, and on the same date in earlier years, with the mood and a short excerpt in Page. A row opens that day.
 - **Journal storage**: entries are workspace notes under a hidden journal folder keyed by a date property. Saves, search indexing, Git history, trash, and archives all apply. The workspace tree, note navigation, and the palette's notes list never show them. Palette full-text hits on journal content open the entry on its day in the journal.
 
 ## History and safety
@@ -248,7 +244,7 @@ The browser build installs on a phone or tablet and switches to a touch layout b
   - The page behind a sheet is inert, and the split view stacks.
   - Everything is sized from the visual viewport, so an open keyboard shrinks the shell instead of hiding it.
 - **Touch gestures**: hold a note or folder for its menu (rename, pin, move, share, delete). Pull it left to move it to trash with an undo. Scroll freely in between. Rows, menu items, and tabs grow to 44px, and the platform vibration API ticks at each threshold where one exists.
-- **Journal on a phone**: the day view tightens to the screen, with the five moods on one touch-sized row and Previous and Next day buttons in the header. A swipe across the heading steps a day. The calendar, search, and stats stay one pull away in the left sheet.
+- **Journal on a phone**: the day view tightens to the screen, with the five moods on one touch-sized row and Previous and Next day buttons beside the days. A swipe across the heading steps a day. Look back holds the calendar, search, and totals. In Month the day covers the board.
 - **Back gesture and install**: on a phone the platform back gesture closes the sheet, dialog, or palette on top and otherwise leaves the app. See [ADR-0047](adr/0047-compact-shell-owns-back-and-install.md).
   - Tab bar taps never stack history.
   - The browser's install offer is available from a dismissible strip above the tab bar, and from the account menu, Data settings, and the storage warning.

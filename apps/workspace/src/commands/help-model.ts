@@ -50,7 +50,7 @@ export type ShortcutHelpQuery = {
  */
 const SCOPE_WHEN: Record<string, string> = {
   "notes-route": "Notes view",
-  "sidebar-route": "Notes or journal view",
+  "sidebar-route": "Notes or database view",
   markdown: "Markdown mode",
   tabs: "Tabs open",
   split: "Split view",

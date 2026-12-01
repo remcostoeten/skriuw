@@ -1,0 +1,235 @@
+import { useEffect, useRef, useState } from "react";
+import type { TouchEvent } from "react";
+import { createPortal } from "react-dom";
+import { formatDayHeading, parseDateKey, type DateKey } from "@skriuw/renderer-core/journal/dates";
+import type { RendererStore } from "@skriuw/renderer-core/store/types";
+import { useToday } from "@/shared/format/use-today";
+import { ChevronLeftIcon, ChevronRightIcon } from "@/shared/icons/static";
+import { cn } from "@/shared/styling/class-names";
+import type { SwipeStart } from "@/shared/touch/swipe";
+import { EntryMenu, MoodRow, WordGoal } from "../entry/controls";
+import { EntryEditor } from "../entry/entry-editor";
+import {
+  onJournalSearchFocus,
+  openJournalDay,
+  openJournalDayOffset,
+  openJournalToday,
+} from "../navigation";
+import { daySwipeStep } from "../navigation/day-swipe";
+import { useEntries, useRecalled, useScrollTopOn } from "./hooks";
+import { LookBack } from "./look-back";
+import { sevenDays } from "./page-days";
+import {
+  MoodDot,
+  dayLabel,
+  dayRow,
+  entryTitle,
+  excerptOf,
+  iconButton,
+  quietButton,
+  type JournalViewProps,
+} from "./parts";
+
+const WEEKDAY = new Intl.DateTimeFormat("en", { weekday: "short" });
+const DAY_OF_YEAR = new Intl.DateTimeFormat("en", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
+export function PageView({ store, selected, headerSlot }: JournalViewProps) {
+  const today = useToday();
+  const [looking, setLooking] = useState(false);
+  const lookRef = useRef<HTMLButtonElement>(null);
+  const [openedFrom, setOpenedFrom] = useState(selected);
+
+  if (openedFrom !== selected) {
+    setOpenedFrom(selected);
+    setLooking(false);
+  }
+
+  function close(): void {
+    setLooking(false);
+    requestAnimationFrame(() => lookRef.current?.focus());
+  }
+
+  useEffect(() => onJournalSearchFocus(() => setLooking(true)), []);
+
+  return (
+    <div
+      className="flex min-h-0 flex-1 flex-col"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !event.defaultPrevented && looking) close();
+      }}
+    >
+      {headerSlot &&
+        createPortal(
+          <>
+            {selected !== today && (
+              <button type="button" className={quietButton} onClick={openJournalToday}>
+                Today
+              </button>
+            )}
+            <button
+              ref={lookRef}
+              type="button"
+              aria-pressed={looking}
+              className={quietButton}
+              onClick={() => setLooking(!looking)}
+            >
+              Look back
+            </button>
+          </>,
+          headerSlot,
+        )}
+      <div className="flex min-h-0 flex-1 flex-col" hidden={looking}>
+        <Day store={store} selected={selected} />
+      </div>
+      {looking && <LookBack store={store} selected={selected} onClose={close} />}
+    </div>
+  );
+}
+
+type Props = {
+  store: RendererStore;
+  selected: DateKey;
+};
+
+function Day({ store, selected }: Props) {
+  const { entries, byDate } = useEntries(store);
+  const recalled = useRecalled(entries, selected);
+  const scroller = useScrollTopOn(selected);
+  const swipe = useRef<SwipeStart | null>(null);
+  const today = useToday();
+  const days = sevenDays(selected, today);
+
+  function handleTouchEnd(event: TouchEvent<HTMLElement>): void {
+    const touch = event.changedTouches[0];
+    if (swipe.current && touch) {
+      const step = daySwipeStep(swipe.current, touch.clientX, touch.clientY);
+      if (step !== 0) openJournalDayOffset(step);
+    }
+    swipe.current = null;
+  }
+
+  return (
+    <div
+      ref={scroller}
+      className="editor-scroll min-h-0 flex-1 overflow-y-auto px-8 [scrollbar-gutter:stable] max-[899px]:px-4"
+    >
+      <div className="mx-auto flex min-h-full w-full max-w-[680px] flex-col pb-16">
+        <header
+          onTouchStart={(event) => {
+            const touch = event.touches[0];
+            swipe.current = touch ? { x: touch.clientX, y: touch.clientY, edge: null } : null;
+          }}
+          onTouchEnd={handleTouchEnd}
+        >
+          <nav aria-label="Days" className="-mx-2.5 mt-6 flex items-center max-[899px]:mt-2">
+            <button
+              type="button"
+              aria-label="Previous day"
+              className={iconButton}
+              onClick={() => openJournalDayOffset(-1)}
+            >
+              <ChevronLeftIcon size={16} />
+            </button>
+            <div className="grid min-w-0 flex-1 grid-cols-7">
+              {days.map((key) => {
+                const entry = byDate.get(key);
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-label={dayLabel(key, entry)}
+                    aria-current={key === selected ? "date" : undefined}
+                    onClick={() => openJournalDay(key)}
+                    className={cn(
+                      "flex cursor-pointer flex-col items-center gap-1 rounded-lg border-0 bg-transparent py-2 text-[12px] text-theme-secondary transition-colors duration-150 hover:bg-theme-hover/60 hover:text-foreground focus-visible:bg-theme-hover focus-visible:outline-none",
+                      key > today && "text-theme-dim",
+                      key === selected && "bg-theme-hover text-foreground hover:bg-theme-hover",
+                    )}
+                  >
+                    <span>{WEEKDAY.format(parseDateKey(key))}</span>
+                    <span
+                      className={cn(
+                        "text-[15px] tabular-nums",
+                        key === today && "font-semibold text-foreground",
+                      )}
+                    >
+                      {Number(key.slice(8))}
+                    </span>
+                    <MoodDot
+                      mood={entry?.mood ?? null}
+                      className={cn(
+                        "size-1.5",
+                        !entry && "invisible",
+                        !entry?.mood && "bg-theme-dim",
+                      )}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              aria-label="Next day"
+              className={iconButton}
+              onClick={() => openJournalDayOffset(1)}
+            >
+              <ChevronRightIcon size={16} />
+            </button>
+          </nav>
+          <h1 className="mt-12 mb-0 text-[15px] font-normal text-theme-secondary max-[899px]:mt-6">
+            <span className="text-foreground" aria-live="polite">
+              {formatDayHeading(selected, today)}
+            </span>
+            <span className="ml-2.5">{DAY_OF_YEAR.format(parseDateKey(selected))}</span>
+          </h1>
+        </header>
+        <div className="mt-6 flex-1">
+          <EntryEditor store={store} dateKey={selected} />
+        </div>
+        <footer className="mt-8 flex flex-wrap items-center gap-y-1">
+          <MoodRow store={store} dateKey={selected} />
+          <span className="ml-auto flex items-center">
+            <WordGoal store={store} dateKey={selected} />
+            <EntryMenu store={store} dateKey={selected} />
+          </span>
+        </footer>
+        {recalled.length > 0 && (
+          <section
+            aria-labelledby="journal-on-this-day"
+            className="mt-8 border-t border-theme-divider pt-6"
+          >
+            <h2 id="journal-on-this-day" className="sr-only">
+              On this day
+            </h2>
+            <ul className="-mx-2.5 m-0 list-none p-0">
+              {recalled.map(({ entry, label }) => (
+                <li key={entry.noteId}>
+                  <button
+                    type="button"
+                    className={dayRow}
+                    onClick={() => openJournalDay(entry.dateKey)}
+                  >
+                    <span className="w-24 shrink-0 text-theme-secondary">{label}</span>
+                    <span className="min-w-0">
+                      <span className="flex items-center gap-2">
+                        {entryTitle(entry)}
+                        <MoodDot mood={entry.mood} className={cn(!entry.mood && "hidden")} />
+                      </span>
+                      <span className="mt-0.5 line-clamp-2 text-theme-secondary">
+                        {excerptOf(store, entry.noteId)}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+}

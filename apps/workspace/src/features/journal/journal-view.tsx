@@ -1,54 +1,59 @@
-import { PanelLeftIcon, SearchIcon } from "@/shared/icons/static";
-import { Tooltip } from "@skriuw/shared/ui/tooltip";
-import { WindowControlsSlot } from "@/shared/ui/window-controls-slot";
-import { toolbarIconButtonClass } from "@/shared/ui/toolbar-button";
-import { useShortcutHints } from "@/commands/hints";
+import { useState, useSyncExternalStore, type ComponentType } from "react";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
-import { formatLongDate } from "@skriuw/renderer-core/journal/dates";
-import { JournalEntryPane } from "./entry/pane";
+import { Tooltip } from "@skriuw/shared/ui/tooltip";
+import { useShortcutHints } from "@/commands/hints";
+import { SearchIcon } from "@/shared/icons/static";
+import { toolbarIconButtonClass } from "@/shared/ui/toolbar-button";
+import { WindowControlsSlot } from "@/shared/ui/window-controls-slot";
 import { JournalGoToDateHost } from "./navigation/go-to-date-dialog";
 import { useSelectedJournalKey } from "./navigation/selected-day";
+import {
+  JOURNAL_VIEW_MODES,
+  journalViewMode,
+  setJournalViewMode,
+  subscribeJournalViewMode,
+  type JournalViewMode,
+} from "./view-mode";
+import { MonthView } from "./views/month";
+import { PageView } from "./views/page";
+import { quietButton, type JournalViewProps } from "./views/parts";
+import { StreamView } from "./views/stream";
 
 type Props = {
   store: RendererStore;
-};
-
-type JournalViewProps = Props & {
-  sidebarOpen: boolean;
-  onToggleSidebar: () => void;
-  /** Present only when the shell has no other one-tap route to the palette. */
   onOpenCommandPalette?: () => void;
 };
 
-const JOURNAL_SHORTCUT_IDS = ["toggleSidebar", "toggleCommandPalette"] as const;
+type ViewEntry = {
+  label: string;
+  View: ComponentType<JournalViewProps>;
+};
 
-export function JournalView({
-  store,
-  sidebarOpen,
-  onToggleSidebar,
-  onOpenCommandPalette,
-}: JournalViewProps) {
-  const selectedKey = useSelectedJournalKey();
-  const shortcutHints = useShortcutHints(store, JOURNAL_SHORTCUT_IDS);
+const SHORTCUT_IDS = ["journalNextView", "toggleCommandPalette"] as const;
+
+const VIEWS: Record<JournalViewMode, ViewEntry> = {
+  page: { label: "Page", View: PageView },
+  stream: { label: "Stream", View: StreamView },
+  month: { label: "Month", View: MonthView },
+};
+
+export function JournalView({ store, onOpenCommandPalette }: Props) {
+  const selected = useSelectedJournalKey();
+  const mode = useSyncExternalStore(subscribeJournalViewMode, journalViewMode);
+  const hints = useShortcutHints(store, SHORTCUT_IDS);
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
+  const { View } = VIEWS[mode];
   return (
-    <main className="col-[3/-1] flex min-h-0 min-w-0 flex-col" aria-label="Journal">
+    <main
+      aria-label="Journal"
+      className="col-[2/-1] flex min-h-0 min-w-0 flex-col overflow-hidden bg-theme-editor"
+    >
       <div
         data-tauri-drag-region
-        className="flex h-11 shrink-0 items-center border-b border-sidebar-border bg-sidebar px-3 text-sidebar-foreground"
+        className="flex min-h-11 shrink-0 flex-wrap items-center border-b border-theme-divider px-3"
       >
-        <Tooltip label="Toggle sidebar" side="bottom" shortcut={shortcutHints.toggleSidebar}>
-          <button
-            type="button"
-            onClick={onToggleSidebar}
-            className={toolbarIconButtonClass}
-            aria-label="Toggle sidebar"
-            aria-expanded={sidebarOpen}
-          >
-            <PanelLeftIcon size={16} />
-          </button>
-        </Tooltip>
         {onOpenCommandPalette && (
-          <Tooltip label="Search" side="bottom" shortcut={shortcutHints.toggleCommandPalette}>
+          <Tooltip label="Search" side="bottom" shortcut={hints.toggleCommandPalette}>
             <button
               type="button"
               onClick={onOpenCommandPalette}
@@ -59,18 +64,34 @@ export function JournalView({
             </button>
           </Tooltip>
         )}
-        <div className="pointer-events-none flex min-w-0 flex-1 items-center justify-center gap-3 text-sm">
-          <span className="shrink-0 text-sidebar-foreground/58">Journal</span>
-          <span className="max-w-[28rem] truncate font-medium text-sidebar-foreground/80">
-            {formatLongDate(selectedKey)}
-          </span>
-        </div>
-        <WindowControlsSlot className="-mr-3" />
+        <Tooltip label="Next view" side="bottom" shortcut={hints.journalNextView}>
+          <div
+            role="group"
+            aria-label="Journal view"
+            className="flex shrink-0 items-center gap-0.5"
+          >
+            {JOURNAL_VIEW_MODES.map((candidate) => (
+              <button
+                key={candidate}
+                type="button"
+                aria-pressed={candidate === mode}
+                className={quietButton}
+                onClick={() => setJournalViewMode(candidate)}
+              >
+                {VIEWS[candidate].label}
+              </button>
+            ))}
+          </div>
+        </Tooltip>
+        <div
+          ref={setHeaderSlot}
+          data-tauri-drag-region
+          className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center justify-end gap-1 pl-3 max-[899px]:order-last max-[899px]:basis-full max-[899px]:pl-0"
+        />
+        <WindowControlsSlot className="-mr-3 max-[899px]:ml-auto" />
       </div>
-      <div className="min-h-0 flex-1">
-        <JournalEntryPane store={store} selectedKey={selectedKey} />
-      </div>
-      <JournalGoToDateHost selectedKey={selectedKey} />
+      <View store={store} selected={selected} headerSlot={headerSlot} />
+      <JournalGoToDateHost selectedKey={selected} />
     </main>
   );
 }

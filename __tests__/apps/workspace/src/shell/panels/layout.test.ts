@@ -10,11 +10,12 @@ test("notes panels use bounded responsive tracks and collapse independently", ()
   assert.equal(panelGridTemplate("trash", true, true), "56px 1fr");
 });
 
-test("journal shares the sidebar track and drops the metadata track", () => {
-  assert.equal(panelGridTemplate("journal", true, true, 320), "56px 320px minmax(300px, 1fr)");
-  assert.equal(panelGridTemplate("journal", false, true, 320), "56px 0px minmax(300px, 1fr)");
+test("a database shares the sidebar track and drops the metadata track", () => {
+  assert.equal(panelGridTemplate("database", true, true, 320), "56px 320px minmax(300px, 1fr)");
+  assert.equal(panelGridTemplate("database", false, true, 320), "56px 0px minmax(300px, 1fr)");
+  assert.equal(panelGridTemplate("journal", true, true, 320), "56px 1fr");
   assert.ok(routeHasSidebar("notes"));
-  assert.ok(routeHasSidebar("journal"));
+  assert.ok(!routeHasSidebar("journal"));
   assert.ok(routeHasSidebar("database"));
   assert.ok(!routeHasSidebar("trash"));
 });

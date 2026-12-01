@@ -21,7 +21,6 @@ import { TasksView } from "@/features/tasks/tasks-view";
 import { DatabaseView } from "@/features/database/database-view";
 import { MediaLibraryView } from "@/features/media/media-library-view";
 import { HistoryView } from "@/features/history/history-view";
-import { JournalSidebar } from "@/features/journal/journal-sidebar";
 import { JournalView } from "@/features/journal/journal-view";
 import {
   FOCUS_GRID_TEMPLATE,
@@ -214,18 +213,6 @@ function WorkspaceShell({ store }: Props) {
     setSidebarOpen(fullPanelsRef.current.sidebarOpen);
     setMetadataOpen(fullPanelsRef.current.metadataOpen);
   }, [mode, store]);
-  // The journal calendar navigates by hash, so a day picked from the sheet
-  // closes it the same way a note does.
-  useEffect(() => {
-    if (mode !== "compact" || route !== "journal" || !sidebarOpen) {
-      return;
-    }
-    function onHashChange(): void {
-      setSidebarOpen(false);
-    }
-    window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
-  }, [mode, route, sidebarOpen]);
   // Picking a note from the overlaying tree is the end of that errand: the
   // sheet gets out of the way so the note is readable without a second tap.
   useEffect(
@@ -494,14 +481,9 @@ function WorkspaceShell({ store }: Props) {
   }
 
   const sidebarContent = (
-    <>
-      <div className="h-full" hidden={route !== "notes" && route !== "database"}>
-        <Sidebar store={store} onOpenCommandPalette={openPalette} />
-      </div>
-      <div className="h-full" hidden={route !== "journal"}>
-        <JournalSidebar store={store} />
-      </div>
-    </>
+    <div className="h-full" hidden={route !== "notes" && route !== "database"}>
+      <Sidebar store={store} onOpenCommandPalette={openPalette} />
+    </div>
   );
   const accountMenuProps = {
     store,
@@ -706,8 +688,6 @@ function WorkspaceShell({ store }: Props) {
         {route === "journal" && (
           <JournalView
             store={store}
-            sidebarOpen={sidebarOpen}
-            onToggleSidebar={() => toggleSidebar(true)}
             onOpenCommandPalette={mode === "compact" ? openPalette : undefined}
           />
         )}
@@ -767,7 +747,7 @@ function WorkspaceShell({ store }: Props) {
         <MobileSheet
           side="left"
           open={sidebarSheetOpen}
-          label={route === "journal" ? "Journal calendar" : "Notes"}
+          label="Notes"
           onClose={() => setSidebarOpen(false)}
         >
           {sidebarContent}

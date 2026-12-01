@@ -299,6 +299,7 @@ type Props = {
    * store's active note, which is the primary pane's active tab (ADR-0021).
    */
   selectNoteId?: (state: RendererState) => string | null;
+  focusOnOpen?: boolean;
 };
 
 type CachedNote = {
@@ -558,7 +559,11 @@ function ConnectedAnnotationMenu({ menus, annotations, ...props }: ConnectedAnno
   return <AnnotationMenu state={state} thread={thread} {...props} />;
 }
 
-export function NoteEditor({ store, selectNoteId = selectStoreActiveNote }: Props) {
+export function NoteEditor({
+  store,
+  selectNoteId = selectStoreActiveNote,
+  focusOnOpen = true,
+}: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const imageTouchActionsRef = useRef<ImageTouchActions | null>(null);
   const [shortcutHost, setShortcutHost] = useState<HTMLDivElement | null>(null);
@@ -2713,9 +2718,9 @@ export function NoteEditor({ store, selectNoteId = selectStoreActiveNote }: Prop
       selectStarterTitle(view, entry);
       restoreScrollTop(entry.scrollTop);
     }
-    view.focus();
+    if (focusOnOpen) view.focus();
     revealRequestedBlock();
-  }, [activeNoteId, revealRequestedBlock, store]);
+  }, [activeNoteId, focusOnOpen, revealRequestedBlock, store]);
 
   useEffect(
     () =>
