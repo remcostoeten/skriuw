@@ -747,6 +747,42 @@ fn concurrent_document_edits_converge_on_browser_and_native_devices() {
 }
 
 #[test]
+fn concurrent_field_edits_converge_on_browser_and_native_devices() {
+    for browser_first in [true, false] {
+        let server = FakeServer::new(WORKSPACE);
+        let clock = FakeClock::at(1_000);
+        let mut native = NativeDevice::open(&server, "native-device", &clock);
+        let mut browser = BrowserDevice::open(&server, "browser-device", &clock);
+        native
+            .storage
+            .apply_operations(&[create_note("n-1", "Shared", 1_000)])
+            .expect("apply native note");
+        assert_eq!(native.settle(), SyncStatus::UpToDate);
+        browser.connect();
+        assert_eq!(browser.settle(), SyncStatus::UpToDate);
+        native
+            .storage
+            .apply_operations(&[rename_node("n-1", "From native", 1_100)])
+            .expect("native rename");
+        browser.apply(vec![rename_node("n-1", "From browser", 1_100)]);
+        for browser_turn in [browser_first, !browser_first, browser_first, !browser_first] {
+            if browser_turn {
+                browser.settle();
+            } else {
+                native.settle();
+            }
+        }
+        let winner = if browser_first {
+            "From native"
+        } else {
+            "From browser"
+        };
+        assert_eq!(native.note_titles(), [winner]);
+        assert_eq!(browser.note_titles(), [winner]);
+    }
+}
+
+#[test]
 fn browser_device_rehydrates_after_log_truncation() {
     let server = FakeServer::new(WORKSPACE);
     let clock = FakeClock::at(1_000);

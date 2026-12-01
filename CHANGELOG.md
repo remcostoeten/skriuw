@@ -35,6 +35,12 @@ repository root, tagged `v2-v*`), which continues the version line the v1 deskto
 
 ### Fixed
 
+- **Sync:** two devices that change the same tag, note, property, task, prompt
+  or comment while offline end with the same value. Renames and other changes
+  reach a note another device trashed, a task change no longer loses the note
+  text it carries, discarding a blocked change takes the value the other
+  devices have, and a restored backup pulls before it uploads
+  ([ADR-0067](docs/adr/0067-field-writes-converge-by-server-order.md)).
 - **Editor:** Enter inside a code block in a list adds a new line.
 - **Vim:** Enter on an empty line in insert mode moves down a full line,
   bracket text objects reach brackets on other lines of a block, and the line

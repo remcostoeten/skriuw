@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use skriuw_domain::{
     MAX_SYNC_BATCH_OPERATIONS, MAX_SYNC_PULL_OPERATIONS, ReplicatedWorkspaceOperation,
     SyncPullResponse, WORKSPACE_SYNC_PROTOCOL_VERSION, WorkspaceEncryptionMarker,
-    WorkspaceOperation,
+    WorkspaceOperation, carried_document,
 };
 use skriuw_storage::{
     Diagnostic, DiagnosticCategory, DiagnosticContext, RemoteSyncApplyOutcome, StorageError,
@@ -31,6 +31,7 @@ pub const BLOCKED_REASON_REJECTED_ACKNOWLEDGEMENT: &str = "rejected_acknowledgem
 pub const BLOCKED_REASON_STORAGE_FAILURE: &str = "storage_failure";
 pub const BLOCKED_REASON_REJECTED_CHECKPOINT: &str = "rejected_checkpoint";
 pub const BLOCKED_REASON_REJECTED_PULL: &str = "rejected_pull";
+pub const BLOCKED_REASON_RESTORED_BACKUP_WAITING: &str = "restored_backup_waiting";
 pub const BLOCKED_REASON_LOG_TRUNCATED: &str = "log_truncated";
 pub const BLOCKED_REASON_LOG_TRUNCATED_WITHOUT_CHECKPOINT: &str =
     "log_truncated_without_checkpoint";
@@ -149,7 +150,12 @@ impl RemoteChangeSet {
                 self.record_note(id);
                 self.structure_changed = true;
             }
-            _ => self.structure_changed = true,
+            _ => {
+                if let Some(document) = carried_document(operation) {
+                    self.record_note(&document.note_id);
+                }
+                self.structure_changed = true;
+            }
         }
     }
 
@@ -433,7 +439,7 @@ impl Cycle<'_> {
                 return outcome;
             }
             self.changes.mark_full();
-        } else if is_hydration_candidate(&connection) {
+        } else if !connection.restored && is_hydration_candidate(&connection) {
             match self.queue.has_pending_sync_operations() {
                 Ok(true) => {}
                 Ok(false) => {
@@ -447,12 +453,13 @@ impl Cycle<'_> {
             }
         }
 
-        if let Err(outcome) = self.require_matching_seal_state(&connection.workspace_id) {
-            return outcome;
-        }
-        let (deferred, more_push_pending) = match self.push_phase() {
-            Ok(result) => result,
-            Err(outcome) => return outcome,
+        let (mut deferred, more_push_pending) = if connection.restored {
+            (None, false)
+        } else {
+            match self.upload(&connection.workspace_id) {
+                Ok(result) => result,
+                Err(outcome) => return outcome,
+            }
         };
         let more_pull_pending = match self.pull_phase() {
             Ok(more) => more,
@@ -487,10 +494,41 @@ impl Cycle<'_> {
                 sent_at_ms: now,
             });
         }
+        if connection.restored {
+            match self.queue.finish_restore(None) {
+                Ok(true) => {}
+                Ok(false) => {
+                    return SyncCycleOutcome::retry(
+                        SyncStatus::blocked(
+                            BLOCKED_REASON_RESTORED_BACKUP_WAITING,
+                            "the restored backup is older than the cloud's log; uploads wait until the cloud reports the last change it has from this device",
+                        ),
+                        now.saturating_add(self.config.blocked_retry_delay_ms),
+                    );
+                }
+                Err(error) => return self.storage_failure(&error),
+            }
+            let more_push_pending;
+            (deferred, more_push_pending) = match self.upload(&connection.workspace_id) {
+                Ok(result) => result,
+                Err(outcome) => return outcome,
+            };
+            if more_push_pending {
+                return SyncCycleOutcome::retry(SyncStatus::Pending, now);
+            }
+        }
         if let Some(deferred) = deferred {
             return deferred;
         }
         self.settle()
+    }
+
+    fn upload(
+        &mut self,
+        workspace_id: &str,
+    ) -> Result<(Option<SyncCycleOutcome>, bool), SyncCycleOutcome> {
+        self.require_matching_seal_state(workspace_id)?;
+        self.push_phase()
     }
 
     /// Nothing leaves this device until the cloud's encryption record agrees
@@ -1003,6 +1041,15 @@ impl Cycle<'_> {
 
     fn log_truncated(&mut self) -> SyncCycleOutcome {
         let now = self.clock.now_ms();
+        match self.queue.sync_connection() {
+            Ok(Some(connection)) if connection.restored => {
+                if let Err(error) = self.queue.park_restored_outbox(now) {
+                    return self.storage_failure(&error);
+                }
+            }
+            Ok(_) => {}
+            Err(error) => return self.storage_failure(&error),
+        }
         match self.queue.next_sync_attempt_at() {
             Ok(None) => {
                 self.state.rehydration_requested = true;
@@ -1318,6 +1365,24 @@ mod tests {
         }
         assert!(changes.full);
         assert!(changes.note_ids.is_empty());
+    }
+
+    #[test]
+    fn a_superseded_task_operation_reports_its_note_as_changed() {
+        let mut changes = RemoteChangeSet::default();
+        changes.record(&WorkspaceOperation::DeleteTask {
+            id: "task-1".into(),
+            document: Some(Box::new(skriuw_domain::TaskSourceDocument {
+                note_id: "note-1".into(),
+                document_json: serde_json::json!({"type": "doc", "content": []}),
+                markdown: String::new(),
+                word_count: 0,
+                expected_revision: 1,
+            })),
+            at: 1,
+        });
+        assert_eq!(changes.note_ids, ["note-1"]);
+        assert!(changes.structure_changed);
     }
 
     #[test]

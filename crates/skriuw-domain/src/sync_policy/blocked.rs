@@ -1,7 +1,7 @@
-use super::{document_write_target, documents_equivalent};
+use super::{carried_document, document_write_target, documents_equivalent, task_record_half};
 use crate::{
-    BlockedSyncOperationView, DiscardedSyncOperationView, SealedPayload, WorkspaceOperation,
-    WorkspaceOperationEnvelope,
+    BlockedSyncOperationView, DiscardedSyncOperationView, SealedPayload, TaskSourceDocument,
+    WorkspaceOperation, WorkspaceOperationEnvelope, document_task_links, unique_document_task_link,
 };
 
 /// Why a replicable operation sits in the blocked queue instead of the outbox.
@@ -11,6 +11,7 @@ pub enum BlockedSyncReason {
     OperationTooLarge,
     AssetContentMissing,
     CloudRejected,
+    RestoredBackup,
 }
 
 impl BlockedSyncReason {
@@ -21,6 +22,7 @@ impl BlockedSyncReason {
             Self::OperationTooLarge => "operation_too_large",
             Self::AssetContentMissing => "asset_content_missing",
             Self::CloudRejected => "cloud_rejected",
+            Self::RestoredBackup => "restored_backup",
         }
     }
 
@@ -31,6 +33,7 @@ impl BlockedSyncReason {
             Self::OperationTooLarge,
             Self::AssetContentMissing,
             Self::CloudRejected,
+            Self::RestoredBackup,
         ]
         .into_iter()
         .find(|reason| reason.code() == code)
@@ -136,6 +139,56 @@ pub enum CanonicalDocument {
     },
 }
 
+fn requeued_task_operation(
+    parked: &WorkspaceOperationEnvelope,
+    carried: &TaskSourceDocument,
+    canonical: CanonicalDocument,
+) -> Result<WorkspaceOperationEnvelope, serde_json::Error> {
+    let mut fresh = parked.clone();
+    let CanonicalDocument::Plain {
+        document_json,
+        markdown,
+        revision,
+        word_count,
+    } = canonical
+    else {
+        if let Some(record) = task_record_half(&parked.operation, false) {
+            fresh.operation = record;
+        }
+        return Ok(fresh);
+    };
+    if documents_equivalent(
+        &document_json,
+        &markdown,
+        &carried.document_json,
+        &carried.markdown,
+    ) {
+        return Ok(fresh);
+    }
+    let current = TaskSourceDocument {
+        note_id: carried.note_id.clone(),
+        document_json: serde_json::from_str(&document_json)?,
+        markdown,
+        word_count,
+        expected_revision: revision,
+    };
+    match &mut fresh.operation {
+        WorkspaceOperation::UpdateTask { document, .. }
+        | WorkspaceOperation::DeleteTask { document, .. }
+        | WorkspaceOperation::DetachTask { document, .. } => *document = Some(Box::new(current)),
+        WorkspaceOperation::PromoteChecklistTask { task, document } => {
+            let links = document_task_links(&current.document_json);
+            if unique_document_task_link(&links, &task.id).is_some() {
+                **document = current;
+            } else if let Some(record) = task_record_half(&parked.operation, false) {
+                fresh.operation = record;
+            }
+        }
+        _ => {}
+    }
+    Ok(fresh)
+}
+
 /// The operation a parked change re-enters the outbox as. A parked document
 /// write whose body no longer matches the canonical document is replaced by a
 /// write of the canonical body, so the stale version can never overtake later
@@ -145,6 +198,12 @@ pub fn requeued_operation(
     canonical: Option<CanonicalDocument>,
     at: i64,
 ) -> Result<WorkspaceOperationEnvelope, serde_json::Error> {
+    if let Some(carried) = carried_document(&parked.operation) {
+        let Some(canonical) = canonical else {
+            return Ok(parked.clone());
+        };
+        return requeued_task_operation(parked, carried, canonical);
+    }
     let (Some(note_id), Some(canonical)) = (document_write_target(&parked.operation), canonical)
     else {
         return Ok(parked.clone());
@@ -446,5 +505,35 @@ mod tests {
         let discarded = parked.discarded_view(None, 9);
         assert_eq!(discarded.discarded_at, 9);
         assert_eq!(discarded.target_id, view.target_id);
+    }
+
+    #[test]
+    fn a_requeued_task_update_carries_the_current_body() {
+        let parked: WorkspaceOperationEnvelope = serde_json::from_value(json!({
+            "protocolVersion": 1,
+            "operation": {
+                "type": "update_task",
+                "task": {
+                    "id": "task-1", "title": "t", "status": "todo", "priority": "medium",
+                    "dueDate": null, "description": "", "tagIds": [], "assigneeIds": [],
+                    "source": null, "detachedAt": null, "createdAt": 1, "updatedAt": 1,
+                },
+                "document": {
+                    "noteId": "note-1", "documentJson": {"type": "doc"}, "markdown": "old",
+                    "wordCount": 1, "expectedRevision": 2,
+                },
+            },
+        }))
+        .expect("parked update");
+        let fresh = requeued_operation(&parked, Some(plain("newer", 7)), 50).unwrap();
+        let WorkspaceOperation::UpdateTask {
+            document: Some(document),
+            ..
+        } = fresh.operation
+        else {
+            panic!("the update keeps its body");
+        };
+        assert_eq!(document.markdown, "newer");
+        assert_eq!(document.expected_revision, 7);
     }
 }

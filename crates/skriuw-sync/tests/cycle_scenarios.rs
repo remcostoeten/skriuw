@@ -3,14 +3,23 @@ mod support;
 
 use std::sync::Arc;
 
-use skriuw_domain::{ClientSyncOperation, SyncOperationPayload, SyncPushRequest};
+use skriuw_domain::{
+    AnnotationComment, AnnotationStatus, ClientSyncOperation, NodePlacement, NodePosition,
+    NoteProperty, NotePropertyField, NotePropertyValue, PromptInputShape, PromptParameters,
+    SyncOperationPayload, SyncPushRequest, TaskPriority, TaskSource, TaskSourceDocument,
+    TaskStatus, VersionedNotePropertyValue, WorkspaceAnnotation, WorkspaceOperation,
+    WorkspaceOperationEnvelope, WorkspacePrompt, WorkspaceTag, WorkspaceTask,
+};
 use skriuw_sqlite::SqliteWorkspace;
-use skriuw_storage::{NewSyncConnection, SyncRecovery, WorkspaceStorage, WorkspaceSyncQueue};
+use skriuw_storage::{
+    NewSyncConnection, StorageError, SyncRecovery, WorkspaceMaintenance, WorkspaceStorage,
+    WorkspaceSyncQueue,
+};
 use skriuw_sync::{
     ACKNOWLEDGEMENT_REFRESH_MS, BLOCKED_OPERATION_REASON_ASSET_CONTENT_MISSING,
     BLOCKED_REASON_LOG_TRUNCATED, BLOCKED_REASON_REJECTED_BATCH, BLOCKED_REASON_REJECTED_PULL,
-    SyncBackoffConfig, SyncCancellation, SyncClock, SyncCycleConfig, SyncCycleOutcome,
-    SyncCycleState, SyncStatus, SyncTransport, run_sync_cycle,
+    BLOCKED_REASON_RESTORED_BACKUP_WAITING, SyncBackoffConfig, SyncCancellation, SyncClock,
+    SyncCycleConfig, SyncCycleOutcome, SyncCycleState, SyncStatus, SyncTransport, run_sync_cycle,
 };
 use support::{
     FakeAssetStore, FakeClock, FakeServer, FakeTransport, PullFault, PushFault, attach_image,
@@ -110,6 +119,17 @@ impl Device {
         panic!("sync did not settle within the cycle budget");
     }
 
+    fn settle_until_blocked(&mut self) -> SyncStatus {
+        for _ in 0..12 {
+            let outcome = self.cycle();
+            if matches!(outcome.status, SyncStatus::Blocked { .. }) {
+                return outcome.status;
+            }
+            self.advance_past(&outcome);
+        }
+        panic!("sync did not block within the cycle budget");
+    }
+
     fn advance_past(&self, outcome: &SyncCycleOutcome) {
         if let Some(retry_at) = outcome.retry_at_ms {
             let delta = retry_at - self.clock.now_ms();
@@ -197,6 +217,44 @@ impl Device {
                     .tags
                     .iter()
                     .map(|tag| format!("tag {} {} {:?}", tag.id, tag.name, tag.color)),
+            )
+            .chain(bootstrap.nodes.iter().map(|node| {
+                format!(
+                    "cover {} image={:?} gradient={:?} width={:?} transform={:?}",
+                    node.id,
+                    node.cover_image_id,
+                    node.cover_gradient,
+                    node.cover_full_width,
+                    (
+                        node.cover_position_x,
+                        node.cover_position_y,
+                        node.cover_zoom
+                    )
+                )
+            }))
+            .chain(bootstrap.tasks.iter().map(|task| {
+                format!(
+                    "task {} title={} status={:?} source={:?}",
+                    task.id, task.title, task.status, task.source
+                )
+            }))
+            .chain(
+                bootstrap
+                    .properties
+                    .iter()
+                    .map(|property| format!("property {property:?}")),
+            )
+            .chain(
+                bootstrap
+                    .prompts
+                    .iter()
+                    .map(|prompt| format!("prompt {} {}", prompt.id, prompt.name)),
+            )
+            .chain(
+                bootstrap
+                    .annotations
+                    .iter()
+                    .map(|annotation| format!("annotation {annotation:?}")),
             )
             .collect::<Vec<_>>();
         lines.sort();
@@ -1613,4 +1671,887 @@ fn an_unencrypted_workspace_reads_the_encryption_record_before_every_upload() {
     assert_eq!(device.cycle().status, SyncStatus::UpToDate);
 
     assert_eq!(device.transport.encryption_reads(), 2);
+}
+
+#[test]
+fn a_rename_pushed_before_an_older_remote_rename_is_pulled_converges() {
+    let server = FakeServer::new(WORKSPACE);
+    let clock = FakeClock::at(1_000);
+    let (mut a, mut b) = shared_note(&server, &clock);
+    a.apply(vec![rename_node("note-shared", "From A", 2)]);
+    b.apply(vec![rename_node("note-shared", "From B", 2)]);
+
+    b.cycle();
+    a.cycle();
+    b.cycle();
+    a.cycle();
+
+    assert_eq!(a.replicated_shape(), b.replicated_shape());
+    assert_eq!(a.note_titles(), vec!["From A".to_owned()]);
+}
+
+fn shared_task(title: &str, at: i64) -> WorkspaceTask {
+    WorkspaceTask {
+        id: "task-shared".into(),
+        title: title.into(),
+        status: TaskStatus::Todo,
+        priority: TaskPriority::Medium,
+        due_date: None,
+        description: String::new(),
+        tag_ids: Vec::new(),
+        assignee_ids: Vec::new(),
+        source: None,
+        detached_at: None,
+        created_at: 1,
+        updated_at: at,
+    }
+}
+
+fn field_write(family: usize, value: u64, at: i64) -> WorkspaceOperationEnvelope {
+    WorkspaceOperationEnvelope::v1(match family {
+        0 => WorkspaceOperation::RenameTag {
+            id: "tag-shared".into(),
+            name: format!("tag-{value}"),
+        },
+        1 => WorkspaceOperation::RecolorTag {
+            id: "tag-shared".into(),
+            color: Some(format!("#{:06x}", value % 0x00ff_ffff)),
+        },
+        2 => WorkspaceOperation::UpdateTask {
+            task: Box::new(shared_task(&format!("Task {value}"), at)),
+            document: None,
+        },
+        3 => WorkspaceOperation::SetNoteProperty {
+            property: NoteProperty {
+                note_id: "note-shared".into(),
+                field: NotePropertyField {
+                    id: "property-shared".into(),
+                    name: "Field".into(),
+                    value: VersionedNotePropertyValue::v1(NotePropertyValue::Text(format!(
+                        "Value {value}"
+                    ))),
+                    options: Vec::new(),
+                    position: 0,
+                },
+            },
+            at,
+        },
+        4 => WorkspaceOperation::RenameNode {
+            id: "note-shared".into(),
+            title: format!("Title {value}"),
+            at,
+        },
+        5 => WorkspaceOperation::SetNodePinned {
+            id: "note-shared".into(),
+            pinned: value.is_multiple_of(2),
+            at,
+        },
+        6 => WorkspaceOperation::SetNoteCoverFullWidth {
+            note_id: "note-shared".into(),
+            full_width: value.is_multiple_of(2),
+            at,
+        },
+        7 => WorkspaceOperation::SetNoteCoverTransform {
+            note_id: "note-shared".into(),
+            position_x: (value % 100) as f64,
+            position_y: 50.0,
+            zoom: 1.0,
+            at,
+        },
+        8 => WorkspaceOperation::SetNoteCover {
+            note_id: "note-shared".into(),
+            image_id: Some("image-shared".into()),
+            at,
+        },
+        9 => WorkspaceOperation::SetPrompt {
+            prompt: Box::new(shared_prompt(value, at)),
+        },
+        10 => WorkspaceOperation::UpdateAnnotationComment {
+            annotation_id: "annotation-shared".into(),
+            comment_id: "comment-shared".into(),
+            body_markdown: format!("Comment {value}"),
+            updated_at: at,
+        },
+        11 if value.is_multiple_of(2) => WorkspaceOperation::ResolveAnnotation {
+            id: "annotation-shared".into(),
+            at,
+        },
+        11 => WorkspaceOperation::ReopenAnnotation {
+            id: "annotation-shared".into(),
+        },
+        12 => WorkspaceOperation::MoveNode {
+            id: "note-shared".into(),
+            placement: shared_placement(value),
+            at,
+        },
+        13 if value.is_multiple_of(2) => WorkspaceOperation::TrashSubtree {
+            root_id: "note-shared".into(),
+            at,
+        },
+        13 => WorkspaceOperation::RestoreSubtree {
+            root_id: "note-shared".into(),
+            placement: shared_placement(value),
+            at,
+        },
+        _ if value.is_multiple_of(2) => WorkspaceOperation::TrashSubtree {
+            root_id: "folder-1".into(),
+            at,
+        },
+        _ => WorkspaceOperation::RestoreSubtree {
+            root_id: "folder-1".into(),
+            placement: NodePlacement::last(None),
+            at,
+        },
+    })
+}
+
+fn shared_placement(value: u64) -> NodePlacement {
+    NodePlacement::last(match value / 2 % 3 {
+        0 => None,
+        1 => Some("folder-1".into()),
+        _ => Some("folder-2".into()),
+    })
+}
+
+fn shared_prompt(value: u64, at: i64) -> WorkspacePrompt {
+    WorkspacePrompt {
+        id: "prompt-shared".into(),
+        name: format!("Prompt {value}"),
+        system_prompt: "Rewrite the text".into(),
+        input_shape: PromptInputShape::Selection,
+        parameters: PromptParameters {
+            temperature_millis: None,
+            max_output_bytes: 1_024,
+        },
+        built_in_id: None,
+        created_at: 1,
+        updated_at: at,
+    }
+}
+
+/// Families that write without a precondition come first, the tree families
+/// a device can refuse locally follow.
+const FIELD_FAMILIES: usize = 13;
+const ALL_FAMILIES: usize = 15;
+
+fn shared_fields(server: &Arc<FakeServer>, clock: &Arc<FakeClock>) -> (Device, Device) {
+    let (mut a, mut b) = shared_note(server, clock);
+    let bytes = image_bytes(64);
+    a.apply(vec![
+        create_folder("folder-1", "One", 1),
+        create_folder("folder-2", "Two", 1),
+        field_write(9, 0, 1),
+        WorkspaceOperationEnvelope::v1(WorkspaceOperation::CreateAnnotation {
+            annotation: Box::new(WorkspaceAnnotation {
+                id: "annotation-shared".into(),
+                note_id: "note-shared".into(),
+                status: AnnotationStatus::Open,
+                anchor_text: "anchor".into(),
+                created_at: 1,
+                resolved_at: None,
+                comments: vec![AnnotationComment {
+                    id: "comment-shared".into(),
+                    body_markdown: "Comment".into(),
+                    author_id: None,
+                    created_at: 1,
+                    updated_at: 1,
+                }],
+            }),
+        }),
+    ]);
+    a.assets.put(&bytes);
+    a.apply(vec![
+        WorkspaceOperationEnvelope::v1(WorkspaceOperation::CreateTag {
+            tag: WorkspaceTag {
+                id: "tag-shared".into(),
+                name: "tag".into(),
+                color: None,
+                created_at: 1,
+                updated_at: 1,
+                created_in: None,
+            },
+        }),
+        WorkspaceOperationEnvelope::v1(WorkspaceOperation::CreateTask {
+            task: Box::new(shared_task("Task", 1)),
+        }),
+        field_write(3, 0, 1),
+        attach_image("image-shared", "note-shared", &bytes, 1),
+        WorkspaceOperationEnvelope::v1(WorkspaceOperation::SetNoteCover {
+            note_id: "note-shared".into(),
+            image_id: Some("image-shared".into()),
+            at: 1,
+        }),
+    ]);
+    assert_eq!(a.settle(), SyncStatus::UpToDate);
+    assert_eq!(b.settle(), SyncStatus::UpToDate);
+    (a, b)
+}
+
+#[test]
+fn field_writes_converge_in_either_reconnect_order() {
+    for family in 0..FIELD_FAMILIES {
+        for first_is_a in [true, false] {
+            let server = FakeServer::new(WORKSPACE);
+            let clock = FakeClock::at(1_000);
+            let (mut a, mut b) = shared_fields(&server, &clock);
+            a.apply(vec![field_write(family, 1, 2)]);
+            b.apply(vec![field_write(family, 2, 2)]);
+            let (first, second) = if first_is_a {
+                (&mut a, &mut b)
+            } else {
+                (&mut b, &mut a)
+            };
+            first.settle();
+            second.settle();
+            first.settle();
+            second.settle();
+            assert_eq!(
+                a.replicated_shape(),
+                b.replicated_shape(),
+                "family {family}, a first: {first_is_a}"
+            );
+        }
+    }
+}
+
+#[test]
+fn an_ack_lost_write_still_wins_over_a_lower_sequence() {
+    let server = FakeServer::new(WORKSPACE);
+    let clock = FakeClock::at(1_000);
+    let (mut a, mut b) = shared_note(&server, &clock);
+    a.apply(vec![rename_node("note-shared", "From A", 2)]);
+    b.apply(vec![rename_node("note-shared", "From B", 2)]);
+    b.settle();
+    a.transport.script_push_fault(PushFault::DropResponse);
+    a.settle();
+    b.settle();
+    a.settle();
+    assert_eq!(a.replicated_shape(), b.replicated_shape());
+    assert_eq!(a.note_titles(), vec!["From A".to_owned()]);
+}
+
+struct SplitMix(u64);
+
+impl SplitMix {
+    fn next(&mut self, bound: u64) -> u64 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut value = self.0;
+        value = (value ^ (value >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        value = (value ^ (value >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        (value ^ (value >> 31)) % bound
+    }
+}
+
+#[test]
+fn random_field_edits_converge() {
+    for seed in 0..500 {
+        let server = FakeServer::new(WORKSPACE);
+        let clock = FakeClock::at(1_000);
+        let (a, b) = shared_fields(&server, &clock);
+        let mut c = Device::open(&server, "device-c", &clock);
+        c.connect("device-c");
+        assert_eq!(c.settle(), SyncStatus::UpToDate);
+        let mut devices = [a, b, c];
+        let mut random = SplitMix(seed);
+        for step in 0..36_u64 {
+            let device = &mut devices[(step % 3) as usize];
+            let family = random.next(ALL_FAMILIES as u64) as usize;
+            let value = random.next(1_000);
+            match device
+                .storage
+                .apply_operations(&[field_write(family, value, 10 + step as i64)])
+            {
+                Ok(_) | Err(StorageError::InvalidOperation(_) | StorageError::NotFound(_)) => {}
+                Err(error) => panic!("seed {seed}: {error}"),
+            }
+            let device = &mut devices[random.next(3) as usize];
+            match random.next(5) {
+                0 | 1 => {
+                    device.cycle();
+                }
+                2 => {
+                    device.transport.script_push_fault(PushFault::DropResponse);
+                    device.cycle();
+                }
+                3 => {
+                    device.transport.script_push_fault(PushFault::Transient);
+                    device.cycle();
+                }
+                _ => {}
+            }
+        }
+        for _ in 0..2 {
+            for device in &mut devices {
+                clock.advance(120_000);
+                device.settle();
+            }
+        }
+        let shapes = devices.each_ref().map(Device::replicated_shape);
+        assert_eq!(shapes[0], shapes[1], "seed {seed}");
+        assert_eq!(shapes[0], shapes[2], "seed {seed}");
+    }
+}
+
+fn checklist(task_id: &str, title: &str, trailer: &str) -> (serde_json::Value, String) {
+    let document = serde_json::json!({
+        "type": "doc",
+        "content": [
+            {
+                "type": "check_list",
+                "content": [{
+                    "type": "check_item",
+                    "attrs": { "checked": false, "taskId": task_id, "blockId": "block-1" },
+                    "content": [{
+                        "type": "paragraph",
+                        "content": [{ "type": "text", "text": title }],
+                    }],
+                }],
+            },
+            { "type": "paragraph", "content": [{ "type": "text", "text": trailer }] },
+        ],
+    });
+    (document, format!("- [ ] {title}\n\n{trailer}"))
+}
+
+impl Device {
+    fn task_body(&self, title: &str, trailer: &str) -> TaskSourceDocument {
+        let (document_json, markdown) = checklist("task-linked", title, trailer);
+        TaskSourceDocument {
+            note_id: "note-shared".into(),
+            document_json,
+            markdown,
+            word_count: 4,
+            expected_revision: self.revision("note-shared"),
+        }
+    }
+
+    fn linked_task(&self) -> WorkspaceTask {
+        self.storage
+            .bootstrap()
+            .expect("bootstrap")
+            .tasks
+            .into_iter()
+            .find(|task| task.id == "task-linked")
+            .expect("linked task")
+    }
+
+    fn update_linked_task(&self, title: &str, trailer: Option<&str>, at: i64) {
+        let mut task = self.linked_task();
+        task.title = title.into();
+        task.updated_at = at;
+        let document = trailer.map(|trailer| Box::new(self.task_body(title, trailer)));
+        self.apply(vec![WorkspaceOperationEnvelope::v1(
+            WorkspaceOperation::UpdateTask {
+                task: Box::new(task),
+                document,
+            },
+        )]);
+    }
+}
+
+fn shared_linked_task(server: &Arc<FakeServer>, clock: &Arc<FakeClock>) -> (Device, Device) {
+    let (mut a, mut b) = shared_note(server, clock);
+    let mut task = shared_task("Task", 1);
+    task.id = "task-linked".into();
+    task.source = Some(TaskSource {
+        note_id: "note-shared".into(),
+        block_id: "block-1".into(),
+    });
+    let document = Box::new(a.task_body("Task", "start"));
+    a.apply(vec![WorkspaceOperationEnvelope::v1(
+        WorkspaceOperation::PromoteChecklistTask {
+            task: Box::new(task),
+            document,
+        },
+    )]);
+    assert_eq!(a.settle(), SyncStatus::UpToDate);
+    assert_eq!(b.settle(), SyncStatus::UpToDate);
+    assert_eq!(a.replicated_shape(), b.replicated_shape());
+    (a, b)
+}
+
+#[test]
+fn a_task_update_with_its_line_survives_a_different_local_revision() {
+    let server = FakeServer::new(WORKSPACE);
+    let clock = FakeClock::at(1_000);
+    let (mut a, mut b) = shared_linked_task(&server, &clock);
+    a.apply(vec![WorkspaceOperationEnvelope::v1({
+        let body = a.task_body("Task", "a longer body");
+        WorkspaceOperation::SaveDocument {
+            note_id: body.note_id,
+            document_json: body.document_json,
+            markdown: body.markdown,
+            word_count: 4,
+            expected_revision: body.expected_revision,
+            at: 2,
+        }
+    })]);
+    a.apply(vec![WorkspaceOperationEnvelope::v1({
+        let body = a.task_body("Task", "start");
+        WorkspaceOperation::SaveDocument {
+            note_id: body.note_id,
+            document_json: body.document_json,
+            markdown: body.markdown,
+            word_count: 4,
+            expected_revision: body.expected_revision,
+            at: 3,
+        }
+    })]);
+    a.settle();
+    b.settle();
+    assert_ne!(a.revision("note-shared"), b.revision("note-shared"));
+    a.update_linked_task("Renamed", Some("start"), 5);
+    a.settle();
+    b.settle();
+    assert_eq!(a.replicated_shape(), b.replicated_shape());
+    assert_eq!(b.linked_task().title, "Renamed");
+}
+
+#[test]
+fn a_detach_and_a_title_change_both_survive() {
+    for detach_first in [true, false] {
+        let server = FakeServer::new(WORKSPACE);
+        let clock = FakeClock::at(1_000);
+        let (mut a, mut b) = shared_linked_task(&server, &clock);
+        a.apply(vec![WorkspaceOperationEnvelope::v1(
+            WorkspaceOperation::DetachTask {
+                id: "task-linked".into(),
+                document: None,
+                at: 5,
+            },
+        )]);
+        b.update_linked_task("Renamed", None, 5);
+        let (first, second) = if detach_first {
+            (&mut a, &mut b)
+        } else {
+            (&mut b, &mut a)
+        };
+        first.settle();
+        second.settle();
+        first.settle();
+        second.settle();
+        assert_eq!(
+            a.replicated_shape(),
+            b.replicated_shape(),
+            "detach first: {detach_first}"
+        );
+        assert_eq!(a.linked_task().title, "Renamed");
+        assert_eq!(a.linked_task().source, None);
+    }
+}
+
+#[test]
+fn a_losing_task_update_still_delivers_its_note_body() {
+    let server = FakeServer::new(WORKSPACE);
+    let clock = FakeClock::at(1_000);
+    let (mut a, mut b) = shared_linked_task(&server, &clock);
+    a.update_linked_task("From A", None, 5);
+    b.update_linked_task("From B", Some("body of B"), 5);
+    b.cycle();
+    a.cycle();
+    b.cycle();
+    assert_eq!(a.replicated_shape(), b.replicated_shape());
+    assert_eq!(a.linked_task().title, "From A");
+    assert!(a.markdown("note-shared").contains("body of B"));
+}
+
+#[test]
+fn a_deleted_task_still_takes_the_body_of_a_losing_update() {
+    let server = FakeServer::new(WORKSPACE);
+    let clock = FakeClock::at(1_000);
+    let (mut a, mut b) = shared_linked_task(&server, &clock);
+    a.apply(vec![WorkspaceOperationEnvelope::v1(
+        WorkspaceOperation::DeleteTask {
+            id: "task-linked".into(),
+            document: None,
+            at: 5,
+        },
+    )]);
+    b.update_linked_task("From B", Some("body of B"), 5);
+    b.cycle();
+    a.cycle();
+    b.cycle();
+    assert_eq!(a.replicated_shape(), b.replicated_shape());
+    assert!(a.markdown("note-shared").contains("body of B"));
+}
+
+#[test]
+fn an_unsent_body_keeps_the_losing_carried_body_in_history() {
+    let server = FakeServer::new(WORKSPACE);
+    let clock = FakeClock::at(1_000);
+    let (mut a, mut b) = shared_linked_task(&server, &clock);
+    let body = a.task_body("Task", "body of A");
+    a.apply(vec![WorkspaceOperationEnvelope::v1(
+        WorkspaceOperation::SaveDocument {
+            note_id: body.note_id,
+            document_json: body.document_json,
+            markdown: body.markdown,
+            word_count: 4,
+            expected_revision: body.expected_revision,
+            at: 5,
+        },
+    )]);
+    b.update_linked_task("From B", Some("body of B"), 5);
+    b.cycle();
+    a.cycle();
+    b.cycle();
+    assert_eq!(a.replicated_shape(), b.replicated_shape());
+    assert!(a.markdown("note-shared").contains("body of A"));
+    assert!(
+        superseded_history(&a.storage)
+            .iter()
+            .any(|row| format!("{row:?}").contains("body of B"))
+    );
+}
+
+#[test]
+fn random_task_and_body_edits_converge() {
+    for seed in 0..300 {
+        let server = FakeServer::new(WORKSPACE);
+        let clock = FakeClock::at(1_000);
+        let (a, b) = shared_linked_task(&server, &clock);
+        let mut c = Device::open(&server, "device-c", &clock);
+        c.connect("device-c");
+        assert_eq!(c.settle(), SyncStatus::UpToDate);
+        let mut devices = [a, b, c];
+        let mut random = SplitMix(seed);
+        for step in 0..18_u64 {
+            let device = &mut devices[(step % 3) as usize];
+            let at = 10 + step as i64;
+            let title = format!("Title {}", random.next(1_000));
+            let trailer = format!("Body {}", random.next(1_000));
+            match random.next(7) {
+                0 | 1 => device.update_linked_task(&title, None, at),
+                2..=4 => device.update_linked_task(&title, Some(&trailer), at),
+                5 | 6 => {
+                    let body = device.task_body(&title, &trailer);
+                    device.apply(vec![WorkspaceOperationEnvelope::v1(
+                        WorkspaceOperation::SaveDocument {
+                            note_id: body.note_id,
+                            document_json: body.document_json,
+                            markdown: body.markdown,
+                            word_count: body.word_count,
+                            expected_revision: body.expected_revision,
+                            at,
+                        },
+                    )]);
+                }
+                _ => {}
+            }
+            let device = &mut devices[random.next(3) as usize];
+            match random.next(4) {
+                0 | 1 => {
+                    device.cycle();
+                }
+                2 => {
+                    device.transport.script_push_fault(PushFault::DropResponse);
+                    device.cycle();
+                }
+                _ => {}
+            }
+        }
+        for _ in 0..2 {
+            for device in &mut devices {
+                clock.advance(120_000);
+                device.settle();
+            }
+        }
+        let shapes = devices.each_ref().map(Device::replicated_shape);
+        assert_eq!(shapes[0], shapes[1], "seed {seed}");
+        assert_eq!(shapes[0], shapes[2], "seed {seed}");
+    }
+}
+
+struct RestoreBench {
+    directory: tempfile::TempDir,
+    server: Arc<FakeServer>,
+    clock: Arc<FakeClock>,
+}
+
+impl RestoreBench {
+    fn new() -> (Self, Device) {
+        let bench = Self {
+            directory: tempfile::tempdir().expect("temp directory"),
+            server: FakeServer::new(WORKSPACE),
+            clock: FakeClock::at(1_000),
+        };
+        let device = bench.open("live.db");
+        device.connect("device-a");
+        (bench, device)
+    }
+
+    fn open(&self, name: &str) -> Device {
+        Device::with_storage(
+            SqliteWorkspace::open(self.directory.path().join(name)).expect("open database"),
+            &self.server,
+            "device-a",
+            &self.clock,
+        )
+    }
+
+    fn back_up(&self, device: &Device, name: &str) {
+        device
+            .storage
+            .backup_to(self.directory.path().join(name))
+            .expect("back up");
+    }
+
+    fn restore(&self, backup: &str, name: &str) -> Device {
+        SqliteWorkspace::restore_backup_to(
+            self.directory.path().join(backup),
+            self.directory.path().join(name),
+        )
+        .expect("restore");
+        self.open(name)
+    }
+
+    fn client_sequences(&self) -> Vec<u64> {
+        self.server
+            .pull(WORKSPACE, 0, 512)
+            .expect("pull the log")
+            .operations
+            .iter()
+            .map(|operation| operation.client_sequence)
+            .collect()
+    }
+}
+
+#[test]
+fn a_restored_device_pulls_before_it_pushes() {
+    let (bench, mut device) = RestoreBench::new();
+    for index in 1..=4 {
+        device.apply(vec![create_note(&format!("note-{index}"), "Before", index)]);
+        device.settle();
+    }
+    bench.back_up(&device, "backup.db");
+    for index in 5..=8 {
+        device.apply(vec![create_note(&format!("note-{index}"), "After", index)]);
+        device.settle();
+    }
+    drop(device);
+    let mut restored = bench.restore("backup.db", "restored.db");
+    restored.apply(vec![create_note("note-new", "New", 20)]);
+    assert_eq!(restored.settle(), SyncStatus::UpToDate);
+    assert_eq!(restored.note_titles().len(), 9);
+    assert!(restored.blocked_reasons().is_empty());
+    assert_eq!(bench.client_sequences(), (1..=9).collect::<Vec<_>>());
+}
+
+#[test]
+fn a_row_that_was_coalesced_after_the_backup_does_not_stop_the_pull() {
+    let (bench, mut device) = RestoreBench::new();
+    device.apply(vec![create_note("note-1", "start", 1)]);
+    device.settle();
+    device.apply(vec![save_document("note-1", 1, "a", 2)]);
+    bench.back_up(&device, "backup.db");
+    device.apply(vec![save_document("note-1", 2, "ab", 3)]);
+    device.settle();
+    let sent = device.cursor();
+    drop(device);
+    let mut restored = bench.restore("backup.db", "restored.db");
+    assert_eq!(restored.settle(), SyncStatus::UpToDate);
+    assert_eq!(restored.markdown("note-1"), "ab");
+    assert_eq!(restored.cursor(), sent);
+}
+
+#[test]
+fn text_typed_right_after_a_restore_never_joins_an_old_row() {
+    let (bench, mut device) = RestoreBench::new();
+    device.apply(vec![create_note("note-1", "start", 1)]);
+    device.settle();
+    device.apply(vec![save_document("note-1", 1, "a", 2)]);
+    bench.back_up(&device, "backup.db");
+    device.settle();
+    drop(device);
+    let mut restored = bench.restore("backup.db", "restored.db");
+    restored.apply(vec![save_document("note-1", 2, "typed later", 9)]);
+    assert_eq!(restored.settle(), SyncStatus::UpToDate);
+    assert_eq!(restored.markdown("note-1"), "typed later");
+    assert_eq!(bench.client_sequences(), [1, 2, 3]);
+}
+
+#[test]
+fn a_restore_behind_the_compaction_floor_keeps_its_text() {
+    let (bench, mut device) = RestoreBench::new();
+    device.apply(vec![create_note("note-1", "start", 1)]);
+    device.settle();
+    device.apply(vec![save_document("note-1", 1, "unsent body", 2)]);
+    bench.back_up(&device, "backup.db");
+    device.settle();
+    for index in 3..=8 {
+        device.apply(vec![rename_node(
+            "note-1",
+            &format!("Title {index}"),
+            index,
+        )]);
+        device.settle();
+    }
+    let archive = device.storage.export_archive(9).expect("archive");
+    bench
+        .server
+        .forge_plaintext_checkpoint(&archive, device.cursor());
+    bench.server.compact_through(device.cursor());
+    drop(device);
+
+    let mut restored = bench.restore("backup.db", "restored.db");
+    let status = restored.settle_until_blocked();
+    assert_eq!(
+        blocked_reason(&status),
+        Some(BLOCKED_REASON_RESTORED_BACKUP_WAITING)
+    );
+    assert_eq!(restored.transport.push_calls(), 0);
+    assert_eq!(restored.blocked_reasons(), ["restored_backup"]);
+    assert!(
+        superseded_history(&restored.storage)
+            .iter()
+            .any(|(_, markdown)| markdown == "unsent body")
+    );
+    assert_eq!(restored.note_titles(), ["Title 8"]);
+
+    assert!(restored.storage.finish_restore(Some(8)).expect("finish"));
+    restored.apply(vec![rename_node("note-1", "Nine", 20)]);
+    restored.cycle();
+    let last = bench
+        .server
+        .pull(WORKSPACE, bench.server.compacted_through(), 10)
+        .expect("pull the tail");
+    assert_eq!(last.operations.len(), 1);
+    assert_eq!(last.operations[0].client_sequence, 9);
+}
+
+#[test]
+fn a_second_restore_before_the_first_finished_is_safe() {
+    let (bench, mut device) = RestoreBench::new();
+    device.apply(vec![create_note("note-1", "one", 1)]);
+    device.settle();
+    bench.back_up(&device, "first.db");
+    device.apply(vec![create_note("note-2", "two", 2)]);
+    device.settle();
+    drop(device);
+    let mut once = bench.restore("first.db", "once.db");
+    once.apply(vec![create_note("note-3", "three", 3)]);
+    once.transport.script_pull_fault(PullFault::Transient);
+    once.cycle();
+    bench.back_up(&once, "second.db");
+    drop(once);
+    let mut twice = bench.restore("second.db", "twice.db");
+    assert_eq!(twice.settle(), SyncStatus::UpToDate);
+    assert_eq!(twice.note_titles(), ["one", "three", "two"]);
+    assert_eq!(bench.client_sequences(), [1, 2, 3]);
+}
+
+fn exchange(a: &mut Device, b: &mut Device) {
+    for _ in 0..2 {
+        a.settle();
+        b.settle();
+    }
+}
+
+fn sibling_order(device: &Device) -> Vec<String> {
+    device
+        .storage
+        .bootstrap()
+        .expect("bootstrap")
+        .nodes
+        .into_iter()
+        .filter(|node| node.parent_id.is_none())
+        .map(|node| node.id)
+        .collect()
+}
+
+#[test]
+#[ignore = "known limit: sibling order is relative to anchors each device ranks itself"]
+fn sibling_order_of_two_concurrent_moves_diverges() {
+    let server = FakeServer::new(WORKSPACE);
+    let clock = FakeClock::at(1_000);
+    let (mut a, mut b) = shared_note(&server, &clock);
+    a.apply(vec![
+        create_note("note-1", "One", 1),
+        create_note("note-2", "Two", 1),
+    ]);
+    exchange(&mut a, &mut b);
+    let to_front = |id: &str| {
+        WorkspaceOperationEnvelope::v1(WorkspaceOperation::MoveNode {
+            id: id.into(),
+            placement: NodePlacement {
+                parent_id: None,
+                position: NodePosition::First,
+            },
+            at: 5,
+        })
+    };
+    a.apply(vec![to_front("note-1")]);
+    b.apply(vec![to_front("note-2")]);
+    exchange(&mut a, &mut b);
+    assert_ne!(sibling_order(&a), sibling_order(&b));
+}
+
+#[test]
+#[ignore = "known limit: each device refuses the move that closes the cycle"]
+fn two_moves_that_form_a_cycle_diverge() {
+    let server = FakeServer::new(WORKSPACE);
+    let clock = FakeClock::at(1_000);
+    let (mut a, mut b) = shared_fields(&server, &clock);
+    a.apply(vec![move_into("folder-1", "folder-2", 5)]);
+    b.apply(vec![move_into("folder-2", "folder-1", 5)]);
+    exchange(&mut a, &mut b);
+    assert_ne!(a.replicated_shape(), b.replicated_shape());
+}
+
+#[test]
+#[ignore = "known limit: a reorder must name every property the device holds"]
+fn a_reorder_next_to_a_new_property_diverges() {
+    let server = FakeServer::new(WORKSPACE);
+    let clock = FakeClock::at(1_000);
+    let (mut a, mut b) = shared_fields(&server, &clock);
+    let property = |id: &str, position: i64| {
+        let mut write = field_write(3, 1, 5);
+        if let WorkspaceOperation::SetNoteProperty { property, .. } = &mut write.operation {
+            property.field.id = id.into();
+            property.field.position = position;
+        }
+        write
+    };
+    a.apply(vec![property("property-two", 1)]);
+    exchange(&mut a, &mut b);
+    a.apply(vec![WorkspaceOperationEnvelope::v1(
+        WorkspaceOperation::ReorderNoteProperties {
+            note_id: "note-shared".into(),
+            ordered_property_ids: vec!["property-two".into(), "property-shared".into()],
+            at: 6,
+        },
+    )]);
+    b.apply(vec![property("property-three", 2)]);
+    exchange(&mut a, &mut b);
+    assert_ne!(a.replicated_shape(), b.replicated_shape());
+}
+
+#[test]
+#[ignore = "known limit: a detached task no longer follows the line it came from"]
+fn a_detach_next_to_a_body_edit_can_keep_two_titles() {
+    let server = FakeServer::new(WORKSPACE);
+    let clock = FakeClock::at(1_000);
+    let (mut a, mut b) = shared_linked_task(&server, &clock);
+    a.apply(vec![WorkspaceOperationEnvelope::v1(
+        WorkspaceOperation::DetachTask {
+            id: "task-linked".into(),
+            document: None,
+            at: 5,
+        },
+    )]);
+    b.update_linked_task("From B", Some("body of B"), 5);
+    let body = b.task_body("Later title", "later body");
+    b.apply(vec![WorkspaceOperationEnvelope::v1(
+        WorkspaceOperation::SaveDocument {
+            note_id: body.note_id,
+            document_json: body.document_json,
+            markdown: body.markdown,
+            word_count: body.word_count,
+            expected_revision: body.expected_revision,
+            at: 6,
+        },
+    )]);
+    b.settle();
+    exchange(&mut a, &mut b);
+    assert_ne!(a.linked_task().title, b.linked_task().title);
 }

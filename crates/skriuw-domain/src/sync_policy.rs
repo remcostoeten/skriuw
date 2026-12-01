@@ -9,6 +9,7 @@ mod blocked;
 mod initial;
 mod outbox;
 mod superseded;
+mod targets;
 
 pub use blocked::{
     BlockedSyncReason, CanonicalDocument, ParkedSyncOperation, blocked_reason_is_retryable,
@@ -19,6 +20,10 @@ pub use outbox::{OutboxAdmission, OutboxTail, coalesces_into_tail, outbox_admiss
 pub use superseded::{
     RemoteApplyErrorKind, RemoteApplyFailure, SupersededDocumentPlan, SupersededNoteState,
     remote_apply_failure, superseded_document_plan,
+};
+pub use targets::{
+    SyncWriteTarget, carried_document, created_field, primary_write_target, secondary_write,
+    sync_write_targets, task_record_half,
 };
 
 use crate::WorkspaceOperation;

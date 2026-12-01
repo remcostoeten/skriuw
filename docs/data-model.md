@@ -63,11 +63,13 @@ Each row carries a `provenance`: `local` for a revision this device wrote, `remo
 
 Optional connected-mode operational state, all excluded from portable archives and retained by native backup. See the [local sync outbox contract](specs/local-sync-outbox.md).
 
-- `sync_connection`: the singleton connection owning the stable device identity, observed server sequence, next client sequence, and `rehydrated_through`.
+- `sync_connection`: the singleton connection owning the stable device identity, observed server sequence, next client sequence, `rehydrated_through`, and the two marks of a restored backup.
 - `sync_outbox`: replicated local operations, entered in the same transaction as canonical content and history projections. Lease and retry state make upload crash-safe and preserves operation IDs across acknowledgement loss.
-- `sync_blocked_operations`: oversized, protocol-unsupported, missing-asset, or cloud-rejected local operations, durable and visible without failing the local edit. Unresolved rows count as pending work.
+- `sync_blocked_operations`: oversized, protocol-unsupported, missing-asset, cloud-rejected, or restored-backup local operations, durable and visible without failing the local edit. Unresolved rows count as pending work.
 - `sync_received_operations`: every pulled envelope with outcome `applied`, `local_echo`, `no_op`, or `superseded`. A superseded row keeps its `reason` and bounded `detail`, and the full operation JSON stays available for recovery.
 - `sync_document_heads`: per note, the greatest server sequence of a document write this device has incorporated. It is the input to the document decision.
+- `sync_outbox_targets`: the field groups each pending outbox row writes. Rows go with their outbox row.
+- `sync_entity_heads`: per field group, the server sequence of an acknowledged local write the pull cursor has not passed yet. It is the input to the field decision. See [ADR-0067](adr/0067-field-writes-converge-by-server-order.md).
 - `sync_tombstones`: terminal identity tombstones for purged nodes and deleted tags, people, properties, templates, tasks, prompts, and annotations.
 - `sync_dangling_references`: note mentions whose target has not yet arrived through the log, resolved when the target's create applies.
 

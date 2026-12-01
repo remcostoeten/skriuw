@@ -1339,25 +1339,23 @@ fn move_against_a_deleted_parent_keeps_the_last_valid_placement() {
                 remote_folder("s10-q", 2, "folder-q", None),
                 remote_note("s10-x", 3, "note-x", Some("folder-q"), "stays"),
                 remote_trash("s10-trash-p", 4, "folder-p"),
-                remote_move("s10-move-trashed", 5, "note-x", Some("folder-p")),
                 remote(
                     "s10-purge-p",
                     "device-remote",
-                    6,
-                    6,
+                    5,
+                    5,
                     WorkspaceOperation::PurgeSubtree {
                         root_id: "folder-p".into(),
                         trashed_before: 10,
                     },
                 ),
-                remote_move("s10-move-purged", 7, "note-x", Some("folder-p")),
+                remote_move("s10-move-purged", 6, "note-x", Some("folder-p")),
             ],
             10,
         )
         .expect("apply the log");
-    assert_eq!(outcomes[4], superseded(SyncConflictReason::TreeConflict));
     assert_eq!(
-        outcomes[6],
+        outcomes[5],
         superseded(SyncConflictReason::TombstoneBlocked)
     );
     assert_eq!(parent_of(&storage, "note-x").as_deref(), Some("folder-q"));
@@ -1367,15 +1365,30 @@ fn move_against_a_deleted_parent_keeps_the_last_valid_placement() {
             .expect("connection")
             .expect("active")
             .observed_server_sequence,
-        7
+        6
     );
     assert_eq!(
         superseded_rows(&storage),
-        vec![
-            ("s10-move-trashed".into(), "tree_conflict".into()),
-            ("s10-move-purged".into(), "tombstone_blocked".into()),
-        ]
+        vec![("s10-move-purged".into(), "tombstone_blocked".into()),]
     );
+}
+
+#[test]
+fn a_move_into_a_trashed_folder_lands_in_the_trash() {
+    let storage = connected_fresh();
+    let outcomes = storage
+        .apply_remote_operations(
+            &[
+                remote_folder("s33-p", 1, "folder-p", None),
+                remote_note("s33-x", 2, "note-x", None, "moves"),
+                remote_trash("s33-trash-p", 3, "folder-p"),
+                remote_move("s33-move", 4, "note-x", Some("folder-p")),
+            ],
+            10,
+        )
+        .expect("apply the log");
+    assert!(matches!(outcomes[3], RemoteSyncApplyOutcome::Applied(_)));
+    assert_eq!(parent_of(&storage, "note-x").as_deref(), Some("folder-p"));
 }
 
 #[test]
@@ -1399,7 +1412,7 @@ fn crossed_moves_keep_the_first_valid_placement_and_stay_acyclic() {
 }
 
 #[test]
-fn restore_into_a_deleted_destination_leaves_the_subtree_trashed() {
+fn restore_into_a_trashed_destination_is_part_of_that_trash() {
     let storage = connected_fresh();
     let restore = |operation_id: &str, sequence: u64, parent: Option<&str>| {
         remote(
@@ -1427,7 +1440,7 @@ fn restore_into_a_deleted_destination_leaves_the_subtree_trashed() {
             10,
         )
         .expect("apply the log");
-    assert_eq!(outcomes[4], superseded(SyncConflictReason::TreeConflict));
+    assert!(matches!(outcomes[4], RemoteSyncApplyOutcome::Applied(_)));
     assert!(matches!(outcomes[5], RemoteSyncApplyOutcome::Applied(_)));
     let nodes = storage.bootstrap().expect("bootstrap").nodes;
     let note = nodes.iter().find(|node| node.id == "note-x").expect("note");
@@ -1552,4 +1565,538 @@ fn template_updates_commute_and_the_last_writer_wins() {
             ("template-2", "Two from B", 1)
         ]
     );
+}
+
+fn rename(id: &str, title: &str, at: i64) -> WorkspaceOperation {
+    WorkspaceOperation::RenameNode {
+        id: id.into(),
+        title: title.into(),
+        at,
+    }
+}
+
+fn remote_rename(sequence: u64, id: &str, title: &str) -> ReplicatedWorkspaceOperation {
+    remote(
+        &format!("remote-rename-{sequence}"),
+        "device-remote",
+        sequence,
+        sequence,
+        rename(id, title, sequence as i64),
+    )
+}
+
+fn title_of(storage: &SqliteWorkspace, id: &str) -> String {
+    storage
+        .bootstrap()
+        .expect("bootstrap")
+        .nodes
+        .into_iter()
+        .find(|node| node.id == id)
+        .expect("node exists")
+        .title
+}
+
+/// A device whose note arrived through the log as operation 1.
+fn device_with_remote_note() -> SqliteWorkspace {
+    let storage = connected_fresh();
+    storage
+        .apply_remote_operations(&[remote_note("remote-note", 1, "note-x", None, "body")], 5)
+        .expect("remote note");
+    storage
+}
+
+fn block_pending_operation(storage: &SqliteWorkspace) -> String {
+    let batch = storage
+        .claim_sync_operations("sync-worker", 100, 50, 64)
+        .expect("claim")
+        .expect("pending operation");
+    let ids = batch
+        .request
+        .operations
+        .iter()
+        .map(|operation| operation.operation_id.clone())
+        .collect::<Vec<_>>();
+    storage
+        .block_claimed_sync_operations("sync-worker", &ids, "cloud_rejected")
+        .expect("park the operation");
+    storage.sync_recovery_view().expect("recovery view").blocked[0]
+        .blocked_id
+        .clone()
+}
+
+fn heads(storage: &SqliteWorkspace) -> i64 {
+    storage
+        .lock()
+        .expect("database lock")
+        .query_row("SELECT COUNT(*) FROM sync_entity_heads", [], |row| {
+            row.get(0)
+        })
+        .expect("count heads")
+}
+
+#[test]
+fn a_pending_field_write_supersedes_an_incoming_one() {
+    let storage = device_with_remote_note();
+    storage
+        .apply_operations(&[op(rename("note-x", "Local", 6))])
+        .expect("local rename");
+    let outcomes = storage
+        .apply_remote_operations(&[remote_rename(2, "note-x", "Remote")], 7)
+        .expect("remote rename");
+    assert_eq!(
+        outcomes,
+        vec![superseded(SyncConflictReason::ConcurrentFieldEdit)]
+    );
+    assert_eq!(title_of(&storage, "note-x"), "Local");
+    assert_eq!(
+        storage
+            .sync_connection()
+            .expect("connection")
+            .expect("active")
+            .observed_server_sequence,
+        2
+    );
+}
+
+#[test]
+fn an_acknowledged_write_ahead_of_the_cursor_supersedes_a_lower_sequence() {
+    let storage = device_with_remote_note();
+    storage
+        .apply_operations(&[op(rename("note-x", "Local", 6))])
+        .expect("local rename");
+    push_all(&storage, 3);
+    assert_eq!(heads(&storage), 1);
+    let outcomes = storage
+        .apply_remote_operations(&[remote_rename(2, "note-x", "Remote")], 7)
+        .expect("remote rename");
+    assert_eq!(
+        outcomes,
+        vec![superseded(SyncConflictReason::ConcurrentFieldEdit)]
+    );
+    assert_eq!(title_of(&storage, "note-x"), "Local");
+}
+
+#[test]
+fn a_write_above_the_head_applies_and_heads_are_pruned_once_the_cursor_passes_them() {
+    let storage = device_with_remote_note();
+    storage
+        .apply_operations(&[op(rename("note-x", "Local", 6))])
+        .expect("local rename");
+    let batch = storage
+        .claim_sync_operations("sync-worker", 100, 50, 64)
+        .expect("claim")
+        .expect("pending rename");
+    let operation = batch.request.operations[0].clone();
+    storage
+        .acknowledge_sync_operations(
+            "sync-worker",
+            &[SyncAcceptedOperation {
+                operation_id: operation.operation_id.clone(),
+                client_sequence: operation.client_sequence,
+                server_sequence: 3,
+            }],
+        )
+        .expect("acknowledge");
+    let mut echo = remote(
+        &operation.operation_id,
+        "device-1",
+        operation.client_sequence,
+        3,
+        rename("note-x", "Local", 6),
+    );
+    echo.base_server_sequence = operation.base_server_sequence;
+    let outcomes = storage
+        .apply_remote_operations(
+            &[
+                remote_rename(2, "note-x", "Lower"),
+                echo,
+                remote_rename(4, "note-x", "Higher"),
+            ],
+            8,
+        )
+        .expect("apply the window");
+    assert_eq!(
+        outcomes[0],
+        superseded(SyncConflictReason::ConcurrentFieldEdit)
+    );
+    assert!(matches!(outcomes[2], RemoteSyncApplyOutcome::Applied(_)));
+    assert_eq!(title_of(&storage, "note-x"), "Higher");
+    assert_eq!(heads(&storage), 0);
+}
+
+#[test]
+fn different_fields_of_one_entity_do_not_block_each_other() {
+    let storage = device_with_remote_note();
+    storage
+        .apply_operations(&[op(rename("note-x", "Local", 6))])
+        .expect("local rename");
+    let outcomes = storage
+        .apply_remote_operations(
+            &[remote(
+                "remote-pin",
+                "device-remote",
+                2,
+                2,
+                WorkspaceOperation::SetNodePinned {
+                    id: "note-x".into(),
+                    pinned: true,
+                    at: 9,
+                },
+            )],
+            9,
+        )
+        .expect("remote pin");
+    assert!(matches!(outcomes[0], RemoteSyncApplyOutcome::Applied(_)));
+    assert_eq!(title_of(&storage, "note-x"), "Local");
+}
+
+#[test]
+fn a_blocked_field_write_counts_as_pending() {
+    let storage = device_with_remote_note();
+    storage
+        .apply_operations(&[op(rename("note-x", "Local", 6))])
+        .expect("local rename");
+    block_pending_operation(&storage);
+    let outcomes = storage
+        .apply_remote_operations(&[remote_rename(2, "note-x", "Remote")], 7)
+        .expect("remote rename");
+    assert_eq!(
+        outcomes,
+        vec![superseded(SyncConflictReason::ConcurrentFieldEdit)]
+    );
+}
+
+#[test]
+fn a_pending_create_does_not_block_a_remote_rename() {
+    let storage = connected_fresh();
+    storage
+        .apply_operations(&[folder("folder-x", "Local", 5)])
+        .expect("local folder");
+    let outcomes = storage
+        .apply_remote_operations(&[remote_rename(1, "folder-x", "Remote")], 7)
+        .expect("remote rename");
+    assert!(matches!(outcomes[0], RemoteSyncApplyOutcome::Applied(_)));
+    assert_eq!(title_of(&storage, "folder-x"), "Remote");
+}
+
+#[test]
+fn a_local_rename_of_a_trashed_note_is_still_refused() {
+    let storage = device_with_remote_note();
+    storage
+        .apply_operations(&[op(WorkspaceOperation::TrashSubtree {
+            root_id: "note-x".into(),
+            at: 6,
+        })])
+        .expect("trash");
+    storage
+        .apply_operations(&[op(rename("note-x", "Refused", 7))])
+        .expect_err("a trashed note takes no local rename");
+    let outcomes = storage
+        .apply_remote_operations(&[remote_rename(2, "note-x", "Remote")], 8)
+        .expect("remote rename");
+    assert!(matches!(outcomes[0], RemoteSyncApplyOutcome::Applied(_)));
+    assert_eq!(title_of(&storage, "note-x"), "Remote");
+}
+
+#[test]
+fn a_note_created_in_a_trashed_folder_exists_everywhere() {
+    let storage = connected_fresh();
+    let outcomes = storage
+        .apply_remote_operations(
+            &[
+                remote_folder("folder", 1, "folder-x", None),
+                remote_trash("trash", 2, "folder-x"),
+                remote_note("note", 3, "note-x", Some("folder-x"), "kept"),
+            ],
+            5,
+        )
+        .expect("apply the log");
+    assert!(matches!(outcomes[2], RemoteSyncApplyOutcome::Applied(_)));
+    assert_eq!(document_of(&storage, "note-x").markdown, "kept");
+}
+
+#[test]
+fn a_move_next_to_a_trashed_anchor_keeps_its_parent() {
+    let storage = connected_fresh();
+    storage
+        .apply_remote_operations(
+            &[
+                remote_folder("folder", 1, "folder-x", None),
+                remote_note("anchor", 2, "note-anchor", Some("folder-x"), "anchor"),
+                remote_note("moved", 3, "note-x", None, "moved"),
+                remote_trash("trash", 4, "note-anchor"),
+                remote(
+                    "move",
+                    "device-remote",
+                    5,
+                    5,
+                    WorkspaceOperation::MoveNode {
+                        id: "note-x".into(),
+                        placement: NodePlacement {
+                            parent_id: Some("folder-x".into()),
+                            position: skriuw_domain::NodePosition::After {
+                                anchor_id: "note-anchor".into(),
+                            },
+                        },
+                        at: 5,
+                    },
+                ),
+            ],
+            6,
+        )
+        .expect("apply the log");
+    assert_eq!(parent_of(&storage, "note-x").as_deref(), Some("folder-x"));
+}
+
+#[test]
+fn a_remote_restore_keeps_a_pending_move() {
+    let storage = connected_fresh();
+    storage
+        .apply_remote_operations(
+            &[
+                remote_folder("one", 1, "folder-1", None),
+                remote_folder("two", 2, "folder-2", None),
+                remote_note("note", 3, "note-x", None, "body"),
+            ],
+            5,
+        )
+        .expect("seed");
+    storage
+        .apply_operations(&[op(WorkspaceOperation::MoveNode {
+            id: "note-x".into(),
+            placement: NodePlacement::last(Some("folder-1".into())),
+            at: 6,
+        })])
+        .expect("local move");
+    storage
+        .apply_remote_operations(
+            &[
+                remote_trash("trash", 4, "note-x"),
+                remote(
+                    "restore",
+                    "device-remote",
+                    5,
+                    5,
+                    WorkspaceOperation::RestoreSubtree {
+                        root_id: "note-x".into(),
+                        placement: NodePlacement::last(Some("folder-2".into())),
+                        at: 7,
+                    },
+                ),
+            ],
+            8,
+        )
+        .expect("trash and restore");
+    assert_eq!(parent_of(&storage, "note-x").as_deref(), Some("folder-1"));
+}
+
+#[test]
+fn a_remote_cover_keeps_a_pending_cover_transform() {
+    let storage = device_with_remote_note();
+    let cover = |operation_id: &str, sequence: u64| {
+        remote(
+            operation_id,
+            "device-remote",
+            sequence,
+            sequence,
+            WorkspaceOperation::SetNoteCover {
+                note_id: "note-x".into(),
+                image_id: Some("image-x".into()),
+                at: sequence as i64,
+            },
+        )
+    };
+    storage
+        .apply_operations(&[
+            attach_image("image-x", "note-x", 'a'),
+            op(WorkspaceOperation::SetNoteCover {
+                note_id: "note-x".into(),
+                image_id: Some("image-x".into()),
+                at: 5,
+            }),
+        ])
+        .expect("seed the cover");
+    push_all(&storage, 2);
+    storage
+        .apply_operations(&[op(WorkspaceOperation::SetNoteCoverTransform {
+            note_id: "note-x".into(),
+            position_x: 20.0,
+            position_y: 30.0,
+            zoom: 2.0,
+            at: 6,
+        })])
+        .expect("local transform");
+    storage
+        .apply_remote_operations(&[cover("cover-again", 4)], 7)
+        .expect("remote cover");
+    let nodes = storage.bootstrap().expect("bootstrap").nodes;
+    assert_eq!(nodes[0].cover_position_x, 20.0);
+    assert_eq!(nodes[0].cover_zoom, 2.0);
+}
+
+#[test]
+fn a_discarded_field_write_takes_the_superseded_remote_value() {
+    let storage = device_with_remote_note();
+    storage
+        .apply_operations(&[op(rename("note-x", "Local", 6))])
+        .expect("local rename");
+    let blocked_id = block_pending_operation(&storage);
+    storage
+        .apply_remote_operations(&[remote_rename(2, "note-x", "Remote")], 7)
+        .expect("remote rename");
+    assert_eq!(title_of(&storage, "note-x"), "Local");
+    storage
+        .discard_blocked_sync_operation(&blocked_id, 900)
+        .expect("discard");
+    assert_eq!(title_of(&storage, "note-x"), "Remote");
+    assert!(superseded_rows(&storage).is_empty());
+}
+
+#[test]
+fn a_discard_keeps_the_newer_acknowledged_value() {
+    let storage = device_with_remote_note();
+    storage
+        .apply_operations(&[op(rename("note-x", "Own nine", 6))])
+        .expect("local rename");
+    push_all(&storage, 3);
+    storage
+        .apply_remote_operations(&[remote_rename(2, "note-x", "Superseded")], 7)
+        .expect("superseded rename");
+    storage
+        .apply_operations(&[op(rename("note-x", "Blocked", 8))])
+        .expect("later rename");
+    let blocked_id = block_pending_operation(&storage);
+    storage
+        .discard_blocked_sync_operation(&blocked_id, 900)
+        .expect("discard");
+    assert_eq!(title_of(&storage, "note-x"), "Own nine");
+}
+
+#[test]
+fn a_discard_takes_a_newer_applied_value_or_the_created_one() {
+    let applied = device_with_remote_note();
+    applied
+        .apply_remote_operations(&[remote_rename(2, "note-x", "Applied")], 7)
+        .expect("applied rename");
+    applied
+        .apply_operations(&[op(rename("note-x", "Blocked", 8))])
+        .expect("later rename");
+    let blocked_id = block_pending_operation(&applied);
+    applied
+        .discard_blocked_sync_operation(&blocked_id, 900)
+        .expect("discard");
+    assert_eq!(title_of(&applied, "note-x"), "Applied");
+
+    let created = device_with_remote_note();
+    created
+        .apply_operations(&[op(rename("note-x", "Blocked", 8))])
+        .expect("rename");
+    let blocked_id = block_pending_operation(&created);
+    created
+        .discard_blocked_sync_operation(&blocked_id, 900)
+        .expect("discard");
+    assert_eq!(title_of(&created, "note-x"), "note-x");
+}
+
+#[test]
+fn trashing_a_child_and_its_parent_converges() {
+    let seed = || {
+        let storage = connected_fresh();
+        storage
+            .apply_remote_operations(
+                &[
+                    remote_folder("folder", 1, "folder-x", None),
+                    remote_note("note", 2, "note-x", Some("folder-x"), "body"),
+                ],
+                5,
+            )
+            .expect("seed");
+        storage
+    };
+    let child_first = seed();
+    child_first
+        .apply_remote_operations(
+            &[
+                remote_trash("trash-a", 3, "note-x"),
+                remote_trash("trash-b", 4, "folder-x"),
+            ],
+            6,
+        )
+        .expect("child first");
+    let parent_local = seed();
+    parent_local
+        .apply_operations(&[op(WorkspaceOperation::TrashSubtree {
+            root_id: "folder-x".into(),
+            at: 4,
+        })])
+        .expect("local trash");
+    parent_local
+        .apply_remote_operations(&[remote_trash("trash-a", 3, "note-x")], 6)
+        .expect("remote child");
+    let marks = |storage: &SqliteWorkspace| {
+        storage
+            .bootstrap()
+            .expect("bootstrap")
+            .nodes
+            .into_iter()
+            .map(|node| (node.id, node.deleted_at))
+            .collect::<std::collections::BTreeMap<_, _>>()
+    };
+    assert_eq!(marks(&child_first), marks(&parent_local));
+    assert_eq!(marks(&child_first)["note-x"], Some(3));
+}
+
+#[test]
+fn two_restores_take_the_later_placement() {
+    let storage = connected_fresh();
+    let restore = |sequence: u64, parent: Option<&str>| {
+        remote(
+            &format!("restore-{sequence}"),
+            "device-remote",
+            sequence,
+            sequence,
+            WorkspaceOperation::RestoreSubtree {
+                root_id: "note-x".into(),
+                placement: NodePlacement::last(parent.map(str::to_owned)),
+                at: sequence as i64,
+            },
+        )
+    };
+    storage
+        .apply_remote_operations(
+            &[
+                remote_folder("folder", 1, "folder-x", None),
+                remote_note("note", 2, "note-x", None, "body"),
+                remote_trash("trash", 3, "note-x"),
+                restore(4, None),
+                restore(5, Some("folder-x")),
+            ],
+            6,
+        )
+        .expect("apply the log");
+    assert_eq!(parent_of(&storage, "note-x").as_deref(), Some("folder-x"));
+}
+
+#[test]
+fn a_create_head_outranks_until_the_cursor_passes_it() {
+    let storage = connected_fresh();
+    let created = skriuw_domain::SyncWriteTarget {
+        entity_kind: "node",
+        entity_id: "folder-x".into(),
+        scope_id: String::new(),
+        field_group: "created",
+    };
+    let outranks = |sequence: u64| {
+        let mut connection = storage.lock().expect("database lock");
+        let transaction = connection.transaction().expect("transaction");
+        crate::sync_heads::local_write_outranks(&transaction, &created, sequence)
+            .expect("read the head")
+    };
+    storage
+        .apply_operations(&[folder("folder-x", "Local", 5)])
+        .expect("local folder");
+    assert!(outranks(7));
+    push_all(&storage, 6);
+    assert!(outranks(5));
+    assert!(!outranks(7));
 }

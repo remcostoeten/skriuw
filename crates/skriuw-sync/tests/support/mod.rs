@@ -589,6 +589,18 @@ impl FakeServer {
                     operation.client_sequence
                 )));
             }
+            let expected = log
+                .iter()
+                .filter(|entry| entry.device_id == request.device_id)
+                .map(|entry| entry.client_sequence)
+                .max()
+                .unwrap_or_default()
+                + 1;
+            if operation.client_sequence != expected {
+                return Err(TransportError::Validation(format!(
+                    "expected client sequence {expected}"
+                )));
+            }
             let seal = operation.payload.sealed_content().map(|(content, assets)| {
                 (
                     content.scheme.as_str(),

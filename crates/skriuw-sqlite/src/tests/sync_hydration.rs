@@ -570,6 +570,83 @@ fn migration_0023_rewrites_open_conflicts_as_superseded_rows() {
 }
 
 #[test]
+fn migration_0030_backfills_targets_for_pending_rows() {
+    let mut connection = Connection::open_in_memory().expect("open database");
+    SqliteWorkspace::configure(&connection).expect("configure database");
+    connection
+        .execute_batch(
+            "CREATE TABLE schema_migrations (\
+                 version INTEGER PRIMARY KEY,\
+                 name TEXT NOT NULL,\
+                 checksum TEXT NOT NULL,\
+                 applied_at INTEGER NOT NULL\
+             ) STRICT;",
+        )
+        .expect("create ledger");
+    for migration in MIGRATIONS.iter().filter(|migration| migration.version < 30) {
+        connection
+            .execute_batch(migration.sql)
+            .expect("apply pre-0030 migration");
+        connection
+            .execute(
+                "INSERT INTO schema_migrations(version, name, checksum, applied_at) \
+                 VALUES (?1, ?2, ?3, 1)",
+                rusqlite::params![migration.version, migration.name, checksum(migration.sql)],
+            )
+            .expect("record migration");
+    }
+    let pending = [
+        serde_json::to_string(&create_note("note-created")).expect("create json"),
+        serde_json::to_string(&save_document("note-saved", 1, "body", 2)).expect("save json"),
+        serde_json::to_string(&op(WorkspaceOperation::RenameNode {
+            id: "note-saved".into(),
+            title: "Renamed".into(),
+            at: 3,
+        }))
+        .expect("rename json"),
+    ];
+    for (index, operation_json) in pending.iter().enumerate() {
+        connection
+            .execute(
+                "INSERT INTO sync_outbox(operation_id, client_sequence, base_server_sequence, \
+                 operation_json, created_at) VALUES (?1, ?2, 0, ?3, 1)",
+                rusqlite::params![format!("pending-{index}"), index as i64 + 1, operation_json],
+            )
+            .expect("seed pending outbox row");
+    }
+
+    SqliteWorkspace::migrate(&mut connection).expect("upgrade database");
+    let transaction = connection.transaction().expect("transaction");
+    crate::sync_heads::backfill_outbox_targets(&transaction).expect("backfill targets");
+    crate::sync_heads::backfill_outbox_targets(&transaction).expect("backfill runs once");
+    let targets = transaction
+        .prepare(
+            "SELECT operation_id, entity_kind, entity_id, field_group FROM sync_outbox_targets",
+        )
+        .expect("prepare target query")
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, String>(3)?,
+            ))
+        })
+        .expect("query targets")
+        .collect::<Result<Vec<_>, _>>()
+        .expect("collect targets");
+    assert_eq!(
+        targets,
+        vec![(
+            "pending-2".into(),
+            "node".into(),
+            "note-saved".into(),
+            "title".into()
+        )]
+    );
+}
+
+#[test]
 fn migration_0029_indexes_the_note_of_pending_outbox_rows() {
     let mut connection = Connection::open_in_memory().expect("open database");
     SqliteWorkspace::configure(&connection).expect("configure database");
