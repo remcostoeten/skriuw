@@ -72,3 +72,11 @@ test("referencesEqual compares by position and identity", () => {
   assert.equal(referencesEqual(references, [...references].reverse()), false);
   assert.equal(referencesEqual(references, references.slice(0, 1)), false);
 });
+
+test("extract ignores day and event mentions", () => {
+  const content = ["day", "event"].map((kind) => ({
+    type: "mention_ref",
+    attrs: { kind, id: "2026-11-30", label: "x" },
+  }));
+  assert.deepEqual(extractReferences({ type: "doc", content }), []);
+});

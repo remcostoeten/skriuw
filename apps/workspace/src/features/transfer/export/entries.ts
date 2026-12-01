@@ -1,3 +1,4 @@
+import { isCalendarMentionKind } from "@skriuw/renderer-core/references/calendar-mentions";
 import type { WorkspaceImage } from "@skriuw/renderer-core/contracts/workspace";
 import {
   hasLosslessMarkdownDocument,
@@ -157,6 +158,7 @@ export function referenceSafeMarkdown(
   documentJson: unknown,
   storedMarkdown: string,
   nodes: ExportSource["nodes"],
+  calendarMentions: "links" | "text" = "links",
 ): string {
   if (hasLosslessMarkdownDocument(documentJson)) {
     return storedMarkdown;
@@ -170,7 +172,7 @@ export function referenceSafeMarkdown(
     }
     const node = value as {
       type?: unknown;
-      attrs?: { kind?: unknown; id?: unknown };
+      attrs?: { kind?: unknown; id?: unknown; label?: unknown };
       content?: unknown[];
     };
     if (
@@ -180,6 +182,15 @@ export function referenceSafeMarkdown(
     ) {
       const target = nodes.get(node.attrs.id);
       return target ? { ...node, attrs: { ...node.attrs, label: target.title } } : node;
+    }
+    if (
+      calendarMentions === "text" &&
+      node.type === "mention_ref" &&
+      isCalendarMentionKind(node.attrs?.kind)
+    ) {
+      const { label, id, kind } = node.attrs ?? {};
+      const fallback = kind === "day" && typeof id === "string" ? id : "Event";
+      return { type: "text", text: typeof label === "string" && label ? label : fallback };
     }
     return {
       ...node,

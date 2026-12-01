@@ -118,7 +118,9 @@ function urlRanges(text: string): Array<[number, number]> {
 
 function leafText(node: ProseMirrorNode): string {
   if (node.type.name === "mention_ref") {
-    return `${node.attrs.kind === "person" ? "$" : "@"}${String(node.attrs.label)}`;
+    const { kind } = node.attrs;
+    const prefix = kind === "person" ? "$" : kind === "note" ? "@" : "";
+    return `${prefix}${String(node.attrs.label)}`;
   }
   if (node.type.name === "tag_ref") {
     return `#${String(node.attrs.label)}`;

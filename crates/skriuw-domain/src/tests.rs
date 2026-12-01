@@ -47,6 +47,18 @@ fn document_references_lists_each_target_once() {
 }
 
 #[test]
+fn day_and_event_mentions_are_not_references() {
+    let document = serde_json::json!({
+        "type": "doc",
+        "content": [
+            { "type": "mention_ref", "attrs": { "kind": "day", "id": "2026-11-30" } },
+            { "type": "mention_ref", "attrs": { "kind": "event", "id": "dentist" } }
+        ]
+    });
+    assert_eq!(super::document_references(&document), vec![]);
+}
+
+#[test]
 fn typed_property_wire_format_and_validation_are_stable() {
     let property = NoteProperty {
         note_id: "note-1".into(),

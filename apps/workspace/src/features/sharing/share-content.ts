@@ -24,7 +24,12 @@ export function shareableNote(state: RendererState, noteId: string): ShareableNo
     return { ok: false, reason: "Locked notes can't be shared. Remove the lock first." };
   }
   const record = state.documents.get(noteId);
-  const markdown = referenceSafeMarkdown(record?.documentJson, record?.markdown ?? "", state.nodes);
+  const markdown = referenceSafeMarkdown(
+    record?.documentJson,
+    record?.markdown ?? "",
+    state.nodes,
+    "text",
+  );
   const published = extractDrawingFence(markdown).markdown;
   return {
     ok: true,

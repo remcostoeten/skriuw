@@ -72,6 +72,7 @@ Optional connected-mode operational state, all excluded from portable archives a
 - `sync_entity_heads`: per field group, the server sequence of an acknowledged local write the pull cursor has not passed yet. It is the input to the field decision. See [ADR-0067](adr/0067-field-writes-converge-by-server-order.md).
 - `sync_tombstones`: terminal identity tombstones for purged nodes and deleted tags, people, properties, templates, tasks, prompts, and annotations.
 - `sync_dangling_references`: note mentions whose target has not yet arrived through the log, resolved when the target's create applies.
+- Day and event mentions are `mention_ref` kinds and not references: they have no row in `document_references` or `sync_dangling_references`.
 
 ### `app_state`
 

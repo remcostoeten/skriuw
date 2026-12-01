@@ -4,7 +4,8 @@ import { WORKSPACE_PROTOCOL_VERSION } from "@skriuw/renderer-core/contracts/work
 import { aiEditorExtension } from "@/features/ai/editor-extension";
 import { provideEditorExtension } from "@/features/editor/extensions";
 import { mediaEditorExtension } from "@/features/media/image-dialogs";
-import { referenceEditorExtension } from "@/features/references/editor";
+import { isCalendarMentionKind } from "@skriuw/renderer-core/references/calendar-mentions";
+import { createReferenceNodeViews, referenceEditorExtension } from "@/features/references/editor";
 import { bindSettingsToRoot } from "@/features/settings/apply-settings";
 import { DEFAULT_WORKSPACE_SETTINGS } from "@/features/settings/settings-model";
 import { createInitialState, createRendererStore } from "@skriuw/renderer-core/store/store";
@@ -46,7 +47,13 @@ function start(): void {
     session.fail("runtime-error", errorDetail(event.reason));
   });
   bindSettingsToRoot(store, document.documentElement, themeRegistry);
-  provideEditorExtension(referenceEditorExtension);
+  provideEditorExtension({
+    ...referenceEditorExtension,
+    nodeViews: (store) => createReferenceNodeViews(store, "inert"),
+    activateNode: (store, node) =>
+      !isCalendarMentionKind(node.attrs.kind) &&
+      (referenceEditorExtension.activateNode?.(store, node) ?? false),
+  });
   provideEditorExtension(mediaEditorExtension);
   provideEditorExtension(aiEditorExtension);
   createRoot(root).render(

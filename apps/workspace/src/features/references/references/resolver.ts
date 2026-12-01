@@ -1,17 +1,45 @@
 import type { RendererState } from "@skriuw/renderer-core/store/types";
-import type { ReferenceKind } from "@skriuw/renderer-core/references/types";
+import { formatLongDate, isDateKey } from "@skriuw/renderer-core/journal/dates";
+import type { MentionKind } from "@skriuw/renderer-core/references/calendar-mentions";
+
+export type CalendarMentions = "open" | "inert";
+
+const PREFIXES: Record<MentionKind, string> = {
+  tag: "#",
+  person: "$",
+  note: "@",
+  day: "",
+  event: "",
+};
+
+const NOUNS: Record<MentionKind, string> = {
+  tag: "Tag",
+  person: "Person",
+  note: "Note",
+  day: "Day",
+  event: "Event",
+};
 
 export type ResolvedReference = {
   label: string;
-  availability: "resolved" | "unavailable" | "unresolved";
+  availability: "resolved" | "unavailable" | "unresolved" | "inert";
 };
 
 export function resolveReference(
   state: RendererState,
-  kind: ReferenceKind,
+  kind: MentionKind,
   targetId: string,
   fallbackLabel: string,
+  calendarMentions: CalendarMentions = "open",
 ): ResolvedReference {
+  if (kind === "day") {
+    if (!isDateKey(targetId)) return { label: fallbackLabel, availability: "unresolved" };
+    const availability = calendarMentions === "open" ? "resolved" : "inert";
+    return { label: fallbackLabel || targetId, availability };
+  }
+  if (kind === "event") {
+    return { label: fallbackLabel, availability: "inert" };
+  }
   if (kind === "tag") {
     const tag = state.tags.get(targetId);
     return tag
@@ -35,18 +63,18 @@ export function resolveReference(
   return { label: fallbackLabel, availability: "unresolved" };
 }
 
-export function referenceText(kind: ReferenceKind, resolved: ResolvedReference): string {
-  const prefix = kind === "tag" ? "#" : kind === "person" ? "$" : "@";
-  return `${prefix}${resolved.label}`;
+export function referenceText(kind: MentionKind, resolved: ResolvedReference): string {
+  return `${PREFIXES[kind]}${resolved.label}`;
 }
 
-export function referenceAriaLabel(kind: ReferenceKind, resolved: ResolvedReference): string {
-  const noun = kind === "tag" ? "Tag" : kind === "person" ? "Person" : "Note";
+export function referenceAriaLabel(kind: MentionKind, resolved: ResolvedReference): string {
+  const noun = NOUNS[kind];
   if (resolved.availability === "unavailable") {
     return `${noun} ${resolved.label}, unavailable`;
   }
   if (resolved.availability === "unresolved") {
     return `${noun} ${resolved.label}, no longer exists`;
   }
-  return `${noun} ${resolved.label}`;
+  const isDay = kind === "day" && isDateKey(resolved.label);
+  return `${noun} ${isDay ? formatLongDate(resolved.label) : resolved.label}`;
 }

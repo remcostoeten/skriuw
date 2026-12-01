@@ -1,3 +1,4 @@
+import { JOURNAL_ROOT_ID } from "@skriuw/renderer-core/journal/constants";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { WorkspaceNode, WorkspaceSnapshot } from "@skriuw/renderer-core/contracts/workspace";
@@ -527,4 +528,54 @@ test("import keeps ambiguous and unresolved wiki-links as source text", () => {
   assert.ok(JSON.stringify(refs).includes("[[Missing]]"));
   assert.ok(!JSON.stringify(refs).includes('"mention_ref"'));
   assert.equal(plan.unresolvedReferences, 2);
+});
+
+function importedMentions(files: readonly string[], destinationParentId: string | null = null) {
+  let next = 0;
+  const plan = planMarkdownImport(
+    {
+      directories: [],
+      files: files.map((relativePath) => ({
+        relativePath,
+        content: "[[2026-11-30]] [Dentist](skriuw://event/foreign)",
+      })),
+      skipped: 0,
+    },
+    1,
+    () => `id-${next++}`,
+    [],
+    { destinationParentId },
+  );
+  const [operation] = plan.contentOperations;
+  if (operation?.type !== "save_document") return [];
+  const mentions: object[] = [];
+  productSchema.nodeFromJSON(operation.documentJson).descendants((node) => {
+    if (node.type.name === "mention_ref") mentions.push([node.attrs.kind, node.attrs.id]);
+  });
+  return mentions;
+}
+
+const FOREIGN_EVENT = ["event", "foreign"];
+
+test("import prefers one titled file outside the journal", () => {
+  assert.deepEqual(importedMentions(["2026-11-30.md"]), [["note", "id-0"], FOREIGN_EVENT]);
+});
+
+test("import keeps a day when no single file has that title or it is a journal entry", () => {
+  const kept = [["day", "2026-11-30"], FOREIGN_EVENT];
+  assert.deepEqual(importedMentions(["Other.md"]), kept);
+  assert.deepEqual(importedMentions(["2026-11-30.md"], JOURNAL_ROOT_ID), kept);
+});
+
+test("export writes both calendar spellings", () => {
+  const content = [
+    { type: "mention_ref", attrs: { kind: "day", id: "2026-11-30", label: "2026-11-30" } },
+    { type: "text", text: " " },
+    { type: "mention_ref", attrs: { kind: "event", id: "dentist", label: "Dentist" } },
+  ];
+  const json = { type: "doc", content: [{ type: "paragraph", content }] };
+  assert.equal(
+    referenceSafeMarkdown(json, "", new Map()),
+    "[[2026-11-30]] [Dentist](skriuw://event/dentist)",
+  );
 });

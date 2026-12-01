@@ -1,3 +1,4 @@
+import { JOURNAL_ROOT_ID } from "@skriuw/renderer-core/journal/constants";
 import type { WorkspaceOperation } from "@skriuw/renderer-core/contracts/workspace";
 import {
   countWords,
@@ -126,12 +127,21 @@ export function planMarkdownImport(
   let unresolvedReferences = 0;
   let remoteImages = 0;
   let preservedSources = 0;
+  const importedIdsByTitle = new Map<string, string[]>();
+  for (const { id, title, parentId } of plannedFiles) {
+    if (parentId === JOURNAL_ROOT_ID) continue;
+    importedIdsByTitle.set(title, [...(importedIdsByTitle.get(title) ?? []), id]);
+  }
   for (const planned of plannedFiles) {
     const document = parseProductMarkdown(planned.file.content);
     if (hasLosslessMarkdownDocument(document.toJSON())) {
       preservedSources += 1;
     }
-    const resolved = resolveImportedNoteReferences(document.toJSON(), idsByTitle);
+    const resolved = resolveImportedNoteReferences(
+      document.toJSON(),
+      idsByTitle,
+      importedIdsByTitle,
+    );
     unresolvedReferences += resolved.unresolved;
     remoteImages += collectRemoteImageSources(resolved.documentJson).length;
     const empty = parseProductMarkdown("");
@@ -186,6 +196,7 @@ function countDocumentWords(documentJson: unknown): number {
 function resolveImportedNoteReferences(
   documentJson: unknown,
   idsByTitle: ReadonlyMap<string, readonly string[]>,
+  importedIdsByTitle: ReadonlyMap<string, readonly string[]>,
 ): { documentJson: unknown; unresolved: number } {
   let unresolved = 0;
   function visit(value: unknown): unknown {
@@ -200,6 +211,16 @@ function resolveImportedNoteReferences(
       attrs?: { kind?: unknown; label?: unknown };
       content?: unknown[];
     };
+    if (
+      node.type === "mention_ref" &&
+      node.attrs?.kind === "day" &&
+      typeof node.attrs.label === "string"
+    ) {
+      const ids = importedIdsByTitle.get(node.attrs.label) ?? [];
+      return ids.length === 1
+        ? { ...node, attrs: { ...node.attrs, kind: "note", id: ids[0] } }
+        : node;
+    }
     if (
       node.type === "mention_ref" &&
       node.attrs?.kind === "note" &&

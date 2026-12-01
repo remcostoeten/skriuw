@@ -21,4 +21,33 @@ describe("shareableNote", () => {
   it("refuses a note that does not exist", () => {
     expect(shareableNote(sharingStore().getState(), "missing")).toMatchObject({ ok: false });
   });
+
+  it("carries no day or event id in a public link", () => {
+    const store = sharingStore();
+    const mentions = [
+      { kind: "day", id: "2026-11-30", label: "Monday" },
+      { kind: "event", id: "secret-event", label: "Dentist" },
+      { kind: "event", id: "secret-event", label: "" },
+    ];
+    store.applyOperations([
+      {
+        type: "save_document",
+        noteId: "open",
+        documentJson: {
+          type: "doc",
+          content: mentions.map((attrs) => ({
+            type: "paragraph",
+            content: [{ type: "mention_ref", attrs }],
+          })),
+        },
+        markdown: "stored",
+        wordCount: 1,
+        expectedRevision: 1,
+        at: 2,
+      },
+    ]);
+    expect(shareableNote(store.getState(), "open")).toMatchObject({
+      markdown: "Monday\n\nDentist\n\nEvent",
+    });
+  });
 });

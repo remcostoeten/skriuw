@@ -30,6 +30,8 @@ repository root, tagged `v2-v*`), which continues the version line the v1 deskto
 
 ### Changed
 
+- **Notes:** a note that mentions a day or an event opens and keeps the mention
+  ([ADR-0068](docs/adr/0068-day-and-event-mentions.md)).
 - **Sync:** database layouts sync across devices. Changes to different folders
   both survive, the last change to the same one wins, and each device keeps at
   most 100 layouts

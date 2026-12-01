@@ -1,3 +1,7 @@
+import {
+  eventMentionHref,
+  parseEventMentionId,
+} from "@skriuw/renderer-core/references/calendar-mentions";
 import { drawingFence, isEmptyDrawingLayer, readDrawingPayload } from "@/features/drawing/layer";
 import { DUE_DATE_SIGNIFIER, isDueDate } from "@skriuw/renderer-core/tasks/due-dates";
 import { RECURRENCE_SIGNIFIER, isRecurrence } from "@skriuw/renderer-core/tasks/recurrence";
@@ -209,8 +213,14 @@ const productNodeSerializers: MarkdownSerializer["nodes"] = {
   mention_ref(state, node) {
     if (node.attrs.kind === "person") {
       state.text(`$${node.attrs.label}`, false);
+      return;
+    }
+    const event = node.attrs.kind === "event" ? parseEventMentionId(String(node.attrs.id)) : null;
+    if (event) {
+      const label = String(node.attrs.label).replace(/\s*[\r\n]+\s*/g, " ") || "Event";
+      state.write(`[${state.esc(label)}](${eventMentionHref(event)})`);
     } else {
-      state.text(`[[${node.attrs.label}]]`, false);
+      state.text(`[[${node.attrs.kind === "day" ? node.attrs.id : node.attrs.label}]]`, false);
     }
   },
   image_ref(state, node) {
