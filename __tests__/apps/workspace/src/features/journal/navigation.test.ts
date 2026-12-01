@@ -10,6 +10,8 @@ import {
   openJournalToday,
   openJournalYearOffset,
   requestJournalGoToDate,
+  requestJournalWriting,
+  takeJournalWriting,
 } from "@/features/journal/navigation";
 
 function withHash<T>(hash: string, run: () => T): { result: T; hash: string } {
@@ -80,4 +82,11 @@ test("a go-to-date request reaches every registered listener until it unsubscrib
   } finally {
     globalThis.window = previous;
   }
+});
+
+test("a writing request is taken once", () => {
+  assert.equal(takeJournalWriting(), false);
+  requestJournalWriting();
+  assert.equal(takeJournalWriting(), true);
+  assert.equal(takeJournalWriting(), false);
 });

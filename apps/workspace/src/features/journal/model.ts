@@ -212,21 +212,40 @@ export function sameJournalEntries(
   );
 }
 
+const DAY_INDEX_INPUTS = [
+  "childrenByParent",
+  "nodes",
+  "propertiesByNoteId",
+] as const satisfies readonly (keyof RendererState)[];
+
+let dayIndex: { state: RendererState; noteIds: ReadonlyMap<DateKey, string> } | null = null;
+
+function noteIdsByDate(state: RendererState): ReadonlyMap<DateKey, string> {
+  const current = dayIndex;
+  if (
+    current !== null &&
+    DAY_INDEX_INPUTS.every((input) => current.state[input] === state[input])
+  ) {
+    return current.noteIds;
+  }
+  const noteIds = new Map<DateKey, string>();
+  for (const noteId of state.childrenByParent.get(JOURNAL_ROOT_ID) ?? []) {
+    if (state.nodes.get(noteId)?.kind !== "note") continue;
+    const dateKey = journalEntryDateKey(state, noteId);
+    if (dateKey !== null && !noteIds.has(dateKey)) noteIds.set(dateKey, noteId);
+  }
+  dayIndex = { state, noteIds };
+  return noteIds;
+}
+
 /**
  * The entry note for a calendar day, including still-empty ones, so opening
- * a day reuses the note it already created.
+ * a day reuses the note it already created. Read from an index that is kept
+ * while the maps it reads keep their identity, so a day switch does not scan
+ * every entry.
  */
 export function journalNoteIdForDate(state: RendererState, dateKey: DateKey): string | null {
-  const childIds = state.childrenByParent.get(JOURNAL_ROOT_ID) ?? [];
-  for (const noteId of childIds) {
-    if (
-      state.nodes.get(noteId)?.kind === "note" &&
-      journalEntryDateKey(state, noteId) === dateKey
-    ) {
-      return noteId;
-    }
-  }
-  return null;
+  return noteIdsByDate(state).get(dateKey) ?? null;
 }
 
 export function selectEntryDateKeys(state: RendererState): ReadonlySet<DateKey> {

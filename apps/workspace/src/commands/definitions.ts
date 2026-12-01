@@ -83,6 +83,7 @@ export type ShortcutActionId =
   | "journalPreviousYear"
   | "journalNextYear"
   | "journalGoToDate"
+  | "journalNextView"
   | "mediaViewWall"
   | "mediaViewDesk"
   | "mediaViewContext"
@@ -691,7 +692,7 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
     keys: "slash",
     label: "Search journal entries",
     description:
-      "Open the journal sidebar on its search tab and put the caret in the field. A plain key, so it only fires while the caret is outside the entry. Typing a slash in today's entry is not affected.",
+      "Put the caret in the journal search field. In the page view this opens Look back. A plain key, so it only fires while the caret is outside the entry. Typing a slash in today's entry is not affected.",
     group: "Journal",
     guards: ["modal"],
     scopes: "journal",
@@ -780,6 +781,15 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
     label: "Go to date…",
     description:
       "Open a field that jumps to a day, month, or year from a typed expression like “next week thursday”, “312”, or “dec 2025”. A plain key, so it only fires while the caret is outside the entry.",
+    group: "Journal",
+    guards: ["modal"],
+    scopes: "journal",
+  },
+  {
+    id: "journalNextView",
+    keys: "w",
+    label: "Next journal view",
+    description: "Switch between the Page, Stream and Month views of the journal.",
     group: "Journal",
     guards: ["modal"],
     scopes: "journal",

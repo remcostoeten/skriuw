@@ -26,6 +26,7 @@ entry, in a text field, or behind an open dialog.
 | Go to date… | `d` |
 | Today | `t` |
 | Search entries | `/` |
+| Next view | `w` |
 
 The bracket family keeps every step on the main block of a 60% keyboard, with
 no Home, End, PageUp, or PageDown. Browsers, WebKitGTK, and the editor do not
@@ -60,7 +61,7 @@ save pipeline flushes the previous entry exactly as it does for `[`/`]`.
   message and the field is marked `aria-invalid`.
 - Enter goes only when the expression resolves. Escape closes without
   navigating, and focus returns to where it was.
-- Month and year destinations open their first day, the same day the sidebar
+- Month and year destinations open their first day, the same day a month
   calendar shows when you page to that month.
 
 ## Grammar

@@ -34,6 +34,10 @@ repository root, tagged `v2-v*`), which continues the version line the v1 deskto
   both survive, the last change to the same one wins, and each device keeps at
   most 100 layouts
   ([ADR-0065](docs/adr/0065-database-layouts-sync.md)).
+- **Journal:** the ledger page and its sidebar are replaced by three views,
+  Page, Stream and Month. `W` switches and the last view is remembered on the
+  device. Opening a day no longer takes keyboard focus; `Enter` starts writing
+  and `Escape` leaves the entry.
 - **Copy:** plainer wording across the apps, site and docs.
 
 ### Fixed

@@ -753,6 +753,76 @@ async function checkJournalNavigation(cdp, sessionId, checks) {
   );
 }
 
+/**
+ * The three journal views: the plain keys keep working because opening a day
+ * takes no focus, Enter and Escape move the caret in and out, and Stream opens
+ * a clicked day in the editor it already has.
+ */
+async function checkJournalViews(cdp, sessionId, checks) {
+  const entry = "document.querySelector('[data-journal-entry] .ProseMirror')";
+  const focused = `document.activeElement === ${entry}`;
+  const view = "document.querySelector('[aria-label=\"Journal view\"] [aria-pressed=true]')";
+  await evaluate(cdp, sessionId, "window.location.hash = '#/journal/2026-01-31'");
+  await waitFor(
+    cdp,
+    sessionId,
+    `${entry}?.textContent.includes('Draft kept across steps') === true`,
+    "entry in the page view",
+  );
+  await pressOutsideEntry(cdp, sessionId, "[", "BracketLeft", 219, "[", 0);
+  await dispatchKey(cdp, sessionId, "[", "BracketLeft", 219, "[", 0);
+  await waitFor(
+    cdp,
+    sessionId,
+    "window.location.hash === '#/journal/2026-01-29'",
+    "two day steps in a row",
+  );
+  assert(checks, "journal-repeated-steps", true, await journalHash(cdp, sessionId));
+  await dispatchKey(cdp, sessionId, "Enter", "Enter", 13);
+  await waitFor(cdp, sessionId, focused, "Enter puts the caret in the entry");
+  await typeText(cdp, sessionId, "Second draft");
+  await dispatchKey(cdp, sessionId, "Escape", "Escape", 27);
+  await waitFor(cdp, sessionId, `!(${focused})`, "Escape leaves the entry");
+  assert(checks, "journal-enter-and-escape", true, "caret moves in and out of the entry");
+  await evaluate(cdp, sessionId, "window.__SKRIUW_WORKFLOW_E2E__.settle()");
+
+  await pressOutsideEntry(cdp, sessionId, "w", "KeyW", 87, "w", 0);
+  await waitFor(cdp, sessionId, `${view}?.textContent === 'Stream'`, "stream view");
+  const read = "document.querySelector('[data-day=\"2026-01-31\"] [data-read]')";
+  await waitFor(cdp, sessionId, `${read} !== null && ${entry} !== null`, "stream days");
+  await evaluate(cdp, sessionId, `window.__journalEditor = ${entry}; ${read}.click(); true`);
+  await waitFor(
+    cdp,
+    sessionId,
+    `window.location.hash === '#/journal/2026-01-31' && ${focused} && ${entry}.textContent.includes('Draft kept across steps')`,
+    "a clicked day opens for editing",
+  );
+  assert(
+    checks,
+    "journal-stream-keeps-editor",
+    await evaluate(
+      cdp,
+      sessionId,
+      `window.__journalEditor === ${entry} && ${entry}.closest('[data-day]').dataset.day === '2026-01-31'`,
+    ),
+    "the same editor moved into the clicked day",
+  );
+
+  await pressOutsideEntry(cdp, sessionId, "w", "KeyW", 87, "w", 0);
+  await waitFor(cdp, sessionId, `${view}?.textContent === 'Month'`, "month view");
+  const cell = "document.querySelector('[data-cell=\"2026-01-29\"]')";
+  await evaluate(cdp, sessionId, `${cell}.focus(); ${cell}.click(); true`);
+  await waitFor(
+    cdp,
+    sessionId,
+    `window.location.hash === '#/journal/2026-01-29' && ${entry}?.textContent.includes('Second draft') && document.activeElement === ${cell}`,
+    "a month cell opens its day and keeps focus",
+  );
+  assert(checks, "journal-month-cell", true, await journalHash(cdp, sessionId));
+  await pressOutsideEntry(cdp, sessionId, "w", "KeyW", 87, "w", 0);
+  await waitFor(cdp, sessionId, `${view}?.textContent === 'Page'`, "page view again");
+}
+
 const MERMAID_BLOCK = "document.querySelector('pre.code-block[data-language=\"mermaid\"]')";
 const MERMAID_SVG = `${MERMAID_BLOCK}?.querySelector('.mermaid-preview svg')`;
 
@@ -1430,6 +1500,7 @@ async function runWorkflow() {
 
     if (journalOnly) {
       await checkJournalNavigation(cdp, sessionId, checks);
+      await checkJournalViews(cdp, sessionId, checks);
       assert(
         checks,
         "journal-browser-errors-empty",
@@ -1439,7 +1510,7 @@ async function runWorkflow() {
       cdp.close();
       return {
         browser: browser.product,
-        steps: ["journal-navigation"],
+        steps: ["journal-navigation", "journal-views"],
         checks,
         consoleErrors,
         pageErrors,

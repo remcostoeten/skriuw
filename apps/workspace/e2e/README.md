@@ -95,7 +95,9 @@ Steps the journal with the month and week bracket chords (including the
 January 31 → February 28 clamp), confirms typed entry text survives stepping
 away and back, then drives Go to date…: suggestions while empty, an inline error
 that keeps the dialog open, `dec 2025` + Enter landing on 2025-12-01, and Escape
-closing without navigating. Requires zero browser errors.
+closing without navigating. Then it switches through the Page, Stream and
+Month views, checking that repeated day steps work, that Enter and Escape move
+the caret, and that Stream reuses its editor. Requires zero browser errors.
 
 ## Personal templates and saved searches
 
