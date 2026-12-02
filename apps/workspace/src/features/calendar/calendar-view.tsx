@@ -1,15 +1,26 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { RendererStore } from "@skriuw/renderer-core/store/types";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { EventOccurrence } from "@skriuw/renderer-core/contracts/workspace";
+import type { OccurrenceMoveChange } from "@skriuw/renderer-core/calendar/editing";
 import type { CalendarViewName } from "@skriuw/renderer-core/calendar/route";
 import { shiftDay, weekStart, type DateKey } from "@skriuw/renderer-core/journal/dates";
-import { JournalGoToDateHost, PageView, useEntries } from "@/features/journal/bodies";
+import type { RendererStore } from "@skriuw/renderer-core/store/types";
+import { JournalGoToDateHost, PageView } from "@/features/journal/bodies";
 import { useToday } from "@/shared/format/use-today";
 import { AgendaList } from "./agenda-list";
-import { EventPanel, type PanelTarget } from "./event-panel";
+import { CalendarContextMenu } from "./calendar-context-menu";
+import { moveOccurrence } from "./event-actions";
+import { EventPanel } from "./event-panel";
 import { MonthGrid } from "./month-grid";
 import { openCalendarDay, useCalendarLocation } from "./navigation";
+import {
+  panelTargetKey,
+  subscribeCalendarPanel,
+  type NewEventRequest,
+  type PanelTarget,
+} from "./panel-controller";
+import { calendarRanges } from "./ranges";
 import { CalendarToolbar } from "./toolbar";
-import { WeekGrid, type CalendarActions } from "./week-grid";
+import { WeekGrid, type CalendarDraftPreview } from "./week-grid";
 
 type Props = {
   store: RendererStore;
@@ -34,6 +45,22 @@ function weekDays(date: DateKey): DateKey[] {
   return Array.from({ length: 7 }, (_, offset) => shiftDay(first, offset));
 }
 
+function draftPreviewOf(panel: PanelTarget | null): CalendarDraftPreview | null {
+  if (panel?.kind !== "new") return null;
+  const allDay =
+    panel.allDay === true ||
+    (panel.startMinute == null && panel.endMinute == null && panel.hour === null);
+  const startMinute = panel.startMinute != null ? panel.startMinute : (panel.hour ?? 9) * 60;
+  const endMinute = panel.endMinute != null ? panel.endMinute : Math.min(1440, startMinute + 60);
+  return {
+    day: panel.day,
+    endDay: panel.endDay && panel.endDay >= panel.day ? panel.endDay : panel.day,
+    allDay,
+    startMinute,
+    endMinute,
+  };
+}
+
 export function CalendarView({
   store,
   compact,
@@ -48,9 +75,11 @@ export function CalendarView({
   const [panel, setPanel] = useState<PanelTarget | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const lastFocused = useRef<Element | null>(null);
-  const { byDate } = useEntries(store);
-  const entryDates = useMemo(() => new Set(byDate.keys()), [byDate]);
   const week = useMemo(() => weekDays(location.date), [location.date]);
+  const dayList = useMemo(() => [location.date], [location.date]);
+  const draftPreview = useMemo(() => draftPreviewOf(panel), [panel]);
+
+  useEffect(() => subscribeCalendarPanel(setPanel), []);
 
   useLayoutEffect(() => {
     const previous = lastFocused.current;
@@ -60,40 +89,115 @@ export function CalendarView({
   }, [view]);
 
   const selectedKey = panel?.kind === "occurrence" ? panel.occurrence.key : null;
-  const actions: CalendarActions = {
-    onOpen: (occurrence) => setPanel({ kind: "occurrence", occurrence }),
-    onCreate: (day, hour) => setPanel({ kind: "new", day, hour }),
-  };
+
+  const onOpen = useCallback((occurrence: EventOccurrence) => {
+    setPanel({ kind: "occurrence", occurrence });
+  }, []);
+
+  const onCreate = useCallback((request: NewEventRequest) => {
+    setPanel({ kind: "new", ...request });
+  }, []);
+
+  const onMoveEvent = useCallback(
+    (occurrence: EventOccurrence, change: OccurrenceMoveChange) =>
+      moveOccurrence(store, calendarRanges.calendars(), occurrence, change),
+    [store],
+  );
+
+  const onOpenDay = useCallback((day: DateKey) => openCalendarDay(store, day), [store]);
+
+  const onClosePanel = useCallback(() => setPanel(null), []);
+
+  const onEventDeleted = useCallback((occurrenceKey: string) => {
+    setPanel((current) =>
+      current?.kind === "occurrence" && current.occurrence.key === occurrenceKey ? null : current,
+    );
+  }, []);
+
+  const onNewEvent = useCallback(() => {
+    setPanel(
+      view === "month"
+        ? { kind: "new", day: location.date, hour: null, allDay: true }
+        : {
+            kind: "new",
+            day: location.date,
+            hour: 9,
+            startMinute: 9 * 60,
+            endMinute: 10 * 60,
+            allDay: false,
+          },
+    );
+  }, [location.date, view]);
+
+  function wrapCalendarSurface(content: React.ReactNode) {
+    return (
+      <CalendarContextMenu
+        store={store}
+        view={view}
+        date={location.date}
+        today={today}
+        compact={compact}
+        onOpenEvent={onOpen}
+        onCreateEvent={onCreate}
+        onEventDeleted={onEventDeleted}
+      >
+        {content}
+      </CalendarContextMenu>
+    );
+  }
 
   function body() {
     switch (view) {
       case "week":
-        return <WeekGrid days={week} today={today} selectedKey={selectedKey} {...actions} />;
+        return wrapCalendarSurface(
+          <WeekGrid
+            days={week}
+            today={today}
+            selectedKey={selectedKey}
+            draftPreview={draftPreview}
+            onOpen={onOpen}
+            onCreate={onCreate}
+            onMoveEvent={onMoveEvent}
+          />,
+        );
       case "month":
-        return (
+        return wrapCalendarSurface(
           <MonthGrid
+            store={store}
             date={location.date}
             today={today}
-            entryDates={entryDates}
-            onOpenDay={(day) => openCalendarDay(store, day)}
-            {...actions}
-          />
+            selectedKey={selectedKey}
+            draftPreview={draftPreview}
+            onOpenDay={onOpenDay}
+            onOpen={onOpen}
+            onCreate={onCreate}
+            onMoveEvent={onMoveEvent}
+          />,
         );
       case "agenda":
-        return (
-          <AgendaList date={location.date} today={today} selectedKey={selectedKey} {...actions} />
+        return wrapCalendarSurface(
+          <AgendaList
+            date={location.date}
+            today={today}
+            selectedKey={selectedKey}
+            onOpen={onOpen}
+            onCreate={onCreate}
+          />,
         );
       case "day":
         return compact ? (
           <div className="flex min-h-0 flex-1 flex-col">
-            <div className="max-h-[40%] shrink-0 overflow-y-auto border-b border-border">
-              <AgendaList
-                date={location.date}
-                today={today}
-                days={1}
-                selectedKey={selectedKey}
-                {...actions}
-              />
+            <div className="flex max-h-[40%] shrink-0 flex-col overflow-y-auto border-b border-border">
+              {wrapCalendarSurface(
+                <AgendaList
+                  date={location.date}
+                  today={today}
+                  days={1}
+                  selectedKey={selectedKey}
+                  onOpen={onOpen}
+                  onCreate={onCreate}
+                />,
+              )}
             </div>
             <PageView store={store} selected={location.date} headerSlot={slot} />
           </div>
@@ -103,13 +207,18 @@ export function CalendarView({
               <PageView store={store} selected={location.date} headerSlot={slot} />
             </div>
             <div className="flex w-[17rem] shrink-0 flex-col border-l border-border">
-              <WeekGrid
-                days={[location.date]}
-                today={today}
-                selectedKey={selectedKey}
-                showHeader={false}
-                {...actions}
-              />
+              {wrapCalendarSurface(
+                <WeekGrid
+                  days={dayList}
+                  today={today}
+                  selectedKey={selectedKey}
+                  draftPreview={draftPreview}
+                  showHeader={false}
+                  onOpen={onOpen}
+                  onCreate={onCreate}
+                  onMoveEvent={onMoveEvent}
+                />,
+              )}
             </div>
           </div>
         );
@@ -133,7 +242,7 @@ export function CalendarView({
         sidebarOpen={sidebarOpen}
         onToggleSidebar={onToggleSidebar}
         onOpenCommandPalette={onOpenCommandPalette}
-        onNewEvent={() => actions.onCreate(location.date, view === "month" ? null : 9)}
+        onNewEvent={onNewEvent}
         onSlot={setSlot}
       />
       <div className="relative flex min-h-0 flex-1">
@@ -146,10 +255,10 @@ export function CalendarView({
         </div>
         {panel ? (
           <EventPanel
-            key={panel.kind === "new" ? `new-${panel.day}-${panel.hour}` : panel.occurrence.key}
+            key={panelTargetKey(panel)}
             store={store}
             target={panel}
-            onClose={() => setPanel(null)}
+            onClose={onClosePanel}
           />
         ) : null}
       </div>

@@ -1,4 +1,5 @@
 import type {
+  CalendarColor,
   CalendarEvent,
   CalendarEventTime,
   CalendarRecord,
@@ -26,6 +27,20 @@ export type EventDraft = {
   reminders: number[] | null;
 };
 
+export type NewEventRange = {
+  day: string;
+  endDay?: string;
+  hour?: number | null;
+  startMinute?: number | null;
+  endMinute?: number | null;
+  allDay?: boolean;
+};
+
+export type OccurrenceMoveChange =
+  | { kind: "timed"; day: string; startMinute: number; endMinute: number }
+  | { kind: "shiftDays"; days: number }
+  | { kind: "moveToDay"; day: string };
+
 const FREQUENCIES: Record<Exclude<EventRepeat, "none" | "custom">, string> = {
   daily: "FREQ=DAILY",
   weekly: "FREQ=WEEKLY",
@@ -41,24 +56,69 @@ function shiftDate(day: string, offset: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+function dayDiff(fromDay: string, toDay: string): number {
+  return Math.round(
+    (Date.parse(`${toDay}T00:00:00Z`) - Date.parse(`${fromDay}T00:00:00Z`)) / 86_400_000,
+  );
+}
+
+function clockOfMinute(minute: number): string {
+  const normalized = ((Math.round(minute) % 1440) + 1440) % 1440;
+  const hours = Math.floor(normalized / 60);
+  const mins = normalized % 60;
+  return `${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}`;
+}
+
 function wallOf(time: EventTime): string {
   return time.kind === "date" ? `${time.date}T00:00:00` : time.local;
 }
 
-function localWall(utc: number, zone: string): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: zone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(new Date(utc));
-  function part(type: string): string {
-    return parts.find((item) => item.type === type)?.value ?? "00";
+const wallFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function wallFormatter(zone: string): Intl.DateTimeFormat {
+  let formatter = wallFormatters.get(zone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone: zone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    });
+    wallFormatters.set(zone, formatter);
   }
-  return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
+  return formatter;
+}
+
+function localWall(utc: number, zone: string): string {
+  const parts = wallFormatter(zone).formatToParts(new Date(utc));
+  let year = "0000";
+  let month = "01";
+  let day = "01";
+  let hour = "00";
+  let minute = "00";
+  for (const item of parts) {
+    switch (item.type) {
+      case "year":
+        year = item.value;
+        break;
+      case "month":
+        month = item.value;
+        break;
+      case "day":
+        day = item.value;
+        break;
+      case "hour":
+        hour = item.value;
+        break;
+      case "minute":
+        minute = item.value;
+        break;
+    }
+  }
+  return `${year}-${month}-${day}T${hour}:${minute}`;
 }
 
 /**
@@ -459,4 +519,162 @@ export function deleteOneDateOperations(
 
 export function deleteEventOperations(id: string, now: number): WorkspaceOperation[] {
   return [{ type: "delete_calendar_event", id, at: now }];
+}
+
+/**
+ * @name newEventRangeDraft
+ * @description Builds a new event draft from a clicked or dragged range,
+ * supporting 15-minute timed ranges and multi-day all-day ranges.
+ * @example newEventRangeDraft({ day: "2026-12-02", startMinute: 615, endMinute: 705 }, "cal", "UTC")
+ */
+export function newEventRangeDraft(
+  range: NewEventRange,
+  calendarId: string,
+  zone: string,
+): EventDraft {
+  const startDay = range.day;
+  const endDayInput = range.endDay && range.endDay >= startDay ? range.endDay : startDay;
+  const isAllDay =
+    range.allDay === true ||
+    (range.startMinute == null && range.endMinute == null && range.hour === null);
+  if (isAllDay) {
+    return {
+      title: "",
+      location: "",
+      description: "",
+      calendarId,
+      allDay: true,
+      startDay,
+      endDay: endDayInput,
+      startTime: "09:00",
+      endTime: "10:00",
+      repeat: "none",
+      rrule: null,
+      zone,
+      reminders: null,
+    };
+  }
+  const rawStart =
+    range.startMinute != null
+      ? Math.max(0, Math.min(1425, Math.round(range.startMinute)))
+      : (range.hour ?? 9) * 60;
+  const rawEnd =
+    range.endMinute != null
+      ? Math.max(rawStart + 15, Math.min(1440, Math.round(range.endMinute)))
+      : Math.min(1440, rawStart + 60);
+  const crossesMidnight = rawEnd >= 1440;
+  const endDay = crossesMidnight ? shiftDate(startDay, 1) : endDayInput;
+  return {
+    title: "",
+    location: "",
+    description: "",
+    calendarId,
+    allDay: false,
+    startDay,
+    endDay,
+    startTime: clockOfMinute(rawStart),
+    endTime: crossesMidnight ? "00:00" : clockOfMinute(rawEnd),
+    repeat: "none",
+    rrule: null,
+    zone,
+    reminders: null,
+  };
+}
+
+/**
+ * @name movedOccurrenceDraft
+ * @description Produces an updated draft for moving or resizing an existing
+ * occurrence while keeping its metadata intact.
+ * @example movedOccurrenceDraft(occurrence, master, { kind: "shiftDays", days: 1 }, "UTC", "")
+ */
+export function movedOccurrenceDraft(
+  occurrence: EventOccurrence,
+  master: CalendarEvent | null,
+  change: OccurrenceMoveChange,
+  zone: string,
+  description: string,
+): EventDraft {
+  const base = draftFromOccurrence(occurrence, master, zone, description);
+  if (change.kind === "timed") {
+    const startMinute = Math.max(0, Math.min(1425, Math.round(change.startMinute)));
+    const endMinute = Math.max(startMinute + 15, Math.min(1440, Math.round(change.endMinute)));
+    const crossesMidnight = endMinute >= 1440;
+    return {
+      ...base,
+      allDay: false,
+      startDay: change.day,
+      endDay: crossesMidnight ? shiftDate(change.day, 1) : change.day,
+      startTime: clockOfMinute(startMinute),
+      endTime: crossesMidnight ? "00:00" : clockOfMinute(endMinute),
+    };
+  }
+  const delta = change.kind === "shiftDays" ? change.days : dayDiff(base.startDay, change.day);
+  if (delta === 0) return base;
+  return {
+    ...base,
+    startDay: shiftDate(base.startDay, delta),
+    endDay: shiftDate(base.endDay, delta),
+  };
+}
+
+/**
+ * @name duplicateEventDraft
+ * @description Copies an occurrence into a standalone non-repeating draft.
+ * @example duplicateEventDraft(occurrence, master, "UTC", "")
+ */
+export function duplicateEventDraft(
+  occurrence: EventOccurrence,
+  master: CalendarEvent | null,
+  zone: string,
+  description: string,
+): EventDraft {
+  const base = draftFromOccurrence(occurrence, master, zone, description);
+  return { ...base, repeat: "none", rrule: null };
+}
+
+export function createCalendarOperation(
+  id: string,
+  name: string,
+  color: CalendarColor,
+  zone: string,
+  now: number,
+): WorkspaceOperation {
+  return {
+    type: "create_calendar",
+    calendar: {
+      id,
+      name: name.trim() || "Calendar",
+      color,
+      defaultZone: zone,
+      defaultReminders: [10],
+      createdAt: now,
+      updatedAt: now,
+    },
+  };
+}
+
+export function renameCalendarOperation(id: string, name: string, now: number): WorkspaceOperation {
+  return {
+    type: "update_calendar",
+    id,
+    change: { field: "name", name: name.trim() || "Calendar" },
+    at: now,
+  };
+}
+
+export function recolorCalendarOperation(
+  id: string,
+  color: CalendarColor,
+  now: number,
+): WorkspaceOperation {
+  return {
+    type: "update_calendar",
+    id,
+    change: { field: "color", color },
+    at: now,
+  };
+}
+
+export function deleteCalendarOperation(id: string, now: number): WorkspaceOperation {
+  return { type: "delete_calendar", id, at: now };
 }

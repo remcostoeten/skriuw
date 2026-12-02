@@ -1,12 +1,26 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type MouseEvent,
+} from "react";
+import {
+  createCalendarOperation,
+  deleteCalendarOperation,
+  recolorCalendarOperation,
+  renameCalendarOperation,
+} from "@skriuw/renderer-core/calendar/editing";
 import { importOperations } from "@skriuw/renderer-core/calendar/import";
-import type { RendererStore } from "@skriuw/renderer-core/store/types";
-import { commitOperations } from "@/store/commit";
 import type {
   CalendarColor,
   CalendarConnection,
   CalendarRecord,
 } from "@skriuw/renderer-core/contracts/workspace";
+import { todayKey } from "@skriuw/renderer-core/journal/dates";
+import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import {
   googleCalendarConnect,
   googleCalendarConnections,
@@ -17,15 +31,38 @@ import {
   writeCalendarFile,
 } from "@/platform/runtime/commands";
 import { isBrowserRuntime } from "@/platform/runtime/runtime";
+import {
+  CheckIcon,
+  DownloadIcon,
+  PaletteIcon,
+  PencilIcon,
+  PlusIcon,
+  RefreshIcon,
+  Trash2Icon,
+  UploadIcon,
+} from "@/shared/icons/static";
 import { cn } from "@/shared/styling/class-names";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuLabel,
+  ContextMenuSeparator,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
+  ContextMenuTrigger,
+} from "@/shared/ui/context-menu";
 import { showToast } from "@/shared/ui/toast";
-import { dotClass } from "./colors";
+import { commitOperations } from "@/store/commit";
+import { CALENDAR_COLORS, dotClass } from "./colors";
+import { requestCalendarPanel } from "./panel-controller";
 import { calendarRanges, deviceZone, useRangeCalendars } from "./ranges";
 
 const FOCUS_SYNC_MS = 60_000;
 
 const textButton =
-  "cursor-pointer rounded-md border-0 bg-transparent px-1.5 py-0.5 text-[11.5px] text-theme-secondary hover:bg-theme-hover hover:text-foreground disabled:cursor-default disabled:opacity-50";
+  "cursor-pointer rounded-md border-0 bg-transparent px-1.5 py-0.5 text-[11.5px] text-theme-secondary transition-colors duration-75 hover:bg-theme-hover hover:text-foreground disabled:cursor-default disabled:opacity-50";
 
 function syncedText(connection: CalendarConnection): string {
   if (connection.lastError) return connection.lastError;
@@ -36,11 +73,41 @@ function syncedText(connection: CalendarConnection): string {
   return `Synced at ${new Date(connection.lastSyncedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
 }
 
+function sameConnections(
+  left: readonly CalendarConnection[],
+  right: readonly CalendarConnection[],
+): boolean {
+  if (left.length !== right.length) return false;
+  for (let i = 0; i < left.length; i += 1) {
+    const a = left[i]!;
+    const b = right[i]!;
+    if (
+      a.id !== b.id ||
+      a.account !== b.account ||
+      a.lastSyncedAt !== b.lastSyncedAt ||
+      a.lastError !== b.lastError
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function CalendarRows({
   calendars,
+  renamingId,
+  renameValue,
+  onRenameChange,
+  onRenameCommit,
+  onRenameCancel,
   onExport,
 }: {
   calendars: readonly CalendarRecord[];
+  renamingId: string | null;
+  renameValue: string;
+  onRenameChange: (value: string) => void;
+  onRenameCommit: (calendar: CalendarRecord) => void;
+  onRenameCancel: () => void;
   onExport?: (calendar: CalendarRecord) => void;
 }) {
   return (
@@ -48,21 +115,42 @@ function CalendarRows({
       {calendars.map((calendar) => (
         <li
           key={calendar.id}
-          className="group flex min-w-0 items-center gap-2 px-1 py-0.5 text-[12.5px]"
+          data-calendar-id={calendar.id}
+          className="group flex min-w-0 items-center gap-2 rounded-md px-1 py-0.5 text-[12.5px] transition-colors duration-75 hover:bg-theme-hover/60"
         >
           <span className={cn("size-2 shrink-0 rounded-full", dotClass(calendar.color))} />
-          <span className="min-w-0 flex-1 truncate">{calendar.name}</span>
+          {renamingId === calendar.id ? (
+            <input
+              autoFocus
+              aria-label="Calendar name"
+              value={renameValue}
+              onChange={(event) => onRenameChange(event.target.value)}
+              onBlur={() => onRenameCommit(calendar)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  onRenameCommit(calendar);
+                } else if (event.key === "Escape") {
+                  event.preventDefault();
+                  onRenameCancel();
+                }
+              }}
+              className="h-6 min-w-0 flex-1 rounded border border-border bg-theme-editor px-1.5 text-[12.5px] text-foreground outline-none focus-visible:border-foreground/50"
+            />
+          ) : (
+            <span className="min-w-0 flex-1 truncate">{calendar.name}</span>
+          )}
           {calendar.access === "reader" ? (
             <span className="shrink-0 text-[11px] text-theme-secondary">read-only</span>
           ) : null}
-          {onExport ? (
+          {onExport && renamingId !== calendar.id ? (
             <button
               type="button"
               aria-label={`Export ${calendar.name} as .ics`}
               onClick={() => onExport(calendar)}
               className={cn(
                 textButton,
-                "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
+                "opacity-0 transition-opacity duration-75 group-hover:opacity-100 focus-visible:opacity-100",
               )}
             >
               Export
@@ -92,8 +180,9 @@ function useConnections(): [readonly CalendarConnection[], () => void] {
   const version = useSyncExternalStore(calendarRanges.subscribe, calendarRanges.version);
   const reload = useCallback(() => {
     if (isBrowserRuntime()) return;
-    googleCalendarConnections().then(setConnections, (error: unknown) =>
-      console.error("calendar connections could not load", error),
+    googleCalendarConnections().then(
+      (next) => setConnections((current) => (sameConnections(current, next) ? current : next)),
+      (error: unknown) => console.error("calendar connections could not load", error),
     );
   }, []);
   useEffect(reload, [reload, version]);
@@ -103,14 +192,21 @@ function useConnections(): [readonly CalendarConnection[], () => void] {
 /**
  * @name CalendarList
  * @description The calendars of this workspace and the connected Google
- * accounts, with connect, sync and disconnect.
+ * accounts, with context menus, local calendar creation/renaming/recoloring,
+ * .ics import/export, and Google sync.
  * @example <CalendarList store={store} />
  */
-export function CalendarList({ store }: { store: RendererStore }) {
+export const CalendarList = memo(function CalendarList({ store }: { store: RendererStore }) {
   const calendars = useRangeCalendars();
   const [connections, reload] = useConnections();
   const [busy, setBusy] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [menuCalendarId, setMenuCalendarId] = useState<string | null>(null);
+
   useEffect(() => {
     if (connections.length === 0) return;
     let last = 0;
@@ -174,96 +270,316 @@ export function CalendarList({ store }: { store: RendererStore }) {
       "The calendar was not exported",
     );
   }
+
+  function commitCreateCalendar(): void {
+    const trimmed = newName.trim();
+    setCreating(false);
+    setNewName("");
+    if (!trimmed) return;
+    const color = IMPORT_COLORS[calendars.length % IMPORT_COLORS.length] ?? "teal";
+    void act(
+      "create-calendar",
+      () =>
+        commitOperations(store, [
+          createCalendarOperation(newId(), trimmed, color, deviceZone(), Date.now()),
+        ]),
+      "The calendar was not created",
+    );
+  }
+
+  function startRename(calendar: CalendarRecord): void {
+    setRenamingId(calendar.id);
+    setRenameValue(calendar.name);
+  }
+
+  function commitRename(calendar: CalendarRecord): void {
+    const trimmed = renameValue.trim();
+    setRenamingId(null);
+    if (!trimmed || trimmed === calendar.name) return;
+    void act(
+      calendar.id,
+      () => commitOperations(store, [renameCalendarOperation(calendar.id, trimmed, Date.now())]),
+      "The calendar was not renamed",
+    );
+  }
+
+  function recolorCalendar(calendar: CalendarRecord, color: CalendarColor): void {
+    if (calendar.color === color) return;
+    void act(
+      calendar.id,
+      () => commitOperations(store, [recolorCalendarOperation(calendar.id, color, Date.now())]),
+      "The calendar color was not changed",
+    );
+  }
+
+  function removeCalendar(calendar: CalendarRecord): void {
+    void act(
+      calendar.id,
+      () => commitOperations(store, [deleteCalendarOperation(calendar.id, Date.now())]),
+      "The calendar was not deleted",
+    );
+  }
+
+  function handleContextMenu(event: MouseEvent<HTMLElement>): void {
+    const id =
+      (event.target as HTMLElement).closest<HTMLElement>("[data-calendar-id]")?.dataset
+        .calendarId ?? null;
+    setMenuCalendarId(id);
+  }
+
+  const menuCalendar = menuCalendarId
+    ? (calendars.find((calendar) => calendar.id === menuCalendarId) ?? null)
+    : null;
+
   return (
-    <section
-      aria-label="Calendars"
-      className="flex flex-col gap-2 border-t border-sidebar-border p-3"
+    <ContextMenu
+      onOpenChange={(open) => {
+        if (!open) setMenuCalendarId(null);
+      }}
     >
-      <h2 className="m-0 text-[11.5px] font-[560] text-theme-secondary">Calendars</h2>
-      {local.length > 0 ? <CalendarRows calendars={local} onExport={exportCalendar} /> : null}
-      {connections.map((connection) => (
-        <div key={connection.id} className="flex flex-col gap-1">
-          <div className="flex min-w-0 items-center justify-between gap-1">
-            <span className="truncate text-[12px] text-foreground">{connection.account}</span>
-          </div>
-          <CalendarRows
-            calendars={calendars.filter((calendar) => calendar.connectionId === connection.id)}
-          />
-          <p
-            className={cn(
-              "m-0 px-1 text-[11px]",
-              connection.lastError ? "text-destructive" : "text-theme-secondary",
-            )}
-          >
-            {syncedText(connection)}
-          </p>
-          <div className="flex flex-wrap gap-1">
-            <button
-              type="button"
-              className={textButton}
-              disabled={busy !== null}
-              onClick={() =>
-                void act(connection.id, () => googleCalendarSync(), "Google Calendar did not sync")
-              }
-            >
-              {busy === connection.id ? "Syncing…" : "Sync now"}
-            </button>
-            <button
-              type="button"
-              className={cn(textButton, confirming === connection.id && "text-destructive")}
-              disabled={busy !== null}
-              onClick={() =>
-                confirming === connection.id
-                  ? void act(
-                      connection.id,
-                      () => googleCalendarDisconnect(connection.id),
-                      "Google Calendar did not disconnect",
-                    )
-                  : setConfirming(connection.id)
-              }
-            >
-              {confirming === connection.id
-                ? "Disconnect and remove its events here"
-                : "Disconnect"}
-            </button>
-          </div>
-        </div>
-      ))}
-      <>
-        <input
-          ref={fileInput}
-          type="file"
-          accept=".ics,text/calendar"
-          className="hidden"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (file) importFile(file);
-          }}
-        />
-        <button
-          type="button"
-          className={cn(textButton, "self-start")}
-          disabled={busy !== null}
-          onClick={() => fileInput.current?.click()}
+      <ContextMenuTrigger asChild>
+        <section
+          aria-label="Calendars"
+          onContextMenu={handleContextMenu}
+          className="flex flex-1 flex-col gap-2 border-t border-sidebar-border p-3"
         >
-          {busy === "import" ? "Importing…" : "Import .ics file"}
-        </button>
-      </>
-      <button
-        type="button"
-        className={cn(textButton, "self-start")}
-        disabled={busy !== null}
-        onClick={() =>
-          void act("connect", googleCalendarConnect, "Google Calendar did not connect")
-        }
-      >
-        {busy === "connect"
-          ? isBrowserRuntime()
-            ? "Waiting for Google…"
-            : "Waiting for Google in your browser…"
-          : "Connect Google Calendar"}
-      </button>
-    </section>
+          <div className="flex items-center justify-between gap-1">
+            <h2 className="m-0 text-[11.5px] font-[560] text-theme-secondary">Calendars</h2>
+            <button
+              type="button"
+              aria-label="New calendar"
+              onClick={() => {
+                setCreating(true);
+                setNewName("");
+              }}
+              className="flex size-5 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-theme-secondary transition-colors duration-75 hover:bg-theme-hover hover:text-foreground"
+            >
+              <PlusIcon size={12} />
+            </button>
+          </div>
+          {local.length > 0 ? (
+            <CalendarRows
+              calendars={local}
+              renamingId={renamingId}
+              renameValue={renameValue}
+              onRenameChange={setRenameValue}
+              onRenameCommit={commitRename}
+              onRenameCancel={() => setRenamingId(null)}
+              onExport={exportCalendar}
+            />
+          ) : null}
+          {creating ? (
+            <input
+              autoFocus
+              aria-label="New calendar name"
+              placeholder="Calendar name"
+              value={newName}
+              onChange={(event) => setNewName(event.target.value)}
+              onBlur={commitCreateCalendar}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  commitCreateCalendar();
+                } else if (event.key === "Escape") {
+                  event.preventDefault();
+                  setCreating(false);
+                  setNewName("");
+                }
+              }}
+              className="h-7 w-full rounded-md border border-border bg-theme-editor px-2 text-[12.5px] text-foreground outline-none focus-visible:border-foreground/50"
+            />
+          ) : null}
+          {connections.map((connection) => (
+            <div key={connection.id} className="flex flex-col gap-1">
+              <div className="flex min-w-0 items-center justify-between gap-1">
+                <span className="truncate text-[12px] text-foreground">{connection.account}</span>
+              </div>
+              <CalendarRows
+                calendars={calendars.filter((calendar) => calendar.connectionId === connection.id)}
+                renamingId={renamingId}
+                renameValue={renameValue}
+                onRenameChange={setRenameValue}
+                onRenameCommit={commitRename}
+                onRenameCancel={() => setRenamingId(null)}
+              />
+              <p
+                className={cn(
+                  "m-0 px-1 text-[11px]",
+                  connection.lastError ? "text-destructive" : "text-theme-secondary",
+                )}
+              >
+                {syncedText(connection)}
+              </p>
+              <div className="flex flex-wrap gap-1">
+                <button
+                  type="button"
+                  className={textButton}
+                  disabled={busy !== null}
+                  onClick={() =>
+                    void act(
+                      connection.id,
+                      () => googleCalendarSync(),
+                      "Google Calendar did not sync",
+                    )
+                  }
+                >
+                  {busy === connection.id ? "Syncing…" : "Sync now"}
+                </button>
+                <button
+                  type="button"
+                  className={cn(textButton, confirming === connection.id && "text-destructive")}
+                  disabled={busy !== null}
+                  onClick={() =>
+                    confirming === connection.id
+                      ? void act(
+                          connection.id,
+                          () => googleCalendarDisconnect(connection.id),
+                          "Google Calendar did not disconnect",
+                        )
+                      : setConfirming(connection.id)
+                  }
+                >
+                  {confirming === connection.id
+                    ? "Disconnect and remove its events here"
+                    : "Disconnect"}
+                </button>
+              </div>
+            </div>
+          ))}
+          <>
+            <input
+              ref={fileInput}
+              type="file"
+              accept=".ics,text/calendar"
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) importFile(file);
+              }}
+            />
+            <button
+              type="button"
+              className={cn(textButton, "self-start")}
+              disabled={busy !== null}
+              onClick={() => fileInput.current?.click()}
+            >
+              {busy === "import" ? "Importing…" : "Import .ics file"}
+            </button>
+          </>
+          <button
+            type="button"
+            className={cn(textButton, "self-start")}
+            disabled={busy !== null}
+            onClick={() =>
+              void act("connect", googleCalendarConnect, "Google Calendar did not connect")
+            }
+          >
+            {busy === "connect"
+              ? isBrowserRuntime()
+                ? "Waiting for Google…"
+                : "Waiting for Google in your browser…"
+              : "Connect Google Calendar"}
+          </button>
+        </section>
+      </ContextMenuTrigger>
+      <ContextMenuContent className="min-w-52">
+        {menuCalendar ? (
+          <>
+            <ContextMenuLabel className="max-w-52 truncate">{menuCalendar.name}</ContextMenuLabel>
+            {menuCalendar.access !== "reader" ? (
+              <ContextMenuItem
+                onClick={() =>
+                  requestCalendarPanel({
+                    kind: "new",
+                    day: todayKey(),
+                    hour: 9,
+                    startMinute: 9 * 60,
+                    endMinute: 10 * 60,
+                    calendarId: menuCalendar.id,
+                  })
+                }
+                className="gap-2"
+              >
+                <PlusIcon className="h-4 w-4" />
+                New event in {menuCalendar.name}
+              </ContextMenuItem>
+            ) : null}
+            {menuCalendar.kind === "local" ? (
+              <>
+                <ContextMenuItem onClick={() => startRename(menuCalendar)} className="gap-2">
+                  <PencilIcon className="h-4 w-4" />
+                  Rename
+                </ContextMenuItem>
+                <ContextMenuSub>
+                  <ContextMenuSubTrigger className="gap-2">
+                    <PaletteIcon className="h-4 w-4" />
+                    Color
+                  </ContextMenuSubTrigger>
+                  <ContextMenuSubContent className="min-w-36">
+                    {CALENDAR_COLORS.map((color) => (
+                      <ContextMenuItem
+                        key={color.value}
+                        onClick={() => recolorCalendar(menuCalendar, color.value)}
+                        className="gap-2"
+                      >
+                        <span className={cn("size-2.5 rounded-full", dotClass(color.value))} />
+                        <span className="flex-1">{color.label}</span>
+                        {menuCalendar.color === color.value ? (
+                          <CheckIcon className="h-3.5 w-3.5" />
+                        ) : null}
+                      </ContextMenuItem>
+                    ))}
+                  </ContextMenuSubContent>
+                </ContextMenuSub>
+                <ContextMenuItem onClick={() => exportCalendar(menuCalendar)} className="gap-2">
+                  <DownloadIcon className="h-4 w-4" />
+                  Export as .ics
+                </ContextMenuItem>
+                <ContextMenuSeparator />
+                <ContextMenuItem
+                  onClick={() => removeCalendar(menuCalendar)}
+                  className="gap-2 text-destructive focus:text-destructive"
+                >
+                  <Trash2Icon className="h-4 w-4" />
+                  Delete calendar
+                </ContextMenuItem>
+              </>
+            ) : (
+              <ContextMenuItem
+                onClick={() =>
+                  void act(
+                    menuCalendar.connectionId ?? "sync",
+                    () => googleCalendarSync(),
+                    "Google Calendar did not sync",
+                  )
+                }
+                className="gap-2"
+              >
+                <RefreshIcon className="h-4 w-4" />
+                Sync now
+              </ContextMenuItem>
+            )}
+          </>
+        ) : (
+          <>
+            <ContextMenuItem
+              onClick={() => {
+                setCreating(true);
+                setNewName("");
+              }}
+              className="gap-2"
+            >
+              <PlusIcon className="h-4 w-4" />
+              New calendar
+            </ContextMenuItem>
+            <ContextMenuItem onClick={() => fileInput.current?.click()} className="gap-2">
+              <UploadIcon className="h-4 w-4" />
+              Import .ics file
+            </ContextMenuItem>
+          </>
+        )}
+      </ContextMenuContent>
+    </ContextMenu>
   );
-}
+});

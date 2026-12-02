@@ -1,3 +1,17 @@
+import type { CalendarColor } from "@skriuw/renderer-core/contracts/workspace";
+
+export const CALENDAR_COLORS: readonly { value: CalendarColor; label: string }[] = [
+  { value: "blue", label: "Blue" },
+  { value: "teal", label: "Teal" },
+  { value: "green", label: "Green" },
+  { value: "amber", label: "Amber" },
+  { value: "orange", label: "Orange" },
+  { value: "red", label: "Red" },
+  { value: "pink", label: "Pink" },
+  { value: "purple", label: "Purple" },
+  { value: "gray", label: "Gray" },
+];
+
 const CHIP: Record<string, string> = {
   gray: "bg-project-gray/15 text-foreground border-project-gray",
   red: "bg-project-red/15 text-foreground border-project-red",

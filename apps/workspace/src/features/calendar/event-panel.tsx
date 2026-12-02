@@ -1,17 +1,12 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import type {
-  CalendarEvent,
-  CalendarEventDetail,
-  EventOccurrence,
-  WorkspaceOperation,
-} from "@skriuw/renderer-core/contracts/workspace";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import type { WorkspaceOperation } from "@skriuw/renderer-core/contracts/workspace";
 import {
   DEFAULT_CALENDAR_ID,
   createEventOperations,
   deleteEventOperations,
   deleteOneDateOperations,
   draftFromOccurrence,
-  newEventDraft,
+  newEventRangeDraft,
   updateAllDatesOperations,
   updateEventOperations,
   updateOneDateOperations,
@@ -25,7 +20,7 @@ import {
   googleSave,
   type GoogleCalendarWrite,
 } from "@skriuw/renderer-core/calendar/google-writes";
-import { googleCalendarWrite, readCalendarEvent } from "@/platform/runtime/commands";
+import { googleCalendarWrite } from "@/platform/runtime/commands";
 import { CloseIcon } from "@/shared/icons/static";
 import { cn } from "@/shared/styling/class-names";
 import { Button } from "@/shared/ui/button";
@@ -33,21 +28,16 @@ import { Checkbox } from "@/shared/ui/checkbox";
 import { Select } from "@/shared/ui/select";
 import { showToast } from "@/shared/ui/toast";
 import { commitOperations } from "@/store/commit";
+import { loadEventDetail, type LoadedEventDetail } from "./event-actions";
+import type { PanelTarget } from "./panel-controller";
 import { calendarRanges, deviceZone, useRangeCalendars } from "./ranges";
 
-export type PanelTarget =
-  | { kind: "new"; day: string; hour: number | null }
-  | { kind: "occurrence"; occurrence: EventOccurrence };
+export type { PanelTarget } from "./panel-controller";
 
 type Props = {
   store: RendererStore;
   target: PanelTarget;
   onClose: () => void;
-};
-
-type Loaded = {
-  master: CalendarEvent | null;
-  current: CalendarEvent | null;
 };
 
 const REPEATS: { value: EventRepeat; label: string }[] = [
@@ -97,35 +87,23 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-async function loadDetail(occurrence: EventOccurrence): Promise<Loaded> {
-  const masterId = occurrence.seriesId ?? occurrence.eventId;
-  const master: CalendarEventDetail | null = await readCalendarEvent(masterId);
-  if (occurrence.eventId === masterId) {
-    return { master: master?.event ?? null, current: master?.event ?? null };
-  }
-  const current =
-    master?.overrides.find((override) => override.id === occurrence.eventId) ??
-    (await readCalendarEvent(occurrence.eventId))?.event ??
-    null;
-  return { master: master?.event ?? null, current };
-}
-
 export function EventPanel({ store, target, onClose }: Props) {
   const calendars = useRangeCalendars();
-  const zone = deviceZone();
+  const zone = useMemo(() => deviceZone(), []);
   const titleRef = useRef<HTMLInputElement>(null);
   const formId = useId();
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [draft, setDraft] = useState<EventDraft | null>(() =>
-    target.kind === "new"
-      ? newEventDraft(
-          target.day,
-          target.hour,
-          calendars.find((calendar) => calendar.access !== "reader")?.id ?? DEFAULT_CALENDAR_ID,
-          zone,
-        )
-      : null,
-  );
+  const [loaded, setLoaded] = useState<LoadedEventDetail | null>(null);
+  const [draft, setDraft] = useState<EventDraft | null>(() => {
+    if (target.kind !== "new") return null;
+    const preferred =
+      target.calendarId &&
+      calendars.some(
+        (calendar) => calendar.id === target.calendarId && calendar.access !== "reader",
+      )
+        ? target.calendarId
+        : (calendars.find((calendar) => calendar.access !== "reader")?.id ?? DEFAULT_CALENDAR_ID);
+    return newEventRangeDraft(target, preferred, zone);
+  });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const occurrence = target.kind === "occurrence" ? target.occurrence : null;
@@ -134,7 +112,7 @@ export function EventPanel({ store, target, onClose }: Props) {
   useEffect(() => {
     if (occurrence === null) return;
     let live = true;
-    void loadDetail(occurrence).then(
+    void loadEventDetail(occurrence).then(
       (result) => {
         if (!live) return;
         setLoaded(result);
@@ -260,6 +238,15 @@ export function EventPanel({ store, target, onClose }: Props) {
         if (event.key === "Escape") {
           event.stopPropagation();
           onClose();
+        } else if (
+          event.key === "Enter" &&
+          (event.metaKey || event.ctrlKey) &&
+          !saving &&
+          !readOnly
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          save(oneDateOnly ? "one" : "all");
         }
       }}
       className="flex w-[19rem] shrink-0 flex-col border-l border-border bg-theme-editor max-[720px]:absolute max-[720px]:inset-0 max-[720px]:z-30 max-[720px]:w-auto"

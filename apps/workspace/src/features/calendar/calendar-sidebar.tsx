@@ -1,49 +1,136 @@
-import { useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
-import { monthOfKey, sameMonth, type MonthKey } from "@skriuw/renderer-core/journal/dates";
-import { useEntries, useTotals } from "@/features/journal/bodies";
+import {
+  formatListDate,
+  isDateKey,
+  monthOfKey,
+  sameMonth,
+  type DateKey,
+  type MonthKey,
+} from "@skriuw/renderer-core/journal/dates";
+import { sameJournalEntries, selectJournalEntries } from "@skriuw/renderer-core/journal/entries";
+import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
+import { useTotals } from "@/features/journal/bodies";
 import { JournalCalendar } from "@/features/journal/calendar";
 import { useToday } from "@/shared/format/use-today";
+import { CalendarDaysIcon, CalendarIcon, ClockIcon, PlusIcon } from "@/shared/icons/static";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuLabel,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/shared/ui/context-menu";
 import { CalendarList } from "./calendar-list";
-import { openCalendarDate, useCalendarLocation } from "./navigation";
+import {
+  openCalendarDate,
+  openCalendarDay,
+  openCalendarToday,
+  useCalendarLocation,
+} from "./navigation";
+import { requestCalendarPanel } from "./panel-controller";
 
 type Props = {
   store: RendererStore;
 };
 
 /**
- * The calendar's own sidebar: a mini month that moves the shown date. The
- * sections for upcoming events and calendars join it with events.
+ * The calendar's own sidebar: a mini month that moves the shown date, plus
+ * the calendars list with context menus for creating events and managing calendars.
  */
-export function CalendarSidebar({ store }: Props) {
+export const CalendarSidebar = memo(function CalendarSidebar({ store }: Props) {
   const today = useToday();
   const location = useCalendarLocation(store, today);
   const [month, setMonth] = useState<MonthKey>(() => monthOfKey(location.date));
-  const { entries, byDate } = useEntries(store);
+  const [menuDay, setMenuDay] = useState<DateKey | null>(null);
+  const entries = useRendererSelector(store, selectJournalEntries, sameJournalEntries);
   const totals = useTotals(store, entries);
-  const entryDates = useMemo(() => new Set(byDate.keys()), [byDate]);
+  const entryDates = useMemo(() => new Set(entries.map((entry) => entry.dateKey)), [entries]);
 
   useEffect(() => {
     const shown = monthOfKey(location.date);
     setMonth((current) => (sameMonth(current, shown) ? current : shown));
   }, [location.date]);
 
+  const handleSelectDay = useCallback((key: DateKey) => openCalendarDate(store, key), [store]);
+
+  function handleMiniMonthContextMenu(event: MouseEvent<HTMLElement>): void {
+    const key =
+      (event.target as HTMLElement).closest<HTMLElement>("[data-date-key]")?.dataset.dateKey ??
+      null;
+    setMenuDay(key !== null && isDateKey(key) ? key : null);
+  }
+
   return (
     <aside
       aria-label="Calendar sidebar"
       className="flex h-full min-h-0 flex-col overflow-y-auto bg-sidebar text-sidebar-foreground"
     >
-      <section className="border-t border-sidebar-border p-3 first:border-t-0">
-        <JournalCalendar
-          month={month}
-          selected={location.date}
-          entryDates={entryDates}
-          goalDates={totals.metDates}
-          onSelectDay={(key) => openCalendarDate(store, key)}
-          onMonthChange={setMonth}
-        />
-      </section>
+      <ContextMenu
+        onOpenChange={(open) => {
+          if (!open) setMenuDay(null);
+        }}
+      >
+        <ContextMenuTrigger asChild>
+          <section
+            onContextMenu={handleMiniMonthContextMenu}
+            className="border-t border-sidebar-border p-3 first:border-t-0"
+          >
+            <JournalCalendar
+              month={month}
+              selected={location.date}
+              entryDates={entryDates}
+              goalDates={totals.metDates}
+              onSelectDay={handleSelectDay}
+              onMonthChange={setMonth}
+            />
+          </section>
+        </ContextMenuTrigger>
+        <ContextMenuContent className="min-w-52">
+          {menuDay !== null ? (
+            <>
+              <ContextMenuLabel>{formatListDate(menuDay)}</ContextMenuLabel>
+              <ContextMenuItem
+                onClick={() => {
+                  openCalendarDate(store, menuDay);
+                  requestCalendarPanel({
+                    kind: "new",
+                    day: menuDay,
+                    hour: 9,
+                    startMinute: 9 * 60,
+                    endMinute: 10 * 60,
+                  });
+                }}
+                className="gap-2"
+              >
+                <PlusIcon className="h-4 w-4" />
+                New event
+              </ContextMenuItem>
+              <ContextMenuItem
+                onClick={() => {
+                  openCalendarDate(store, menuDay);
+                  requestCalendarPanel({ kind: "new", day: menuDay, hour: null, allDay: true });
+                }}
+                className="gap-2"
+              >
+                <CalendarDaysIcon className="h-4 w-4" />
+                New all-day event
+              </ContextMenuItem>
+              <ContextMenuItem onClick={() => openCalendarDay(store, menuDay)} className="gap-2">
+                <CalendarIcon className="h-4 w-4" />
+                Open day view
+              </ContextMenuItem>
+              <ContextMenuSeparator />
+            </>
+          ) : null}
+          <ContextMenuItem onClick={() => openCalendarToday(store)} className="gap-2">
+            <ClockIcon className="h-4 w-4" />
+            Go to today
+          </ContextMenuItem>
+        </ContextMenuContent>
+      </ContextMenu>
       <CalendarList store={store} />
     </aside>
   );
-}
+});

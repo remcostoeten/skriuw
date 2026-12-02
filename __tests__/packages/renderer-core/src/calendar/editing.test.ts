@@ -2,10 +2,17 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { CalendarEvent, EventOccurrence } from "@skriuw/renderer-core/contracts/workspace";
 import {
+  createCalendarOperation,
   createEventOperations,
+  deleteCalendarOperation,
   deleteOneDateOperations,
   draftTime,
+  duplicateEventDraft,
+  movedOccurrenceDraft,
   newEventDraft,
+  newEventRangeDraft,
+  recolorCalendarOperation,
+  renameCalendarOperation,
   repeatOf,
   updateAllDatesOperations,
   updateOneDateOperations,
@@ -115,4 +122,101 @@ test("one date becomes an override and a delete cancels it", () => {
   const [cancelled] = deleteOneDateOperations(master, master, third, "o2", 9);
   assert.ok(cancelled?.type === "create_calendar_event");
   assert.equal(cancelled.event.status.status, "cancelled");
+});
+
+test("newEventRangeDraft handles 15-minute ranges, midnight rollover, and multi-day all-day", () => {
+  const timed = newEventRangeDraft(
+    { day: "2026-12-02", startMinute: 9 * 60 + 15, endMinute: 10 * 60 + 45 },
+    "cal",
+    "UTC",
+  );
+  assert.equal(timed.allDay, false);
+  assert.equal(timed.startDay, "2026-12-02");
+  assert.equal(timed.endDay, "2026-12-02");
+  assert.equal(timed.startTime, "09:15");
+  assert.equal(timed.endTime, "10:45");
+
+  const late = newEventRangeDraft(
+    { day: "2026-12-02", startMinute: 23 * 60 + 30, endMinute: 24 * 60 },
+    "cal",
+    "UTC",
+  );
+  assert.equal(late.startDay, "2026-12-02");
+  assert.equal(late.endDay, "2026-12-03");
+  assert.equal(late.startTime, "23:30");
+  assert.equal(late.endTime, "00:00");
+
+  const multiDay = newEventRangeDraft(
+    { day: "2026-12-02", endDay: "2026-12-04", allDay: true },
+    "cal",
+    "UTC",
+  );
+  assert.equal(multiDay.allDay, true);
+  assert.equal(multiDay.startDay, "2026-12-02");
+  assert.equal(multiDay.endDay, "2026-12-04");
+  assert.equal(validateDraft(multiDay), null);
+});
+
+test("movedOccurrenceDraft supports timed move/resize, day shifts, and moving to a day", () => {
+  const resized = movedOccurrenceDraft(
+    third,
+    master,
+    { kind: "timed", day: "2026-12-16", startMinute: 11 * 60 + 15, endMinute: 12 * 60 + 45 },
+    "UTC",
+    "Notes",
+  );
+  assert.equal(resized.startDay, "2026-12-16");
+  assert.equal(resized.endDay, "2026-12-16");
+  assert.equal(resized.startTime, "11:15");
+  assert.equal(resized.endTime, "12:45");
+  assert.equal(resized.title, "Standup");
+  assert.equal(resized.description, "Notes");
+
+  const shifted = movedOccurrenceDraft(third, master, { kind: "shiftDays", days: 7 }, "UTC", "");
+  assert.equal(shifted.startDay, "2026-12-22");
+  assert.equal(shifted.endDay, "2026-12-22");
+  assert.equal(shifted.startTime, "09:00");
+  assert.equal(shifted.endTime, "10:00");
+
+  const multiDayAllDay: EventOccurrence = {
+    ...third,
+    start: { kind: "date", date: "2026-12-10" },
+    end: { kind: "date", date: "2026-12-13" },
+    startUtc: Date.parse("2026-12-10T00:00:00Z"),
+    endUtc: Date.parse("2026-12-13T00:00:00Z"),
+  };
+  const movedAllDay = movedOccurrenceDraft(
+    multiDayAllDay,
+    null,
+    { kind: "moveToDay", day: "2026-12-15" },
+    "UTC",
+    "",
+  );
+  assert.equal(movedAllDay.allDay, true);
+  assert.equal(movedAllDay.startDay, "2026-12-15");
+  assert.equal(movedAllDay.endDay, "2026-12-17");
+});
+
+test("duplicateEventDraft strips recurrence and calendar CRUD ops produce valid operations", () => {
+  const copy = duplicateEventDraft(third, master, "UTC", "Body");
+  assert.equal(copy.repeat, "none");
+  assert.equal(copy.rrule, null);
+  assert.equal(copy.title, "Standup");
+  assert.equal(copy.description, "Body");
+
+  const created = createCalendarOperation("work", "  Work  ", "green", "UTC", 10);
+  assert.equal(created.type, "create_calendar");
+  assert.equal(created.calendar.name, "Work");
+  assert.equal(created.calendar.color, "green");
+
+  const renamed = renameCalendarOperation("work", " ", 11);
+  assert.equal(renamed.type, "update_calendar");
+  assert.deepEqual(renamed.change, { field: "name", name: "Calendar" });
+
+  const recolored = recolorCalendarOperation("work", "purple", 12);
+  assert.equal(recolored.type, "update_calendar");
+  assert.deepEqual(recolored.change, { field: "color", color: "purple" });
+
+  const deleted = deleteCalendarOperation("work", 13);
+  assert.deepEqual(deleted, { type: "delete_calendar", id: "work", at: 13 });
 });

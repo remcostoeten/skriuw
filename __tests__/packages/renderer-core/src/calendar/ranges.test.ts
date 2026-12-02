@@ -71,6 +71,9 @@ test("loads each month once and filters by day", async () => {
     ranges.occurrences("2026-12-01", "2026-12-08"),
     ranges.occurrences("2026-12-01", "2026-12-08"),
   );
+  assert.equal(ranges.findOccurrence("a")?.title, "a");
+  assert.equal(ranges.findOccurrence("b")?.title, "b");
+  assert.equal(ranges.findOccurrence("missing"), null);
 });
 
 test("a read that an invalidate overtook is read again", async () => {

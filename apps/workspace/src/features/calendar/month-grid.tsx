@@ -1,48 +1,269 @@
-import { useMemo } from "react";
-import { occurrenceDays } from "@skriuw/renderer-core/calendar/ranges";
-import { formatClock, occurrencesOfDay } from "@skriuw/renderer-core/calendar/layout";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+import type { EventOccurrence } from "@skriuw/renderer-core/contracts/workspace";
+import { formatClock, occurrencesByDay } from "@skriuw/renderer-core/calendar/layout";
 import { monthGrid, monthOfKey, shiftDay, type DateKey } from "@skriuw/renderer-core/journal/dates";
+import { sameDateKeySet, selectEntryDateKeys } from "@skriuw/renderer-core/journal/entries";
+import type { RendererStore } from "@skriuw/renderer-core/store/types";
+import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
+import { PlusIcon } from "@/shared/icons/static";
 import { cn } from "@/shared/styling/class-names";
 import { chipClass, dotClass } from "./colors";
 import { deviceZone, useCalendarOccurrences, useRangeCalendars } from "./ranges";
-import type { CalendarActions } from "./week-grid";
+import type { CalendarActions, CalendarDraftPreview } from "./week-grid";
 
 type Props = CalendarActions & {
+  store: RendererStore;
   date: DateKey;
   today: DateKey;
-  entryDates: ReadonlySet<string>;
+  selectedKey: string | null;
+  draftPreview?: CalendarDraftPreview | null;
   onOpenDay: (day: DateKey) => void;
 };
 
+type MonthDragPreview =
+  | { kind: "range"; startDay: DateKey; endDay: DateKey }
+  | { kind: "move"; occurrence: EventOccurrence; targetDay: DateKey };
+
+type ActiveMonthDrag =
+  | {
+      kind: "range";
+      pointerId: number;
+      startX: number;
+      startY: number;
+      active: boolean;
+      anchorDay: DateKey;
+      startDay: DateKey;
+      endDay: DateKey;
+    }
+  | {
+      kind: "move";
+      pointerId: number;
+      startX: number;
+      startY: number;
+      active: boolean;
+      occurrence: EventOccurrence;
+      originDay: DateKey;
+      targetDay: DateKey;
+    };
+
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const SHOWN = 3;
+const DRAG_THRESHOLD_PX = 5;
 
-export function MonthGrid({ date, today, entryDates, onOpen, onCreate, onOpenDay }: Props) {
+function samePreview(left: MonthDragPreview | null, right: MonthDragPreview | null): boolean {
+  if (left === right) return true;
+  if (left === null || right === null || left.kind !== right.kind) return false;
+  if (left.kind === "range" && right.kind === "range") {
+    return left.startDay === right.startDay && left.endDay === right.endDay;
+  }
+  if (left.kind === "move" && right.kind === "move") {
+    return left.targetDay === right.targetDay && left.occurrence.key === right.occurrence.key;
+  }
+  return false;
+}
+
+export const MonthGrid = memo(function MonthGrid({
+  store,
+  date,
+  today,
+  selectedKey,
+  draftPreview = null,
+  onOpen,
+  onCreate,
+  onMoveEvent,
+  onOpenDay,
+}: Props) {
   const monthText = date.slice(0, 7);
   const cells = useMemo(() => monthGrid(monthOfKey(`${monthText}-01`)), [monthText]);
+  const cellKeys = useMemo(() => cells.map((cell) => cell.key), [cells]);
   const first = cells[0]?.key ?? date;
   const last = cells[cells.length - 1]?.key ?? date;
   const occurrences = useCalendarOccurrences(first, shiftDay(last, 1));
   const calendars = useRangeCalendars();
+  const entryDates = useRendererSelector(store, selectEntryDateKeys, sameDateKeySet);
   const colors = useMemo(
     () => new Map(calendars.map((calendar) => [calendar.id, calendar.color])),
     [calendars],
   );
-  const zone = deviceZone();
-  const byDay = useMemo(() => {
-    const found = new Map<string, ReturnType<typeof occurrencesOfDay>>();
-    for (const cell of cells) {
-      const touching = occurrences.filter((occurrence) => {
-        const [start, end] = occurrenceDays(occurrence, zone);
-        return start <= cell.key && end >= cell.key;
-      });
-      found.set(cell.key, occurrencesOfDay(touching, cell.key, zone));
+  const zone = useMemo(() => deviceZone(), []);
+  const byDay = useMemo(
+    () => occurrencesByDay(occurrences, cellKeys, zone),
+    [cellKeys, occurrences, zone],
+  );
+
+  const dragRef = useRef<ActiveMonthDrag | null>(null);
+  const cleanupWindowListenersRef = useRef<(() => void) | null>(null);
+  const suppressClickRef = useRef(false);
+  const [dragPreview, setDragPreview] = useState<MonthDragPreview | null>(null);
+
+  const updatePreview = useCallback((next: MonthDragPreview | null) => {
+    setDragPreview((current) => (samePreview(current, next) ? current : next));
+  }, []);
+
+  const detachWindowListeners = useCallback(() => {
+    cleanupWindowListenersRef.current?.();
+    cleanupWindowListenersRef.current = null;
+  }, []);
+
+  const cancelDrag = useCallback(() => {
+    detachWindowListeners();
+    dragRef.current = null;
+    updatePreview(null);
+  }, [detachWindowListeners, updatePreview]);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent): void {
+      if (event.key === "Escape" && dragRef.current !== null) {
+        event.preventDefault();
+        cancelDrag();
+      }
     }
-    return found;
-  }, [cells, occurrences, zone]);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      detachWindowListeners();
+    };
+  }, [cancelDrag, detachWindowListeners]);
+
+  function markClickSuppressed(): void {
+    suppressClickRef.current = true;
+    window.requestAnimationFrame(() => {
+      suppressClickRef.current = false;
+    });
+  }
+
+  function startPointerTracking(drag: ActiveMonthDrag): void {
+    detachWindowListeners();
+    dragRef.current = drag;
+
+    function onWindowMove(event: PointerEvent): void {
+      const current = dragRef.current;
+      if (!current || current.pointerId !== event.pointerId) return;
+      if (!current.active) {
+        if (
+          Math.hypot(event.clientX - current.startX, event.clientY - current.startY) <
+          DRAG_THRESHOLD_PX
+        ) {
+          return;
+        }
+        current.active = true;
+      }
+      const element = document.elementFromPoint(event.clientX, event.clientY) as HTMLElement | null;
+      const hoveredAttr = element?.closest<HTMLElement>("[data-calendar-day]")?.dataset.calendarDay;
+      if (hoveredAttr && cellKeys.includes(hoveredAttr as DateKey)) {
+        const hovered = hoveredAttr as DateKey;
+        if (current.kind === "range") {
+          current.startDay = hovered < current.anchorDay ? hovered : current.anchorDay;
+          current.endDay = hovered > current.anchorDay ? hovered : current.anchorDay;
+          updatePreview({ kind: "range", startDay: current.startDay, endDay: current.endDay });
+        } else {
+          current.targetDay = hovered;
+          updatePreview({
+            kind: "move",
+            occurrence: current.occurrence,
+            targetDay: current.targetDay,
+          });
+        }
+      }
+    }
+
+    function onWindowUp(event: PointerEvent): void {
+      const current = dragRef.current;
+      if (!current || current.pointerId !== event.pointerId) return;
+      detachWindowListeners();
+      dragRef.current = null;
+      updatePreview(null);
+      if (!current.active) return;
+
+      markClickSuppressed();
+      if (current.kind === "range") {
+        onCreate({
+          day: current.startDay,
+          endDay: current.endDay,
+          hour: null,
+          allDay: true,
+        });
+        return;
+      }
+      if (current.targetDay !== current.originDay) {
+        void onMoveEvent(current.occurrence, { kind: "moveToDay", day: current.targetDay });
+      }
+    }
+
+    function onWindowCancel(event: PointerEvent): void {
+      if (dragRef.current?.pointerId === event.pointerId) cancelDrag();
+    }
+
+    window.addEventListener("pointermove", onWindowMove);
+    window.addEventListener("pointerup", onWindowUp);
+    window.addEventListener("pointercancel", onWindowCancel);
+    cleanupWindowListenersRef.current = () => {
+      window.removeEventListener("pointermove", onWindowMove);
+      window.removeEventListener("pointerup", onWindowUp);
+      window.removeEventListener("pointercancel", onWindowCancel);
+    };
+  }
+
+  function handleCellPointerDown(event: ReactPointerEvent<HTMLDivElement>, day: DateKey): void {
+    if (event.button !== 0) return;
+    if ((event.target as HTMLElement).closest("button")) return;
+    startPointerTracking({
+      kind: "range",
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      active: false,
+      anchorDay: day,
+      startDay: day,
+      endDay: day,
+    });
+  }
+
+  function handleEventPointerDown(
+    event: ReactPointerEvent<HTMLButtonElement>,
+    occurrence: EventOccurrence,
+    day: DateKey,
+  ): void {
+    if (event.button !== 0 || !occurrence.editable) return;
+    event.stopPropagation();
+    startPointerTracking({
+      kind: "move",
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      active: false,
+      occurrence,
+      originDay: day,
+      targetDay: day,
+    });
+  }
+
+  function handleCellClick(event: ReactMouseEvent<HTMLDivElement>, day: DateKey): void {
+    if (suppressClickRef.current) return;
+    if ((event.target as HTMLElement).closest("button")) return;
+    onCreate({ day, hour: null, allDay: true });
+  }
+
+  function handleCellDoubleClick(event: ReactMouseEvent<HTMLDivElement>, day: DateKey): void {
+    if ((event.target as HTMLElement).closest("button")) return;
+    onCreate({ day, hour: null, allDay: true });
+  }
+
+  const draggingKey = dragPreview?.kind === "move" ? dragPreview.occurrence.key : null;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div
+      className={cn("flex min-h-0 flex-1 flex-col select-none", dragPreview && "cursor-grabbing")}
+    >
       <div className="grid grid-cols-7 border-b border-border">
         {WEEKDAYS.map((weekday) => (
           <div key={weekday} className="px-2 py-1.5 text-[11.5px] text-theme-secondary">
@@ -63,73 +284,126 @@ export function MonthGrid({ date, today, entryDates, onOpen, onCreate, onOpenDay
           ];
           const shown = items.slice(0, SHOWN);
           const more = items.length - shown.length;
+          const inDragRange =
+            dragPreview?.kind === "range" &&
+            cell.key >= dragPreview.startDay &&
+            cell.key <= dragPreview.endDay;
+          const isDropTarget = dragPreview?.kind === "move" && dragPreview.targetDay === cell.key;
+          const inDraftRange =
+            draftPreview !== null &&
+            cell.key >= draftPreview.day &&
+            cell.key <= draftPreview.endDay;
           return (
             <div
               key={cell.key}
-              onDoubleClick={(event) => {
-                if (event.target === event.currentTarget) onCreate(cell.key, null);
-              }}
+              data-calendar-day={cell.key}
+              onPointerDown={(event) => handleCellPointerDown(event, cell.key)}
+              onClick={(event) => handleCellClick(event, cell.key)}
+              onDoubleClick={(event) => handleCellDoubleClick(event, cell.key)}
               className={cn(
-                "flex min-h-0 min-w-0 flex-col gap-0.5 overflow-hidden border-b border-l border-border p-1 first:border-l-0",
-                !cell.inMonth && "bg-theme-hover/30",
+                "group/cell flex min-h-0 min-w-0 cursor-pointer flex-col gap-0.5 overflow-hidden border-b border-l border-border p-1 transition-[background-color,box-shadow] duration-75 ease-out [contain:layout_style] first:border-l-0 hover:bg-theme-hover/35",
+                !cell.inMonth && "bg-theme-hover/25",
+                inDragRange && "bg-accent-ink/15",
+                isDropTarget && "bg-accent-ink/15 ring-1 ring-inset ring-accent-ink/60",
               )}
             >
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => onOpenDay(cell.key)}
-                  aria-label={`Open ${cell.key}`}
-                  className={cn(
-                    "flex size-6 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-[12px] tabular-nums hover:bg-theme-hover",
-                    cell.key === today
-                      ? "bg-foreground text-background hover:bg-foreground"
-                      : cell.inMonth
-                        ? "text-foreground"
-                        : "text-theme-secondary",
-                  )}
-                >
-                  {Number(cell.key.slice(8))}
-                </button>
-                {entryDates.has(cell.key) ? (
-                  <span
-                    aria-label="Journal entry"
-                    className="size-1.5 rounded-full bg-theme-secondary"
-                  />
-                ) : null}
-              </div>
-              {shown.map(({ occurrence, minute }) => (
-                <button
-                  key={occurrence.key}
-                  type="button"
-                  onClick={() => onOpen(occurrence)}
-                  className={cn(
-                    "flex min-w-0 cursor-pointer items-center gap-1 rounded-[4px] border-0 px-1 py-px text-left text-[11px]",
-                    minute === null
-                      ? cn("border-l-[3px]", chipClass(colors.get(occurrence.calendarId)))
-                      : "bg-transparent text-foreground hover:bg-theme-hover",
-                  )}
-                >
-                  {minute !== null ? (
-                    <>
-                      <span
-                        className={cn(
-                          "size-1.5 shrink-0 rounded-full",
-                          dotClass(colors.get(occurrence.calendarId)),
-                        )}
-                      />
-                      <span className="shrink-0 tabular-nums text-theme-secondary max-[720px]:hidden">
-                        {formatClock(minute)}
-                      </span>
-                    </>
+              <div className="flex items-center justify-between gap-1">
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => onOpenDay(cell.key)}
+                    aria-label={`Open ${cell.key}`}
+                    className={cn(
+                      "flex size-6 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-[12px] tabular-nums transition-[background-color,color] duration-75 ease-out hover:bg-theme-hover",
+                      cell.key === today
+                        ? "bg-foreground text-background hover:bg-foreground"
+                        : cell.inMonth
+                          ? "text-foreground"
+                          : "text-theme-secondary",
+                    )}
+                  >
+                    {Number(cell.key.slice(8))}
+                  </button>
+                  {entryDates.has(cell.key) ? (
+                    <span
+                      aria-label="Journal entry"
+                      className="size-1.5 rounded-full bg-theme-secondary"
+                    />
                   ) : null}
-                  <span className="truncate">{occurrence.title || "Untitled event"}</span>
+                </div>
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  aria-label={`New event on ${cell.key}`}
+                  onClick={() => onCreate({ day: cell.key, hour: null, allDay: true })}
+                  className="flex size-5 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-theme-secondary opacity-0 transition-[opacity,background-color,color] duration-75 ease-out group-hover/cell:opacity-100 hover:bg-theme-hover hover:text-foreground focus-visible:opacity-100"
+                >
+                  <PlusIcon size={12} />
                 </button>
-              ))}
+              </div>
+              {shown.map(({ occurrence, minute }) => {
+                const isBeingDragged = draggingKey === occurrence.key;
+                return (
+                  <button
+                    key={occurrence.key}
+                    type="button"
+                    data-event-key={occurrence.key}
+                    data-calendar-day={cell.key}
+                    onPointerDown={(event) => handleEventPointerDown(event, occurrence, cell.key)}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      if (!suppressClickRef.current) onOpen(occurrence);
+                    }}
+                    className={cn(
+                      "flex min-w-0 items-center gap-1 rounded-[4px] border-0 px-1 py-px text-left text-[11px] transition-[background-color,filter,opacity] duration-75 ease-out",
+                      occurrence.editable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
+                      minute === null
+                        ? cn(
+                            "border-l-[3px] hover:brightness-110",
+                            chipClass(colors.get(occurrence.calendarId)),
+                          )
+                        : "bg-transparent text-foreground hover:bg-theme-hover",
+                      isBeingDragged && "opacity-35",
+                      selectedKey === occurrence.key && "ring-1 ring-foreground/40",
+                    )}
+                  >
+                    {minute !== null ? (
+                      <>
+                        <span
+                          className={cn(
+                            "size-1.5 shrink-0 rounded-full",
+                            dotClass(colors.get(occurrence.calendarId)),
+                          )}
+                        />
+                        <span className="shrink-0 tabular-nums text-theme-secondary max-[720px]:hidden">
+                          {formatClock(minute)}
+                        </span>
+                      </>
+                    ) : null}
+                    <span className="truncate">{occurrence.title || "Untitled event"}</span>
+                  </button>
+                );
+              })}
+              {inDraftRange && !inDragRange && !isDropTarget ? (
+                <div className="pointer-events-none truncate rounded-[4px] border border-dashed border-accent-ink bg-accent-ink/15 px-1 py-px text-[11px] font-medium text-accent-ink">
+                  New event
+                </div>
+              ) : null}
+              {isDropTarget && dragPreview?.kind === "move" ? (
+                <div
+                  className={cn(
+                    "pointer-events-none truncate rounded-[4px] border-0 border-l-[3px] px-1 py-px text-[11px] opacity-90 shadow-xs",
+                    chipClass(colors.get(dragPreview.occurrence.calendarId)),
+                  )}
+                >
+                  {dragPreview.occurrence.title || "Untitled event"}
+                </div>
+              ) : null}
               {more > 0 ? (
                 <button
                   type="button"
                   onClick={() => onOpenDay(cell.key)}
-                  className="cursor-pointer border-0 bg-transparent px-1 text-left text-[11px] text-theme-secondary hover:text-foreground"
+                  className="cursor-pointer border-0 bg-transparent px-1 text-left text-[11px] text-theme-secondary transition-colors duration-75 hover:text-foreground"
                 >
                   {more} more
                 </button>
@@ -140,4 +414,4 @@ export function MonthGrid({ date, today, entryDates, onOpen, onCreate, onOpenDay
       </div>
     </div>
   );
-}
+});

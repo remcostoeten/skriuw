@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import type { CalendarViewName } from "@skriuw/renderer-core/calendar/route";
 import { calendarStepUnit, calendarTitle } from "@skriuw/renderer-core/calendar/title";
@@ -63,7 +64,7 @@ const viewButton =
 const stepButton =
   "flex h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent px-2 text-[13px] text-theme-secondary transition-colors duration-150 hover:bg-theme-hover hover:text-foreground focus-visible:bg-theme-active focus-visible:text-foreground focus-visible:outline-none pointer-coarse:h-11 pointer-coarse:min-w-11";
 
-export function CalendarToolbar({
+export const CalendarToolbar = memo(function CalendarToolbar({
   store,
   view,
   date,
@@ -193,4 +194,4 @@ export function CalendarToolbar({
       <WindowControlsSlot className={cn("-mr-3", compact && "order-[89]")} />
     </div>
   );
-}
+});

@@ -20,6 +20,7 @@ export type CalendarRanges = {
   version: () => number;
   ensure: (from: string, to: string) => void;
   occurrences: (from: string, to: string) => readonly EventOccurrence[];
+  findOccurrence: (key: string) => EventOccurrence | null;
   calendars: () => readonly CalendarRecord[];
   loaded: (from: string, to: string) => boolean;
   invalidate: () => void;
@@ -56,13 +57,24 @@ function previousDay(day: string): string {
   return date.toISOString().slice(0, 10);
 }
 
+const dayFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function dayFormatter(zone: string): Intl.DateTimeFormat {
+  let formatter = dayFormatters.get(zone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone: zone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    dayFormatters.set(zone, formatter);
+  }
+  return formatter;
+}
+
 function localDay(utc: number, zone: string): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: zone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date(utc));
+  return dayFormatter(zone).format(new Date(utc));
 }
 
 /**
@@ -197,6 +209,13 @@ export function createCalendarRanges(dependencies: Dependencies): CalendarRanges
       const result = found.length === 0 ? EMPTY : found;
       memo.set(key, result);
       return result;
+    },
+    findOccurrence(key) {
+      for (const chunk of chunks.values()) {
+        const found = chunk.occurrences.find((occurrence) => occurrence.key === key);
+        if (found) return found;
+      }
+      return null;
     },
     calendars: () => latestCalendars,
     loaded: (from, to) => monthsBetween(from, to).every((month) => chunks.has(month)),
