@@ -23,6 +23,7 @@ function fakeNative(overrides: Partial<NativeSkriuwCore> = {}): NativeSkriuwCore
     open: (slot) => succeed(`/data/workspaces/${slot}/skriuw.db`),
     bootstrap: () => succeed('{"notes":[]}'),
     submitOperations: () => succeed('{"applied":1}'),
+    readCalendarRange: () => succeed('{"occurrences":[]}'),
     loadDocument: () => succeed('{"noteId":"note-1"}'),
     saveDocument: () => succeed('{"applied":1}'),
     noteLockState: () => succeed('{"configured":false}'),

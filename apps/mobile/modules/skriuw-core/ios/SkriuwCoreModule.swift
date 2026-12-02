@@ -149,6 +149,10 @@ public final class SkriuwCoreModule: Module {
       self.settle { try self.workspace().submitOperations(operationsJson: operationsJson) }
     }
 
+    AsyncFunction("readCalendarRange") { (from: String, to: String, zone: String) -> [String: Any?] in
+      self.settle { try self.workspace().readCalendarRange(from: from, to: to, zone: zone) }
+    }
+
     AsyncFunction("loadDocument") { (noteId: String) -> [String: Any?] in
       self.settle { try self.workspace().loadDocument(noteId: noteId) }
     }

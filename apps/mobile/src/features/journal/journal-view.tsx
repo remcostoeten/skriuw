@@ -53,6 +53,8 @@ import {
 } from "./navigation";
 import { entryExcerpt, onThisDay } from "@skriuw/renderer-core/journal/on-this-day";
 import { OnThisDaySection } from "./on-this-day-section";
+import { DaySchedule } from "../calendar/day-schedule";
+import { EventSheet, type SheetTarget } from "../calendar/event-sheet";
 import { PressableScale } from "../../shell/pressable-scale";
 
 type DayEntry = {
@@ -114,6 +116,7 @@ export function JournalView() {
   const [month, setMonth] = useState<MonthKey | null>(null);
   const [composing, setComposing] = useState(false);
   const [goingToDate, setGoingToDate] = useState(false);
+  const [sheet, setSheet] = useState<SheetTarget | null>(null);
   const { capture, lastDrain } = useCapture(session);
   useAnnouncement(lastDrain === null || lastDrain.written === 0 ? null : drainSummary(lastDrain));
 
@@ -225,6 +228,13 @@ export function JournalView() {
 
         <MoodRow mood={dayEntry.mood} onChange={writeMood} />
 
+        <DaySchedule
+          session={session}
+          day={day}
+          onOpen={(occurrence) => setSheet({ kind: "occurrence", occurrence })}
+          onAdd={() => setSheet({ kind: "new", day })}
+        />
+
         <Animated.Text
           key={day}
           entering={DAY_ENTER}
@@ -291,6 +301,7 @@ export function JournalView() {
           capture(day, text).catch(session.reportFailure);
         }}
       />
+      <EventSheet session={session} target={sheet} onClose={() => setSheet(null)} />
       <GoToDateSheet
         open={goingToDate}
         context={day}

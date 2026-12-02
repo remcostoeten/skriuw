@@ -98,6 +98,22 @@ impl MobileWorkspace {
         })
     }
 
+    /// The occurrences that touch the days `from` to `to` (exclusive) in a
+    /// viewer's zone, as `CalendarRange` JSON.
+    pub fn read_calendar_range(
+        &self,
+        from: String,
+        to: String,
+        zone: String,
+    ) -> Result<String, MobileError> {
+        guarded(|| {
+            Ok(self
+                .runtime()?
+                .read_calendar_range(from, to, zone)?
+                .wait()?)
+        })
+    }
+
     /// The current body of one note, as `WorkspaceDocument` JSON.
     pub fn load_document(&self, note_id: String) -> Result<String, MobileError> {
         guarded(|| {

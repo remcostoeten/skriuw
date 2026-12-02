@@ -28,6 +28,7 @@ export type NativeSkriuwCore = {
   open(slot: string): Promise<NativeResult>;
   bootstrap(): Promise<NativeResult>;
   submitOperations(operationsJson: string): Promise<NativeResult>;
+  readCalendarRange(from: string, to: string, zone: string): Promise<NativeResult>;
   loadDocument(noteId: string): Promise<NativeResult>;
   saveDocument(request: SaveDocumentRequest): Promise<NativeResult>;
   noteLockState(): Promise<NativeResult>;
@@ -102,6 +103,8 @@ export type SkriuwCore = {
   bootstrap(): Promise<string>;
   /** `WorkspaceOperationEnvelope[]` JSON in, `OperationAck` JSON out. */
   submitOperations(operationsJson: string): Promise<string>;
+  /** `CalendarRange` JSON for the days `from` to `to` (exclusive). */
+  readCalendarRange(from: string, to: string, zone: string): Promise<string>;
   /** `WorkspaceDocument` JSON. */
   loadDocument(noteId: string): Promise<string>;
   /** `OperationAck` JSON. A stale revision fails with kind `conflict`. */
@@ -275,6 +278,10 @@ export function createSkriuwCore(native: NativeSkriuwCore): SkriuwCore {
 
     submitOperations(operationsJson) {
       return settleText(native.submitOperations(operationsJson));
+    },
+
+    readCalendarRange(from, to, zone) {
+      return settleText(native.readCalendarRange(from, to, zone));
     },
 
     loadDocument(noteId) {

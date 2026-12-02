@@ -169,6 +169,11 @@ export function createFakeSkriuwCore(options: FakeCoreOptions = {}): FakeSkriuwC
       return submit(operationsJson);
     },
 
+    async readCalendarRange(from, to, zone) {
+      requireOpen();
+      return JSON.stringify(await durable.readCalendarRange(from, to, zone));
+    },
+
     async loadDocument(noteId) {
       calls.push("loadDocument");
       requireOpen();

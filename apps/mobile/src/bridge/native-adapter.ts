@@ -5,6 +5,7 @@ import type {
 } from "@skriuw/renderer-core/bridge/port";
 import {
   WORKSPACE_PROTOCOL_VERSION,
+  type CalendarRange,
   type NoteLockState,
   type SyncCapabilityView,
   type OperationAck,
@@ -31,6 +32,7 @@ export type RemoteWorkspaceChange = {
   structureChanged: boolean;
   full: boolean;
   capabilityChanged?: boolean;
+  calendarChanged?: boolean;
 };
 
 export type SyncEvent =
@@ -62,6 +64,7 @@ function readChange(json: string): RemoteWorkspaceChange {
     structureChanged?: unknown;
     full?: unknown;
     capabilityChanged?: unknown;
+    calendarChanged?: unknown;
   };
   try {
     parsed = JSON.parse(json) as typeof parsed;
@@ -75,6 +78,7 @@ function readChange(json: string): RemoteWorkspaceChange {
     structureChanged: parsed.structureChanged === true,
     full: parsed.full === true,
     capabilityChanged: parsed.capabilityChanged === true,
+    calendarChanged: parsed.calendarChanged === true,
   };
 }
 
@@ -200,7 +204,10 @@ export function createNativeBridge(
     bootstrapWorkspace: () =>
       whenOpen(async () => parsePayload<WorkspaceSnapshot>(await core.bootstrap(), "bootstrap")),
 
-    readCalendarRange: () => Promise.reject(new Error("Calendar events are not on the phone yet.")),
+    readCalendarRange: (from, to, zone) =>
+      whenOpen(async () =>
+        parsePayload<CalendarRange>(await core.readCalendarRange(from, to, zone), "calendar range"),
+      ),
 
     readCalendarEvent: () => Promise.resolve(null),
 

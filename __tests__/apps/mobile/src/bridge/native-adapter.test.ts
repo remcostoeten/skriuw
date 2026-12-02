@@ -210,6 +210,7 @@ test("observer events arrive parsed, and a malformed status is dropped", async (
         structureChanged: false,
         full: false,
         capabilityChanged: false,
+        calendarChanged: false,
       },
     },
     { kind: "sessionExpired" },

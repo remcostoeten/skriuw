@@ -150,6 +150,10 @@ class SkriuwCoreModule : Module() {
       offThread { workspace().bootstrap() }
     }
 
+    AsyncFunction("readCalendarRange") Coroutine { from: String, to: String, zone: String ->
+      offThread { workspace().readCalendarRange(from, to, zone) }
+    }
+
     AsyncFunction("submitOperations") Coroutine { operationsJson: String ->
       offThread { workspace().submitOperations(operationsJson) }
     }

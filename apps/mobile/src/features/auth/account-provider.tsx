@@ -21,6 +21,7 @@ import { createRemoteChangeReconciler } from "../sync/remote-changes";
 import { ACCOUNT_UNAVAILABLE_ON_WEB, loadAccountBridge } from "./account-bridge";
 import { createAccountRuntime, type AccountRuntime, type AccountState } from "./account-runtime";
 import { resolveCloudConfiguration } from "./cloud-configuration";
+import { invalidateCalendarRanges } from "../calendar/ranges";
 import { platformSecureStore, createPlatformKeystore } from "./platform-keystore";
 
 export type AccountAvailability =
@@ -163,6 +164,7 @@ export function RemoteChangeSync() {
       bootstrap: () => session.bridge.bootstrapWorkspace(),
       readDelta: (noteIds) => session.bridge.readWorkspaceDelta(noteIds),
       readCapability: () => session.bridge.readSyncCapability(),
+      onCalendarChanged: invalidateCalendarRanges,
       onError: session.reportFailure,
     });
     const unsubscribe = runtime.onWorkspaceChange((change) => reconciler.report(change));

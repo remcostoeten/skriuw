@@ -13,6 +13,7 @@ export type RemoteChangeReconcilerOptions = {
   bootstrap: () => Promise<WorkspaceSnapshot>;
   readDelta: (noteIds: readonly string[]) => Promise<WorkspaceDelta>;
   readCapability: () => Promise<SyncCapabilityView>;
+  onCalendarChanged?: () => void;
   onError: (error: unknown) => void;
 };
 
@@ -34,6 +35,7 @@ function merge(
     structureChanged: left.structureChanged || right.structureChanged,
     full: left.full || right.full,
     capabilityChanged: left.capabilityChanged === true || right.capabilityChanged === true,
+    calendarChanged: left.calendarChanged === true || right.calendarChanged === true,
   };
 }
 
@@ -73,6 +75,7 @@ export function createRemoteChangeReconciler(
         if (disposed) return;
         store.setSyncCapability(view);
       }
+      if (change.calendarChanged || change.full) options.onCalendarChanged?.();
       if (gate.commitSequence() !== sequenceBefore) {
         pending = merge(pending, change);
       }
