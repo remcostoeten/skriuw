@@ -141,22 +141,23 @@ Checklist items in any note can become tasks with due dates and repeats, gathere
 
 One entry per day, written in the same editor as notes, with a mood, a calendar, templates, and an optional word goal.
 
-- **Three journal views**: Page shows one day with a strip of seven days, and keeps search, the calendar, the mood trend, totals, tags and every entry behind **Look back**. Stream shows every day in one scroll, with search, mood and tag filters; click any day to edit it there. Month makes the calendar the page with the day beside it, and its year view colours days by mood. Press `w` to switch. The last view is remembered on the device ([details](specs/journal-daily.md#views)).
+- **Three journal views**: Page shows one day with a strip of seven days, and keeps search, the calendar, the mood trend, totals, tags and every entry behind **Look back**. Stream shows every day in one scroll, with search, mood and tag filters; click any day to edit it there. Month makes the calendar the page with the day beside it, and its year view colours days by mood. Press `Shift+W` to switch. The last view is remembered on the device ([details](specs/journal-daily.md#views)).
 - **Daily journal**: a dedicated `#/journal` route holds one entry per calendar day, written in the same ProseMirror editor as notes. Tags, people mentions, note links, slash commands, raw Markdown mode, and version history all work. Entities created in the journal are the same entities the notes workspace uses.
 - **Mood per day**: a five-level mood selector (Great, Good, Neutral, Low, Rough) is stored as a typed note property, so it travels with archives, exports, and backups.
 - **Calendar**: a Monday-first month calendar with entry-dot indicators appears in Look back, as the Month view, and as a collapsible section at the bottom of the workspace sidebar. Picking a day opens that entry.
 - **Keyboard-first journaling**: the journal has these keys.
-  - `/` puts the caret in the search field, which also accepts dates. `w` switches view.
+  - `/` puts the caret in the search field, which also accepts dates. `Shift+W` switches view.
   - `Enter` puts the caret in the entry and `Escape` takes it out. Opening a day never takes focus.
   - `t` jumps to today.
   - `[` and `]` step a day, with Shift a week, with Alt a month, and with Alt+Shift a year.
-  - `d` opens **Go to date…**, which accepts flexible expressions such as `next week thursday`, `312`, `3/12`, `2-12-2025`, or `dec 2025`. It previews the exact destination as you type and offers suggestions while empty.
+  - `Shift+D` opens **Go to date…**, which accepts flexible expressions such as `next week thursday`, `312`, `3/12`, `2-12-2025`, or `dec 2025`. It previews the exact destination as you type and offers suggestions while empty.
   - Every journal key is rebindable in Settings with conflict warnings ([grammar and bindings](specs/journal-navigation.md)).
   - Escape backs out of the search field, the Go to date dialog, and the delete confirmation.
   - The month calendar keeps a single tab stop. Arrows move a day or a week, Home and End span the week, PageUp/PageDown step a month, and Enter opens the focused day.
   - The mood radio group, and every entry row are reachable and announced.
 - **Start from a template**: an empty day offers the built-in and personal note templates. The one you pick fills the entry, stamps it with that day's date, and is remembered, so the next empty day starts from it in a single press. Browsing days never applies a template, so unwritten days stay empty ([details](specs/journal-daily.md)).
 - **Automatic journal titles**: off by default, under Settings, AI, Automation. When on, the default model names journal entries that have no title yet, one at a time in the background, newest first. Only past days with at least twenty words are sent; locked entries never are, and an entry you titled yourself is never changed. Each request shows up in AI history, and a failure pauses the work with a notice instead of retrying. See [ADR-0063](adr/0063-opt-in-automatic-journal-titles.md).
+- **Calendar preview**: off by default, under Settings, Editor, Journal. When on, the Journal rail item becomes Calendar at `#/calendar/<view>/<date>`, with Day, Week, Month and Agenda views on `D`, `W`, `M` and `S`. `[` and `]` step by the view's unit, `T` goes to today, and every old journal link opens the day view. Day, Month and Agenda show the journal's Page, Month and Stream views; the week grid arrives with events. A mini month in the sidebar picks the date. The calendar keeps the journal's other keys.
 - **Daily word goal**: off by default. Pick 250, 500, 750, or a custom number of words from the ring on the journal page or under Settings, Editor, Journal ([details](specs/journal-daily.md#word-goal)).
   - The ring then shows "312 / 500". It fills in when the day meets the goal.
   - Screen readers hear a polite note only at halfway and at the goal.

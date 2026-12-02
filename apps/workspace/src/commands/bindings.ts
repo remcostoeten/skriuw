@@ -26,7 +26,7 @@ const QUIT_RESERVED_COMBOS = ["mod+a", "mod+c", "mod+v", "mod+x", "mod+z", "mod+
 const MODAL_SELECTOR = 'dialog[open], [role="dialog"], [data-modal="true"]';
 
 /** Multi-step combos, e.g. "g then t then 1", give the user this long to land the next key. */
-const SEQUENCE_TIMEOUT_MS = 1000;
+export const SEQUENCE_TIMEOUT_MS = 1000;
 
 /** Whether a combo string is a multi-step sequence rather than a single chord. */
 export function isKeySequence(keys: string): boolean {

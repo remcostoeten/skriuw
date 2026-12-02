@@ -433,6 +433,42 @@ const INSTALL_BANNER = `document.querySelector('[aria-label="Install Skriuw"]')`
  * event Chromium fires once per load when the app is installable; nothing in
  * the harness can be installed for real, so the run stops at the offer.
  */
+/** With the calendar preview on, the Journal tab reads Calendar and its sheet is the calendar's. */
+async function checkCompactCalendar(cdp, sessionId) {
+  await cdp.send(
+    "Page.navigate",
+    { url: `${baseUrl}/e2e/index.html?calendar=1#/journal/2026-11-30` },
+    sessionId,
+  );
+  await waitFor(
+    cdp,
+    sessionId,
+    `location.hash === "#/calendar/day/2026-11-30" && document.querySelector('.shell-tab[aria-label="Calendar"][aria-current="page"]') !== null`,
+    "calendar tab current",
+  );
+  check("the compact tab reads Calendar and is current", true, null);
+  await evaluate(cdp, sessionId, pressLabelled("Toggle sidebar"));
+  await waitForSheet(cdp, sessionId, "left", "calendar sheet");
+  check(
+    "the compact sheet is labelled Calendar",
+    (await evaluate(
+      cdp,
+      sessionId,
+      `document.querySelector('.mobile-sheet-root[data-state="open"] [role="dialog"]')?.getAttribute('aria-label')`,
+    )) === "Calendar",
+    null,
+  );
+  check(
+    "compact offers Day, Agenda and Month",
+    (await evaluate(
+      cdp,
+      sessionId,
+      `Array.from(document.querySelectorAll('[aria-label="Calendar view"] button')).map((button) => button.textContent).join(",")`,
+    )) === "Day,Agenda,Month",
+    null,
+  );
+}
+
 async function checkInstallBanner(cdp, sessionId) {
   check(
     "no install strip before the browser offers",
@@ -1003,6 +1039,7 @@ try {
 
   const errors = await evaluate(cdp, sessionId, `window.__consoleErrors`);
   consoleErrors.push(...errors.filter((line) => !IGNORED_CONSOLE.test(line)));
+  await checkCompactCalendar(cdp, sessionId);
   check("the scenario logs no console errors", consoleErrors.length === 0, consoleErrors);
 
   await mkdir(dirname(output), { recursive: true });

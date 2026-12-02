@@ -4,9 +4,9 @@ import { commandPaletteCommand, shortcutHelpCommand } from "@/commands/palette-c
 import type { AppCommand } from "@/commands/registry";
 import { aiCommands } from "@/features/ai/commands";
 import { authCommands } from "@/features/auth/commands";
+import { calendarCommands } from "@/features/calendar/commands";
 import { databaseCommands } from "@/features/database/commands";
 import { editorCommands } from "@/features/editor/commands";
-import { journalCommands } from "@/features/journal/commands";
 import { lockCommands } from "@/features/lock/commands";
 import { mediaCommands } from "@/features/media/commands";
 import { referenceCommands } from "@/features/references/commands";
@@ -59,7 +59,7 @@ export function createAppCommands(
     shortcutHelpCommand(controls.showShortcutHelp),
     ...shellCommands(store, controls),
     ...databaseCommands(store),
-    ...journalCommands(),
+    ...calendarCommands(store),
     ...mediaCommands(),
     ...aiCommands(
       aiEnabled,

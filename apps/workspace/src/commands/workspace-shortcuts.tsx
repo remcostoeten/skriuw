@@ -5,6 +5,7 @@ import type {
   ShortcutMap,
 } from "@remcostoeten/use-shortcut/react";
 import { routeHasSidebar, type AppRoute } from "@skriuw/renderer-core/route/app-route";
+import { trackSequencePresses } from "./sequence-pending";
 import { opensNotesInTabs } from "@skriuw/renderer-core/settings/open-notes-in-tabs";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
@@ -50,8 +51,9 @@ type Props = {
  * the binding, so a key never fires into a command that would refuse it:
  * `notes-route` and `sidebar-route` match `onNotesRoute` and `onSidebarRoute`
  * in the command table, `tags-route` gates keys that only make sense inside the
- * tag manager, and `journal` and `media` gate their plain keys so they never
- * steal a character anywhere else.
+ * tag manager, and `journal`, `calendar` and `media` gate their plain keys so
+ * they never steal a character anywhere else. The calendar keeps the journal's
+ * stepping keys.
  */
 function activeScopesForRoute(route: AppRoute): string[] {
   const scopes: string[] = [];
@@ -66,6 +68,9 @@ function activeScopesForRoute(route: AppRoute): string[] {
   }
   if (route === "journal") {
     scopes.push("journal");
+  }
+  if (route === "calendar") {
+    scopes.push("calendar", "journal");
   }
   if (route === "media") {
     scopes.push("media");
@@ -224,6 +229,8 @@ export function WorkspaceShortcuts({
     },
     [isScopeSeparated],
   );
+
+  useEffect(() => trackSequencePresses(window), []);
 
   const results = useShortcutMap(shortcutMap, {
     activeScopes,

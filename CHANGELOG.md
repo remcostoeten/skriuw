@@ -27,6 +27,9 @@ repository root, tagged `v2-v*`), which continues the version line the v1 deskto
 - **Media:** the Media page has three views, Wall, Desk and Context, on `1`, `2`
   and `3`, and `A` adds files. The keys work only on that page, show beside
   their buttons and can be changed in Settings.
+- **Calendar preview:** a setting under Editor, Journal that turns the Journal
+  into a calendar with Day, Week, Month and Agenda views on `D`, `W`, `M` and
+  `S`. Journal links open its day view.
 
 ### Changed
 
@@ -38,6 +41,8 @@ repository root, tagged `v2-v*`), which continues the version line the v1 deskto
   Page, Stream and Month. `W` switches and the last view is remembered on the
   device. Opening a day no longer takes keyboard focus; `Enter` starts writing
   and `Escape` leaves the entry.
+- **Journal:** Go to date moved from `D` to `Shift+D`, and Next view from `W`
+  to `Shift+W`.
 - **Copy:** plainer wording across the apps, site and docs.
 
 ### Fixed

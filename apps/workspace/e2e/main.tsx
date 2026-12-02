@@ -24,7 +24,11 @@ const parameters = new URLSearchParams(window.location.search);
 const fixture =
   parameters.get("fixture") === "tasks" ? createTaskShowcaseSnapshot() : createWorkflowSnapshot();
 const theme = parameters.get("theme");
-const snapshot = theme ? { ...fixture, settings: { ...fixture.settings, theme } } : fixture;
+const themed = theme ? { ...fixture, settings: { ...fixture.settings, theme } } : fixture;
+const snapshot =
+  parameters.get("calendar") === "1"
+    ? { ...themed, settings: { ...themed.settings, calendarPreview: true } }
+    : themed;
 configureBridge(snapshot);
 if (window.location.hash === "") {
   window.location.hash = "#/notes";

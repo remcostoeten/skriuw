@@ -26,6 +26,8 @@ export const notOnCompact: CommandPredicate = (_state, ui) => !ui.compact;
 export type AppCommand = {
   id: string;
   label: string;
+  /** A label that follows state, such as a setting that renames the destination. */
+  labelFor?: (state: RendererState) => string;
   group: string;
   icon?: ReactNode;
   keywords?: readonly string[];
@@ -98,7 +100,7 @@ export function createCommandRegistry(commands: readonly AppCommand[]): CommandR
       }
       items.push({
         id: command.id,
-        label: command.label,
+        label: command.labelFor?.(state) ?? command.label,
         group: command.group,
         icon: command.icon,
         keywords: command.keywords,

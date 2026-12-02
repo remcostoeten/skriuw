@@ -890,7 +890,7 @@ function journalDefinition(id: string) {
 }
 
 test("journal steps are bracket chords on the main block, scoped to the journal", () => {
-  for (const [id, keys] of [...JOURNAL_STEP_KEYS, ["journalGoToDate", "d"] as const]) {
+  for (const [id, keys] of [...JOURNAL_STEP_KEYS, ["journalGoToDate", "shift+d"] as const]) {
     const definition = journalDefinition(id);
     assert.equal(effectiveShortcutKeys(definition, {}), keys, id);
     assert.equal(definition.scopes, "journal", id);

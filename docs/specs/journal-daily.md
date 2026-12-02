@@ -27,7 +27,7 @@ Keyboard navigation and the date grammar are in
 ## Views
 
 The journal has three views of the same entries and no sidebar. The header
-switches between them, `W` goes to the next one, and the palette has a command
+switches between them, `Shift+W` goes to the next one, and the palette has a command
 for each. The choice is stored in `localStorage` as `skriuw.journal-view`; an
 unknown value reads as Page.
 
