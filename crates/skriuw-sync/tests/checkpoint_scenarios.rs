@@ -605,18 +605,18 @@ fn a_second_publisher_steps_back() {
 fn later_archive(publisher: &Device) -> serde_json::Value {
     let archive = publisher.storage.export_archive(5).expect("export");
     let mut value = serde_json::to_value(archive).expect("archive json");
-    value["archiveVersion"] = 7.into();
+    value["archiveVersion"] = 8.into();
     value["calendar"] = serde_json::json!({"calendars": [{"id": "cal-1", "name": "Work"}]});
     value
 }
 
 #[test]
-fn an_expired_device_takes_its_notes_from_archive_7() {
+fn an_expired_device_takes_its_notes_from_archive_8() {
     let clock = FakeClock::at(1_000);
     let server = FakeServer::new(WORKSPACE);
     let publisher = seed_publisher(&server, &clock, 2);
     server.inject_raw("device-later", unknown_operation());
-    server.publish_raw_checkpoint(&later_archive(&publisher), 7, 3, clock.now_ms());
+    server.publish_raw_checkpoint(&later_archive(&publisher), 8, 3, clock.now_ms());
     server.compact_through(3);
 
     let mut away = Device::open(&server, "device-b", &clock);
@@ -628,7 +628,7 @@ fn an_expired_device_takes_its_notes_from_archive_7() {
         .sync_connection()
         .expect("connection")
         .expect("active");
-    assert_eq!(connection.archive_incomplete, Some(7));
+    assert_eq!(connection.archive_incomplete, Some(8));
     assert_eq!(connection.observed_server_sequence, 3);
 
     away.checkpoint_config = CheckpointPublicationConfig {
@@ -651,14 +651,14 @@ fn an_updated_device_rehydrates_before_it_replays() {
     let server = FakeServer::new(WORKSPACE);
     let publisher = seed_publisher(&server, &clock, 2);
     server.inject_raw("device-later", unknown_operation());
-    server.publish_raw_checkpoint(&later_archive(&publisher), 7, 3, clock.now_ms());
+    server.publish_raw_checkpoint(&later_archive(&publisher), 8, 3, clock.now_ms());
     server.compact_through(3);
     let mut away = Device::open(&server, "device-b", &clock);
     away.connect("device-b");
     assert_eq!(away.settle().status, SyncStatus::UpToDate);
     away.apply(vec![rename_node("note-1", "Waiting edit", 4)]);
 
-    away.config.readable_archive_version = 7;
+    away.config.readable_archive_version = 8;
     let pushes_before = away.transport.push_calls();
     let outcome = away.cycle();
     assert_eq!(outcome.status, SyncStatus::Rehydrating);

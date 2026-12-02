@@ -11,6 +11,7 @@ use thiserror::Error;
 mod ai;
 mod ai_history;
 mod annotation;
+mod calendar;
 mod capability;
 mod checkpoint;
 mod chunk;
@@ -134,19 +135,31 @@ pub use annotation::{
     AnnotationComment, AnnotationStatus, MAX_ANNOTATION_ANCHOR_TEXT_BYTES,
     MAX_ANNOTATION_COMMENT_BYTES, MAX_ANNOTATION_COMMENTS, WorkspaceAnnotation,
 };
+pub use calendar::{
+    CALENDAR_COLORS, CALENDAR_TOMBSTONE_KINDS, CalendarArchive, CalendarChange, CalendarEvent,
+    CalendarEventChange, CalendarEventDetails, CalendarEventLink, CalendarEventStatus,
+    CalendarEventTime, CalendarMention, CalendarRecord, CalendarReference, CalendarTombstone,
+    CreateCalendar, CreateCalendarEvent, DeleteCalendar, DeleteCalendarEvent, EventStatus,
+    ImportCalendarEvents, MAX_IMPORTED_EVENTS, MAX_SPLIT_MOVED, SplitCalendarSeries, SplitFrom,
+    Transparency, UpdateCalendar, UpdateCalendarEvent, WorkspaceCalendar, calendar_mentions,
+    rule_has_utc_until,
+};
 pub use operation::{
     NodePlacement, NodePosition, WorkspaceOperation, WorkspaceOperationEnvelope,
     validate_operation_group,
 };
 
 pub const WORKSPACE_PROTOCOL_VERSION: u16 = 1;
-pub const WORKSPACE_ARCHIVE_VERSION: u16 = 6;
-pub const SUPPORTED_ARCHIVE_VERSIONS: [u16; 6] = [1, 2, 3, 4, 5, 6];
+pub const WORKSPACE_ARCHIVE_VERSION: u16 = 7;
+/// The version an archive without calendar data is written as, so a device
+/// on the release before calendars reads it whole.
+pub const ARCHIVE_VERSION_WITHOUT_CALENDARS: u16 = 6;
+pub const SUPPORTED_ARCHIVE_VERSIONS: [u16; 7] = [1, 2, 3, 4, 5, 6, 7];
 /// Archive versions a later release writes. A checkpoint of one is read for
 /// everything except its calendar data, and the device rebuilds after its
 /// update. A portable archive of one is refused: there is no log to fetch the
 /// rest from.
-pub const PARTIAL_ARCHIVE_VERSIONS: [u16; 2] = [7, 8];
+pub const PARTIAL_ARCHIVE_VERSIONS: [u16; 1] = [8];
 
 /// What an archive is read for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -790,6 +803,10 @@ pub struct WorkspaceSnapshot {
     /// What this device can read and what its peers report, when it syncs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sync_capability: Option<SyncCapabilityView>,
+    #[serde(default)]
+    pub calendars: Vec<CalendarRecord>,
+    #[serde(default)]
+    pub calendar_references: Vec<CalendarReference>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -869,6 +886,23 @@ pub struct WorkspaceArchive {
     /// material only, so an archive stays safe to hand around.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note_lock: Option<lock::NoteLockConfig>,
+    /// Local calendars, their events and tombstones. Decoded tolerantly: a
+    /// shape from a later release reads as `None`, and storage checks the
+    /// strict shape for versions this build writes.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "tolerant_calendar"
+    )]
+    pub calendar: Option<CalendarArchive>,
+}
+
+fn tolerant_calendar<'de, D>(deserializer: D) -> Result<Option<CalendarArchive>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = <Option<serde_json::Value> as serde::Deserialize>::deserialize(deserializer)?;
+    Ok(value.and_then(|value| serde_json::from_value(value).ok()))
 }
 
 impl WorkspaceArchive {
@@ -890,7 +924,21 @@ impl WorkspaceArchive {
             annotations: snapshot.annotations,
             note_lock: None,
             prompts: snapshot.prompts,
+            calendar: None,
         }
+    }
+
+    /// Sets the calendar part and the version that follows from it: 7 with
+    /// calendar data, 6 without.
+    #[must_use]
+    pub fn with_calendar(mut self, calendar: Option<CalendarArchive>) -> Self {
+        self.archive_version = if calendar.is_some() {
+            WORKSPACE_ARCHIVE_VERSION
+        } else {
+            ARCHIVE_VERSION_WITHOUT_CALENDARS
+        };
+        self.calendar = calendar;
+        self
     }
 
     pub fn validate(&self) -> Result<(), ArchiveValidationError> {
@@ -917,6 +965,12 @@ impl WorkspaceArchive {
         }
         if self.exported_at < 0 {
             return archive_error("export timestamp cannot be negative");
+        }
+        if let Some(calendar) = &self.calendar {
+            if self.archive_version < WORKSPACE_ARCHIVE_VERSION {
+                return archive_error("calendar data needs archive version 7");
+            }
+            calendar.validate().map_err(archive_operation_error)?;
         }
 
         let mut nodes = BTreeMap::new();

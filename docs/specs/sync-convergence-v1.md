@@ -11,7 +11,7 @@ to every field outside documents.
   superseded / protocol-invalid) for every replicated operation family; the
   four-rule document decision over `sync_document_heads`; terminal identity
   tombstones for node purge, tag, person, note-property, template, task,
-  prompt, and annotation deletion; tombstone-blocked resurrection prevention;
+  prompt, annotation, calendar and calendar event deletion; tombstone-blocked resurrection prevention;
   superseded received-operation records carrying a stable reason and bounded
   detail; history preservation of every losing document body with
   provenance `superseded`; batching-independent deterministic replay;
@@ -184,6 +184,14 @@ the final word.
 | `ResolveAnnotation` / replicated | Existing annotation | Later server sequence wins between resolve and reopen; duplicate is **No-op** | Different annotations commute | Deleted annotation blocks | Apply/no-op or `R(tombstone_blocked)` | resolve/reopen in both orders |
 | `ReopenAnnotation` / replicated | Existing annotation | Same as resolve | Different annotations commute | Deleted annotation blocks | Apply/no-op or `R(tombstone_blocked)` | reopen/resolve; reopen after delete |
 | `DeleteAnnotation` / replicated | Existing annotation | Duplicate is **No-op** with tombstone; later comment/resolve/reopen is superseded | Different annotations commute | Creates `T(annotation, id)` | Apply/no-op plus tombstone | delete/comment; duplicate delete |
+| `CreateCalendar` / replicated | Calendar id | Equivalent is **No-op**; this device's outranking create adopts the remote record, else the first keeps | Different calendars commute | `T(calendar, id)` blocks | Apply/no-op or `R(identity_conflict)` / `R(tombstone_blocked)` | two devices from one backup; create after delete |
+| `UpdateCalendar` / replicated | Existing calendar | Per field (`name`, `color`, `defaults`), later server sequence wins | Different fields commute | Deleted calendar blocks | Apply/no-op or `R(concurrent_field_edit)` / `R(tombstone_blocked)` | rename/recolor; rename/rename |
+| `DeleteCalendar` / replicated | Existing calendar | Duplicate is **No-op**; its events stay as unreachable rows | A later move of one event out of it lands | Creates `T(calendar, id)` | Apply/no-op plus tombstone | delete/move in both orders |
+| `CreateCalendarEvent` / replicated | Event id; calendar and master exist or are tombstoned | Same adoption rule as calendars | Different events commute | Event, calendar or master tombstone blocks; missing calendar or master is `R(missing_dependency)` | Apply/no-op or `R(identity_conflict)` / `R(tombstone_blocked)` | override next to a split; create in deleted calendar |
+| `ImportCalendarEvents` / replicated | 1 to 100 events of one calendar | Each event by the create rule; blocked and existing events are skipped | Different imports commute | As create, per event | Apply when one event lands, else **No-op** | import over an existing and a deleted event |
+| `UpdateCalendarEvent` / replicated | Existing event | Per group (`time`, `details`, `status`, `link`, `calendar`), later server sequence wins | Different groups commute | Deleted event blocks | Apply/no-op or `R(concurrent_field_edit)` / `R(tombstone_blocked)` | title/status both survive; time/time |
+| `DeleteCalendarEvent` / replicated | Existing event | Duplicate is **No-op**; overrides of a deleted master stay as rows | A concurrent update is superseded in either order | Creates `T(calendar_event, id)` | Apply/no-op plus tombstone | delete/update in both orders |
+| `SplitCalendarSeries` / replicated | Tail by the create rule, also when the head is tombstoned | Tail create, head time, and the listed overrides moved | An override created beside the split keeps the head as its series | Tail tombstone blocks | Apply/no-op or `R(tombstone_blocked)` | split/head move; split/head delete |
 
 No row authorizes an operation to bypass normal domain validation. Server
 order selects between two otherwise-valid intents, but it cannot legalize a

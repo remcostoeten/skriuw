@@ -324,6 +324,15 @@ pub trait SearchIndexMaintenance: Send + Sync {
 pub trait WorkspaceMaintenance: Send + Sync {
     fn export_archive(&self, exported_at: i64) -> Result<WorkspaceArchive, StorageError>;
 
+    /// The archive a sync checkpoint publishes. Rows that exist on this
+    /// device only stay out of it.
+    fn export_checkpoint_archive(
+        &self,
+        exported_at: i64,
+    ) -> Result<WorkspaceArchive, StorageError> {
+        self.export_archive(exported_at)
+    }
+
     fn replace_from_archive(
         &self,
         archive: &WorkspaceArchive,
@@ -838,6 +847,13 @@ where
 {
     fn export_archive(&self, exported_at: i64) -> Result<WorkspaceArchive, StorageError> {
         self.as_ref().export_archive(exported_at)
+    }
+
+    fn export_checkpoint_archive(
+        &self,
+        exported_at: i64,
+    ) -> Result<WorkspaceArchive, StorageError> {
+        self.as_ref().export_checkpoint_archive(exported_at)
     }
 
     fn replace_from_archive(

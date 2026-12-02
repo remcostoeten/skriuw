@@ -16,6 +16,20 @@
         "$ref": "#/$defs/WorkspaceAnnotation"
       }
     },
+    "calendarReferences": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/CalendarReference"
+      }
+    },
+    "calendars": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/CalendarRecord"
+      }
+    },
     "documents": {
       "type": "array",
       "items": {
@@ -170,6 +184,91 @@
       "enum": [
         "open",
         "resolved"
+      ]
+    },
+    "CalendarRecord": {
+      "description": "A calendar as the snapshot shows it. Local calendars only until connected\nones arrive with their own kind and access.",
+      "type": "object",
+      "properties": {
+        "access": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        },
+        "connectionId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "createdAt": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "defaultReminders": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "defaultZone": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "remoteCalendarId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "updatedAt": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "color",
+        "kind",
+        "access",
+        "defaultZone",
+        "defaultReminders",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CalendarReference": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "occurrence": {
+          "type": "string"
+        },
+        "sourceNoteId": {
+          "type": "string"
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sourceNoteId",
+        "kind",
+        "targetId",
+        "occurrence"
       ]
     },
     "DocumentReference": {

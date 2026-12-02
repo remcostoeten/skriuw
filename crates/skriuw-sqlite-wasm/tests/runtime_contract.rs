@@ -126,7 +126,7 @@ fn invalid_archive_is_rejected_before_storage_mutation() {
     let backend = SqliteWorkspace::open_in_memory().expect("open database");
     let before = backend.bootstrap().expect("bootstrap before");
     let mut archive = backend.export_archive(EXPORTED_AT).expect("export archive");
-    archive.archive_version += 1;
+    archive.archive_version = u16::MAX;
 
     let mut runtime = BrowserWorkerRuntime::new();
     runtime.initialize(backend).expect("initialize runtime");

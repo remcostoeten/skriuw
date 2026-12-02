@@ -379,7 +379,7 @@ pub fn run_checkpoint_publication(
         Err(error) => return Some(checkpoint_failure(clock, backoff, cycle_config, &error)),
     }
 
-    let archive = match workspace.export_archive(clock.now_ms().max(1)) {
+    let archive = match workspace.export_checkpoint_archive(clock.now_ms().max(1)) {
         Ok(archive) => archive,
         Err(error) => return Some(storage_failure(clock, backoff, cycle_config, &error)),
     };

@@ -1,0 +1,451 @@
+{
+  "archiveVersion": 7,
+  "protocolVersion": 1,
+  "exportedAt": 1755600000000,
+  "activeNoteId": "note-review",
+  "nodes": [
+    {
+      "id": "note-review",
+      "kind": "note",
+      "parentId": null,
+      "rank": 1024,
+      "title": "Review",
+      "icon": null,
+      "createdAt": 1755600000000,
+      "updatedAt": 1755600000000,
+      "deletedAt": null,
+      "pinnedAt": null
+    }
+  ],
+  "documents": [
+    {
+      "noteId": "note-review",
+      "documentJson": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "The opening claim "
+              },
+              {
+                "type": "text",
+                "marks": [
+                  {
+                    "type": "annotation",
+                    "attrs": {
+                      "threadId": "annotation-open"
+                    }
+                  }
+                ],
+                "text": "needs a source"
+              },
+              {
+                "type": "text",
+                "text": " before it ships."
+              }
+            ]
+          }
+        ]
+      },
+      "markdown": "The opening claim <mark data-skriuw-annotation=\"annotation-open\">needs a source</mark> before it ships.",
+      "revision": 1,
+      "wordCount": 9
+    }
+  ],
+  "settings": {},
+  "tags": [],
+  "people": [],
+  "properties": [],
+  "propertyTemplates": [],
+  "tasks": [],
+  "prompts": [],
+  "annotations": [],
+  "calendar": {
+    "calendars": [
+      {
+        "id": "cal-home",
+        "name": "Home",
+        "color": "teal",
+        "defaultZone": "Europe/Amsterdam",
+        "defaultReminders": [
+          10
+        ],
+        "createdAt": 1755600000000,
+        "updatedAt": 1755600000000
+      },
+      {
+        "id": "cal-work",
+        "name": "Work",
+        "color": "blue",
+        "defaultZone": "America/New_York",
+        "defaultReminders": [],
+        "createdAt": 1755600000001,
+        "updatedAt": 1755600000001
+      }
+    ],
+    "events": [
+      {
+        "id": "event-birthday",
+        "calendarId": "cal-home",
+        "uid": "event-birthday@skriuw.com",
+        "seriesId": null,
+        "originalStart": null,
+        "splitFrom": null,
+        "time": {
+          "start": {
+            "kind": "date",
+            "date": "2026-12-01"
+          },
+          "end": {
+            "kind": "date",
+            "date": "2026-12-02"
+          },
+          "rrule": null,
+          "rdates": [],
+          "exdates": []
+        },
+        "details": {
+          "title": "Birthday",
+          "location": "",
+          "description": "",
+          "reminders": [
+            -540
+          ],
+          "transparency": "busy"
+        },
+        "status": {
+          "status": "confirmed"
+        },
+        "link": {
+          "noteId": null,
+          "taskId": null
+        },
+        "createdAt": 1755600000000,
+        "updatedAt": 1755600000000
+      },
+      {
+        "id": "event-floating",
+        "calendarId": "cal-home",
+        "uid": "event-floating@skriuw.com",
+        "seriesId": null,
+        "originalStart": null,
+        "splitFrom": null,
+        "time": {
+          "start": {
+            "kind": "floating",
+            "local": "2026-12-03T07:00:00"
+          },
+          "end": {
+            "kind": "floating",
+            "local": "2026-12-03T07:30:00"
+          },
+          "rrule": null,
+          "rdates": [],
+          "exdates": []
+        },
+        "details": {
+          "title": "Run",
+          "location": "",
+          "description": "",
+          "reminders": [],
+          "transparency": "busy"
+        },
+        "status": {
+          "status": "confirmed"
+        },
+        "link": {
+          "noteId": null,
+          "taskId": null
+        },
+        "createdAt": 1755600000000,
+        "updatedAt": 1755600000000
+      },
+      {
+        "id": "event-lunar",
+        "calendarId": "cal-home",
+        "uid": "event-lunar@skriuw.com",
+        "seriesId": null,
+        "originalStart": null,
+        "splitFrom": null,
+        "time": {
+          "start": {
+            "kind": "date",
+            "date": "2026-02-17"
+          },
+          "end": {
+            "kind": "date",
+            "date": "2026-02-18"
+          },
+          "rrule": "FREQ=YEARLY;RSCALE=CHINESE",
+          "rdates": [],
+          "exdates": []
+        },
+        "details": {
+          "title": "New year",
+          "location": "",
+          "description": "",
+          "reminders": [],
+          "transparency": "busy"
+        },
+        "status": {
+          "status": "confirmed"
+        },
+        "link": {
+          "noteId": null,
+          "taskId": null
+        },
+        "createdAt": 1755600000000,
+        "updatedAt": 1755600000000
+      },
+      {
+        "id": "event-moved",
+        "calendarId": "cal-work",
+        "uid": "event-moved@skriuw.com",
+        "seriesId": "event-weekly",
+        "originalStart": "2026-12-08T09:00:00",
+        "splitFrom": null,
+        "time": {
+          "start": {
+            "kind": "zoned",
+            "local": "2026-12-08T11:00:00",
+            "tz": "America/New_York"
+          },
+          "end": {
+            "kind": "zoned",
+            "local": "2026-12-08T11:15:00",
+            "tz": "America/New_York"
+          },
+          "rrule": null,
+          "rdates": [],
+          "exdates": []
+        },
+        "details": {
+          "title": "Standup, later",
+          "location": "",
+          "description": "",
+          "reminders": [],
+          "transparency": "busy"
+        },
+        "status": {
+          "status": "confirmed"
+        },
+        "link": {
+          "noteId": null,
+          "taskId": null
+        },
+        "createdAt": 1755600000000,
+        "updatedAt": 1755600000000
+      },
+      {
+        "id": "event-skipped",
+        "calendarId": "cal-work",
+        "uid": "event-skipped@skriuw.com",
+        "seriesId": "event-weekly",
+        "originalStart": "2026-12-15T09:00:00",
+        "splitFrom": null,
+        "time": {
+          "start": {
+            "kind": "zoned",
+            "local": "2026-12-15T09:00:00",
+            "tz": "America/New_York"
+          },
+          "end": {
+            "kind": "zoned",
+            "local": "2026-12-15T09:15:00",
+            "tz": "America/New_York"
+          },
+          "rrule": null,
+          "rdates": [],
+          "exdates": []
+        },
+        "details": {
+          "title": "Standup",
+          "location": "",
+          "description": "",
+          "reminders": [],
+          "transparency": "busy"
+        },
+        "status": {
+          "status": "cancelled"
+        },
+        "link": {
+          "noteId": null,
+          "taskId": null
+        },
+        "createdAt": 1755600000000,
+        "updatedAt": 1755600000000
+      },
+      {
+        "id": "event-task",
+        "calendarId": "cal-home",
+        "uid": "event-task@skriuw.com",
+        "seriesId": null,
+        "originalStart": null,
+        "splitFrom": null,
+        "time": {
+          "start": {
+            "kind": "date",
+            "date": "2026-12-05"
+          },
+          "end": {
+            "kind": "date",
+            "date": "2026-12-06"
+          },
+          "rrule": null,
+          "rdates": [],
+          "exdates": []
+        },
+        "details": {
+          "title": "Due",
+          "location": "",
+          "description": "",
+          "reminders": [],
+          "transparency": "busy"
+        },
+        "status": {
+          "status": "confirmed"
+        },
+        "link": {
+          "noteId": null,
+          "taskId": "task-missing"
+        },
+        "createdAt": 1755600000000,
+        "updatedAt": 1755600000000
+      },
+      {
+        "id": "event-titanic",
+        "calendarId": "cal-home",
+        "uid": "event-titanic@skriuw.com",
+        "seriesId": null,
+        "originalStart": null,
+        "splitFrom": null,
+        "time": {
+          "start": {
+            "kind": "zoned",
+            "local": "1912-04-14T23:40:00",
+            "tz": "America/Halifax"
+          },
+          "end": {
+            "kind": "zoned",
+            "local": "1912-04-15T02:20:00",
+            "tz": "America/Halifax"
+          },
+          "rrule": null,
+          "rdates": [],
+          "exdates": []
+        },
+        "details": {
+          "title": "Before 1970",
+          "location": "",
+          "description": "",
+          "reminders": [],
+          "transparency": "busy"
+        },
+        "status": {
+          "status": "confirmed"
+        },
+        "link": {
+          "noteId": null,
+          "taskId": null
+        },
+        "createdAt": 1755600000000,
+        "updatedAt": 1755600000000
+      },
+      {
+        "id": "event-weekly",
+        "calendarId": "cal-work",
+        "uid": "event-weekly@skriuw.com",
+        "seriesId": null,
+        "originalStart": null,
+        "splitFrom": null,
+        "time": {
+          "start": {
+            "kind": "zoned",
+            "local": "2026-12-01T09:00:00",
+            "tz": "America/New_York"
+          },
+          "end": {
+            "kind": "zoned",
+            "local": "2026-12-01T09:15:00",
+            "tz": "America/New_York"
+          },
+          "rrule": "FREQ=WEEKLY;BYDAY=TU",
+          "rdates": [],
+          "exdates": [
+            "2026-12-22T09:00:00"
+          ]
+        },
+        "details": {
+          "title": "Standup",
+          "location": "",
+          "description": "",
+          "reminders": [],
+          "transparency": "busy"
+        },
+        "status": {
+          "status": "confirmed"
+        },
+        "link": {
+          "noteId": "note-review",
+          "taskId": null
+        },
+        "createdAt": 1755600000000,
+        "updatedAt": 1755600000000
+      },
+      {
+        "id": "event-windows",
+        "calendarId": "cal-work",
+        "uid": "event-windows@skriuw.com",
+        "seriesId": null,
+        "originalStart": null,
+        "splitFrom": null,
+        "time": {
+          "start": {
+            "kind": "zoned",
+            "local": "2026-12-04T09:00:00",
+            "tz": "W_Europe_Standard_Time"
+          },
+          "end": {
+            "kind": "zoned",
+            "local": "2026-12-04T10:00:00",
+            "tz": "W_Europe_Standard_Time"
+          },
+          "rrule": null,
+          "rdates": [],
+          "exdates": []
+        },
+        "details": {
+          "title": "Imported zone kept as text",
+          "location": "",
+          "description": "",
+          "reminders": [],
+          "transparency": "busy"
+        },
+        "status": {
+          "status": "confirmed"
+        },
+        "link": {
+          "noteId": null,
+          "taskId": null
+        },
+        "createdAt": 1755600000000,
+        "updatedAt": 1755600000000
+      }
+    ],
+    "tombstones": [
+      {
+        "kind": "calendar",
+        "id": "cal-old",
+        "createdAt": 1755600000000
+      },
+      {
+        "kind": "calendar_event",
+        "id": "event-gone",
+        "createdAt": 1755600000000
+      }
+    ]
+  }
+}

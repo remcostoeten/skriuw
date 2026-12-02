@@ -1,7 +1,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::{CLIENT_SYNC_CAPABILITY, WorkspaceOperation};
+use crate::WorkspaceOperation;
 
 pub const SYNC_CAPABILITY_VIEW_VERSION: u16 = 1;
 
@@ -9,6 +9,10 @@ pub const SYNC_CAPABILITY_VIEW_VERSION: u16 = 1;
 pub const LOCAL_CALENDAR_CAPABILITY: u16 = 2;
 
 const ACTIVE_PEER_WINDOW_MS: i64 = 30 * 24 * 60 * 60 * 1_000;
+
+/// The capability a peer needs before new operations may be written: the
+/// tolerant reader, which defers what it cannot apply and stays up to date.
+pub const TOLERANT_READER_CAPABILITY: u16 = 1;
 
 /// Operations that never ask the gate. C32 adds the settlement and the
 /// connection delete.
@@ -51,15 +55,27 @@ pub struct GateFacts {
     pub latched: u16,
 }
 
-/// The capability a reader needs to apply an operation. Every operation of
-/// this build is readable by capability 1.
+/// The capability a reader needs to apply an operation: local calendar
+/// operations need 2, everything else 1.
 #[must_use]
-pub fn operation_capability(_operation: &WorkspaceOperation) -> u16 {
-    CLIENT_SYNC_CAPABILITY
+pub fn operation_capability(operation: &WorkspaceOperation) -> u16 {
+    match operation {
+        WorkspaceOperation::CreateCalendar(_)
+        | WorkspaceOperation::UpdateCalendar(_)
+        | WorkspaceOperation::DeleteCalendar(_)
+        | WorkspaceOperation::CreateCalendarEvent(_)
+        | WorkspaceOperation::ImportCalendarEvents(_)
+        | WorkspaceOperation::UpdateCalendarEvent(_)
+        | WorkspaceOperation::DeleteCalendarEvent(_)
+        | WorkspaceOperation::SplitCalendarSeries(_) => LOCAL_CALENDAR_CAPABILITY,
+        _ => 1,
+    }
 }
 
-/// Decides whether operations at `required` may be written now. An open
-/// latch keeps the gate open: the harm it prevents has already happened.
+/// Decides whether operations at `required` may be written now: the Worker
+/// must report a contract at that level, and every recent peer must at least
+/// read tolerantly. An open latch keeps the gate open: the harm it prevents
+/// has already happened.
 #[must_use]
 pub fn new_operation_gate(facts: &GateFacts, required: u16, now: i64) -> NewOperationGate {
     if !facts.connected || facts.latched >= required {
@@ -78,7 +94,7 @@ pub fn new_operation_gate(facts: &GateFacts, required: u16, now: i64) -> NewOper
         .recorded_at
         .is_some_and(|at| now.saturating_sub(at) <= ACTIVE_PEER_WINDOW_MS);
     match facts.lowest_peer {
-        Some(lowest) if recent && lowest >= required => NewOperationGate::Open,
+        Some(lowest) if recent && lowest >= TOLERANT_READER_CAPABILITY => NewOperationGate::Open,
         Some(_) if recent => NewOperationGate::LockedOlderDevices,
         _ => NewOperationGate::LockedUnknown,
     }
@@ -141,12 +157,12 @@ mod tests {
                 Open,
             ),
             (
-                "older peer",
+                "tolerant peer",
                 GateFacts {
                     lowest_peer: Some(1),
                     ..facts()
                 },
-                LockedOlderDevices,
+                Open,
             ),
             (
                 "peer at zero",
@@ -184,7 +200,7 @@ mod tests {
             (
                 "pause accepted",
                 GateFacts {
-                    lowest_peer: Some(1),
+                    lowest_peer: Some(0),
                     accepted_at: Some(NOW),
                     ..facts()
                 },
@@ -212,7 +228,7 @@ mod tests {
             (
                 "latched below",
                 GateFacts {
-                    lowest_peer: Some(1),
+                    lowest_peer: Some(0),
                     latched: 1,
                     ..facts()
                 },

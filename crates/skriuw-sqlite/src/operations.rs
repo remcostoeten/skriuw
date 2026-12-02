@@ -12,6 +12,7 @@ use skriuw_domain::{
 use skriuw_storage::{HistoryProvenance, StorageError};
 use uuid::Uuid;
 
+use crate::calendar::CalendarOrigin;
 use crate::error::{backend, json_backend, validation};
 use crate::fts_keyed_by_document_rowid;
 use crate::lock::{
@@ -94,7 +95,7 @@ pub(crate) fn replace_references(
         };
         transaction.execute("INSERT INTO document_references (source_note_id, kind, target_id) VALUES (?1, ?2, ?3)", params![note_id, kind, reference.target_id]).map_err(backend)?;
     }
-    Ok(())
+    crate::calendar::replace_calendar_references(transaction, note_id, document)
 }
 
 /// Re-resolve every note whose mention of `target_id` was parked as dangling,
@@ -187,8 +188,14 @@ pub(crate) fn apply_submitted_operations(
     let mut revisions = Vec::new();
     let mut rank_changes = BTreeMap::new();
     let mut applied = Vec::with_capacity(operations.len());
+    let mut count = 0;
     for envelope in operations {
         for expanded in expand_operation(transaction, envelope, key)? {
+            let hold = crate::calendar::local_hold(transaction, &expanded.operation)?;
+            if hold == Some(false) {
+                crate::sync::require_calendar_gate(transaction)?;
+            }
+            count += 1;
             apply_operation(
                 transaction,
                 &expanded.operation,
@@ -197,12 +204,14 @@ pub(crate) fn apply_submitted_operations(
                 &mut revisions,
                 &mut rank_changes,
             )?;
-            applied.push(expanded);
+            if hold != Some(true) {
+                applied.push(expanded);
+            }
         }
     }
     Ok((
         OperationAck {
-            applied: applied.len(),
+            applied: count,
             revisions,
             rank_changes: rank_changes.into_values().collect(),
         },
@@ -1266,6 +1275,22 @@ fn apply_operation(
                 id,
             )?;
             insert_terminal_tombstone(transaction, "prompt", id, "", None)?;
+        }
+        WorkspaceOperation::CreateCalendar(_)
+        | WorkspaceOperation::UpdateCalendar(_)
+        | WorkspaceOperation::DeleteCalendar(_)
+        | WorkspaceOperation::CreateCalendarEvent(_)
+        | WorkspaceOperation::ImportCalendarEvents(_)
+        | WorkspaceOperation::UpdateCalendarEvent(_)
+        | WorkspaceOperation::DeleteCalendarEvent(_)
+        | WorkspaceOperation::SplitCalendarSeries(_) => {
+            let origin = match provenance {
+                HistoryProvenance::Remote => CalendarOrigin::Remote,
+                _ => CalendarOrigin::Local {
+                    held: crate::calendar::local_hold(transaction, operation)?.unwrap_or(false),
+                },
+            };
+            crate::calendar::apply_calendar_operation(transaction, operation, origin)?;
         }
     }
     Ok(())

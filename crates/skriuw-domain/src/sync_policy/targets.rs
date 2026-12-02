@@ -109,7 +109,34 @@ pub fn sync_write_targets(operation: &WorkspaceOperation) -> Vec<SyncWriteTarget
         | WorkspaceOperation::AddAnnotationComment { .. }
         | WorkspaceOperation::DeleteAnnotationComment { .. }
         | WorkspaceOperation::DeleteAnnotation { .. }
-        | WorkspaceOperation::DeletePrompt { .. } => Vec::new(),
+        | WorkspaceOperation::DeletePrompt { .. }
+        | WorkspaceOperation::DeleteCalendar(_)
+        | WorkspaceOperation::DeleteCalendarEvent(_) => Vec::new(),
+        WorkspaceOperation::CreateCalendar(operation) => {
+            vec![target("calendar", &operation.calendar.id, "created")]
+        }
+        WorkspaceOperation::UpdateCalendar(operation) => {
+            vec![target("calendar", &operation.id, operation.change.field())]
+        }
+        WorkspaceOperation::CreateCalendarEvent(operation) => {
+            vec![target("calendar_event", &operation.event.id, "created")]
+        }
+        WorkspaceOperation::ImportCalendarEvents(operation) => operation
+            .events
+            .iter()
+            .map(|event| target("calendar_event", &event.id, "created"))
+            .collect(),
+        WorkspaceOperation::UpdateCalendarEvent(operation) => {
+            vec![target(
+                "calendar_event",
+                &operation.id,
+                operation.change.group(),
+            )]
+        }
+        WorkspaceOperation::SplitCalendarSeries(operation) => vec![
+            target("calendar_event", &operation.tail.id, "created"),
+            target("calendar_event", &operation.id, "time"),
+        ],
     };
     if let Some(document) = carried_document(operation) {
         targets.push(target("document", &document.note_id, "body"));
@@ -121,6 +148,9 @@ pub fn sync_write_targets(operation: &WorkspaceOperation) -> Vec<SyncWriteTarget
 /// writes only its carried body, so it has none.
 #[must_use]
 pub fn primary_write_target(operation: &WorkspaceOperation) -> Option<SyncWriteTarget> {
+    if matches!(operation, WorkspaceOperation::ImportCalendarEvents(_)) {
+        return None;
+    }
     sync_write_targets(operation)
         .into_iter()
         .next()
@@ -627,7 +657,54 @@ mod tests {
                 vec!["prompt/e//record"],
             ),
             (json!({"type": "delete_prompt", "id": "e"}), vec![]),
+            (
+                json!({"type": "create_calendar", "calendar": calendar()}),
+                vec!["calendar/c//created"],
+            ),
+            (
+                json!({"type": "update_calendar", "id": "c", "change": {"field": "color", "color": "teal"}, "at": 1}),
+                vec!["calendar/c//color"],
+            ),
+            (
+                json!({"type": "delete_calendar", "id": "c", "at": 1}),
+                vec![],
+            ),
+            (
+                json!({"type": "create_calendar_event", "event": event("e", None)}),
+                vec!["calendar_event/e//created"],
+            ),
+            (
+                json!({"type": "import_calendar_events", "calendarId": "c", "events": [event("e", None), event("f", None)]}),
+                vec!["calendar_event/e//created", "calendar_event/f//created"],
+            ),
+            (
+                json!({"type": "update_calendar_event", "id": "e", "change": {"group": "status", "status": {"status": "cancelled"}}, "at": 1}),
+                vec!["calendar_event/e//status"],
+            ),
+            (
+                json!({"type": "delete_calendar_event", "id": "e", "at": 1}),
+                vec![],
+            ),
+            (
+                json!({"type": "split_calendar_series", "id": "e", "head": event("e", None)["time"], "tail": event("t", Some(json!({"seriesId": "e", "at": "2026-12-10"}))), "moved": [], "at": 1}),
+                vec!["calendar_event/t//created", "calendar_event/e//time"],
+            ),
         ]
+    }
+
+    fn calendar() -> Value {
+        json!({"id": "c", "name": "Home", "color": "blue", "defaultZone": "UTC", "defaultReminders": [], "createdAt": 1, "updatedAt": 1})
+    }
+
+    fn event(id: &str, split_from: Option<Value>) -> Value {
+        json!({
+            "id": id, "calendarId": "c", "uid": format!("{id}@skriuw.com"), "seriesId": null,
+            "originalStart": null, "splitFrom": split_from,
+            "time": {"start": {"kind": "date", "date": "2026-12-01"}, "end": {"kind": "date", "date": "2026-12-02"}, "rrule": "FREQ=DAILY", "rdates": [], "exdates": []},
+            "details": {"title": "", "location": "", "description": "", "reminders": [], "transparency": "busy"},
+            "status": {"status": "confirmed"}, "link": {"noteId": null, "taskId": null},
+            "createdAt": 1, "updatedAt": 1
+        })
     }
 
     fn parse(sample: &Value) -> WorkspaceOperation {

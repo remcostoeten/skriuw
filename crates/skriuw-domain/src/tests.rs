@@ -154,6 +154,7 @@ fn validates_portable_archive_graph() {
         prompts: Vec::new(),
         annotations: Vec::new(),
         note_lock: None,
+        calendar: None,
     };
 
     archive.validate().expect("valid archive");
@@ -216,6 +217,7 @@ fn rejects_archive_parent_cycle() {
         prompts: Vec::new(),
         annotations: Vec::new(),
         note_lock: None,
+        calendar: None,
     };
 
     assert!(matches!(
@@ -418,6 +420,7 @@ fn archive_rejects_unsupported_settings_version() {
         prompts: Vec::new(),
         annotations: Vec::new(),
         note_lock: None,
+        calendar: None,
     };
     archive.settings.settings_version = 2;
 
@@ -493,6 +496,7 @@ fn rejects_active_note_below_trashed_ancestor() {
         prompts: Vec::new(),
         annotations: Vec::new(),
         note_lock: None,
+        calendar: None,
     };
 
     assert!(matches!(
@@ -551,6 +555,7 @@ fn archive_validates_structured_reference_targets() {
         prompts: Vec::new(),
         annotations: Vec::new(),
         note_lock: None,
+        calendar: None,
     };
     archive.validate().expect("valid reference");
     archive.tags.clear();

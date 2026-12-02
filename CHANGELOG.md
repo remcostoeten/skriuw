@@ -32,6 +32,9 @@ repository root, tagged `v2-v*`), which continues the version line the v1 deskto
 
 - **Internal:** a recurrence and time zone engine for the calendar, used by
   nothing yet ([ADR-0069](docs/adr/0069-recurrence-engine-in-the-domain.md)).
+- **Internal:** local calendars and events are stored and synced, and archives
+  that hold them are version 7. Nothing shows them yet
+  ([ADR-0071](docs/adr/0071-local-calendars-converge-by-field-group.md)).
 - **Sync:** database layouts sync across devices. Changes to different folders
   both survive, the last change to the same one wins, and each device keeps at
   most 100 layouts

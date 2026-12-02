@@ -57,6 +57,8 @@ pub(crate) fn read_snapshot_json(connection: &Connection) -> Result<String, Stor
         annotations,
         import_receipts,
         sync_capability,
+        calendars,
+        calendar_references,
     } = read_snapshot_around(connection, Vec::new())?;
     let source_note_ids = tasks
         .iter()
@@ -100,6 +102,8 @@ pub(crate) fn read_snapshot_json(connection: &Connection) -> Result<String, Stor
         annotations,
         import_receipts,
         sync_capability,
+        calendars,
+        calendar_references,
     })
     .map_err(|error| StorageError::Backend(format!("snapshot encoding failed: {error}")))
 }
@@ -130,6 +134,8 @@ struct SnapshotJson {
     import_receipts: Vec<ProviderImportReceipt>,
     #[serde(skip_serializing_if = "Option::is_none")]
     sync_capability: Option<skriuw_domain::SyncCapabilityView>,
+    calendars: Vec<skriuw_domain::CalendarRecord>,
+    calendar_references: Vec<skriuw_domain::CalendarReference>,
 }
 
 #[derive(Serialize)]
@@ -167,6 +173,8 @@ fn read_snapshot_around(
         annotations: read_annotations(connection)?,
         import_receipts: read_import_receipts(connection)?,
         sync_capability: Some(crate::sync::read_sync_capability(connection)?),
+        calendars: crate::calendar::snapshot_calendars(connection)?,
+        calendar_references: crate::calendar::snapshot_references(connection)?,
     };
     skriuw_domain::validate_workspace_properties(
         &snapshot.properties,
@@ -996,6 +1004,23 @@ pub(crate) fn read_archive(
     connection: &Connection,
     exported_at: i64,
 ) -> Result<WorkspaceArchive, StorageError> {
+    read_archive_with(connection, exported_at, true)
+}
+
+/// The archive a checkpoint publishes: rows held on this device stay out.
+pub(crate) fn read_checkpoint_archive(
+    connection: &Connection,
+    exported_at: i64,
+) -> Result<WorkspaceArchive, StorageError> {
+    read_archive_with(connection, exported_at, false)
+}
+
+fn read_archive_with(
+    connection: &Connection,
+    exported_at: i64,
+    with_held: bool,
+) -> Result<WorkspaceArchive, StorageError> {
+    let calendar = crate::calendar::export_calendar_archive(connection, with_held)?;
     Ok(WorkspaceArchive {
         archive_version: skriuw_domain::WORKSPACE_ARCHIVE_VERSION,
         protocol_version: WORKSPACE_PROTOCOL_VERSION,
@@ -1012,7 +1037,9 @@ pub(crate) fn read_archive(
         prompts: read_prompts(connection)?,
         annotations: read_annotations(connection)?,
         note_lock: crate::lock::read_lock(connection)?.map(|stored| stored.config),
-    })
+        calendar: None,
+    }
+    .with_calendar(calendar))
 }
 
 /// The task index carries links the schema cannot express on its own, so every

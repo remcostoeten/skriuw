@@ -12,6 +12,7 @@ serde_json.workspace = true
 sha2.workspace = true
 skriuw-crypto = { path = "../skriuw-crypto" }
 skriuw-domain = { path = "../skriuw-domain" }
+skriuw-recurrence = { path = "../skriuw-recurrence" }
 skriuw-storage = { path = "../skriuw-storage" }
 uuid.workspace = true
 zeroize = { version = "1", features = ["derive"] }

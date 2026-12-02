@@ -13,7 +13,7 @@ export const WORKSPACE_DURABLE_OBJECT_SCHEMA_VERSION = 5;
  * from `daddy` on merge and a Worker deploy can be skipped. 1: acknowledges
  * report client capabilities. C12 raises it to 2, C32 to 3.
  */
-export const WORKER_CONTRACT = 1;
+export const WORKER_CONTRACT = 2;
 /** Devices that acknowledged within this window count as active. */
 export const ACTIVE_DEVICE_WINDOW_SECONDS = 30 * 24 * 60 * 60;
 export const MAX_CLIENT_CAPABILITY = 1000;
@@ -30,7 +30,7 @@ export const MAX_MANIFEST_CHUNKS = 256;
 export const MAX_CONTENT_BYTES = CANONICAL_CHUNK_BYTES * MAX_MANIFEST_CHUNKS;
 export const WORKSPACE_CHECKPOINT_VERSION = 1;
 export const CHECKPOINT_CONTENT_MIME_TYPE = "application/json";
-export const SUPPORTED_ARCHIVE_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6];
+export const SUPPORTED_ARCHIVE_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7];
 export const MAX_RETAINED_CHECKPOINTS = 2;
 export const MAX_SYNC_BATCH_OPERATIONS = 64;
 export const MAX_SYNC_PULL_OPERATIONS = 256;

@@ -267,6 +267,7 @@ mod tests {
             prompts: Vec::new(),
             annotations: Vec::new(),
             note_lock: None,
+            calendar: None,
         }
     }
 
@@ -370,8 +371,8 @@ mod tests {
     }
 
     #[test]
-    fn a_checkpoint_of_archive_7_is_read_without_its_calendar() {
-        let (checkpoint, bytes) = checkpoint_over(&later_archive(7), 7);
+    fn a_checkpoint_of_archive_8_is_read_without_its_connections() {
+        let (checkpoint, bytes) = checkpoint_over(&later_archive(8), 8);
         let archive = checkpoint.verify_content(&bytes).expect("read in part");
         assert!(archive.is_partial());
         assert_eq!(archive.nodes.len(), self::archive().nodes.len());
@@ -387,9 +388,9 @@ mod tests {
     }
 
     #[test]
-    fn a_portable_import_of_archive_7_is_refused() {
+    fn a_portable_import_of_archive_8_is_refused() {
         let archive: WorkspaceArchive =
-            serde_json::from_value(later_archive(7)).expect("archive decodes");
+            serde_json::from_value(later_archive(8)).expect("archive decodes");
         assert!(archive.validate().is_err());
         assert!(archive.validate_for(crate::ArchiveUse::Checkpoint).is_ok());
     }

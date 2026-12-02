@@ -107,7 +107,11 @@ fn golden_fixtures_import_bootstrap_and_round_trip() {
         );
 
         let mut expected = archive.clone();
-        expected.archive_version = WORKSPACE_ARCHIVE_VERSION;
+        expected.archive_version = if archive.calendar.is_some() {
+            WORKSPACE_ARCHIVE_VERSION
+        } else {
+            skriuw_domain::ARCHIVE_VERSION_WITHOUT_CALENDARS
+        };
         let exported = storage
             .export_archive(archive.exported_at)
             .expect("export imported workspace");
@@ -210,7 +214,7 @@ fn invalid_archives_fail_before_mutation_and_preserve_workspace() {
         .export_archive(archive.exported_at)
         .expect("export preserved workspace");
     let mut expected = archive.clone();
-    expected.archive_version = WORKSPACE_ARCHIVE_VERSION;
+    expected.archive_version = skriuw_domain::ARCHIVE_VERSION_WITHOUT_CALENDARS;
     assert_eq!(preserved, expected);
     assert_healthy(&storage, "preserved workspace");
 }

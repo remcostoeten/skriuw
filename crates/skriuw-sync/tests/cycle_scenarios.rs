@@ -694,8 +694,8 @@ fn a_rolled_back_worker_locks_the_gate_again() {
     assert!(first.changes.capability_changed);
     assert_eq!(
         gate(&device),
-        skriuw_domain::NewOperationGate::LockedOlderDevices,
-        "this build still reports capability 1"
+        skriuw_domain::NewOperationGate::Open,
+        "every active device reads tolerantly and the Worker is at contract 2"
     );
 
     server.set_worker_contract(None);
@@ -2760,4 +2760,100 @@ fn a_detach_next_to_a_body_edit_can_keep_two_titles() {
     b.settle();
     exchange(&mut a, &mut b);
     assert_ne!(a.linked_task().title, b.linked_task().title);
+}
+
+fn local_calendar(id: &str, name: &str) -> WorkspaceOperationEnvelope {
+    WorkspaceOperationEnvelope::v1(WorkspaceOperation::CreateCalendar(
+        skriuw_domain::CreateCalendar {
+            calendar: skriuw_domain::WorkspaceCalendar {
+                id: id.into(),
+                name: name.into(),
+                color: "green".into(),
+                default_zone: "Europe/Amsterdam".into(),
+                default_reminders: vec![],
+                created_at: 1,
+                updated_at: 1,
+            },
+        },
+    ))
+}
+
+fn local_event(id: &str, calendar_id: &str, title: &str) -> WorkspaceOperationEnvelope {
+    let event: skriuw_domain::CalendarEvent = serde_json::from_value(serde_json::json!({
+        "id": id, "calendarId": calendar_id, "uid": format!("{id}@skriuw.com"),
+        "seriesId": null, "originalStart": null, "splitFrom": null,
+        "time": {"start": {"kind": "date", "date": "2026-12-01"},
+                 "end": {"kind": "date", "date": "2026-12-02"},
+                 "rrule": null, "rdates": [], "exdates": []},
+        "details": {"title": title, "location": "", "description": "", "reminders": [],
+                    "transparency": "busy"},
+        "status": {"status": "confirmed"}, "link": {"noteId": null, "taskId": null},
+        "createdAt": 1, "updatedAt": 1
+    }))
+    .expect("event");
+    WorkspaceOperationEnvelope::v1(WorkspaceOperation::CreateCalendarEvent(
+        skriuw_domain::CreateCalendarEvent {
+            event: Box::new(event),
+        },
+    ))
+}
+
+fn calendar_names(device: &Device) -> Vec<String> {
+    device
+        .storage
+        .bootstrap()
+        .expect("bootstrap")
+        .calendars
+        .into_iter()
+        .map(|calendar| calendar.name)
+        .collect()
+}
+
+#[test]
+fn held_calendars_replicate_when_the_gate_opens() {
+    let clock = FakeClock::at(1_000);
+    let server = FakeServer::new(WORKSPACE);
+    server.set_worker_contract(Some(2));
+    let mut author = Device::open(&server, "device-a", &clock);
+    author.apply(vec![
+        create_note("note-1", "Diary", 1),
+        local_calendar("cal-home", "Home"),
+        local_event("event-1", "cal-home", "Birthday"),
+    ]);
+    author.connect("device-a");
+    assert_eq!(author.settle(), SyncStatus::UpToDate);
+    clock.advance(ACKNOWLEDGEMENT_REFRESH_MS + 1);
+    assert_eq!(author.settle(), SyncStatus::UpToDate);
+    assert_eq!(
+        server.log_len(),
+        3,
+        "the note, one calendar create and one import"
+    );
+    clock.advance(ACKNOWLEDGEMENT_REFRESH_MS + 1);
+    assert_eq!(author.settle(), SyncStatus::UpToDate);
+    assert_eq!(server.log_len(), 3, "a second opening sends nothing");
+
+    let mut reader = Device::open(&server, "device-b", &clock);
+    reader.connect("device-b");
+    assert_eq!(reader.settle(), SyncStatus::UpToDate);
+    assert_eq!(calendar_names(&reader), ["Home"]);
+}
+
+#[test]
+fn a_locked_gate_refuses_calendar_writes_and_note_edits_still_sync() {
+    let clock = FakeClock::at(1_000);
+    let server = FakeServer::new(WORKSPACE);
+    let mut device = Device::open(&server, "device-a", &clock);
+    device.connect("device-a");
+    assert_eq!(device.settle(), SyncStatus::UpToDate);
+    let refused = device
+        .storage
+        .apply_operations(&[local_calendar("cal-home", "Home")]);
+    assert!(
+        matches!(refused, Err(StorageError::InvalidOperation(_))),
+        "{refused:?}"
+    );
+    device.apply(vec![create_note("note-1", "Still syncing", 1)]);
+    assert_eq!(device.settle(), SyncStatus::UpToDate);
+    assert_eq!(server.log_len(), 1);
 }

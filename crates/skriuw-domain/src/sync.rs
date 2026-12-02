@@ -139,6 +139,14 @@ define_workspace_operation_sync_policy! {
     PromoteChecklistTask => ("promote_checklist_task", ReplicatedWorkspaceContent),
     SetPrompt => ("set_prompt", ReplicatedWorkspaceContent),
     DeletePrompt => ("delete_prompt", ReplicatedWorkspaceContent),
+    CreateCalendar => ("create_calendar", ReplicatedWorkspaceContent),
+    UpdateCalendar => ("update_calendar", ReplicatedWorkspaceContent),
+    DeleteCalendar => ("delete_calendar", ReplicatedWorkspaceContent),
+    CreateCalendarEvent => ("create_calendar_event", ReplicatedWorkspaceContent),
+    ImportCalendarEvents => ("import_calendar_events", ReplicatedWorkspaceContent),
+    UpdateCalendarEvent => ("update_calendar_event", ReplicatedWorkspaceContent),
+    DeleteCalendarEvent => ("delete_calendar_event", ReplicatedWorkspaceContent),
+    SplitCalendarSeries => ("split_calendar_series", ReplicatedWorkspaceContent),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -305,9 +313,9 @@ fn is_base64(value: &str) -> bool {
 }
 
 /// The capability this build reports with every acknowledgement. 1: keeps
-/// operations it cannot read and replays them after an update. C12 raises it
-/// to 2, C32 to 3.
-pub const CLIENT_SYNC_CAPABILITY: u16 = 1;
+/// operations it cannot read and replays them after an update. 2: reads and
+/// writes local calendars. C32 raises it to 3.
+pub const CLIENT_SYNC_CAPABILITY: u16 = 2;
 
 /// Why a replicated operation could not be read by this build.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -570,7 +578,15 @@ impl WorkspaceOperation {
             | Self::RecordProviderImport { .. }
             | Self::SetMediaMetadata { .. }
             | Self::SetPrompt { .. }
-            | Self::DeletePrompt { .. } => None,
+            | Self::DeletePrompt { .. }
+            | Self::ImportCalendarEvents(_) => None,
+            Self::CreateCalendar(operation) => Some(&operation.calendar.id),
+            Self::UpdateCalendar(operation) => Some(&operation.id),
+            Self::DeleteCalendar(operation) => Some(&operation.id),
+            Self::CreateCalendarEvent(operation) => Some(&operation.event.id),
+            Self::UpdateCalendarEvent(operation) => Some(&operation.id),
+            Self::DeleteCalendarEvent(operation) => Some(&operation.id),
+            Self::SplitCalendarSeries(operation) => Some(&operation.tail.id),
         }
     }
 }
@@ -1185,7 +1201,7 @@ mod tests {
             operation_types.len(),
             WORKSPACE_OPERATION_SYNC_POLICY_V1.len()
         );
-        assert_eq!(WORKSPACE_OPERATION_SYNC_POLICY_V1.len(), 52);
+        assert_eq!(WORKSPACE_OPERATION_SYNC_POLICY_V1.len(), 60);
         assert_eq!(
             operation_types,
             serde_json::from_str::<serde_json::Value>(include_str!(
@@ -1430,10 +1446,10 @@ mod tests {
 
     #[test]
     fn an_unknown_type_is_kept_as_raw_json() {
-        let raw = inline_json(json!({"type": "create_calendar", "id": "cal-1", "name": "Work"}));
+        let raw = inline_json(json!({"type": "create_calendar_connection", "id": "c-1"}));
         let payload = pulled(raw.clone()).expect("an unknown type decodes");
         let unreadable = payload.unreadable().expect("unreadable");
-        assert_eq!(unreadable.operation_type, "create_calendar");
+        assert_eq!(unreadable.operation_type, "create_calendar_connection");
         assert_eq!(unreadable.cause, super::UnreadableCause::UnknownType);
         assert_eq!(unreadable.raw, raw["operation"]);
         replicated(payload)

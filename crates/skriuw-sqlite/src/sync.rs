@@ -711,7 +711,9 @@ impl WorkspaceSyncQueue for SqliteWorkspace {
                 })?;
             enqueue_sync_operations(&transaction, &initial_operations)?;
             mark_database_views_replicated(&transaction)?;
+            crate::calendar::hold_every_row(&transaction)?;
         }
+        crate::calendar::replicate_held_calendars(&transaction)?;
         let connected = read_active_connection(&transaction)?
             .ok_or_else(|| StorageError::Backend("sync connection was not persisted".into()))?;
         transaction.commit().map_err(backend)?;
@@ -1423,20 +1425,25 @@ impl WorkspaceSyncQueue for SqliteWorkspace {
                 params![lowest_peer, lowest_peer.map(|_| now_ms), worker_contract],
             )
             .map_err(backend)?;
+        crate::calendar::replicate_held_calendars(&transaction)?;
         transaction.commit().map_err(backend)?;
         Ok(before.lowest_peer != lowest_peer || before.worker_contract != worker_contract)
     }
 
     fn accept_older_device_pause(&self, now_ms: i64) -> Result<(), StorageError> {
-        let connection = self.lock()?;
-        connection
+        let mut connection = self.lock()?;
+        let transaction = connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(backend)?;
+        transaction
             .execute(
                 "UPDATE sync_connection SET peer_pause_accepted_at = ?1 \
                  WHERE singleton = 1 AND disconnected_at IS NULL",
                 [now_ms],
             )
             .map_err(backend)?;
-        Ok(())
+        crate::calendar::replicate_held_calendars(&transaction)?;
+        transaction.commit().map_err(backend)
     }
 
     fn sync_capability(&self) -> Result<SyncCapabilityView, StorageError> {
@@ -2348,6 +2355,18 @@ fn read_capability_row(connection: &rusqlite::Connection) -> Result<CapabilityRo
     }))
 }
 
+/// Refuses a local calendar write that would reach the log while an older
+/// device or Worker could not hold it, and latches the gate open once one is
+/// written (D48).
+pub(crate) fn require_calendar_gate(transaction: &Transaction<'_>) -> Result<(), StorageError> {
+    if read_sync_capability(transaction)?.new_operations != skriuw_domain::NewOperationGate::Open {
+        return Err(StorageError::InvalidOperation(
+            "calendar writing is locked until every device is updated".into(),
+        ));
+    }
+    latch_capability(transaction, LOCAL_CALENDAR_CAPABILITY)
+}
+
 /// The capability projection the renderer reads at startup and after a
 /// change set says it moved. A workspace that does not sync is never locked.
 pub(crate) fn read_sync_capability(
@@ -2402,9 +2421,10 @@ fn record_archive_version(
     let level = match archive.archive_version {
         7 => LOCAL_CALENDAR_CAPABILITY,
         8 => LOCAL_CALENDAR_CAPABILITY + 1,
-        _ => CLIENT_SYNC_CAPABILITY,
+        _ => 1,
     };
-    latch_capability(transaction, level)
+    latch_capability(transaction, level)?;
+    crate::calendar::replicate_held_calendars(transaction)
 }
 
 /// Raises the capability latch of this connection. It never falls, so a
@@ -2414,7 +2434,7 @@ pub(crate) fn latch_capability(
     transaction: &Transaction<'_>,
     level: u16,
 ) -> Result<(), StorageError> {
-    if level <= CLIENT_SYNC_CAPABILITY {
+    if level <= 1 {
         return Ok(());
     }
     transaction
@@ -2765,6 +2785,10 @@ fn backfill_tombstone_provenance(
         WorkspaceOperation::DeleteTask { id, .. } => ("task", id.as_str(), ""),
         WorkspaceOperation::DeletePrompt { id } => ("prompt", id.as_str(), ""),
         WorkspaceOperation::DeleteAnnotation { id } => ("annotation", id.as_str(), ""),
+        WorkspaceOperation::DeleteCalendar(delete) => ("calendar", delete.id.as_str(), ""),
+        WorkspaceOperation::DeleteCalendarEvent(delete) => {
+            ("calendar_event", delete.id.as_str(), "")
+        }
         _ => return Ok(()),
     };
     transaction
@@ -2822,7 +2846,7 @@ fn node_facts(transaction: &Transaction<'_>, id: &str) -> Result<Option<NodeFact
     }))
 }
 
-fn tombstoned(
+pub(crate) fn tombstoned(
     transaction: &Transaction<'_>,
     entity_kind: &str,
     entity_id: &str,
@@ -3757,17 +3781,103 @@ fn remote_target_state(
         }
         WorkspaceOperation::SetActiveNote { .. }
         | WorkspaceOperation::UpdateSettings { .. }
-        | WorkspaceOperation::RecordProviderImport { .. } => {}
+        | WorkspaceOperation::RecordProviderImport { .. }
+        | WorkspaceOperation::ImportCalendarEvents(_) => {}
+        WorkspaceOperation::CreateCalendar(create) => {
+            let id = &create.calendar.id;
+            state.target_tombstoned = tombstoned(transaction, "calendar", id, "")?;
+            if let Some(existing) = crate::calendar::read_calendar(transaction, id)? {
+                state.target_exists = true;
+                state.state_equivalent = existing == create.calendar;
+            }
+        }
+        WorkspaceOperation::UpdateCalendar(update) => {
+            state.target_tombstoned = tombstoned(transaction, "calendar", &update.id, "")?;
+            if let Some(existing) = crate::calendar::read_calendar(transaction, &update.id)? {
+                state.target_exists = true;
+                state.state_equivalent = match &update.change {
+                    skriuw_domain::CalendarChange::Name { name } => existing.name == *name,
+                    skriuw_domain::CalendarChange::Color { color } => existing.color == *color,
+                    skriuw_domain::CalendarChange::Defaults { zone, reminders } => {
+                        existing.default_zone == *zone && existing.default_reminders == *reminders
+                    }
+                };
+            }
+        }
+        WorkspaceOperation::DeleteCalendar(delete) => {
+            state.target_tombstoned = tombstoned(transaction, "calendar", &delete.id, "")?;
+            state.target_exists = crate::calendar::calendar_exists(transaction, &delete.id)?;
+        }
+        WorkspaceOperation::CreateCalendarEvent(create) => {
+            fill_calendar_create(transaction, &mut state, &create.event, true)?;
+        }
+        WorkspaceOperation::SplitCalendarSeries(split) => {
+            fill_calendar_create(transaction, &mut state, &split.tail, false)?;
+        }
+        WorkspaceOperation::UpdateCalendarEvent(update) => {
+            state.target_tombstoned = tombstoned(transaction, "calendar_event", &update.id, "")?;
+            if let Some(existing) = crate::calendar::read_event(transaction, &update.id)? {
+                state.target_exists = true;
+                state.state_equivalent = match update.change.as_ref() {
+                    skriuw_domain::CalendarEventChange::Time { time } => existing.time == *time,
+                    skriuw_domain::CalendarEventChange::Details { details } => {
+                        existing.details == *details
+                    }
+                    skriuw_domain::CalendarEventChange::Status { status } => {
+                        existing.status == *status
+                    }
+                    skriuw_domain::CalendarEventChange::Link { link } => existing.link == *link,
+                    skriuw_domain::CalendarEventChange::Calendar { calendar_id } => {
+                        existing.calendar_id == *calendar_id
+                    }
+                };
+            }
+        }
+        WorkspaceOperation::DeleteCalendarEvent(delete) => {
+            state.target_tombstoned = tombstoned(transaction, "calendar_event", &delete.id, "")?;
+            state.target_exists = crate::calendar::event_exists(transaction, &delete.id)?;
+        }
     }
     if let Some(target) = primary_write_target(operation) {
         let outranks = local_write_outranks(transaction, &target, server_sequence)?;
         if target.field_group == "created" {
-            state.local_create_outranks = outranks;
+            state.local_create_outranks = outranks
+                || crate::calendar::held_row(transaction, target.entity_kind, &target.entity_id)?;
         } else {
             state.local_write_outranks = outranks;
         }
     }
     Ok(state)
+}
+
+/// The facts of an event create: its own tombstone, those of its calendar and
+/// its series, and whether those exist. A split tail ignores its head.
+fn fill_calendar_create(
+    transaction: &Transaction<'_>,
+    state: &mut RemoteTargetState,
+    event: &skriuw_domain::CalendarEvent,
+    with_series: bool,
+) -> Result<(), StorageError> {
+    state.target_tombstoned = tombstoned(transaction, "calendar_event", &event.id, "")?;
+    let calendar_gone = tombstoned(transaction, "calendar", &event.calendar_id, "")?;
+    let series = event.series_id.as_deref().filter(|_| with_series);
+    let series_gone = series
+        .map(|id| tombstoned(transaction, "calendar_event", id, ""))
+        .transpose()?
+        .unwrap_or(false);
+    state.dependency_tombstoned = calendar_gone || series_gone;
+    let calendar_missing =
+        !calendar_gone && !crate::calendar::calendar_exists(transaction, &event.calendar_id)?;
+    let series_missing = match series {
+        Some(id) => !series_gone && !crate::calendar::event_exists(transaction, id)?,
+        None => false,
+    };
+    state.dependency_missing = calendar_missing || series_missing;
+    if let Some(existing) = crate::calendar::read_event(transaction, &event.id)? {
+        state.target_exists = true;
+        state.state_equivalent = existing == *event;
+    }
+    Ok(())
 }
 
 fn annotation_exists(transaction: &Transaction<'_>, id: &str) -> Result<bool, StorageError> {

@@ -5,7 +5,7 @@ fn unknown(operation_id: &str, server_sequence: u64, name: &str) -> ReplicatedWo
         "form": "inline",
         "operation": {
             "protocolVersion": 1,
-            "operation": {"type": "create_calendar", "id": name, "name": name, "at": 1}
+            "operation": {"type": "create_calendar_connection", "id": name, "name": name, "at": 1}
         }
     });
     ReplicatedWorkspaceOperation {
@@ -125,7 +125,7 @@ fn a_deferred_row_advances_the_cursor_and_changes_nothing() {
             Some("unknown_type".into())
         )
     );
-    assert!(stored_json(&storage, "op-2").contains("create_calendar"));
+    assert!(stored_json(&storage, "op-2").contains("create_calendar_connection"));
 }
 
 #[test]
@@ -469,20 +469,20 @@ fn the_latch_survives_rehydration_and_not_a_new_connection() {
     connect_at_cursor(&storage, 0);
     let source = SqliteWorkspace::open_in_memory().expect("open source");
     let mut later = source.export_archive(5).expect("export");
-    later.archive_version = 7;
+    later.archive_version = 8;
     storage
         .hydrate_from_checkpoint(&later, 1)
-        .expect("hydrate archive 7 in part");
-    assert_eq!(latched(&storage), 2);
+        .expect("hydrate archive 8 in part");
+    assert_eq!(latched(&storage), 3);
     let view = storage.sync_capability().expect("view");
-    assert_eq!(view.archive_incomplete, Some(7));
+    assert_eq!(view.archive_incomplete, Some(8));
     assert_eq!(view.new_operations, skriuw_domain::NewOperationGate::Open);
 
     let current = source.export_archive(6).expect("export");
     storage
         .rehydrate_from_checkpoint(&current, 2)
         .expect("rehydrate a full archive");
-    assert_eq!(latched(&storage), 2, "rehydration keeps the latch");
+    assert_eq!(latched(&storage), 3, "rehydration keeps the latch");
     assert_eq!(
         storage.sync_capability().expect("view").archive_incomplete,
         None
@@ -511,12 +511,12 @@ fn the_capability_view_follows_what_the_worker_reports() {
     );
     assert!(
         storage
-            .record_peer_capability(Some(1), Some(2), 50)
+            .record_peer_capability(Some(0), Some(2), 50)
             .expect("record")
     );
     assert!(
         !storage
-            .record_peer_capability(Some(1), Some(2), 60)
+            .record_peer_capability(Some(0), Some(2), 60)
             .expect("same answer")
     );
     assert_eq!(

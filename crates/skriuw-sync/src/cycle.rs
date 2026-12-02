@@ -157,6 +157,14 @@ impl RemoteChangeSet {
                 self.record_note(id);
                 self.structure_changed = true;
             }
+            WorkspaceOperation::CreateCalendar(_)
+            | WorkspaceOperation::UpdateCalendar(_)
+            | WorkspaceOperation::DeleteCalendar(_)
+            | WorkspaceOperation::CreateCalendarEvent(_)
+            | WorkspaceOperation::ImportCalendarEvents(_)
+            | WorkspaceOperation::UpdateCalendarEvent(_)
+            | WorkspaceOperation::DeleteCalendarEvent(_)
+            | WorkspaceOperation::SplitCalendarSeries(_) => {}
             _ => {
                 if let Some(document) = carried_document(operation) {
                     self.record_note(&document.note_id);

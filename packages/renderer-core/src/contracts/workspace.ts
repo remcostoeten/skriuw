@@ -270,6 +270,8 @@ export type WorkspaceSnapshot = {
   annotations?: WorkspaceAnnotation[];
   importReceipts?: ProviderImportReceipt[];
   syncCapability?: SyncCapabilityView;
+  calendars?: CalendarRecord[];
+  calendarReferences?: CalendarReference[];
 };
 
 /** Whether this workspace may write operations a later capability needs. */
@@ -453,7 +455,120 @@ export type WorkspaceOperation =
   | { type: "reopen_annotation"; id: string }
   | { type: "delete_annotation"; id: string }
   | { type: "set_prompt"; prompt: WorkspacePrompt }
-  | { type: "delete_prompt"; id: string };
+  | { type: "delete_prompt"; id: string }
+  | { type: "create_calendar"; calendar: WorkspaceCalendar }
+  | { type: "update_calendar"; id: string; change: CalendarChange; at: number }
+  | { type: "delete_calendar"; id: string; at: number }
+  | { type: "create_calendar_event"; event: CalendarEvent }
+  | { type: "import_calendar_events"; calendarId: string; events: CalendarEvent[] }
+  | { type: "update_calendar_event"; id: string; change: CalendarEventChange; at: number }
+  | { type: "delete_calendar_event"; id: string; at: number }
+  | {
+      type: "split_calendar_series";
+      id: string;
+      head: CalendarEventTime;
+      tail: CalendarEvent;
+      moved: string[];
+      at: number;
+    };
+
+export type CalendarColor =
+  | "gray"
+  | "red"
+  | "orange"
+  | "amber"
+  | "green"
+  | "teal"
+  | "blue"
+  | "purple"
+  | "pink";
+
+export type DateKeyText = string;
+export type LocalDateTimeText = string;
+
+export type EventTime =
+  | { kind: "date"; date: DateKeyText }
+  | { kind: "floating"; local: LocalDateTimeText }
+  | { kind: "zoned"; local: LocalDateTimeText; tz: string }
+  | { kind: "utc"; local: LocalDateTimeText };
+
+export type WorkspaceCalendar = {
+  id: string;
+  name: string;
+  color: CalendarColor;
+  defaultZone: string;
+  defaultReminders: number[];
+  createdAt: number;
+  updatedAt: number;
+};
+
+export type CalendarRecord = {
+  id: string;
+  name: string;
+  color: CalendarColor;
+  kind: "local" | "google" | "caldav";
+  access: "owner" | "writer" | "reader";
+  connectionId: string | null;
+  remoteCalendarId: string | null;
+  defaultZone: string;
+  defaultReminders: number[];
+  createdAt: number;
+  updatedAt: number;
+};
+
+export type CalendarEventTime = {
+  start: EventTime;
+  end: EventTime;
+  rrule: string | null;
+  rdates: string[];
+  exdates: string[];
+};
+
+export type CalendarEventDetails = {
+  title: string;
+  location: string;
+  description: string;
+  reminders: number[];
+  transparency: "busy" | "free";
+};
+
+export type CalendarEventStatus = { status: "confirmed" | "tentative" | "cancelled" };
+
+export type CalendarEventLink = { noteId: string | null; taskId: string | null };
+
+export type CalendarEvent = {
+  id: string;
+  calendarId: string;
+  uid: string;
+  seriesId: string | null;
+  originalStart: string | null;
+  splitFrom: { seriesId: string; at: string } | null;
+  time: CalendarEventTime;
+  details: CalendarEventDetails;
+  status: CalendarEventStatus;
+  link: CalendarEventLink;
+  createdAt: number;
+  updatedAt: number;
+};
+
+export type CalendarEventChange =
+  | { group: "time"; time: CalendarEventTime }
+  | { group: "details"; details: CalendarEventDetails }
+  | { group: "status"; status: CalendarEventStatus }
+  | { group: "link"; link: CalendarEventLink }
+  | { group: "calendar"; calendarId: string };
+
+export type CalendarChange =
+  | { field: "name"; name: string }
+  | { field: "color"; color: CalendarColor }
+  | { field: "defaults"; zone: string; reminders: number[] };
+
+export type CalendarReference = {
+  sourceNoteId: string;
+  kind: "day" | "event";
+  targetId: string;
+  occurrence: string;
+};
 
 export type WorkspaceOperationEnvelope = {
   protocolVersion: number;

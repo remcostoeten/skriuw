@@ -6,6 +6,8 @@ import type {
   OperationAck,
   ProviderImportReceipt,
   SyncCapabilityView,
+  CalendarRecord,
+  CalendarReference,
   WorkspaceImage,
   WorkspaceNode,
   WorkspaceOperation,
@@ -97,6 +99,10 @@ export type RendererState = {
   importReceipts: readonly ProviderImportReceipt[];
   /** What this device reads and what its peers report; null before sync reports it. */
   syncCapability: SyncCapabilityView | null;
+  /** Local calendars. Nothing renders them until the calendar views arrive. */
+  calendars: readonly CalendarRecord[];
+  /** Day and event mentions in notes, as storage indexes them. */
+  calendarReferences: readonly CalendarReference[];
   outgoingReferences: OutgoingReferences;
   incomingReferences: IncomingReferences;
   coVisits: CoVisits;

@@ -22,6 +22,17 @@
       "maximum": 65535,
       "minimum": 0
     },
+    "calendar": {
+      "description": "Local calendars, their events and tombstones. Decoded tolerantly: a\nshape from a later release reads as `None`, and storage checks the\nstrict shape for versions this build writes.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CalendarArchive"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "documents": {
       "type": "array",
       "items": {
@@ -148,6 +159,312 @@
         "open",
         "resolved"
       ]
+    },
+    "CalendarArchive": {
+      "description": "What an archive holds of calendars: local calendars, their events and the\ntombstones of both. Unreachable rows travel too, so a late move or split\nlands on a hydrated device as it does on the others.",
+      "type": "object",
+      "properties": {
+        "calendars": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/WorkspaceCalendar"
+          }
+        },
+        "events": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/CalendarEvent"
+          }
+        },
+        "tombstones": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/CalendarTombstone"
+          }
+        }
+      }
+    },
+    "CalendarEvent": {
+      "type": "object",
+      "properties": {
+        "calendarId": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "details": {
+          "$ref": "#/$defs/CalendarEventDetails"
+        },
+        "id": {
+          "type": "string"
+        },
+        "link": {
+          "$ref": "#/$defs/CalendarEventLink"
+        },
+        "originalStart": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "seriesId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "splitFrom": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SplitFrom"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/CalendarEventStatus"
+        },
+        "time": {
+          "$ref": "#/$defs/CalendarEventTime"
+        },
+        "uid": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "calendarId",
+        "uid",
+        "time",
+        "details",
+        "status",
+        "link",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CalendarEventDetails": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "location": {
+          "type": "string"
+        },
+        "reminders": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "title": {
+          "type": "string"
+        },
+        "transparency": {
+          "$ref": "#/$defs/Transparency"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "location",
+        "description",
+        "reminders",
+        "transparency"
+      ]
+    },
+    "CalendarEventLink": {
+      "type": "object",
+      "properties": {
+        "noteId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "taskId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "CalendarEventStatus": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/EventStatus"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "status"
+      ]
+    },
+    "CalendarEventTime": {
+      "type": "object",
+      "properties": {
+        "end": {
+          "$ref": "#/$defs/EventTime"
+        },
+        "exdates": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rdates": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rrule": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "start": {
+          "$ref": "#/$defs/EventTime"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "start",
+        "end",
+        "rdates",
+        "exdates"
+      ]
+    },
+    "CalendarTombstone": {
+      "type": "object",
+      "properties": {
+        "createdAt": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "createdAt"
+      ]
+    },
+    "DateKey": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "EventStatus": {
+      "type": "string",
+      "enum": [
+        "confirmed",
+        "tentative",
+        "cancelled"
+      ]
+    },
+    "EventTime": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "date": {
+              "$ref": "#/$defs/DateKey"
+            },
+            "kind": {
+              "type": "string",
+              "const": "date"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "date"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "floating"
+            },
+            "local": {
+              "$ref": "#/$defs/LocalDateTime"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "local"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "zoned"
+            },
+            "local": {
+              "$ref": "#/$defs/LocalDateTime"
+            },
+            "tz": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "local",
+            "tz"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "utc"
+            },
+            "local": {
+              "$ref": "#/$defs/LocalDateTime"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "local"
+          ]
+        }
+      ]
+    },
+    "LocalDateTime": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$"
     },
     "NodeKind": {
       "type": "string",
@@ -396,6 +713,23 @@
         "ciphertext"
       ]
     },
+    "SplitFrom": {
+      "description": "On a tail: the head it was cut from and the first key that is no longer\nthe head's.",
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "string"
+        },
+        "seriesId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "seriesId",
+        "at"
+      ]
+    },
     "TaskPriority": {
       "type": "string",
       "enum": [
@@ -427,6 +761,13 @@
         "todo",
         "in_progress",
         "done"
+      ]
+    },
+    "Transparency": {
+      "type": "string",
+      "enum": [
+        "busy",
+        "free"
       ]
     },
     "VersionedNotePropertyValue": {
@@ -697,6 +1038,48 @@
         "status",
         "anchorText",
         "createdAt"
+      ]
+    },
+    "WorkspaceCalendar": {
+      "type": "object",
+      "properties": {
+        "color": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "defaultReminders": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "defaultZone": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "color",
+        "defaultZone",
+        "defaultReminders",
+        "createdAt",
+        "updatedAt"
       ]
     },
     "WorkspaceDocument": {

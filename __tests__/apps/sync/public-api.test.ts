@@ -513,7 +513,7 @@ describe("public sync validation and ordered-log integration", () => {
       acknowledgedServerSequence: 0,
       lowestActiveCapability: 0,
       activeDevices: 1,
-      workerContract: 1,
+      workerContract: 2,
       lastClientSequence: 0,
     });
     const current = await acknowledge("?clientCapability=1");

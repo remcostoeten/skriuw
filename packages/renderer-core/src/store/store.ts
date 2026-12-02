@@ -420,6 +420,8 @@ export function createInitialState(
     propertyTemplates,
     importReceipts: snapshot.importReceipts ?? [],
     syncCapability: snapshot.syncCapability ?? null,
+    calendars: snapshot.calendars ?? [],
+    calendarReferences: snapshot.calendarReferences ?? [],
     ...buildReferenceProjection(references.references),
     coVisits: new Map(),
     noteLock: UNCONFIGURED_NOTE_LOCK,

@@ -24,6 +24,7 @@ use skriuw_storage::{
 
 mod ai_history;
 mod backup;
+mod calendar;
 mod error;
 mod lock;
 mod migration;
@@ -276,6 +277,7 @@ impl SqliteWorkspace {
             .map_err(backend)?;
         crate::sync_heads::backfill_outbox_targets(&transaction)?;
         crate::sync::replicate_legacy_database_views(&transaction)?;
+        crate::calendar::build_references_once(&transaction)?;
         transaction.commit().map_err(backend)
     }
 
@@ -595,6 +597,18 @@ impl WorkspaceMaintenance for SqliteWorkspace {
     fn export_archive(&self, exported_at: i64) -> Result<WorkspaceArchive, StorageError> {
         let connection = self.lock()?;
         let archive = read_archive(&connection, exported_at)?;
+        archive
+            .validate()
+            .map_err(|error| StorageError::InvalidOperation(error.to_string()))?;
+        Ok(archive)
+    }
+
+    fn export_checkpoint_archive(
+        &self,
+        exported_at: i64,
+    ) -> Result<WorkspaceArchive, StorageError> {
+        let connection = self.lock()?;
+        let archive = crate::queries::read_checkpoint_archive(&connection, exported_at)?;
         archive
             .validate()
             .map_err(|error| StorageError::InvalidOperation(error.to_string()))?;
@@ -967,6 +981,7 @@ pub(crate) fn replace_workspace_in_transaction(
              DELETE FROM documents_fts;\
              DELETE FROM documents;\
              DELETE FROM document_references;\
+             DELETE FROM calendar_references;\
              DELETE FROM note_images;\
              DELETE FROM media_metadata;\
              DELETE FROM note_properties;\
@@ -985,6 +1000,18 @@ pub(crate) fn replace_workspace_in_transaction(
     if let Some(note_lock) = &archive.note_lock {
         lock::write_lock_config(transaction, note_lock)?;
     }
+    transaction
+        .execute(
+            "DELETE FROM calendars WHERE held = 0 OR ?1 = 0",
+            [preserve_sync_connection],
+        )
+        .map_err(backend)?;
+    transaction
+        .execute(
+            "DELETE FROM calendar_events WHERE held = 0 OR ?1 = 0",
+            [preserve_sync_connection],
+        )
+        .map_err(backend)?;
     if !preserve_sync_connection {
         transaction
             .execute_batch(
@@ -1202,6 +1229,9 @@ pub(crate) fn replace_workspace_in_transaction(
                 )
                 .map_err(backend)?;
         }
+    }
+    if let Some(calendar) = &archive.calendar {
+        crate::calendar::import_calendar_archive(transaction, calendar, !preserve_sync_connection)?;
     }
     for prompt in &archive.prompts {
         transaction

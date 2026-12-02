@@ -173,6 +173,7 @@ fn skriuw_domain_gained_no_dependency_from_the_mobile_work() {
             "serde",
             "serde_json",
             "sha2",
+            "skriuw-recurrence",
             "thiserror"
         ]
     );

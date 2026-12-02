@@ -162,6 +162,11 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "deferred_operations",
         sql: include_str!("../migrations/0031_deferred_operations.sql"),
     },
+    Migration {
+        version: 32,
+        name: "calendar",
+        sql: include_str!("../migrations/0032_calendar.sql"),
+    },
 ];
 
 pub(crate) struct Migration {
@@ -463,6 +468,10 @@ mod tests {
             (
                 31,
                 "3ff775329acd11df6f491bf045c7278a28c9e80b0a6b32f3fc228039f656031f",
+            ),
+            (
+                32,
+                "9071455effadd76a7630a61b814f0ea190999e39a1a939823aff7238d1fff4b4",
             ),
         ];
         assert_eq!(MIGRATIONS.len(), SHIPPED.len(), "append new checksums here");
