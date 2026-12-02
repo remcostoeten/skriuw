@@ -116,6 +116,7 @@ pub struct SyncCoordinatorConfig {
 
 struct Control {
     shutdown: bool,
+    drain: bool,
     wake_requested: bool,
     first_local_commit_ms: Option<i64>,
     last_local_commit_ms: Option<i64>,
@@ -161,6 +162,7 @@ impl SyncCoordinator {
         let shared = Arc::new(CoordinatorShared {
             control: Mutex::new(Control {
                 shutdown: false,
+                drain: false,
                 wake_requested: true,
                 first_local_commit_ms: None,
                 last_local_commit_ms: None,
@@ -331,14 +333,30 @@ impl SyncCoordinator {
         }
     }
 
-    /// Signals shutdown and waits at most `limit` for the worker to finish.
-    /// Returns false when the worker was still running at the deadline; the
-    /// caller then lets process exit reclaim it.
+    /// Stops the worker and waits at most `limit` for it to finish. Local
+    /// commits still waiting out [`SyncLocalCommitDelay`] are uploaded first,
+    /// so quitting right after an edit does not leave it on this device; the
+    /// upload is cancelled when it outlives `limit`. Returns false when the
+    /// worker was still running at the deadline; the caller then lets process
+    /// exit reclaim it.
     pub fn shutdown_within(&self, limit: Duration) -> bool {
-        if let Ok(mut control) = self.shared.control.lock() {
-            control.shutdown = true;
+        let draining = match self.shared.control.lock() {
+            Ok(mut control) => {
+                let pending = control.first_local_commit_ms.is_some()
+                    && control.session_valid
+                    && control.online;
+                if pending {
+                    control.drain = true;
+                } else {
+                    control.shutdown = true;
+                }
+                pending
+            }
+            Err(_) => false,
+        };
+        if !draining {
+            self.shared.cancellation.shutdown();
         }
-        self.shared.cancellation.shutdown();
         self.shared.wake.notify_all();
         let Some(handle) = self.worker.lock().ok().and_then(|mut worker| worker.take()) else {
             return true;
@@ -346,6 +364,11 @@ impl SyncCoordinator {
         let deadline = Instant::now() + limit;
         while !handle.is_finished() {
             if Instant::now() >= deadline {
+                if let Ok(mut control) = self.shared.control.lock() {
+                    control.shutdown = true;
+                }
+                self.shared.cancellation.shutdown();
+                self.shared.wake.notify_all();
                 return false;
             }
             thread::sleep(Duration::from_millis(10));
@@ -408,6 +431,12 @@ fn run(
             loop {
                 if control.shutdown {
                     return;
+                }
+                if control.drain {
+                    if control.first_local_commit_ms.is_none() {
+                        return;
+                    }
+                    break;
                 }
                 if control.wake_requested {
                     control.wake_requested = false;

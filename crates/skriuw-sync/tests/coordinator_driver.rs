@@ -991,6 +991,38 @@ fn continuous_typing_still_uploads_at_the_maximum_delay() {
 }
 
 #[test]
+fn bounded_shutdown_uploads_an_edit_still_waiting_for_the_quiet_window() {
+    let server = FakeServer::new(WORKSPACE);
+    let storage = Arc::new(SqliteWorkspace::open_in_memory().expect("open database"));
+    connect(&storage, "device-a");
+    let transport = FakeTransport::new(&server, "device-a");
+    let coordinator = spawn_with_commit_delay(&storage, &transport, 60_000, 60_000);
+    wait_for_status(&coordinator, |status| *status == SyncStatus::UpToDate);
+
+    storage
+        .apply_operations(&[create_note("note-1", "Typed just before quitting", 1)])
+        .expect("apply operation");
+    coordinator.notify_local_commit();
+
+    assert!(coordinator.shutdown_within(Duration::from_secs(5)));
+    assert_eq!(server.log_len(), 1);
+}
+
+#[test]
+fn bounded_shutdown_without_pending_edits_starts_no_upload() {
+    let server = FakeServer::new(WORKSPACE);
+    let storage = Arc::new(SqliteWorkspace::open_in_memory().expect("open database"));
+    connect(&storage, "device-a");
+    let transport = FakeTransport::new(&server, "device-a");
+    let coordinator = spawn_with_commit_delay(&storage, &transport, 60_000, 60_000);
+    wait_for_status(&coordinator, |status| *status == SyncStatus::UpToDate);
+    let calls_before = transport.total_calls();
+
+    assert!(coordinator.shutdown_within(Duration::from_secs(5)));
+    assert_eq!(transport.total_calls(), calls_before);
+}
+
+#[test]
 fn focus_and_refresh_wake_at_once_while_commits_wait() {
     let server = FakeServer::new(WORKSPACE);
     let storage = Arc::new(SqliteWorkspace::open_in_memory().expect("open database"));
