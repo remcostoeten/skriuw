@@ -4,6 +4,7 @@ members = [
     "crates/skriuw-ai-ollama",
     "crates/skriuw-ai-remote",
     "crates/skriuw-domain",
+    "crates/skriuw-recurrence",
     "crates/skriuw-storage",
     "crates/skriuw-sqlite-wasm",
     "crates/skriuw-sqlite",
@@ -52,3 +53,12 @@ strip = true
 
 [profile.dev.package.libsqlite3-sys]
 opt-level = 3
+
+[profile.dev.package.skriuw-recurrence]
+opt-level = 2
+
+[profile.dev.package.jiff]
+opt-level = 2
+
+[profile.dev.package.jiff-core]
+opt-level = 2

@@ -1,0 +1,106 @@
+[
+  {
+    "start": "2011-12-26T12:30:00",
+    "rrule": "FREQ=YEARLY;INTERVAL=5;BYWEEKNO=-52;BYDAY=FR,TU,MO;WKST=TH",
+    "engineOnly": [],
+    "dateutilOnly": [],
+    "verdict": "RFC 5545 numbers weeks per ISO 8601: every date belongs to exactly one week of one week-year, so days at the turn of the year carry the number of the neighbouring year's week. The engine applies that to every year. python-dateutil 2.9 counts those days only when the previous year's last week number is listed and the year starts on certain weekdays, so it keeps them in some years and drops them in others (it keeps 2012-01-01 and drops 2011-01-01 for the same rule). Decided for the engine on 2026-12-02."
+  },
+  {
+    "start": "2000-03-22T00:15:00",
+    "rrule": "FREQ=YEARLY;BYWEEKNO=7,42,53;BYDAY=SU,WE;BYSETPOS=3;WKST=FR;COUNT=27",
+    "engineOnly": [
+      "2003-10-19T00:15:00"
+    ],
+    "dateutilOnly": [
+      "2003-02-19T00:15:00"
+    ],
+    "verdict": "RFC 5545 numbers weeks per ISO 8601: every date belongs to exactly one week of one week-year, so days at the turn of the year carry the number of the neighbouring year's week. The engine applies that to every year. python-dateutil 2.9 counts those days only when the previous year's last week number is listed and the year starts on certain weekdays, so it keeps them in some years and drops them in others (it keeps 2012-01-01 and drops 2011-01-01 for the same rule). Decided for the engine on 2026-12-02. With BYSETPOS, one boundary day more or less in a year's set moves which position is chosen."
+  },
+  {
+    "start": "2000-05-10T20:15:00",
+    "rrule": "FREQ=YEARLY;BYWEEKNO=-52,-15,46;BYDAY=SU,MO;WKST=SA",
+    "engineOnly": [
+      "2000-12-31T20:15:00"
+    ],
+    "dateutilOnly": [
+      "2002-01-07T20:15:00"
+    ],
+    "verdict": "RFC 5545 numbers weeks per ISO 8601: every date belongs to exactly one week of one week-year, so days at the turn of the year carry the number of the neighbouring year's week. The engine applies that to every year. python-dateutil 2.9 counts those days only when the previous year's last week number is listed and the year starts on certain weekdays, so it keeps them in some years and drops them in others (it keeps 2012-01-01 and drops 2011-01-01 for the same rule). Decided for the engine on 2026-12-02."
+  },
+  {
+    "start": "2025-09-19T12:00:00",
+    "rrule": "FREQ=YEARLY;BYWEEKNO=-53,-10,11;BYDAY=WE,TH,SU,SA;COUNT=6",
+    "engineOnly": [
+      "2025-12-31T12:00:00"
+    ],
+    "dateutilOnly": [
+      "2026-01-01T12:00:00"
+    ],
+    "verdict": "RFC 5545 numbers weeks per ISO 8601: every date belongs to exactly one week of one week-year, so days at the turn of the year carry the number of the neighbouring year's week. The engine applies that to every year. python-dateutil 2.9 counts those days only when the previous year's last week number is listed and the year starts on certain weekdays, so it keeps them in some years and drops them in others (it keeps 2012-01-01 and drops 2011-01-01 for the same rule). Decided for the engine on 2026-12-02."
+  },
+  {
+    "start": "2013-08-26T17:15:00",
+    "rrule": "FREQ=YEARLY;BYWEEKNO=-52,-39,24;BYSETPOS=-2,2;WKST=SA",
+    "engineOnly": [
+      "2016-06-17T17:15:00",
+      "2017-12-30T17:15:00"
+    ],
+    "dateutilOnly": [
+      "2016-06-16T17:15:00",
+      "2017-06-15T17:15:00"
+    ],
+    "verdict": "RFC 5545 numbers weeks per ISO 8601: every date belongs to exactly one week of one week-year, so days at the turn of the year carry the number of the neighbouring year's week. The engine applies that to every year. python-dateutil 2.9 counts those days only when the previous year's last week number is listed and the year starts on certain weekdays, so it keeps them in some years and drops them in others (it keeps 2012-01-01 and drops 2011-01-01 for the same rule). Decided for the engine on 2026-12-02. With BYSETPOS, one boundary day more or less in a year's set moves which position is chosen."
+  },
+  {
+    "start": "1997-02-11T07:30:00",
+    "rrule": "FREQ=YEARLY;BYMONTHDAY=-16,6,16,31;BYWEEKNO=-52;BYMINUTE=0,15",
+    "engineOnly": [
+      "2001-12-31T07:00:00",
+      "2001-12-31T07:15:00"
+    ],
+    "dateutilOnly": [
+      "2002-01-06T07:15:00",
+      "2004-01-06T07:00:00"
+    ],
+    "verdict": "RFC 5545 numbers weeks per ISO 8601: every date belongs to exactly one week of one week-year, so days at the turn of the year carry the number of the neighbouring year's week. The engine applies that to every year. python-dateutil 2.9 counts those days only when the previous year's last week number is listed and the year starts on certain weekdays, so it keeps them in some years and drops them in others (it keeps 2012-01-01 and drops 2011-01-01 for the same rule). Decided for the engine on 2026-12-02."
+  },
+  {
+    "start": "2016-05-27T04:30:00",
+    "rrule": "FREQ=YEARLY;BYWEEKNO=-53;BYSETPOS=-3,3;WKST=TU;COUNT=13",
+    "engineOnly": [
+      "2020-12-29T04:30:00",
+      "2020-12-31T04:30:00"
+    ],
+    "dateutilOnly": [
+      "2027-01-02T04:30:00",
+      "2027-01-03T04:30:00"
+    ],
+    "verdict": "RFC 5545 numbers weeks per ISO 8601: every date belongs to exactly one week of one week-year, so days at the turn of the year carry the number of the neighbouring year's week. The engine applies that to every year. python-dateutil 2.9 counts those days only when the previous year's last week number is listed and the year starts on certain weekdays, so it keeps them in some years and drops them in others (it keeps 2012-01-01 and drops 2011-01-01 for the same rule). Decided for the engine on 2026-12-02. With BYSETPOS, one boundary day more or less in a year's set moves which position is chosen."
+  },
+  {
+    "start": "2001-11-22T23:30:00",
+    "rrule": "FREQ=YEARLY;BYMONTH=1,2,11;BYWEEKNO=10,21,52;BYMINUTE=30",
+    "engineOnly": [
+      "2011-01-01T23:30:00"
+    ],
+    "dateutilOnly": [
+      "2012-01-01T23:30:00"
+    ],
+    "verdict": "RFC 5545 numbers weeks per ISO 8601: every date belongs to exactly one week of one week-year, so days at the turn of the year carry the number of the neighbouring year's week. The engine applies that to every year. python-dateutil 2.9 counts those days only when the previous year's last week number is listed and the year starts on certain weekdays, so it keeps them in some years and drops them in others (it keeps 2012-01-01 and drops 2011-01-01 for the same rule). Decided for the engine on 2026-12-02."
+  },
+  {
+    "start": "2006-03-07T12:15:00",
+    "rrule": "FREQ=YEARLY;BYMONTH=1,7,11;BYWEEKNO=-53,5,52;COUNT=26",
+    "engineOnly": [],
+    "dateutilOnly": [],
+    "verdict": "RFC 5545 numbers weeks per ISO 8601: every date belongs to exactly one week of one week-year, so days at the turn of the year carry the number of the neighbouring year's week. The engine applies that to every year. python-dateutil 2.9 counts those days only when the previous year's last week number is listed and the year starts on certain weekdays, so it keeps them in some years and drops them in others (it keeps 2012-01-01 and drops 2011-01-01 for the same rule). Decided for the engine on 2026-12-02."
+  },
+  {
+    "start": "2021-03-25T02:15:00",
+    "rrule": "FREQ=YEARLY;BYWEEKNO=-53,9,45;BYDAY=MO,FR,TU;WKST=SU;COUNT=24",
+    "engineOnly": [],
+    "dateutilOnly": [],
+    "verdict": "RFC 5545 numbers weeks per ISO 8601: every date belongs to exactly one week of one week-year, so days at the turn of the year carry the number of the neighbouring year's week. The engine applies that to every year. python-dateutil 2.9 counts those days only when the previous year's last week number is listed and the year starts on certain weekdays, so it keeps them in some years and drops them in others (it keeps 2012-01-01 and drops 2011-01-01 for the same rule). Decided for the engine on 2026-12-02."
+  }
+]

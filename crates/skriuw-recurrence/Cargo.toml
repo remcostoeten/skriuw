@@ -1,0 +1,21 @@
+[package]
+name = "skriuw-recurrence"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+jiff = { version = "=1.0.3", default-features = false, features = ["alloc", "tzdb-bundle-always"] }
+jiff-tzdb = "=1.0.0"
+schemars.workspace = true
+serde = { workspace = true, features = ["rc"] }
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+sha2.workspace = true
+
+[[example]]
+name = "parity"
+crate-type = ["cdylib"]
