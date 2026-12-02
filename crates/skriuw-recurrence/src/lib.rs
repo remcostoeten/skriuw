@@ -25,6 +25,6 @@ pub use split::{SplitRule, split_at};
 pub use time::{DateKey, EventTime, LocalDateTime, OccurrenceKey, TimeSyntaxError};
 pub use until::{until_for_provider, until_from_provider};
 pub use zone::{
-    Resolved, ZoneName, Zones, canonical_zone, day_of, to_utc_ms, tzdb_version, wall_in_zone,
-    with_zones,
+    Resolved, Transition, ZoneName, Zones, canonical_zone, day_of, offset_at, to_utc_ms,
+    transitions, tzdb_version, wall_in_zone, with_zones,
 };

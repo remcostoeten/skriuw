@@ -53,6 +53,8 @@ repository root, tagged `v2-v*`), which continues the version line the v1 deskto
 - **Internal:** local calendars and events are stored and synced, and archives
   that hold them are version 7
   ([ADR-0071](docs/adr/0071-local-calendars-converge-by-field-group.md)).
+- **Internal:** a lossless iCalendar reader and writer for calendar import and
+  CalDAV, used by nothing yet. Edits rewrite only the changed properties.
 - **Sync:** database layouts sync across devices. Changes to different folders
   both survive, the last change to the same one wins, and each device keeps at
   most 100 layouts

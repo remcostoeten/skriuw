@@ -9,6 +9,7 @@ members = [
     "crates/skriuw-sqlite-wasm",
     "crates/skriuw-sqlite",
     "crates/skriuw-sync",
+    "crates/skriuw-ical",
     "crates/skriuw-images",
     "crates/skriuw-fixtures",
     "crates/skriuw-runtime",
@@ -20,6 +21,7 @@ members = [
     "crates/skriuw-crypto",
     "crates/xtask",
 ]
+exclude = ["crates/skriuw-ical/fuzz"]
 resolver = "2"
 
 [workspace.package]

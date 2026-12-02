@@ -144,3 +144,49 @@ fn an_all_day_series_ignores_the_clock_parts_of_its_rule() {
     let keys: Vec<_> = found.iter().map(|item| item.key.as_str()).collect();
     assert_eq!(keys, ["2026-06-01", "2026-06-02", "2026-06-03"]);
 }
+
+#[test]
+fn transitions_list_the_offset_changes() {
+    let year = |text: &str| {
+        let local = LocalDateTime::parse(text).expect("local time");
+        to_utc_ms(&EventTime::Utc { local }, "UTC")
+            .expect("instant")
+            .utc_ms()
+    };
+    let (from, to) = (year("2026-01-01T00:00:00"), year("2027-01-01T00:00:00"));
+    let amsterdam = skriuw_recurrence::transitions("Europe/Amsterdam", from, to).expect("zone");
+    let summary: Vec<_> = amsterdam
+        .iter()
+        .map(|change| {
+            (
+                change.offset_before_s,
+                change.offset_after_s,
+                change.abbreviation.as_str(),
+                change.dst,
+            )
+        })
+        .collect();
+    assert_eq!(
+        summary,
+        [(3600, 7200, "CEST", true), (7200, 3600, "CET", false)]
+    );
+    assert_eq!(amsterdam[0].at_utc, year("2026-03-29T01:00:00"));
+    let lord_howe = skriuw_recurrence::transitions("Australia/Lord_Howe", from, to).expect("zone");
+    assert!(
+        lord_howe
+            .iter()
+            .all(|change| (change.offset_after_s - change.offset_before_s).abs() == 1800)
+    );
+    let casablanca = skriuw_recurrence::transitions("Africa/Casablanca", from, to).expect("zone");
+    assert!(!casablanca.is_empty(), "Ramadan moves the clock");
+    assert!(
+        casablanca
+            .iter()
+            .all(|change| change.offset_after_s % 3600 == 0)
+    );
+    assert!(
+        skriuw_recurrence::transitions("Asia/Tokyo", from, to)
+            .expect("zone")
+            .is_empty()
+    );
+}
