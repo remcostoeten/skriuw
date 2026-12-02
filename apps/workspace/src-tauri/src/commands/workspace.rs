@@ -1,6 +1,7 @@
 use crate::state::{AppState, wait_for, workspace_runtime};
 use skriuw_domain::{
-    CalendarEventDetail, OperationAck, SearchHit, SearchIndexStatus, WorkspaceDelta, WorkspaceOperationEnvelope,
+    CalendarEventDetail, OperationAck, SearchHit, SearchIndexStatus, WorkspaceDelta,
+    WorkspaceOperationEnvelope,
 };
 use tauri::State;
 use tauri::ipc::Response;

@@ -241,6 +241,21 @@ impl WorkspaceRuntime {
         Ok(Completion { receiver })
     }
 
+    /// Runs one storage call on the storage thread, for device-local state
+    /// that has no request of its own, such as connected calendars.
+    pub fn storage<T: Send + 'static>(
+        &self,
+        call: impl FnOnce(&dyn WorkspaceStorage) -> Result<T, StorageError> + Send + 'static,
+    ) -> Result<Completion<T>, RuntimeError> {
+        let (sender, receiver) = mpsc::channel();
+        self.shared.submit(Request::Storage {
+            run: Box::new(move |storage| {
+                let _ = sender.send(call(storage));
+            }),
+        })?;
+        Ok(Completion { receiver })
+    }
+
     pub fn shutdown(&self) -> Result<(), RuntimeError> {
         self.shared.stop_accepting();
         self.shared.join_worker()
@@ -366,9 +381,13 @@ enum Request {
     NoteLock {
         run: NoteLockCall,
     },
+    Storage {
+        run: StorageCall,
+    },
 }
 
 type NoteLockCall = Box<dyn FnOnce(&dyn NoteLockAccess) + Send>;
+type StorageCall = Box<dyn FnOnce(&dyn WorkspaceStorage) + Send>;
 
 fn run(
     storage: impl WorkspaceStorage + SearchIndexMaintenance + NoteLockAccess,
@@ -458,6 +477,7 @@ fn run(
                 let _ = sender.send(storage.read_calendar_event(&event_id));
             }
             Request::NoteLock { run } => run(&storage),
+            Request::Storage { run } => run(&storage),
         }
     }
 }

@@ -36,6 +36,11 @@ repository root, tagged `v2-v*`), which continues the version line the v1 deskto
   add an event, or use the plus button. Events can repeat every day, week,
   month or year, and one date of a series can be moved or deleted on its own.
   The first event creates a calendar named Calendar. Events sync like notes.
+- **Google Calendar (desktop):** connect a Google account from the calendar
+  sidebar. Its calendars show beside your own, and events you add, move or
+  delete there are sent to Google. Skriuw pulls every five minutes, when the
+  window gets focus and on Sync now. Google events stay on this device; the
+  sign-in lives in the system key store.
 
 ### Changed
 

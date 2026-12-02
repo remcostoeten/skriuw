@@ -5,6 +5,7 @@ mod ai_history;
 mod ai_models;
 mod auth;
 mod commands;
+mod google_calendar;
 mod maintenance;
 mod ollama;
 mod opened_files;
@@ -32,7 +33,7 @@ use tauri::{Emitter, Manager, RunEvent};
 const ROTATION_START_DELAY: Duration = Duration::from_secs(60);
 const ROTATION_RETRY_DELAY: Duration = Duration::from_secs(60);
 const HISTORY_HEADER_PUBLISHED_EVENT: &str = "history-header-published";
-const SYNC_WORKSPACE_CHANGED_EVENT: &str = "sync-workspace-changed";
+pub(crate) const SYNC_WORKSPACE_CHANGED_EVENT: &str = "sync-workspace-changed";
 const SYNC_SESSION_EXPIRED_EVENT: &str = "sync-session-expired";
 /// Excludes StateFlags::VISIBLE: the main window ships hidden and is revealed
 /// by the renderer or the failsafe in `window.rs`, so the plugin must never
@@ -223,6 +224,7 @@ pub fn run() {
                 app.handle().clone(),
                 &app_data_dir,
             )?));
+            let google = Arc::new(google_calendar::GoogleCalendar::new());
             app.manage(AppState {
                 ai: ai::LazyAiCompletion::new(
                     ollama_runtime,
@@ -241,7 +243,16 @@ pub fn run() {
                 image_store,
                 sync: Arc::clone(&sync),
                 workspace_events,
+                google: Arc::clone(&google),
             });
+            {
+                let maintenance = Arc::clone(&app.state::<AppState>().maintenance);
+                let app_handle = app.handle().clone();
+                google.start(
+                    move || maintenance.runtime().ok(),
+                    move || commands::calendar::publish_calendar_change(&app_handle),
+                );
+            }
             let _ = std::thread::Builder::new()
                 .name("skriuw-sync-resume".into())
                 .spawn(move || match auth::load_auth_token_blocking() {
@@ -309,6 +320,11 @@ pub fn run() {
             commands::workspace::read_workspace_delta,
             commands::workspace::read_calendar_range,
             commands::workspace::read_calendar_event,
+            commands::calendar::google_calendar_connections,
+            commands::calendar::google_calendar_connect,
+            commands::calendar::google_calendar_disconnect,
+            commands::calendar::google_calendar_sync,
+            commands::calendar::google_calendar_write,
             commands::lock::note_lock_state,
             commands::lock::configure_note_lock,
             commands::lock::unlock_note_lock,

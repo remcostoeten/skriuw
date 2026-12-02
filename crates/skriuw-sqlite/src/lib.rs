@@ -11,10 +11,10 @@ use rusqlite::{
     params,
 };
 use skriuw_domain::{
-    CalendarEventDetail, CalendarRange, HistoryHeader, NodeKind, NoteLockState, OperationAck,
-    SEARCH_INDEX_VERSION, SearchHit, SearchIndexStatus, WorkspaceArchive, WorkspaceDelta,
-    WorkspaceDocument, WorkspaceImage, WorkspaceOperation, WorkspaceOperationEnvelope,
-    WorkspaceSnapshot,
+    CalendarConnection, CalendarEventDetail, CalendarRange, HistoryHeader, MirrorCalendar,
+    MirrorEventRef, MirrorPage, NodeKind, NoteLockState, OperationAck, SEARCH_INDEX_VERSION,
+    SearchHit, SearchIndexStatus, WorkspaceArchive, WorkspaceDelta, WorkspaceDocument,
+    WorkspaceImage, WorkspaceOperation, WorkspaceOperationEnvelope, WorkspaceSnapshot,
 };
 use skriuw_storage::{
     ConfigureNoteLockRequest, Diagnostic, HistoryCache, HistoryMaterialization, HistoryProvenance,
@@ -26,6 +26,7 @@ use skriuw_storage::{
 mod ai_history;
 mod backup;
 mod calendar;
+mod calendar_mirror;
 mod calendar_range;
 mod error;
 mod lock;
@@ -487,6 +488,54 @@ impl WorkspaceStorage for SqliteWorkspace {
     ) -> Result<Option<CalendarEventDetail>, StorageError> {
         let connection = self.lock()?;
         calendar_range::read_calendar_event(&connection, event_id)
+    }
+
+    fn calendar_connections(&self) -> Result<Vec<CalendarConnection>, StorageError> {
+        let connection = self.lock()?;
+        calendar_mirror::calendar_connections(&connection)
+    }
+
+    fn save_calendar_connection(&self, account: &CalendarConnection) -> Result<(), StorageError> {
+        let connection = self.lock()?;
+        calendar_mirror::save_calendar_connection(&connection, account)
+    }
+
+    fn delete_calendar_connection(&self, id: &str) -> Result<(), StorageError> {
+        let connection = self.lock()?;
+        calendar_mirror::delete_calendar_connection(&connection, id)
+    }
+
+    fn mirror_calendars(&self, connection_id: &str) -> Result<Vec<MirrorCalendar>, StorageError> {
+        let connection = self.lock()?;
+        calendar_mirror::mirror_calendars(&connection, connection_id)
+    }
+
+    fn replace_mirror_calendars(
+        &self,
+        connection_id: &str,
+        calendars: &[MirrorCalendar],
+        now: i64,
+    ) -> Result<(), StorageError> {
+        let mut connection = self.lock()?;
+        let transaction = connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(backend)?;
+        calendar_mirror::replace_mirror_calendars(&transaction, connection_id, calendars, now)?;
+        transaction.commit().map_err(backend)
+    }
+
+    fn apply_mirror_page(&self, page: &MirrorPage) -> Result<(), StorageError> {
+        let mut connection = self.lock()?;
+        let transaction = connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(backend)?;
+        calendar_mirror::apply_mirror_page(&transaction, page)?;
+        transaction.commit().map_err(backend)
+    }
+
+    fn mirror_event_ref(&self, event_id: &str) -> Result<Option<MirrorEventRef>, StorageError> {
+        let connection = self.lock()?;
+        calendar_mirror::mirror_event_ref(&connection, event_id)
     }
 }
 

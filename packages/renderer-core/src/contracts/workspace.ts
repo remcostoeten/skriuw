@@ -592,6 +592,16 @@ export type CalendarEventDetail = {
   editable: boolean;
 };
 
+/** A connected calendar account on this device. */
+export type CalendarConnection = {
+  id: string;
+  provider: "google";
+  account: string;
+  createdAt: number;
+  lastSyncedAt: number | null;
+  lastError: string | null;
+};
+
 export type CalendarEventChange =
   | { group: "time"; time: CalendarEventTime }
   | { group: "details"; details: CalendarEventDetails }

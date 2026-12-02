@@ -12,7 +12,8 @@ use skriuw_recurrence::{
 
 use crate::{
     StorageError,
-    calendar::{EVENT_COLUMNS, event_from, event_row, snapshot_calendars},
+    calendar::{EVENT_COLUMNS, LOCAL, MIRROR, Tables, event_from, event_row, snapshot_calendars},
+    calendar_mirror::{mirror_calendar_records, read_only_calendars},
     error::backend,
 };
 
@@ -42,6 +43,7 @@ fn date_of_key(key: &str) -> &str {
 }
 
 struct Rows {
+    tables: Tables,
     events: HashMap<String, CalendarEvent>,
     problems: Vec<CalendarProblem>,
 }
@@ -55,9 +57,16 @@ impl Rows {
     ) -> Result<Vec<String>, StorageError> {
         let mut statement = connection
             .prepare_cached(&format!(
-                "SELECT {EVENT_COLUMNS} FROM calendar_events e \
-                 JOIN calendars c ON c.id = e.calendar_id \
-                 LEFT JOIN calendar_event_details d ON d.event_id = e.id WHERE {filter}"
+                "SELECT {EVENT_COLUMNS} FROM {events} e \
+                 JOIN {calendars} c ON c.id = e.calendar_id \
+                 LEFT JOIN {details} d ON d.event_id = e.id WHERE {filter}",
+                events = self.tables.events,
+                calendars = self.tables.calendars,
+                details = self.tables.details,
+                filter = filter
+                    .replace("{events}", self.tables.events)
+                    .replace("{calendars}", self.tables.calendars)
+                    .replace("{bounds}", self.tables.bounds),
             ))
             .map_err(backend)?;
         let rows = statement
@@ -440,9 +449,23 @@ pub(crate) fn read_calendar_range(
 ) -> Result<CalendarRange, StorageError> {
     check_range(connection, from, to, zone)?;
     let mut rows = Rows {
+        tables: LOCAL,
         events: HashMap::new(),
         problems: Vec::new(),
     };
+    for tables in [LOCAL, MIRROR] {
+        rows.tables = tables;
+        load_range(connection, &mut rows, from, to)?;
+    }
+    finish_range(connection, rows, from, to, zone)
+}
+
+fn load_range(
+    connection: &Connection,
+    rows: &mut Rows,
+    from: &str,
+    to: &str,
+) -> Result<(), StorageError> {
     let margins: [&dyn rusqlite::ToSql; 2] = [&from, &to];
     rows.load(
         connection,
@@ -452,7 +475,7 @@ pub(crate) fn read_calendar_range(
     )?;
     let mut pending = rows.load(
         connection,
-        "e.series_id IS NULL AND e.id IN (SELECT event_id FROM calendar_series_bounds \
+        "e.series_id IS NULL AND e.id IN (SELECT event_id FROM {bounds} \
          WHERE last_day >= date(?1, '-1 day') AND first_day <= date(?2, '+1 day'))",
         &margins,
     )?;
@@ -460,7 +483,7 @@ pub(crate) fn read_calendar_range(
         connection,
         "e.series_id IS NOT NULL AND e.last_day >= date(?1, '-1 day') \
          AND e.first_day <= date(?2, '+1 day') \
-         AND EXISTS (SELECT 1 FROM calendar_events m JOIN calendars mc ON mc.id = m.calendar_id \
+         AND EXISTS (SELECT 1 FROM {events} m JOIN {calendars} mc ON mc.id = m.calendar_id \
                      WHERE m.id = e.series_id)",
         &margins,
     )?;
@@ -489,7 +512,16 @@ pub(crate) fn read_calendar_range(
             pending.extend(rows.load(connection, "e.id = ?1", &[&parent])?);
         }
     }
+    Ok(())
+}
 
+fn finish_range(
+    connection: &Connection,
+    mut rows: Rows,
+    from: &str,
+    to: &str,
+    zone: &str,
+) -> Result<CalendarRange, StorageError> {
     let tails = tails_by_head(&mut rows);
     let ends = segment_ends(&rows, &tails);
     let mut problems = std::mem::take(&mut rows.problems);
@@ -562,6 +594,10 @@ pub(crate) fn read_calendar_range(
         }
     }
     let mut occurrences = reader.output;
+    let read_only = read_only_calendars(connection)?;
+    for occurrence in &mut occurrences {
+        occurrence.editable = !read_only.contains(&occurrence.calendar_id);
+    }
     occurrences.sort_by(|left, right| {
         left.start_utc
             .cmp(&right.start_utc)
@@ -576,7 +612,10 @@ pub(crate) fn read_calendar_range(
         from: from.to_owned(),
         to: to.to_owned(),
         zone: zone.to_owned(),
-        calendars: snapshot_calendars(connection)?,
+        calendars: snapshot_calendars(connection)?
+            .into_iter()
+            .chain(mirror_calendar_records(connection)?)
+            .collect(),
         occurrences,
         problems,
     })
@@ -589,11 +628,15 @@ pub(crate) fn read_calendar_event(
     event_id: &str,
 ) -> Result<Option<CalendarEventDetail>, StorageError> {
     let mut rows = Rows {
+        tables: LOCAL,
         events: HashMap::new(),
         problems: Vec::new(),
     };
     if rows.load(connection, "e.id = ?1", &[&event_id])?.is_empty() {
-        return Ok(None);
+        rows.tables = MIRROR;
+        if rows.load(connection, "e.id = ?1", &[&event_id])?.is_empty() {
+            return Ok(None);
+        }
     }
     let event = rows
         .events
@@ -603,9 +646,10 @@ pub(crate) fn read_calendar_event(
     rows.load(connection, "e.series_id = ?1", &[&series])?;
     let mut overrides: Vec<CalendarEvent> = rows.events.into_values().collect();
     overrides.sort_by(|left, right| left.original_start.cmp(&right.original_start));
+    let editable = !read_only_calendars(connection)?.contains(&event.calendar_id);
     Ok(Some(CalendarEventDetail {
         event,
         overrides,
-        editable: true,
+        editable,
     }))
 }

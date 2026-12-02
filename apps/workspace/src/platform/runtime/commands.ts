@@ -8,12 +8,14 @@ import type {
   SearchIndexStatus,
   SyncCapabilityView,
   WorkspaceDelta,
+  CalendarConnection,
   CalendarEventDetail,
   CalendarRange,
   WorkspaceDocument,
   WorkspaceOperationEnvelope,
   WorkspaceSnapshot,
 } from "@skriuw/renderer-core/contracts/workspace";
+import type { GoogleCalendarWrite } from "@skriuw/renderer-core/calendar/google-writes";
 import type {
   NoteLockSecretInput,
   SlotAdoption,
@@ -67,6 +69,27 @@ export function readCalendarRange(from: string, to: string, zone: string): Promi
 
 export function readCalendarEvent(eventId: string): Promise<CalendarEventDetail | null> {
   return invoke<CalendarEventDetail | null>("read_calendar_event", { eventId });
+}
+
+export function googleCalendarConnections(): Promise<CalendarConnection[]> {
+  return invoke<CalendarConnection[]>("google_calendar_connections");
+}
+
+/** Opens Google sign-in in the browser and pulls the account's calendars. */
+export function googleCalendarConnect(): Promise<CalendarConnection> {
+  return invoke<CalendarConnection>("google_calendar_connect");
+}
+
+export function googleCalendarDisconnect(id: string): Promise<void> {
+  return invoke<void>("google_calendar_disconnect", { id });
+}
+
+export function googleCalendarSync(): Promise<void> {
+  return invoke<void>("google_calendar_sync");
+}
+
+export function googleCalendarWrite(change: GoogleCalendarWrite): Promise<void> {
+  return invoke<void>("google_calendar_write", { change });
 }
 
 export function loadSidebarExpansion(): Promise<string[] | null> {

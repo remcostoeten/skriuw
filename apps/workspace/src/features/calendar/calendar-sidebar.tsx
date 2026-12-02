@@ -4,6 +4,7 @@ import { monthOfKey, sameMonth, type MonthKey } from "@skriuw/renderer-core/jour
 import { useEntries, useTotals } from "@/features/journal/bodies";
 import { JournalCalendar } from "@/features/journal/calendar";
 import { useToday } from "@/shared/format/use-today";
+import { CalendarList } from "./calendar-list";
 import { openCalendarDate, useCalendarLocation } from "./navigation";
 
 type Props = {
@@ -42,6 +43,7 @@ export function CalendarSidebar({ store }: Props) {
           onMonthChange={setMonth}
         />
       </section>
+      <CalendarList />
     </aside>
   );
 }

@@ -138,14 +138,39 @@ fn bounds_of(time: &CalendarEventTime) -> Option<(String, String)> {
     ))
 }
 
+/// The tables a set of calendars lives in: the synced local ones or the
+/// device-local mirror of a connected account.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Tables {
+    pub calendars: &'static str,
+    pub events: &'static str,
+    pub details: &'static str,
+    pub bounds: &'static str,
+}
+
+pub(crate) const LOCAL: Tables = Tables {
+    calendars: "calendars",
+    events: "calendar_events",
+    details: "calendar_event_details",
+    bounds: "calendar_series_bounds",
+};
+
+pub(crate) const MIRROR: Tables = Tables {
+    calendars: "mirror_calendars",
+    events: "mirror_calendar_events",
+    details: "mirror_calendar_event_details",
+    bounds: "mirror_calendar_series_bounds",
+};
+
 fn write_bounds(
     transaction: &Transaction<'_>,
+    tables: Tables,
     event_id: &str,
     time: &CalendarEventTime,
 ) -> Result<(String, String), StorageError> {
     transaction
         .execute(
-            "DELETE FROM calendar_series_bounds WHERE event_id = ?1",
+            &format!("DELETE FROM {} WHERE event_id = ?1", tables.bounds),
             [event_id],
         )
         .map_err(backend)?;
@@ -159,8 +184,12 @@ fn write_bounds(
     };
     transaction
         .execute(
-            "INSERT INTO calendar_series_bounds \
-             (event_id, first_day, last_day, computable, tzdb_version) VALUES (?1, ?2, ?3, ?4, ?5)",
+            &format!(
+                "INSERT INTO {} \
+                 (event_id, first_day, last_day, computable, tzdb_version) \
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                tables.bounds
+            ),
             params![event_id, first, last, computable, tzdb_version()],
         )
         .map_err(backend)?;
@@ -206,10 +235,19 @@ pub(crate) fn upsert_event(
     event: &CalendarEvent,
     held: bool,
 ) -> Result<(), StorageError> {
+    upsert_event_into(transaction, LOCAL, event, held)
+}
+
+pub(crate) fn upsert_event_into(
+    transaction: &Transaction<'_>,
+    tables: Tables,
+    event: &CalendarEvent,
+    held: bool,
+) -> Result<(), StorageError> {
     let (first_day, last_day) = write_bounds_days(&event.time);
     transaction
         .execute(
-            "INSERT INTO calendar_events (id, calendar_id, uid, series_id, original_start, \
+            &format!("INSERT INTO {} (id, calendar_id, uid, series_id, original_start, \
              split_from, split_at, start_kind, start_local, start_tz, end_local, end_tz, \
              first_day, last_day, rrule, rdates_json, exdates_json, title, location, \
              transparency, reminders_json, status, note_id, task_id, held, created_at, updated_at) \
@@ -227,6 +265,7 @@ pub(crate) fn upsert_event(
              transparency = excluded.transparency, reminders_json = excluded.reminders_json, \
              status = excluded.status, note_id = excluded.note_id, task_id = excluded.task_id, \
              held = excluded.held, created_at = excluded.created_at, updated_at = excluded.updated_at",
+            tables.events),
             params![
                 event.id,
                 event.calendar_id,
@@ -260,15 +299,21 @@ pub(crate) fn upsert_event(
         .map_err(backend)?;
     transaction
         .execute(
-            "INSERT INTO calendar_event_details (event_id, description) VALUES (?1, ?2) \
-             ON CONFLICT(event_id) DO UPDATE SET description = excluded.description",
+            &format!(
+                "INSERT INTO {} (event_id, description) VALUES (?1, ?2) \
+                 ON CONFLICT(event_id) DO UPDATE SET description = excluded.description",
+                tables.details
+            ),
             params![event.id, event.details.description],
         )
         .map_err(backend)?;
-    let (first, last) = write_bounds(transaction, &event.id, &event.time)?;
+    let (first, last) = write_bounds(transaction, tables, &event.id, &event.time)?;
     transaction
         .execute(
-            "UPDATE calendar_events SET first_day = ?2, last_day = ?3 WHERE id = ?1",
+            &format!(
+                "UPDATE {} SET first_day = ?2, last_day = ?3 WHERE id = ?1",
+                tables.events
+            ),
             params![event.id, first, last],
         )
         .map_err(backend)?;

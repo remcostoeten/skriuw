@@ -1,7 +1,8 @@
 use std::{collections::BTreeSet, fmt, sync::Arc};
 
 use skriuw_domain::{
-    CalendarEventDetail, CalendarRange, HistoryHeader, NoteLockKind, NoteLockState, OperationAck,
+    CalendarConnection, CalendarEventDetail, CalendarRange, HistoryHeader, MirrorCalendar,
+    MirrorEventRef, MirrorPage, NoteLockKind, NoteLockState, OperationAck,
     ReplicatedWorkspaceOperation, SearchHit, SearchIndexStatus, SyncAcceptedOperation,
     SyncConflictReason, SyncPushRequest, WorkspaceArchive, WorkspaceDelta, WorkspaceDocument,
     WorkspaceOperation, WorkspaceOperationEnvelope, WorkspaceSnapshot,
@@ -315,6 +316,50 @@ pub trait WorkspaceStorage: Send + Sync {
             "calendar reads are unavailable in this adapter".into(),
         ))
     }
+
+    /// The connected calendar accounts of this device.
+    fn calendar_connections(&self) -> Result<Vec<CalendarConnection>, StorageError> {
+        Ok(Vec::new())
+    }
+
+    fn save_calendar_connection(
+        &self,
+        _connection: &CalendarConnection,
+    ) -> Result<(), StorageError> {
+        Err(mirror_unavailable())
+    }
+
+    /// Removes an account with its calendars and events.
+    fn delete_calendar_connection(&self, _id: &str) -> Result<(), StorageError> {
+        Err(mirror_unavailable())
+    }
+
+    fn mirror_calendars(&self, _connection_id: &str) -> Result<Vec<MirrorCalendar>, StorageError> {
+        Ok(Vec::new())
+    }
+
+    /// Stores the calendars an account lists and drops the ones it no
+    /// longer lists, with their events. Sync tokens of kept calendars stay.
+    fn replace_mirror_calendars(
+        &self,
+        _connection_id: &str,
+        _calendars: &[MirrorCalendar],
+        _now: i64,
+    ) -> Result<(), StorageError> {
+        Err(mirror_unavailable())
+    }
+
+    fn apply_mirror_page(&self, _page: &MirrorPage) -> Result<(), StorageError> {
+        Err(mirror_unavailable())
+    }
+
+    fn mirror_event_ref(&self, _event_id: &str) -> Result<Option<MirrorEventRef>, StorageError> {
+        Ok(None)
+    }
+}
+
+fn mirror_unavailable() -> StorageError {
+    StorageError::InvalidOperation("connected calendars are unavailable in this adapter".into())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -1052,3 +1052,101 @@ fn the_detail_lists_the_overrides_of_a_series() {
             .is_none()
     );
 }
+
+#[test]
+fn a_connected_calendar_reads_with_local_ones_and_never_leaves_the_device() {
+    use skriuw_domain::{CalendarConnection, MirrorCalendar, MirrorEvent, MirrorPage};
+    let storage = SqliteWorkspace::open_in_memory().expect("open");
+    seeded(&storage);
+    storage
+        .save_calendar_connection(&CalendarConnection {
+            id: "acct".into(),
+            provider: "google".into(),
+            account: "me@example.com".into(),
+            created_at: 1,
+            last_synced_at: None,
+            last_error: None,
+        })
+        .expect("connection");
+    let shared = MirrorCalendar {
+        id: "gc1".into(),
+        connection_id: "acct".into(),
+        remote_id: "team@group.calendar.google.com".into(),
+        name: "Team".into(),
+        color: "green".into(),
+        access: "reader".into(),
+        default_zone: "Europe/Amsterdam".into(),
+        sync_token: None,
+    };
+    storage
+        .replace_mirror_calendars("acct", &[shared], 2)
+        .expect("calendars");
+    let mut review = event("gc1-r1", "gc1", day_time("2026-12-03", "2026-12-04"));
+    review.uid = "r1".into();
+    storage
+        .apply_mirror_page(&MirrorPage {
+            calendar_id: "gc1".into(),
+            full: true,
+            events: vec![MirrorEvent {
+                event: review,
+                remote_id: "r1".into(),
+                remote_etag: Some("\"7\"".into()),
+            }],
+            removed: vec![],
+            sync_token: Some("token-1".into()),
+        })
+        .expect("page");
+    let december = range(&storage, "2026-12-01", "2027-01-01");
+    let found = december
+        .occurrences
+        .iter()
+        .find(|occurrence| occurrence.key == "gc1-r1")
+        .expect("google event");
+    assert!(!found.editable);
+    assert!(
+        december
+            .calendars
+            .iter()
+            .any(|calendar| calendar.kind == "google")
+    );
+    assert_eq!(
+        storage.mirror_calendars("acct").expect("list")[0]
+            .sync_token
+            .as_deref(),
+        Some("token-1")
+    );
+    assert_eq!(
+        storage
+            .mirror_event_ref("gc1-r1")
+            .expect("ref")
+            .expect("found")
+            .remote_id,
+        "r1"
+    );
+    let archive = storage.export_archive(9).expect("export");
+    assert!(
+        archive
+            .calendar
+            .as_ref()
+            .is_none_or(|calendar| calendar.events.iter().all(|event| event.id != "gc1-r1"))
+    );
+    storage
+        .apply_mirror_page(&MirrorPage {
+            calendar_id: "gc1".into(),
+            full: false,
+            events: vec![],
+            removed: vec!["r1".into()],
+            sync_token: Some("token-2".into()),
+        })
+        .expect("removal");
+    assert!(
+        range(&storage, "2026-12-01", "2027-01-01")
+            .occurrences
+            .iter()
+            .all(|occurrence| occurrence.key != "gc1-r1")
+    );
+    storage
+        .delete_calendar_connection("acct")
+        .expect("disconnect");
+    assert!(storage.mirror_calendars("acct").expect("list").is_empty());
+}

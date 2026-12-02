@@ -300,6 +300,9 @@ export function invoke<T>(command: string, arguments_: InvokeArguments = {}): Pr
       calendarRange(arguments_.from ?? "", arguments_.to ?? "", arguments_.zone ?? "UTC") as T,
     );
   }
+  if (command === "google_calendar_connections") {
+    return Promise.resolve([] as T);
+  }
   if (command === "read_calendar_event") {
     return Promise.resolve(null as T);
   }

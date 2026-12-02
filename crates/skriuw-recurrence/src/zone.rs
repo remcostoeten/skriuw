@@ -9,7 +9,7 @@ use jiff::{
 use crate::{
     civil::from_seconds,
     series::RecurrenceError,
-    time::{DateKey, EventTime},
+    time::{DateKey, EventTime, LocalDateTime},
     windows_zones::CLDR_48_WINDOWS_ZONES,
 };
 
@@ -131,6 +131,15 @@ fn bundled(name: &str) -> Option<TimeZone> {
 
 pub fn to_utc_ms(time: &EventTime, viewer_zone: &str) -> Result<Resolved, RecurrenceError> {
     with_zones(|zones| zones.to_utc_ms(time, viewer_zone))
+}
+
+/// The wall time an instant shows in a zone.
+pub fn wall_in_zone(utc_ms: i64, zone: &str) -> Result<LocalDateTime, RecurrenceError> {
+    with_zones(|zones| {
+        wall_at(&zones.get(zone)?, utc_ms)
+            .map(LocalDateTime)
+            .ok_or(RecurrenceError::OutOfRange)
+    })
 }
 
 pub fn day_of(time: &EventTime, viewer_zone: &str) -> Result<DateKey, RecurrenceError> {

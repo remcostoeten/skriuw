@@ -1,4 +1,5 @@
 pub mod ai;
+pub mod calendar;
 pub mod history;
 pub mod links;
 pub mod lock;

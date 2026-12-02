@@ -316,18 +316,17 @@ export function updateEventOperations(
 }
 
 /**
- * @name updateAllDatesOperations
- * @description Applies a draft of one date to the whole series. The time
- * moves every date by the change of this date, so editing the title of the
- * fourth date never moves the series to that date.
- * @example updateAllDatesOperations(master, occurrence, draft, Date.now())
+ * @name allDatesDraft
+ * @description The draft of a whole series edited from one of its dates, with
+ * the start moved by the change of that date, or null when the time is the
+ * same. Editing the title of the fourth date never moves the series to it.
+ * @example allDatesDraft(master, occurrence, draft)
  */
-export function updateAllDatesOperations(
+export function allDatesDraft(
   master: CalendarEvent,
   occurrence: EventOccurrence,
   draft: EventDraft,
-  now: number,
-): WorkspaceOperation[] {
+): EventDraft | null {
   const shown = draftFromOccurrence(occurrence, master, draft.zone, draft.description);
   const timeChanged =
     shown.allDay !== draft.allDay ||
@@ -336,7 +335,7 @@ export function updateAllDatesOperations(
     shown.startDay !== draft.startDay ||
     shown.endDay !== draft.endDay ||
     shown.repeat !== draft.repeat;
-  if (!timeChanged) return updateEventOperations(master, draft, now, true);
+  if (!timeChanged) return null;
   const masterStart = wallOf(master.time.start).slice(0, 10);
   const dayShift = Math.round(
     (Date.parse(`${draft.startDay}T00:00:00Z`) - Date.parse(`${shown.startDay}T00:00:00Z`)) /
@@ -347,11 +346,25 @@ export function updateAllDatesOperations(
       86_400_000,
   );
   const startDay = shiftDate(masterStart, dayShift);
-  return updateEventOperations(
-    master,
-    { ...draft, startDay, endDay: shiftDate(startDay, span) },
-    now,
-  );
+  return { ...draft, startDay, endDay: shiftDate(startDay, span) };
+}
+
+/**
+ * @name updateAllDatesOperations
+ * @description Applies a draft of one date to the whole series, moving every
+ * date by the change of this one.
+ * @example updateAllDatesOperations(master, occurrence, draft, Date.now())
+ */
+export function updateAllDatesOperations(
+  master: CalendarEvent,
+  occurrence: EventOccurrence,
+  draft: EventDraft,
+  now: number,
+): WorkspaceOperation[] {
+  const moved = allDatesDraft(master, occurrence, draft);
+  return moved === null
+    ? updateEventOperations(master, draft, now, true)
+    : updateEventOperations(master, moved, now);
 }
 
 function overrideOf(

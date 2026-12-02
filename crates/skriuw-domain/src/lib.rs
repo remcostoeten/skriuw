@@ -12,6 +12,7 @@ mod ai;
 mod ai_history;
 mod annotation;
 mod calendar;
+mod calendar_mirror;
 mod capability;
 mod checkpoint;
 mod chunk;
@@ -143,6 +144,9 @@ pub use calendar::{
     DeleteCalendar, DeleteCalendarEvent, EventOccurrence, EventStatus, ImportCalendarEvents,
     MAX_IMPORTED_EVENTS, MAX_SPLIT_MOVED, SplitCalendarSeries, SplitFrom, Transparency,
     UpdateCalendar, UpdateCalendarEvent, WorkspaceCalendar, calendar_mentions, rule_has_utc_until,
+};
+pub use calendar_mirror::{
+    CalendarConnection, MirrorCalendar, MirrorEvent, MirrorEventRef, MirrorPage,
 };
 pub use operation::{
     NodePlacement, NodePosition, WorkspaceOperation, WorkspaceOperationEnvelope,
