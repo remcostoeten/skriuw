@@ -246,6 +246,25 @@ impl MobileSync {
         guarded(|| self.runtime.linked_workspace_id().map_err(mobile_error))
     }
 
+    /// `SyncCapabilityView` JSON: what this device reads and what its peers
+    /// report.
+    pub fn capability_view(&self) -> Result<String, MobileError> {
+        guarded(|| encode(&self.runtime.capability_view().map_err(mobile_error)?))
+    }
+
+    /// Accepts that devices on an older release pause; answers the
+    /// `SyncCapabilityView` JSON that follows.
+    pub fn accept_older_device_pause(&self, now_ms: i64) -> Result<String, MobileError> {
+        guarded(|| {
+            encode(
+                &self
+                    .runtime
+                    .accept_older_device_pause(now_ms)
+                    .map_err(mobile_error)?,
+            )
+        })
+    }
+
     /// `SyncRecoveryView` JSON: the changes sync refused and the ones already
     /// discarded. Opens its own short-lived connection on the caller's thread
     /// and is never on an editing or navigation path.
@@ -671,11 +690,15 @@ mod tests {
             note_ids: vec!["note-1".into()],
             structure_changed: true,
             full: false,
+            capability_changed: false,
         });
 
         assert_eq!(
             *observer.changes.lock().expect("changes"),
-            vec![r#"{"noteIds":["note-1"],"structureChanged":true,"full":false}"#.to_string()],
+            vec![
+                r#"{"noteIds":["note-1"],"structureChanged":true,"full":false,"capabilityChanged":false}"#
+                    .to_string()
+            ],
         );
     }
 }

@@ -53,6 +53,8 @@ export type NativeSkriuwCore = {
   noteLocalCommit(): Promise<NativeResult>;
   wakeChannelUrl(): Promise<NativeResult>;
   syncRecoveryView(): Promise<NativeResult>;
+  syncCapabilityView(): Promise<NativeResult>;
+  acceptOlderDevicePause(nowMs: number): Promise<NativeResult>;
   retryBlockedSyncOperation(blockedId: string): Promise<NativeResult>;
   discardBlockedSyncOperation(blockedId: string): Promise<NativeResult>;
   adoptWorkspaceSlot(workspaceId: string): Promise<NativeResult>;
@@ -140,6 +142,10 @@ export type SkriuwCore = {
   wakeChannelUrl(): Promise<string | null>;
   /** `SyncRecoveryView` JSON. */
   syncRecoveryView(): Promise<string>;
+  /** `SyncCapabilityView` JSON. */
+  syncCapabilityView(): Promise<string>;
+  /** `SyncCapabilityView` JSON after the pause was accepted. */
+  acceptOlderDevicePause(nowMs: number): Promise<string>;
   /** `SyncRecoveryView` JSON. */
   retryBlockedSyncOperation(blockedId: string): Promise<string>;
   /** `SyncRecoveryView` JSON. */
@@ -335,6 +341,10 @@ export function createSkriuwCore(native: NativeSkriuwCore): SkriuwCore {
     wakeChannelUrl: () => settleOptionalText(native.wakeChannelUrl()),
 
     syncRecoveryView: () => settleText(native.syncRecoveryView()),
+
+    syncCapabilityView: () => settleText(native.syncCapabilityView()),
+
+    acceptOlderDevicePause: (nowMs) => settleText(native.acceptOlderDevicePause(nowMs)),
 
     retryBlockedSyncOperation: (blockedId) =>
       settleText(native.retryBlockedSyncOperation(blockedId)),

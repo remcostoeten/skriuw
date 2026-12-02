@@ -61,6 +61,7 @@ fn snapshot_from_archive(archive: &WorkspaceArchive) -> WorkspaceSnapshot {
         prompts: archive.prompts.clone(),
         annotations: archive.annotations.clone(),
         import_receipts: Vec::new(),
+        sync_capability: None,
     }
 }
 

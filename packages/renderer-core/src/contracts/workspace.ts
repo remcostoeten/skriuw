@@ -269,6 +269,24 @@ export type WorkspaceSnapshot = {
   prompts?: WorkspacePrompt[];
   annotations?: WorkspaceAnnotation[];
   importReceipts?: ProviderImportReceipt[];
+  syncCapability?: SyncCapabilityView;
+};
+
+/** Whether this workspace may write operations a later capability needs. */
+export type NewOperationGate = "open" | "locked_older_devices" | "locked_unknown";
+
+/** What this device reads and what its peers report, from the sync core. */
+export type SyncCapabilityView = {
+  viewVersion: number;
+  ownCapability: number;
+  lowestPeerCapability: number | null;
+  peerCapabilityAt: number | null;
+  pauseAcceptedAt: number | null;
+  /** Received operations this build keeps for a later one. */
+  deferred: number;
+  /** Set while a checkpoint from a later release is held in part. */
+  archiveIncomplete: number | null;
+  newOperations: NewOperationGate;
 };
 
 export type ProviderImportReceipt = {

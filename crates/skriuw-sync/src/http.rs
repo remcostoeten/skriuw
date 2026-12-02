@@ -89,7 +89,11 @@ impl SyncHttpEndpoints {
 
     #[must_use]
     pub fn acknowledge(&self, workspace_id: &str) -> String {
-        format!("{}/v1/workspaces/{workspace_id}/acknowledge", self.base_url)
+        format!(
+            "{}/v1/workspaces/{workspace_id}/acknowledge?clientCapability={}",
+            self.base_url,
+            skriuw_domain::CLIENT_SYNC_CAPABILITY
+        )
     }
 
     /// WebSocket wake channel. The device identifies itself so the service can

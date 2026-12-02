@@ -5,6 +5,7 @@ import type {
   NotePropertyTemplate,
   OperationAck,
   ProviderImportReceipt,
+  SyncCapabilityView,
   WorkspaceImage,
   WorkspaceNode,
   WorkspaceOperation,
@@ -94,6 +95,8 @@ export type RendererState = {
   propertiesByNoteId: ReadonlyMap<string, readonly NoteProperty[]>;
   propertyTemplates: readonly NotePropertyTemplate[];
   importReceipts: readonly ProviderImportReceipt[];
+  /** What this device reads and what its peers report; null before sync reports it. */
+  syncCapability: SyncCapabilityView | null;
   outgoingReferences: OutgoingReferences;
   incomingReferences: IncomingReferences;
   coVisits: CoVisits;
@@ -125,6 +128,7 @@ export type RendererStore = {
    */
   batch: (run: () => void) => boolean;
   setActiveNote: (id: string | null) => boolean;
+  setSyncCapability: (view: SyncCapabilityView) => boolean;
   setFocusedNode: (id: string | null) => boolean;
   selectTreeNode: (id: string, mode: TreeSelectionMode) => boolean;
   selectAllTreeNodes: () => boolean;

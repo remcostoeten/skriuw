@@ -103,6 +103,17 @@ export async function invokeBrowser<T>(command: string, args: unknown): Promise<
     browserSync().setVisibility(visible, focused);
     return undefined as T;
   }
+  if (command === "read_sync_capability") {
+    return requestExpecting("read_sync_capability", null, "sync_capability") as Promise<T>;
+  }
+  if (command === "accept_older_device_pause") {
+    const { nowMs } = args as { nowMs: number };
+    return requestExpecting(
+      "accept_older_device_pause",
+      { nowMs },
+      "sync_capability",
+    ) as Promise<T>;
+  }
   if (command === "workspace_encryption_state") {
     return requestExpecting("sync_encryption_state", null, "sync_encryption_state") as Promise<T>;
   }

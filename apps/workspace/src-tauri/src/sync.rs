@@ -1,10 +1,4 @@
-use std::{
-    io::Read,
-    net::TcpStream,
-    path::PathBuf,
-    sync::Arc,
-    time::Duration,
-};
+use std::{io::Read, net::TcpStream, path::PathBuf, sync::Arc, time::Duration};
 
 use reqwest::{Method, StatusCode, blocking::Client};
 use skriuw_domain::{
@@ -14,11 +8,11 @@ use skriuw_domain::{
 use skriuw_images::ImageStore;
 use skriuw_sqlite::SqliteWorkspace;
 use skriuw_sync::{
-    CloudOriginPolicy, MaintenanceSuspension, ProvisionFailure, ProvisionedWorkspace,
-    SyncAssetStore, SyncCancellation, SyncCloud, SyncHttpEndpoints, SyncProvisioner,
-    SyncRuntimeConfig, SyncRuntimeError, SyncSessionToken, SyncStatus, SyncStatusObserver,
-    SyncTransport, SyncWorkspaceObserver, SystemClock, TransportError, TrustedCloudOrigin,
-    WakeConnectError, WakeConnector, WakeFrame, WakeListenerConfig, WakeSocket,
+    AcknowledgementReceipt, CloudOriginPolicy, MaintenanceSuspension, ProvisionFailure,
+    ProvisionedWorkspace, SyncAssetStore, SyncCancellation, SyncCloud, SyncHttpEndpoints,
+    SyncProvisioner, SyncRuntimeConfig, SyncRuntimeError, SyncSessionToken, SyncStatus,
+    SyncStatusObserver, SyncTransport, SyncWorkspaceObserver, SystemClock, TransportError,
+    TrustedCloudOrigin, WakeConnectError, WakeConnector, WakeFrame, WakeListenerConfig, WakeSocket,
     classify_http_failure, classify_optional_route_failure, classify_provision_status,
     classify_rejected_response, decode_provisioned_workspace, is_well_formed_session_token,
     rejected_error_code, request_timeout_ms,
@@ -190,6 +184,19 @@ impl SyncRuntime {
 
     pub fn recovery_view(&self) -> Result<SyncRecoveryView, String> {
         self.inner.recovery_view().map_err(describe)
+    }
+
+    pub fn capability_view(&self) -> Result<skriuw_domain::SyncCapabilityView, String> {
+        self.inner.capability_view().map_err(describe)
+    }
+
+    pub fn accept_older_device_pause(
+        &self,
+        now_ms: i64,
+    ) -> Result<skriuw_domain::SyncCapabilityView, String> {
+        self.inner
+            .accept_older_device_pause(now_ms)
+            .map_err(describe)
     }
 
     pub fn retry_blocked_operation(&self, blocked_id: &str) -> Result<SyncRecoveryView, String> {
@@ -646,9 +653,9 @@ impl SyncTransport for HttpSyncTransport {
         device_id: &str,
         server_sequence: u64,
         cancellation: &SyncCancellation,
-    ) -> Result<(), TransportError> {
+    ) -> Result<AcknowledgementReceipt, TransportError> {
         let url = self.endpoints.acknowledge(workspace_id);
-        let _: serde_json::Value = self.send(
+        let body: serde_json::Value = self.send(
             OutboundRequest::json(
                 Method::POST,
                 url,
@@ -659,7 +666,7 @@ impl SyncTransport for HttpSyncTransport {
             )?,
             cancellation,
         )?;
-        Ok(())
+        Ok(AcknowledgementReceipt::from_body(&body))
     }
 }
 

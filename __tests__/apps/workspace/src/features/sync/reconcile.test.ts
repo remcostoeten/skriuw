@@ -47,6 +47,7 @@ test("document-only changes read a delta; structural or full changes read the sn
   const reconciler = createSyncReconciler({
     store: fakeStore(log),
     gate: createCommitGate(),
+    readCapability: () => Promise.reject(new Error("capability is not read here")),
     bootstrap: async () => {
       reads.push("bootstrap");
       return emptySnapshot;
@@ -75,6 +76,7 @@ test("reports arriving during a reconcile coalesce into exactly one rerun", asyn
   const reconciler = createSyncReconciler({
     store: fakeStore(log),
     gate: createCommitGate(),
+    readCapability: () => Promise.reject(new Error("capability is not read here")),
     bootstrap: async () => emptySnapshot,
     readDelta: async (noteIds) => {
       reads.push(`delta:${[...noteIds].sort().join(",")}`);
@@ -110,6 +112,7 @@ test("a local commit landing during the read schedules one more pass", async () 
       return emptySnapshot;
     },
     readDelta: async (noteIds) => deltaFor(noteIds),
+
     onError: (error) => assert.fail(String(error)),
   });
   reconciler.report({ noteIds: [], structureChanged: true, full: false });
@@ -127,6 +130,7 @@ test("the reconcile holds the commit gate while it reads and applies", async () 
     gate,
     bootstrap: () => read.promise,
     readDelta: async (noteIds) => deltaFor(noteIds),
+
     onError: (error) => assert.fail(String(error)),
   });
   reconciler.report({ noteIds: [], structureChanged: false, full: true });
@@ -150,6 +154,7 @@ test("a failed read is reported and does not wedge later reconciles", async () =
   const reconciler = createSyncReconciler({
     store: fakeStore(log),
     gate: createCommitGate(),
+    readCapability: () => Promise.reject(new Error("capability is not read here")),
     bootstrap: async () => emptySnapshot,
     readDelta: async (noteIds) => {
       if (fail) throw new Error("storage busy");
@@ -173,6 +178,7 @@ test("failed reads recover without another sync event", async () => {
   const reconciler = createSyncReconciler({
     store: fakeStore(log),
     gate: createCommitGate(),
+    readCapability: () => Promise.reject(new Error("capability is not read here")),
     bootstrap: async () => emptySnapshot,
     readDelta: async (ids) => {
       if (++reads < 3) throw new Error("storage busy");
@@ -194,6 +200,7 @@ test("exhaustion retains failed IDs for manual retry with later changes", async 
   const reconciler = createSyncReconciler({
     store: fakeStore(log),
     gate: createCommitGate(),
+    readCapability: () => Promise.reject(new Error("capability is not read here")),
     bootstrap: async () => emptySnapshot,
     readDelta: async (ids) => {
       if (fail) throw new Error("storage busy");
@@ -223,6 +230,7 @@ test("disposal cancels retry backoff and rejects late read application", async (
     const reconciler = createSyncReconciler({
       store: fakeStore(log),
       gate: createCommitGate(),
+      readCapability: () => Promise.reject(new Error("capability is not read here")),
       bootstrap: async () => emptySnapshot,
       readDelta: async () => {
         started = true;
@@ -272,4 +280,37 @@ test("repeated refresh failures release the gate for delayed local saves", async
     assert.deepEqual(log, ["saved", "apply:remote"]);
     assert.equal(gate.held(), false);
   }
+});
+
+test("a capability change reads the capability view and nothing else", async () => {
+  const log: string[] = [];
+  const views: string[] = [];
+  const store = fakeStore(log);
+  const reconciler = createSyncReconciler({
+    store: {
+      ...store,
+      setSyncCapability: (view) => {
+        views.push(`deferred:${view.deferred}`);
+        return true;
+      },
+    },
+    gate: createCommitGate(),
+    readCapability: async () => ({
+      viewVersion: 1,
+      ownCapability: 1,
+      lowestPeerCapability: null,
+      peerCapabilityAt: null,
+      pauseAcceptedAt: null,
+      deferred: 2,
+      archiveIncomplete: null,
+      newOperations: "locked_unknown",
+    }),
+    bootstrap: async () => assert.fail("no snapshot read"),
+    readDelta: async () => assert.fail("no delta read"),
+    onError: (error) => assert.fail(String(error)),
+  });
+  reconciler.report({ noteIds: [], structureChanged: false, full: false, capabilityChanged: true });
+  await reconciler.settled();
+  assert.deepEqual(views, ["deferred:2"]);
+  assert.deepEqual(log, []);
 });

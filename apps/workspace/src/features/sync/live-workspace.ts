@@ -22,6 +22,7 @@ function normalizeChange(payload: unknown): WorkspaceChange {
       : [],
     structureChanged: change.structureChanged === true,
     full: change.full === true,
+    capabilityChanged: change.capabilityChanged === true,
   };
 }
 

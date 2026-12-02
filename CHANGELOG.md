@@ -42,6 +42,9 @@ repository root, tagged `v2-v*`), which continues the version line the v1 deskto
 
 ### Fixed
 
+- **Sync:** a change from a newer version of Skriuw no longer stops sync. It is
+  kept on the device, listed in Settings and applied after you update
+  ([ADR-0070](docs/adr/0070-tolerant-sync-reader.md)).
 - **Sync:** two devices that change the same tag, note, property, task, prompt
   or comment while offline end with the same value. Renames and other changes
   reach a note another device trashed, a task change no longer loses the note

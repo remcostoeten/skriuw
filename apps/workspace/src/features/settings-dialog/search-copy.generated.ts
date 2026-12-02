@@ -198,6 +198,7 @@ export const SETTINGS_SEARCH_COPY = {
     "Deleting…",
     "Avatar",
     "Facehash avatar",
+    "Waiting for an update",
     "Blocked changes",
     "Discarded changes",
     "Retry",
@@ -515,6 +516,14 @@ export const SETTINGS_SEARCH_GROUPS = {
       keywords: "encryption end-to-end recovery code key",
       rows: [
         { label: "Recovery code", detail: "" },
+      ],
+    },
+    {
+      id: "sync-update",
+      title: "Waiting for an update",
+      hint: "",
+      keywords: "",
+      rows: [
       ],
     },
     {

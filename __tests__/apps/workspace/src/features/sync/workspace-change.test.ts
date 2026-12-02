@@ -7,7 +7,12 @@ test("merged changes union note ids and widen to the broadest scope", () => {
     { noteIds: ["a", "b"], structureChanged: false, full: false },
     { noteIds: ["b", "c"], structureChanged: true, full: false },
   );
-  assert.deepEqual(merged, { noteIds: ["a", "b", "c"], structureChanged: true, full: false });
+  assert.deepEqual(merged, {
+    noteIds: ["a", "b", "c"],
+    structureChanged: true,
+    full: false,
+    capabilityChanged: false,
+  });
   assert.deepEqual(
     mergeWorkspaceChanges(null, { noteIds: [], structureChanged: false, full: true }),
     { noteIds: [], structureChanged: false, full: true },

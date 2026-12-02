@@ -3,9 +3,9 @@ use std::sync::Arc;
 
 use skriuw_sqlite::SqliteWorkspace;
 use skriuw_sync::{
-    SyncCancellation, SyncClock, SyncHttpEndpoints, SyncTransport, TransportError,
-    classify_http_failure, classify_optional_route_failure, classify_rejected_response,
-    rejected_error_code, request_timeout_ms,
+    AcknowledgementReceipt, SyncCancellation, SyncClock, SyncHttpEndpoints, SyncTransport,
+    TransportError, classify_http_failure, classify_optional_route_failure,
+    classify_rejected_response, rejected_error_code, request_timeout_ms,
 };
 use sqlite_wasm_vfs::sahpool::{
     OpfsSAHError, OpfsSAHPoolCfgBuilder, install as install_opfs_sahpool,
@@ -560,8 +560,8 @@ impl SyncTransport for XhrSyncTransport {
         device_id: &str,
         server_sequence: u64,
         cancellation: &SyncCancellation,
-    ) -> Result<(), TransportError> {
-        let _: serde_json::Value = self.request_json(
+    ) -> Result<AcknowledgementReceipt, TransportError> {
+        let body: serde_json::Value = self.request_json(
             "POST",
             &self.endpoints.acknowledge(workspace_id),
             Some(&serde_json::json!({
@@ -570,7 +570,7 @@ impl SyncTransport for XhrSyncTransport {
             })),
             cancellation,
         )?;
-        Ok(())
+        Ok(AcknowledgementReceipt::from_body(&body))
     }
 }
 

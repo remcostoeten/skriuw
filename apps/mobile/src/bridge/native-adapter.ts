@@ -6,6 +6,7 @@ import type {
 import {
   WORKSPACE_PROTOCOL_VERSION,
   type NoteLockState,
+  type SyncCapabilityView,
   type OperationAck,
   type WorkspaceDocument,
   type WorkspaceSnapshot,
@@ -29,6 +30,7 @@ export type RemoteWorkspaceChange = {
   noteIds: readonly string[];
   structureChanged: boolean;
   full: boolean;
+  capabilityChanged?: boolean;
 };
 
 export type SyncEvent =
@@ -55,7 +57,12 @@ function ignoreOutcome(): void {
 }
 
 function readChange(json: string): RemoteWorkspaceChange {
-  let parsed: { noteIds?: unknown; structureChanged?: unknown; full?: unknown };
+  let parsed: {
+    noteIds?: unknown;
+    structureChanged?: unknown;
+    full?: unknown;
+    capabilityChanged?: unknown;
+  };
   try {
     parsed = JSON.parse(json) as typeof parsed;
   } catch {
@@ -67,6 +74,7 @@ function readChange(json: string): RemoteWorkspaceChange {
       : [],
     structureChanged: parsed.structureChanged === true,
     full: parsed.full === true,
+    capabilityChanged: parsed.capabilityChanged === true,
   };
 }
 
@@ -276,6 +284,19 @@ export function createNativeBridge(
 
     listBlockedSyncOperations: () =>
       whenOpen(async () => recoveryView(await core.syncRecoveryView())),
+
+    readSyncCapability: () =>
+      whenOpen(async () =>
+        parsePayload<SyncCapabilityView>(await core.syncCapabilityView(), "the sync capability"),
+      ),
+
+    acceptOlderDevicePause: () =>
+      whenOpen(async () =>
+        parsePayload<SyncCapabilityView>(
+          await core.acceptOlderDevicePause(Date.now()),
+          "the sync capability",
+        ),
+      ),
 
     retryBlockedSyncOperation: (blockedId) =>
       whenOpen(async () => recoveryView(await core.retryBlockedSyncOperation(blockedId))),

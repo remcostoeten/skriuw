@@ -53,6 +53,27 @@ pub fn refresh_workspace_sync(state: State<'_, AppState>) -> skriuw_sync::SyncSt
 }
 
 #[tauri::command]
+pub async fn read_sync_capability(
+    state: State<'_, AppState>,
+) -> Result<skriuw_domain::SyncCapabilityView, String> {
+    let sync = Arc::clone(&state.sync);
+    tauri::async_runtime::spawn_blocking(move || sync.capability_view())
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn accept_older_device_pause(
+    state: State<'_, AppState>,
+    now_ms: i64,
+) -> Result<skriuw_domain::SyncCapabilityView, String> {
+    let sync = Arc::clone(&state.sync);
+    tauri::async_runtime::spawn_blocking(move || sync.accept_older_device_pause(now_ms))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
 pub async fn list_blocked_sync_operations(
     state: State<'_, AppState>,
 ) -> Result<skriuw_domain::SyncRecoveryView, String> {

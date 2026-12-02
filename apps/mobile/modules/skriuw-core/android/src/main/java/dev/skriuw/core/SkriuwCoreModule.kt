@@ -252,6 +252,14 @@ class SkriuwCoreModule : Module() {
       offThread { sync().recoveryView() }
     }
 
+    AsyncFunction("syncCapabilityView") Coroutine { ->
+      offThread { sync().capabilityView() }
+    }
+
+    AsyncFunction("acceptOlderDevicePause") Coroutine { nowMs: Long ->
+      offThread { sync().acceptOlderDevicePause(nowMs) }
+    }
+
     AsyncFunction("retryBlockedSyncOperation") Coroutine { blockedId: String ->
       offThread { sync().retryBlockedOperation(blockedId) }
     }

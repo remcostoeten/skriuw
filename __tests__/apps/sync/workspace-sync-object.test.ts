@@ -433,10 +433,14 @@ describe("public Worker boundary", () => {
       status: "ok",
       publicSync: true,
       syncProtocolVersions: [1, 2],
-      durableObjectSchemaVersion: 4,
+      durableObjectSchemaVersion: 5,
       routes: ["push", "pull", "chunk", "checkpoint", "encryption", "acknowledge", "events"],
       noteShares: true,
       authProviders: [],
+      workerContract: 1,
+      archiveVersions: [1, 2, 3, 4, 5, 6],
+      operationTypes: expect.arrayContaining(["create_note", "save_document"]),
+      clientCapabilityReport: true,
     });
 
     const sync = await exports.default.fetch(

@@ -253,6 +253,14 @@ public final class SkriuwCoreModule: Module {
       self.settle { try self.sync().recoveryView() }
     }
 
+    AsyncFunction("syncCapabilityView") { () -> [String: Any?] in
+      self.settle { try self.sync().capabilityView() }
+    }
+
+    AsyncFunction("acceptOlderDevicePause") { (nowMs: Int64) -> [String: Any?] in
+      self.settle { try self.sync().acceptOlderDevicePause(nowMs: nowMs) }
+    }
+
     AsyncFunction("retryBlockedSyncOperation") { (blockedId: String) -> [String: Any?] in
       self.settle { try self.sync().retryBlockedOperation(blockedId: blockedId) }
     }

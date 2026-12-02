@@ -941,8 +941,13 @@ pub(crate) fn replace_workspace_in_transaction(
     archive: &WorkspaceArchive,
     preserve_sync_connection: bool,
 ) -> Result<ImportSummary, StorageError> {
+    let usage = if preserve_sync_connection {
+        skriuw_domain::ArchiveUse::Checkpoint
+    } else {
+        skriuw_domain::ArchiveUse::Portable
+    };
     archive
-        .validate()
+        .validate_for(usage)
         .map_err(|error| StorageError::InvalidOperation(error.to_string()))?;
     let note_projection = archive
         .nodes

@@ -56,6 +56,7 @@ pub(crate) fn read_snapshot_json(connection: &Connection) -> Result<String, Stor
         prompts,
         annotations,
         import_receipts,
+        sync_capability,
     } = read_snapshot_around(connection, Vec::new())?;
     let source_note_ids = tasks
         .iter()
@@ -98,6 +99,7 @@ pub(crate) fn read_snapshot_json(connection: &Connection) -> Result<String, Stor
         prompts,
         annotations,
         import_receipts,
+        sync_capability,
     })
     .map_err(|error| StorageError::Backend(format!("snapshot encoding failed: {error}")))
 }
@@ -126,6 +128,8 @@ struct SnapshotJson {
     prompts: Vec<WorkspacePrompt>,
     annotations: Vec<WorkspaceAnnotation>,
     import_receipts: Vec<ProviderImportReceipt>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sync_capability: Option<skriuw_domain::SyncCapabilityView>,
 }
 
 #[derive(Serialize)]
@@ -162,6 +166,7 @@ fn read_snapshot_around(
         prompts: read_prompts(connection)?,
         annotations: read_annotations(connection)?,
         import_receipts: read_import_receipts(connection)?,
+        sync_capability: Some(crate::sync::read_sync_capability(connection)?),
     };
     skriuw_domain::validate_workspace_properties(
         &snapshot.properties,

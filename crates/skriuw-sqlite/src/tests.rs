@@ -38,6 +38,7 @@ mod settings;
 mod storage;
 mod sync_apply;
 mod sync_convergence;
+mod sync_deferred;
 mod sync_hydration;
 mod sync_outbox;
 mod sync_recovery;

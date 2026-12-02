@@ -7,6 +7,7 @@ import {
   type OperationAck,
   type SearchHit,
   type SearchIndexStatus,
+  type SyncCapabilityView,
   type WorkspaceDocument,
   type WorkspaceNode,
   type WorkspaceOperation,
@@ -199,6 +200,19 @@ export function createMemoryBridge(options: MemoryBridgeOptions = {}): BridgePor
       throw new Error("The note lock is locked. Unlock it first.");
     }
     return lock;
+  }
+
+  function localCapability(): SyncCapabilityView {
+    return {
+      viewVersion: 1,
+      ownCapability: 1,
+      lowestPeerCapability: null,
+      peerCapabilityAt: null,
+      pauseAcceptedAt: null,
+      deferred: 0,
+      archiveIncomplete: null,
+      newOperations: "open",
+    };
   }
 
   function syncStatus(): WorkspaceSyncStatus {
@@ -453,6 +467,10 @@ export function createMemoryBridge(options: MemoryBridgeOptions = {}): BridgePor
     setWorkspaceSyncVisibility: async () => undefined,
 
     listBlockedSyncOperations: async () => ({ viewVersion: 1, blocked: [], discarded: [] }),
+
+    readSyncCapability: async () => localCapability(),
+
+    acceptOlderDevicePause: async () => localCapability(),
 
     retryBlockedSyncOperation: async (blockedId) => {
       throw new Error(`No blocked sync operation ${blockedId}.`);

@@ -352,6 +352,8 @@ pub fn run() {
             commands::sync::retry_workspace_sync,
             commands::sync::refresh_workspace_sync,
             commands::sync::list_blocked_sync_operations,
+            commands::sync::read_sync_capability,
+            commands::sync::accept_older_device_pause,
             commands::sync::retry_blocked_sync_operation,
             commands::sync::discard_blocked_sync_operation,
             commands::sync::workspace_encryption_state,

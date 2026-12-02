@@ -3,8 +3,8 @@ use std::{collections::BTreeSet, fmt, sync::Arc};
 use skriuw_domain::{
     HistoryHeader, NoteLockKind, NoteLockState, OperationAck, ReplicatedWorkspaceOperation,
     SearchHit, SearchIndexStatus, SyncAcceptedOperation, SyncConflictReason, SyncPushRequest,
-    WorkspaceArchive, WorkspaceDelta, WorkspaceDocument, WorkspaceOperationEnvelope,
-    WorkspaceSnapshot,
+    WorkspaceArchive, WorkspaceDelta, WorkspaceDocument, WorkspaceOperation,
+    WorkspaceOperationEnvelope, WorkspaceSnapshot,
 };
 use thiserror::Error;
 
@@ -434,6 +434,9 @@ pub struct SyncConnection {
     /// The database came from a backup and has not caught up with the log
     /// yet. Nothing is pushed while this is set.
     pub restored: bool,
+    /// The archive version of a checkpoint from a later release that this
+    /// device holds in part. It publishes no checkpoint while this is set.
+    pub archive_incomplete: Option<u16>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -461,6 +464,9 @@ pub enum RemoteSyncApplyOutcome {
     },
     Duplicate,
     NoOp,
+    /// This build cannot read the operation. It is stored and replayed after
+    /// an update; the cursor advanced past it.
+    Deferred,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -613,6 +619,33 @@ pub trait WorkspaceSyncQueue: Send + Sync {
         operations: &[ReplicatedWorkspaceOperation],
         received_at: i64,
     ) -> Result<Vec<RemoteSyncApplyOutcome>, StorageError>;
+
+    /// Stores what the Worker's acknowledge answered: the lowest capability of
+    /// the devices active in the last 30 days and the Worker's contract.
+    /// `None` clears a value, so a rolled back Worker locks the gate again.
+    /// Returns whether either changed.
+    fn record_peer_capability(
+        &self,
+        lowest_peer: Option<u16>,
+        worker_contract: Option<u16>,
+        now_ms: i64,
+    ) -> Result<bool, StorageError>;
+
+    /// The user accepted that devices on an older release pause.
+    fn accept_older_device_pause(&self, now_ms: i64) -> Result<(), StorageError>;
+
+    fn sync_capability(&self) -> Result<skriuw_domain::SyncCapabilityView, StorageError>;
+
+    /// How many received operations wait for a build that can read them.
+    fn deferred_operation_count(&self) -> Result<u32, StorageError>;
+
+    /// Applies the deferred operations this build can read, in server order,
+    /// with the rules they would have met on arrival, in one transaction.
+    /// Returns each one that changed or lost, for the change set.
+    fn replay_deferred_operations(
+        &self,
+        received_at: i64,
+    ) -> Result<Vec<(WorkspaceOperation, RemoteSyncApplyOutcome)>, StorageError>;
 
     /// Ends the pull-first phase of a restored database and continues the
     /// client sequence after the last one the server has seen. `server_last`
@@ -960,6 +993,35 @@ where
     ) -> Result<Vec<RemoteSyncApplyOutcome>, StorageError> {
         self.as_ref()
             .apply_remote_operations(operations, received_at)
+    }
+
+    fn record_peer_capability(
+        &self,
+        lowest_peer: Option<u16>,
+        worker_contract: Option<u16>,
+        now_ms: i64,
+    ) -> Result<bool, StorageError> {
+        self.as_ref()
+            .record_peer_capability(lowest_peer, worker_contract, now_ms)
+    }
+
+    fn accept_older_device_pause(&self, now_ms: i64) -> Result<(), StorageError> {
+        self.as_ref().accept_older_device_pause(now_ms)
+    }
+
+    fn sync_capability(&self) -> Result<skriuw_domain::SyncCapabilityView, StorageError> {
+        self.as_ref().sync_capability()
+    }
+
+    fn deferred_operation_count(&self) -> Result<u32, StorageError> {
+        self.as_ref().deferred_operation_count()
+    }
+
+    fn replay_deferred_operations(
+        &self,
+        received_at: i64,
+    ) -> Result<Vec<(WorkspaceOperation, RemoteSyncApplyOutcome)>, StorageError> {
+        self.as_ref().replay_deferred_operations(received_at)
     }
 
     fn finish_restore(&self, server_last: Option<u64>) -> Result<bool, StorageError> {

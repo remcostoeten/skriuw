@@ -93,6 +93,12 @@ pub enum BrowserWorkerCommand {
     /// like the desktop coordinator's refresh request.
     SyncRefresh,
     SyncEncryptionState,
+    /// What this device can read and what its peers report.
+    ReadSyncCapability,
+    /// The user accepted that devices on an older release pause.
+    AcceptOlderDevicePause {
+        now_ms: i64,
+    },
     /// Turns on end-to-end encryption with entropy the page supplied from
     /// `crypto.getRandomValues`, so no random-number source enters the
     /// shared crates.
@@ -223,6 +229,7 @@ pub enum BrowserWorkerValue {
     SyncCycle(BrowserSyncCycleReport),
     SyncEncryptionState(BrowserSyncEncryptionState),
     SyncRecoveryCode(String),
+    SyncCapability(skriuw_domain::SyncCapabilityView),
     NoteLockState(NoteLockState),
     NoteLockRecoveryCode(String),
     LockedDocuments(Vec<WorkspaceDocument>),

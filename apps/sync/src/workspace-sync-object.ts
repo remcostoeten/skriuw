@@ -8,6 +8,7 @@ import {
   type CompactionResult,
   type ContentManifest,
   type SyncOperationPayload,
+  ACTIVE_DEVICE_WINDOW_SECONDS,
   MAX_RETAINED_CHECKPOINTS,
   MAX_SYNC_PULL_OPERATIONS,
   MAX_SYNC_PULL_PAGE_BYTES,
@@ -354,10 +355,16 @@ export class WorkspaceSyncObject extends DurableObject<Env> {
     if (currentVersion === WORKSPACE_DURABLE_OBJECT_SCHEMA_VERSION) {
       return;
     }
-    if (currentVersion === 3) {
-      this.createEncryptionTable();
-      return;
+    if (currentVersion < 3) {
+      await this.migrateBeforeEncryption(currentVersion);
     }
+    if (currentVersion < 4) {
+      this.createEncryptionTable();
+    }
+    this.addClientCapability();
+  }
+
+  private async migrateBeforeEncryption(currentVersion: number): Promise<void> {
     if (currentVersion === 0) {
       this.ctx.storage.transactionSync(() => {
         this.ctx.storage.sql.exec(`
@@ -385,7 +392,22 @@ export class WorkspaceSyncObject extends DurableObject<Env> {
     }
     this.createContentTables();
     await this.createRetentionTables();
-    this.createEncryptionTable();
+  }
+
+  /**
+   * Migration 5 records the capability each device reports with its
+   * acknowledgement, so the lowest capability among active devices can be
+   * answered. A device that never reported one counts as 0.
+   */
+  private addClientCapability(): void {
+    this.ctx.storage.transactionSync(() => {
+      this.ctx.storage.sql.exec(`
+        ALTER TABLE sync_device_cursors
+          ADD COLUMN client_capability INTEGER NOT NULL DEFAULT 0
+          CHECK (client_capability >= 0);
+        INSERT INTO _sql_schema_migrations(id) VALUES (5);
+      `);
+    });
   }
 
   /**
@@ -405,7 +427,7 @@ export class WorkspaceSyncObject extends DurableObject<Env> {
           ),
           enabled_at INTEGER NOT NULL CHECK (enabled_at >= 0)
         ) STRICT;
-        INSERT INTO _sql_schema_migrations(id) VALUES (${WORKSPACE_DURABLE_OBJECT_SCHEMA_VERSION});
+        INSERT INTO _sql_schema_migrations(id) VALUES (4);
       `);
     });
   }
@@ -640,6 +662,7 @@ export class WorkspaceSyncObject extends DurableObject<Env> {
     deviceId: string,
     serverSequence: number,
     nowEpochSeconds: number,
+    clientCapability = 0,
   ): Promise<AcknowledgementResult> {
     const device = requireIdentifier(deviceId, "deviceId");
     const cursor = requireSafeSequence(serverSequence, "serverSequence", true);
@@ -649,14 +672,28 @@ export class WorkspaceSyncObject extends DurableObject<Env> {
     }
     return this.ctx.storage.transactionSync(() => {
       this.ctx.storage.sql.exec(
-        "INSERT INTO sync_device_cursors(device_id, acknowledged_server_sequence, updated_at) " +
-          "VALUES (?, ?, ?) ON CONFLICT(device_id) DO UPDATE SET " +
+        "INSERT INTO sync_device_cursors(device_id, acknowledged_server_sequence, updated_at, client_capability) " +
+          "VALUES (?, ?, ?, ?) ON CONFLICT(device_id) DO UPDATE SET " +
           "acknowledged_server_sequence = MAX(acknowledged_server_sequence, excluded.acknowledged_server_sequence), " +
-          "updated_at = excluded.updated_at",
+          "updated_at = excluded.updated_at, client_capability = excluded.client_capability",
         device,
         cursor,
         updatedAt,
+        clientCapability,
       );
+      const active = this.ctx.storage.sql
+        .exec<{ lowest: number; devices: number }>(
+          "SELECT MIN(client_capability) AS lowest, COUNT(*) AS devices FROM sync_device_cursors " +
+            "WHERE updated_at >= ?",
+          Math.max(0, updatedAt - ACTIVE_DEVICE_WINDOW_SECONDS),
+        )
+        .one();
+      const head = this.ctx.storage.sql
+        .exec<{ last: number }>(
+          "SELECT last_client_sequence AS last FROM sync_device_heads WHERE device_id = ?",
+          device,
+        )
+        .toArray()[0];
       return {
         ok: true,
         acknowledgedServerSequence: this.ctx.storage.sql
@@ -665,6 +702,9 @@ export class WorkspaceSyncObject extends DurableObject<Env> {
             device,
           )
           .one().sequence,
+        lowestActiveCapability: active.lowest,
+        activeDevices: active.devices,
+        lastClientSequence: head?.last ?? 0,
       };
     });
   }

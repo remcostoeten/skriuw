@@ -162,6 +162,7 @@ export function RemoteChangeSync() {
       gate: commitGate,
       bootstrap: () => session.bridge.bootstrapWorkspace(),
       readDelta: (noteIds) => session.bridge.readWorkspaceDelta(noteIds),
+      readCapability: () => session.bridge.readSyncCapability(),
       onError: session.reportFailure,
     });
     const unsubscribe = runtime.onWorkspaceChange((change) => reconciler.report(change));

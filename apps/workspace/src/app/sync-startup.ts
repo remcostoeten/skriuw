@@ -2,7 +2,11 @@ import { listenForSyncedWorkspaceChanges } from "@/features/sync/live-workspace"
 import { bindPropagationTriggers } from "@/features/sync/propagation-triggers";
 import { createSyncReconciler } from "@/features/sync/reconcile";
 import type { WorkspaceChange } from "@/features/sync/workspace-change";
-import { bootstrapWorkspace, readWorkspaceDelta } from "@/platform/runtime/commands";
+import {
+  bootstrapWorkspace,
+  readSyncCapability,
+  readWorkspaceDelta,
+} from "@/platform/runtime/commands";
 import { showToast } from "@/shared/ui/toast";
 import { commitGate } from "@skriuw/renderer-core/store/commit-gate";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
@@ -37,6 +41,7 @@ export async function listenForSyncChanges(): Promise<SyncStartup> {
         gate: commitGate,
         bootstrap: bootstrapWorkspace,
         readDelta: readWorkspaceDelta,
+        readCapability: readSyncCapability,
         onError: (error) => console.error("synced workspace reconciliation failed", error),
         onRecoveryNeeded: () =>
           showToast({

@@ -6,6 +6,7 @@ import type {
   OperationAck,
   SearchHit,
   SearchIndexStatus,
+  SyncCapabilityView,
   WorkspaceDelta,
   WorkspaceDocument,
   WorkspaceOperationEnvelope,
@@ -181,6 +182,14 @@ export function enableWorkspaceEncryption(): Promise<string> {
 
 export function unlockWorkspaceEncryption(recoveryCode: string): Promise<WorkspaceEncryptionState> {
   return invoke<WorkspaceEncryptionState>("unlock_workspace_encryption", { recoveryCode });
+}
+
+export function readSyncCapability(): Promise<SyncCapabilityView> {
+  return invoke<SyncCapabilityView>("read_sync_capability");
+}
+
+export function acceptOlderDevicePause(): Promise<SyncCapabilityView> {
+  return invoke<SyncCapabilityView>("accept_older_device_pause", { nowMs: Date.now() });
 }
 
 export function listBlockedSyncOperations(): Promise<SyncRecoveryView> {

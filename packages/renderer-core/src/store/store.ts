@@ -13,6 +13,7 @@ import type {
   WorkspaceDocument,
   WorkspaceTask,
   NoteLockState,
+  SyncCapabilityView,
 } from "../contracts/workspace";
 import { DATABASE_VIEWS_KEY, withDatabaseView } from "../database/config";
 import { extractReferences } from "../references/extract";
@@ -418,6 +419,7 @@ export function createInitialState(
     propertiesByNoteId,
     propertyTemplates,
     importReceipts: snapshot.importReceipts ?? [],
+    syncCapability: snapshot.syncCapability ?? null,
     ...buildReferenceProjection(references.references),
     coVisits: new Map(),
     noteLock: UNCONFIGURED_NOTE_LOCK,
@@ -1304,6 +1306,10 @@ export function createRendererStore(initialState: RendererState): RendererStore 
     return changed;
   }
 
+  function setSyncCapability(view: SyncCapabilityView): boolean {
+    return update((current) => ({ ...current, syncCapability: view }));
+  }
+
   function setActiveNote(id: string | null): boolean {
     return update((current) => {
       const reduced = reduceState(current, { type: "set_active_note", noteId: id });
@@ -1668,6 +1674,7 @@ export function createRendererStore(initialState: RendererState): RendererStore 
     update,
     batch,
     setActiveNote,
+    setSyncCapability,
     setFocusedNode,
     selectTreeNode,
     selectAllTreeNodes,

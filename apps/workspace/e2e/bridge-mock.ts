@@ -224,5 +224,17 @@ export function invoke<T>(command: string, arguments_: InvokeArguments = {}): Pr
       failure: null,
     } as T);
   }
+  if (command === "read_sync_capability" || command === "accept_older_device_pause") {
+    return Promise.resolve({
+      viewVersion: 1,
+      ownCapability: 1,
+      lowestPeerCapability: null,
+      peerCapabilityAt: null,
+      pauseAcceptedAt: null,
+      deferred: 0,
+      archiveIncomplete: null,
+      newOperations: "open",
+    } as T);
+  }
   return Promise.reject(new Error(`unexpected workflow bridge call: ${command}`));
 }

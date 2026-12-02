@@ -7,6 +7,8 @@ export type WorkspaceChange = {
   noteIds: readonly string[];
   structureChanged: boolean;
   full: boolean;
+  /** What peers can read or what this device defers changed. */
+  capabilityChanged?: boolean;
 };
 
 /** Folds two change reports into one, so coalesced reconciles never under-read. */
@@ -19,5 +21,6 @@ export function mergeWorkspaceChanges(
     noteIds: [...new Set([...left.noteIds, ...right.noteIds])],
     structureChanged: left.structureChanged || right.structureChanged,
     full: left.full || right.full,
+    capabilityChanged: left.capabilityChanged === true || right.capabilityChanged === true,
   };
 }

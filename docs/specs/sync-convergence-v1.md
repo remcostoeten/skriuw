@@ -219,6 +219,20 @@ The reason vocabulary is `SyncConflictReason` in `skriuw-domain`:
 expected revision rebased to the local revision before domain validation, so
 the device-local counter cannot reject it.
 
+### Deferred operations
+
+An operation this build cannot read is not refused. Its type is not in the
+operation policy, or its body is a later shape. It is stored with outcome
+`deferred`, reason `unknown_type` or `unreadable_body`, and its raw JSON, and the
+cursor moves past it. A known operation that would be `missing_dependency` while
+a deferred row exists is deferred with reason `behind_deferred`. Once per
+process, before the first push, the cycle replays every deferred row this build
+can now read in server order, with the rules of a live pull. A replayed write
+that a later received operation already overwrote (same field group) becomes
+`concurrent_field_edit`. Rehydration and a new connection drop deferred rows
+with the other received rows. See
+[ADR-0070](../adr/0070-tolerant-sync-reader.md).
+
 ### Failures that are not superseded records
 
 Malformed JSON, unsupported envelope or sync version, invalid identifiers,
@@ -653,6 +667,28 @@ operation per call, in allowed pull batches, in sub-batches of 32, or across
 restarts; **then** canonical state, cursor, tombstones, heads, superseded
 records, and history-row payload hashes are identical. Only transaction and
 receive-time diagnostics may differ.
+
+#### S37 — An unknown operation in the log
+
+**Given** a log of a rename, an operation of a type this build does not know,
+and another rename; **when** a device pulls it inline, chunked or sealed;
+**then** the unknown operation is `deferred`, the cursor reaches 3, both
+renames apply and the status is `upToDate`.
+
+#### S38 — Replay after an update
+
+**Given** a deferred operation this build can now read; **when** the next cycle
+starts; **then** it applies before the push, in server order, its stored JSON is
+the decoded envelope, a later write of the same field keeps its value, and an
+operation whose target comes from a row that is still unreadable stays
+`deferred`.
+
+#### S39 — A checkpoint from a later release
+
+**Given** a device away for longer than the log keeps and a latest checkpoint
+of archive version 7; **when** it hydrates; **then** its notes are back,
+`archive_incomplete` is 7, it publishes no checkpoint, and after an update that
+reads version 7 it pushes its waiting work and then rebuilds from the log.
 
 ### Propagation and session scenarios
 

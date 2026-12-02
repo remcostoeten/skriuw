@@ -18,21 +18,67 @@ use crate::{
     transport::{SyncCancellation, SyncClock, SyncTransport, TransportError},
 };
 
-/// Deterministic checkpoint publication policy: publish once the ordered log
-/// has advanced at least `publish_interval_operations` past the latest known
-/// checkpoint, or immediately when the workspace has no checkpoint at all.
-/// Both inputs are durable server sequences, so the decision is reproducible
-/// under the fake clock and independent of wall time.
+/// Checkpoint publication policy. The interval grows with the size of the
+/// latest checkpoint, so a large workspace uploads about as much per operation
+/// as a small one: `ceil(size / bytes_per_operation)` operations, clamped
+/// between the minimum and the maximum. A quiet workspace still publishes once
+/// a day when the minimum has passed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CheckpointPublicationConfig {
-    pub publish_interval_operations: u64,
+    pub minimum_interval_operations: u64,
+    pub bytes_per_operation: u64,
+    pub maximum_interval_operations: u64,
+    pub daily_interval_ms: i64,
 }
 
 impl Default for CheckpointPublicationConfig {
     fn default() -> Self {
         Self {
-            publish_interval_operations: MAX_SYNC_BATCH_OPERATIONS as u64,
+            minimum_interval_operations: MAX_SYNC_BATCH_OPERATIONS as u64,
+            bytes_per_operation: 16 * 1024,
+            maximum_interval_operations: 4_096,
+            daily_interval_ms: 24 * 60 * 60 * 1_000,
         }
+    }
+}
+
+impl CheckpointPublicationConfig {
+    /// Operations between checkpoints for a latest checkpoint of `bytes`.
+    #[must_use]
+    pub fn interval(&self, bytes: u64) -> u64 {
+        bytes.div_ceil(self.bytes_per_operation.max(1)).clamp(
+            self.minimum_interval_operations,
+            self.maximum_interval_operations
+                .max(self.minimum_interval_operations),
+        )
+    }
+
+    fn is_due(&self, latest: &KnownCheckpoint, cursor: u64, now_ms: i64) -> bool {
+        if latest.server_sequence == 0 {
+            return true;
+        }
+        let operations = cursor.saturating_sub(latest.server_sequence);
+        let age = now_ms.saturating_sub(latest.created_at).max(0);
+        operations >= self.interval(latest.bytes)
+            || (operations >= self.minimum_interval_operations && age >= self.daily_interval_ms)
+    }
+}
+
+/// What this process knows of the latest checkpoint on the server.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct KnownCheckpoint {
+    server_sequence: u64,
+    bytes: u64,
+    created_at: i64,
+}
+
+impl KnownCheckpoint {
+    fn of(checkpoint: Option<&WorkspaceCheckpoint>) -> Self {
+        checkpoint.map_or_else(Self::default, |checkpoint| Self {
+            server_sequence: checkpoint.server_sequence,
+            bytes: checkpoint.content.total_byte_length,
+            created_at: checkpoint.created_at,
+        })
     }
 }
 
@@ -42,7 +88,7 @@ impl Default for CheckpointPublicationConfig {
 /// source of truth and is re-fetched after every restart.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CheckpointPublicationState {
-    latest_known_sequence: Option<u64>,
+    latest_known: Option<KnownCheckpoint>,
 }
 
 impl CheckpointPublicationState {
@@ -260,8 +306,13 @@ pub fn run_checkpoint_publication(
         Err(error) => return Some(storage_failure(clock, backoff, cycle_config, &error)),
     };
     let cursor = connection.observed_server_sequence;
-    if cursor == 0 {
+    if cursor == 0 || connection.archive_incomplete.is_some() {
         return None;
+    }
+    match queue.deferred_operation_count() {
+        Ok(0) => {}
+        Ok(_) => return None,
+        Err(error) => return Some(storage_failure(clock, backoff, cycle_config, &error)),
     }
     let seal = match queue.workspace_seal() {
         Ok(seal) => seal,
@@ -282,31 +333,37 @@ pub fn run_checkpoint_publication(
         None => None,
     };
 
-    if state.latest_known_sequence.is_none() {
-        match transport.latest_checkpoint(&connection.workspace_id, cancellation) {
-            Ok(checkpoint) => {
-                state.latest_known_sequence =
-                    Some(checkpoint.map_or(0, |checkpoint| checkpoint.server_sequence));
-            }
+    let known = match state.latest_known {
+        Some(known) => known,
+        None => match transport.latest_checkpoint(&connection.workspace_id, cancellation) {
+            Ok(checkpoint) => *state
+                .latest_known
+                .insert(KnownCheckpoint::of(checkpoint.as_ref())),
             Err(error) => {
                 return Some(checkpoint_failure(clock, backoff, cycle_config, &error));
             }
-        }
-    }
-    let known = state
-        .latest_known_sequence
-        .expect("checkpoint sequence was just fetched");
+        },
+    };
     // A workspace that just enabled encryption publishes at once: the sealed
     // checkpoint is what lets the service compact its remaining plaintext
     // operations away, so it cannot wait for the usual interval.
     let migrating = seal
         .as_ref()
         .is_some_and(|seal| seal.sealed_checkpoint_at.is_none());
-    let due = migrating
-        || known == 0
-        || cursor >= known.saturating_add(config.publish_interval_operations);
-    if !due {
+    if !migrating && !config.is_due(&known, cursor, clock.now_ms()) {
         return None;
+    }
+    if !migrating && known.server_sequence > 0 {
+        match transport.latest_checkpoint(&connection.workspace_id, cancellation) {
+            Ok(checkpoint) => {
+                let fresh = KnownCheckpoint::of(checkpoint.as_ref());
+                state.latest_known = Some(fresh);
+                if fresh.server_sequence != known.server_sequence {
+                    return None;
+                }
+            }
+            Err(error) => return Some(checkpoint_failure(clock, backoff, cycle_config, &error)),
+        }
     }
     match transport.workspace_encryption(&connection.workspace_id, cancellation) {
         Ok(marker) => {
@@ -356,7 +413,7 @@ pub fn run_checkpoint_publication(
     {
         return Some(checkpoint_failure(clock, backoff, cycle_config, &error));
     }
-    state.latest_known_sequence = Some(cursor);
+    state.latest_known = Some(KnownCheckpoint::of(Some(&checkpoint)));
     if let Some(seal) = seal
         && seal.sealed_checkpoint_at.is_none()
         && let Err(error) = queue.set_workspace_seal(&WorkspaceSeal {

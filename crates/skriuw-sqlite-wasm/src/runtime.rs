@@ -279,6 +279,8 @@ where
             | BrowserWorkerCommand::SyncInterrupt
             | BrowserWorkerCommand::SyncRefresh
             | BrowserWorkerCommand::SyncEncryptionState
+            | BrowserWorkerCommand::ReadSyncCapability
+            | BrowserWorkerCommand::AcceptOlderDevicePause { .. }
             | BrowserWorkerCommand::EnableSyncEncryption { .. }
             | BrowserWorkerCommand::UnlockSyncEncryption { .. } => {
                 Err(BrowserStorageError::invalid(
@@ -394,6 +396,15 @@ where
             BrowserWorkerCommand::SyncEncryptionState => sync
                 .encryption_state(backend)
                 .map(BrowserWorkerValue::SyncEncryptionState),
+            BrowserWorkerCommand::ReadSyncCapability => backend
+                .sync_capability()
+                .map(BrowserWorkerValue::SyncCapability)
+                .map_err(map_storage_error),
+            BrowserWorkerCommand::AcceptOlderDevicePause { now_ms } => backend
+                .accept_older_device_pause(now_ms)
+                .and_then(|()| backend.sync_capability())
+                .map(BrowserWorkerValue::SyncCapability)
+                .map_err(map_storage_error),
             BrowserWorkerCommand::EnableSyncEncryption { entropy } => sync
                 .enable_encryption(backend, &entropy, environment.clock.now_ms())
                 .map(BrowserWorkerValue::SyncRecoveryCode),
@@ -425,6 +436,8 @@ fn is_sync_command(command: &BrowserWorkerCommand) -> bool {
             | BrowserWorkerCommand::SyncInterrupt
             | BrowserWorkerCommand::SyncRefresh
             | BrowserWorkerCommand::SyncEncryptionState
+            | BrowserWorkerCommand::ReadSyncCapability
+            | BrowserWorkerCommand::AcceptOlderDevicePause { .. }
             | BrowserWorkerCommand::EnableSyncEncryption { .. }
             | BrowserWorkerCommand::UnlockSyncEncryption { .. }
     )

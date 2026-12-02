@@ -40,6 +40,8 @@ export type FakeCoreCall =
   | "noteLocalCommit"
   | "wakeChannelUrl"
   | "syncRecoveryView"
+  | "syncCapabilityView"
+  | "acceptOlderDevicePause"
   | "retryBlockedSyncOperation"
   | "discardBlockedSyncOperation"
   | "adoptWorkspaceSlot"
@@ -301,6 +303,18 @@ export function createFakeSkriuwCore(options: FakeCoreOptions = {}): FakeSkriuwC
     syncRecoveryView() {
       return native("syncRecoveryView", async () =>
         JSON.stringify(await durable.listBlockedSyncOperations()),
+      );
+    },
+
+    syncCapabilityView() {
+      return native("syncCapabilityView", async () =>
+        JSON.stringify(await durable.readSyncCapability()),
+      );
+    },
+
+    acceptOlderDevicePause() {
+      return native("acceptOlderDevicePause", async () =>
+        JSON.stringify(await durable.acceptOlderDevicePause()),
       );
     },
 
