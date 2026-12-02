@@ -38,6 +38,9 @@ repository root, tagged `v2-v*`), which continues the version line the v1 deskto
   Page, Stream and Month. `W` switches and the last view is remembered on the
   device. Opening a day no longer takes keyboard focus; `Enter` starts writing
   and `Escape` leaves the entry.
+- **Tasks:** the page opens on a Today view with the work that slipped, what
+  is due today and the next seven days. Due date and Note stay as views; `G`
+  cycles through all three.
 - **Copy:** plainer wording across the apps, site and docs.
 
 ### Fixed

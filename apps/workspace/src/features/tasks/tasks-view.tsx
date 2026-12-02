@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { TaskStatus } from "@skriuw/renderer-core/contracts/workspace";
-import { formatLongDate, type DateKey } from "@skriuw/renderer-core/journal/dates";
+import { formatLongDate, shiftDay, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { requestBlockReveal } from "@/features/editor/reveal-controller";
@@ -12,7 +12,7 @@ import { COMPACT_EMPTY_STATE_STYLE, EMPTY_STATE_COLORS } from "@/shared/empty-st
 import { EmptyState } from "@/shared/empty-state/empty-state";
 import { RecordIllustration, SearchIllustration } from "@/shared/empty-state/illustrations";
 import { useToday } from "@/shared/format/use-today";
-import { CalendarIcon, FileTextIcon, SearchIcon } from "@/shared/icons/static";
+import { CalendarIcon, FileTextIcon, SearchIcon, StarIcon } from "@/shared/icons/static";
 import { useRouteFocus } from "@/shared/routing/app-route";
 import { cn } from "@/shared/styling/class-names";
 import { LedgerOutline } from "@/shared/ui/ledger-outline";
@@ -28,6 +28,7 @@ import {
   COMPLETED_PREVIEW,
   applyTaskOverlay,
   filterTaskRows,
+  groupForToday,
   groupTasks,
   projectTaskRows,
   summarizeTasks,
@@ -51,6 +52,7 @@ import {
 import { TaskDetailSheet, type TaskSheetActions } from "./task-detail-sheet";
 import { TaskGroupSection, groupDomId, type TaskGroupActions } from "./task-group";
 import type { TaskRowActions } from "./task-row";
+import { TodayView, type TodayPeek } from "./today-view";
 import { createTaskWriter } from "./writer";
 
 const SETTLE_MS = 1_100;
@@ -62,6 +64,8 @@ const ROW_LIMIT_STEP = 60;
 type Props = {
   store: RendererStore;
 };
+
+type TasksMode = "today" | TaskGrouping;
 
 type PopoverTarget = {
   taskId: string;
@@ -75,9 +79,17 @@ type Undo = {
 };
 
 const GROUPINGS = [
+  { value: "today", label: "Today" },
   { value: "due", label: "Due date" },
   { value: "note", label: "Note" },
 ] as const;
+
+const MODE_ORDER: readonly TasksMode[] = GROUPINGS.map((entry) => entry.value);
+
+function nextMode(mode: TasksMode, step: 1 | -1): TasksMode {
+  const index = MODE_ORDER.indexOf(mode);
+  return MODE_ORDER[(index + step + MODE_ORDER.length) % MODE_ORDER.length] ?? "today";
+}
 
 const tabClass = cn(
   "flex min-h-8 w-full cursor-pointer items-center gap-[9px] rounded-[7px] border-0 bg-transparent px-[9px] py-[5px] text-left text-[13px] text-theme-secondary hover:bg-theme-hover/55 hover:text-foreground aria-selected:bg-theme-hover aria-selected:text-foreground",
@@ -109,13 +121,15 @@ export function TasksView({ store }: Props) {
   const today = useToday();
   const rows = useRendererSelector(store, projectTaskRows, taskRowsEqual);
   const focusId = useRouteFocus();
-  const [grouping, setGrouping] = useState<TaskGrouping>("due");
+  const [grouping, setGrouping] = useState<TasksMode>("today");
+  const [peekChoice, setPeekChoice] = useState<TodayPeek | null>(null);
   const [query, setQuery] = useState("");
   const [overlay, setOverlay] = useState<ReadonlyMap<string, TaskOverlay>>(new Map());
   const [settling, setSettling] = useState<ReadonlySet<string>>(new Set());
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
   const [completedOpen, setCompletedOpen] = useState(false);
   const [selectedDay, setSelectedDay] = useState<DateKey | null>(null);
+  const [routedFocusId, setRoutedFocusId] = useState<string | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [sheetId, setSheetId] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
@@ -138,11 +152,22 @@ export function TasksView({ store }: Props) {
 
   const shown = useMemo(() => applyTaskOverlay(rows, overlay), [rows, overlay]);
   const filtered = useMemo(() => filterTaskRows(shown, query), [shown, query]);
+  const peek: TodayPeek =
+    peekChoice !== null && (peekChoice === "none" || peekChoice > today)
+      ? peekChoice
+      : shiftDay(today, 1);
   const groups = useMemo(
-    () => groupTasks(filtered, grouping, today, settling),
-    [filtered, grouping, today, settling],
+    () =>
+      grouping === "today"
+        ? groupForToday(filtered, today, peek, settling)
+        : groupTasks(filtered, grouping, today, settling),
+    [filtered, grouping, today, peek, settling],
   );
   const ids = useMemo(() => visibleRowIds(groups, completedOpen), [groups, completedOpen]);
+  if (focusId !== routedFocusId) {
+    setRoutedFocusId(focusId);
+    if (focusId !== null && grouping === "today" && !ids.includes(focusId)) setGrouping("due");
+  }
   if (limitedFor.grouping !== grouping || limitedFor.query !== query) {
     setLimitedFor({ grouping, query });
     setRowLimit(INITIAL_ROW_LIMIT);
@@ -161,6 +186,9 @@ export function TasksView({ store }: Props) {
   }, [groups, completedOpen]);
   const summary = summarizeTasks(shown, today);
   const noteCount = new Set(shown.filter((row) => !row.done).map((row) => row.noteId)).size;
+  const todayCount = shown.filter(
+    (row) => !row.done && row.dueDate !== null && row.dueDate <= today,
+  ).length;
 
   const latest = useRef({
     ids,
@@ -318,7 +346,7 @@ export function TasksView({ store }: Props) {
     if (!row || row.status === status) return;
     const previous = row.status;
     const done = status === "done";
-    const staysInToday = latest.current.grouping === "due" && row.dueDate === latest.current.today;
+    const staysInToday = latest.current.grouping !== "note" && row.dueDate === latest.current.today;
     if (done && !staysInToday) settle(id);
     if (!done) unsettle(id);
     void submit(
@@ -450,7 +478,7 @@ export function TasksView({ store }: Props) {
     else checkboxFor(target.taskId)?.focus({ preventScroll: true });
   }
 
-  function switchGrouping(next: TaskGrouping): void {
+  function switchGrouping(next: TasksMode): void {
     setGrouping(next);
     setSelectedDay(null);
     scrollerRef.current?.scrollTo({ top: 0 });
@@ -593,7 +621,7 @@ export function TasksView({ store }: Props) {
       searchRef.current?.select();
     } else if (event.key === "g" || event.key === "G") {
       event.preventDefault();
-      switchGrouping(latest.current.grouping === "due" ? "note" : "due");
+      switchGrouping(nextMode(latest.current.grouping, event.shiftKey ? -1 : 1));
     }
   };
 
@@ -615,7 +643,7 @@ export function TasksView({ store }: Props) {
   function onTabKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>): void {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     event.preventDefault();
-    const next = grouping === "due" ? "note" : "due";
+    const next = nextMode(grouping, event.key === "ArrowDown" ? 1 : -1);
     switchGrouping(next);
     document.getElementById(`tasks-tab-${next}`)?.focus();
   }
@@ -679,11 +707,11 @@ export function TasksView({ store }: Props) {
             /
           </kbd>
         </div>
-        <div className="px-[9px] pb-[5px] text-[11px] text-theme-dim">Group by</div>
+        <div className="px-[9px] pb-[5px] text-[11px] text-theme-dim">View</div>
         <div
           role="tablist"
           aria-orientation="vertical"
-          aria-label="Group tasks by"
+          aria-label="Tasks view"
           className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto [scrollbar-width:thin]"
         >
           {GROUPINGS.map((entry) => {
@@ -701,23 +729,31 @@ export function TasksView({ store }: Props) {
                 onClick={() => switchGrouping(entry.value)}
                 onKeyDown={onTabKeyDown}
               >
-                {entry.value === "due" ? (
+                {entry.value === "today" ? (
+                  <StarIcon size={15} aria-hidden="true" className="flex-none opacity-85" />
+                ) : entry.value === "due" ? (
                   <CalendarIcon size={15} aria-hidden="true" className="flex-none opacity-85" />
                 ) : (
                   <FileTextIcon size={15} aria-hidden="true" className="flex-none opacity-85" />
                 )}
                 <span className="min-w-0 flex-1 truncate">{entry.label}</span>
                 <span className="text-[10.5px] tabular-nums text-theme-dim">
-                  {(entry.value === "due" ? summary.open : noteCount) || ""}
+                  {(entry.value === "today"
+                    ? todayCount
+                    : entry.value === "due"
+                      ? summary.open
+                      : noteCount) || ""}
                 </span>
               </button>,
-              <LedgerOutline
-                key={`${entry.value}-outline`}
-                open={active}
-                registry={registry}
-                scrollerRef={scrollerRef}
-                onJump={scrollToGroup}
-              />,
+              entry.value === "today" ? null : (
+                <LedgerOutline
+                  key={`${entry.value}-outline`}
+                  open={active}
+                  registry={registry}
+                  scrollerRef={scrollerRef}
+                  onJump={scrollToGroup}
+                />
+              ),
             ];
           })}
         </div>
@@ -744,7 +780,7 @@ export function TasksView({ store }: Props) {
             <kbd>O</kbd> Note
           </span>
           <span>
-            <kbd>G</kbd> Group
+            <kbd>G</kbd> View
           </span>
           <span>
             <kbd>Ctrl</kbd> <kbd>Z</kbd> Undo
@@ -776,7 +812,7 @@ export function TasksView({ store }: Props) {
               </p>
               <div className="hidden max-[860px]:block">
                 <SegmentedControl
-                  label="Group tasks by"
+                  label="Tasks view"
                   value={grouping}
                   options={GROUPINGS}
                   onChange={switchGrouping}
@@ -834,7 +870,7 @@ export function TasksView({ store }: Props) {
                   }
                 />
               </div>
-            ) : groups.length === 0 ? (
+            ) : (grouping === "today" ? filtered.length === 0 : groups.length === 0) ? (
               <EmptyState
                 colors={EMPTY_STATE_COLORS}
                 style={COMPACT_EMPTY_STATE_STYLE}
@@ -845,6 +881,21 @@ export function TasksView({ store }: Props) {
                     <kbd>Esc</kbd> clears the filter.
                   </>
                 }
+              />
+            ) : grouping === "today" ? (
+              <TodayView
+                groups={groups}
+                offsets={rowsBefore.offsets}
+                rows={filtered}
+                today={today}
+                peek={peek}
+                rowLimit={rowLimit}
+                selectedId={detailId}
+                leaving={leaving}
+                rowActions={actions.row}
+                groupActions={actions.group}
+                onPeek={setPeekChoice}
+                onShowAll={() => switchGrouping("due")}
               />
             ) : (
               <div className="mx-auto max-w-[900px]">
