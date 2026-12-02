@@ -153,3 +153,62 @@ pub fn canonical_zone(name: &str) -> ZoneName {
 pub fn tzdb_version() -> &'static str {
     jiff_tzdb::VERSION
 }
+
+/// One change of a zone's offset.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Transition {
+    pub at_utc: i64,
+    pub offset_before_s: i32,
+    pub offset_after_s: i32,
+    pub abbreviation: String,
+    pub dst: bool,
+}
+
+impl Zones {
+    pub fn transitions(
+        &self,
+        zone: &str,
+        from_utc: i64,
+        to_utc: i64,
+    ) -> Result<Vec<Transition>, RecurrenceError> {
+        let zone = self.get(zone)?;
+        let from =
+            Timestamp::from_millisecond(from_utc).map_err(|_| RecurrenceError::OutOfRange)?;
+        let mut before = zone.to_offset(from).seconds();
+        let mut out = Vec::new();
+        for transition in zone.following(from) {
+            let at_utc = transition.timestamp().as_millisecond();
+            if at_utc > to_utc {
+                break;
+            }
+            let after = transition.offset().seconds();
+            out.push(Transition {
+                at_utc,
+                offset_before_s: before,
+                offset_after_s: after,
+                abbreviation: transition.abbreviation().into(),
+                dst: transition.dst().is_dst(),
+            });
+            before = after;
+        }
+        Ok(out)
+    }
+}
+
+/// The offset changes of a zone between two instants, oldest first, for
+/// writing a VTIMEZONE. A zone without changes answers an empty list.
+pub fn transitions(
+    zone: &str,
+    from_utc: i64,
+    to_utc: i64,
+) -> Result<Vec<Transition>, RecurrenceError> {
+    with_zones(|zones| zones.transitions(zone, from_utc, to_utc))
+}
+
+/// The offset of a zone at an instant, in seconds east of UTC.
+pub fn offset_at(zone: &str, utc_ms: i64) -> Result<i32, RecurrenceError> {
+    with_zones(|zones| {
+        let at = Timestamp::from_millisecond(utc_ms).map_err(|_| RecurrenceError::OutOfRange)?;
+        Ok(zones.get(zone)?.to_offset(at).seconds())
+    })
+}

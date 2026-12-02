@@ -1,0 +1,31 @@
+[package]
+name = "skriuw-ical-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+calcard = "0.3.14"
+icalendar = { version = "0.17.17", default-features = false, features = ["parser"] }
+libfuzzer-sys = "0.4.13"
+skriuw-ical = { path = ".." }
+skriuw-recurrence = { path = "../../skriuw-recurrence" }
+
+[[bin]]
+name = "parse_write"
+path = "fuzz_targets/parse_write.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "differential"
+path = "src/bin/differential.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]

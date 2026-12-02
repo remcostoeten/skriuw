@@ -1,0 +1,27 @@
+﻿BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Meetup//RemoteApi//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-ORIGINAL-URL:https://www.meetup.com/example/events/300000000/ical/Rust+Am
+ sterdam.ics
+X-WR-CALNAME:Rust Amsterdam
+BEGIN:VEVENT
+DTSTAMP:20261201T120000Z
+DTSTART;TZID=Europe/Amsterdam:20261215T183000
+DTEND;TZID=Europe/Amsterdam:20261215T210000
+STATUS:CONFIRMED
+SUMMARY:Rust Amsterdam: December meetup
+DESCRIPTION:Rust Amsterdam\nTuesday\, December 15 at 6:30 PM\n\nTalks: a
+ sync traits\, embedded and a quiz. Pizza from 18:30.\n\nhttps://www.meetu
+ p.com/example/events/300000000/
+CLASS:PUBLIC
+CREATED:20261101T120000Z
+GEO:52.3676;4.9041
+LOCATION:Science Park 123\, Amsterdam (Science Park 123\, Amsterdam\, Nethe
+ rlands)
+URL:https://www.meetup.com/example/events/300000000/
+LAST-MODIFIED:20261130T120000Z
+UID:event_300000000@meetup.com
+END:VEVENT
+END:VCALENDAR

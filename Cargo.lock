@@ -1900,6 +1900,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "skriuw-ical"
+version = "0.1.0"
+dependencies = [
+ "skriuw-recurrence",
+ "thiserror",
+]
+
+[[package]]
 name = "skriuw-images"
 version = "0.1.0"
 dependencies = [
