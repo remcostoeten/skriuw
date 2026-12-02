@@ -4,12 +4,12 @@ import { createElement } from "react";
 import { flattenStyle, interactiveHosts, renderHosts } from "../../shell/native-host";
 import { MINIMUM_TOUCH_TARGET } from "@/shell/metrics";
 import { formatLongDate, shiftDay, type DateKey } from "@skriuw/renderer-core/journal/dates";
-import { moodTrend } from "@/features/journal/mood-trend";
+import { moodTrend } from "@skriuw/renderer-core/journal/mood-trend";
 import { MoodTrendStrip } from "@/features/journal/mood-trend-strip";
 
 const today: DateKey = "2026-09-21";
 const trend = moodTrend(
-  [{ noteId: "n", dateKey: today, title: "", mood: "good", wordCount: 1 }],
+  [{ noteId: "n", dateKey: today, title: "", mood: "good", wordCount: 1, tagIds: [] }],
   today,
 );
 

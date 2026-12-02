@@ -139,6 +139,14 @@ define_workspace_operation_sync_policy! {
     PromoteChecklistTask => ("promote_checklist_task", ReplicatedWorkspaceContent),
     SetPrompt => ("set_prompt", ReplicatedWorkspaceContent),
     DeletePrompt => ("delete_prompt", ReplicatedWorkspaceContent),
+    CreateCalendar => ("create_calendar", ReplicatedWorkspaceContent),
+    UpdateCalendar => ("update_calendar", ReplicatedWorkspaceContent),
+    DeleteCalendar => ("delete_calendar", ReplicatedWorkspaceContent),
+    CreateCalendarEvent => ("create_calendar_event", ReplicatedWorkspaceContent),
+    ImportCalendarEvents => ("import_calendar_events", ReplicatedWorkspaceContent),
+    UpdateCalendarEvent => ("update_calendar_event", ReplicatedWorkspaceContent),
+    DeleteCalendarEvent => ("delete_calendar_event", ReplicatedWorkspaceContent),
+    SplitCalendarSeries => ("split_calendar_series", ReplicatedWorkspaceContent),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -194,6 +202,8 @@ pub enum SyncValidationError {
         slot: &'static str,
         expected: &'static str,
     },
+    #[error("a replicated operation envelope is not a JSON object with a string type")]
+    MalformedEnvelope,
     #[error(transparent)]
     Content(#[from] ContentValidationError),
     #[error(transparent)]
@@ -302,7 +312,114 @@ fn is_base64(value: &str) -> bool {
         .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'/' | b'='))
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+/// The capability this build reports with every acknowledgement. 1: keeps
+/// operations it cannot read and replays them after an update. 2: reads and
+/// writes local calendars. C32 raises it to 3.
+pub const CLIENT_SYNC_CAPABILITY: u16 = 2;
+
+/// Why a replicated operation could not be read by this build.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnreadableCause {
+    /// The operation type is not in this build's policy table.
+    UnknownType,
+    /// The type is known, but the body is a later shape.
+    UnreadableBody,
+}
+
+impl UnreadableCause {
+    #[must_use]
+    pub fn reason_code(self) -> &'static str {
+        match self {
+            Self::UnknownType => "unknown_type",
+            Self::UnreadableBody => "unreadable_body",
+        }
+    }
+}
+
+/// An operation from a later release, kept exactly as it arrived so a later
+/// build can apply it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UnreadableOperation {
+    pub operation_type: String,
+    pub cause: UnreadableCause,
+    pub raw: serde_json::Value,
+}
+
+/// A replicated envelope after decoding with this build's operation types.
+#[derive(Debug, Clone, PartialEq)]
+pub enum DecodedEnvelope {
+    Known(Box<WorkspaceOperationEnvelope>),
+    Unreadable(UnreadableOperation),
+}
+
+const ENVELOPE_PROTOCOL_VERSION: u64 = 1;
+
+#[derive(Debug, Error)]
+pub enum EnvelopeDecodeError {
+    #[error("sync operation is not a JSON object with a string operation type")]
+    Shape,
+    #[error("sync operation exceeds {maximum} bytes")]
+    TooLarge { maximum: usize },
+    #[error("sync operation is not JSON: {0}")]
+    Json(#[from] serde_json::Error),
+}
+
+fn envelope_operation_type(raw: &serde_json::Value) -> Option<&str> {
+    raw.as_object()?
+        .get("operation")?
+        .as_object()?
+        .get("type")?
+        .as_str()
+}
+
+/// Sorts one envelope into a known operation or an unreadable one. A body
+/// that is not an object with a string operation type is an error, as before.
+pub fn decode_envelope_value(
+    raw: serde_json::Value,
+) -> Result<DecodedEnvelope, EnvelopeDecodeError> {
+    let operation_type = envelope_operation_type(&raw)
+        .ok_or(EnvelopeDecodeError::Shape)?
+        .to_owned();
+    let known = WORKSPACE_OPERATION_SYNC_POLICY_V1
+        .iter()
+        .any(|policy| policy.operation_type == operation_type);
+    let unreadable = |cause| {
+        Ok(DecodedEnvelope::Unreadable(UnreadableOperation {
+            operation_type: operation_type.clone(),
+            cause,
+            raw: raw.clone(),
+        }))
+    };
+    if !known {
+        return unreadable(UnreadableCause::UnknownType);
+    }
+    if raw
+        .get("protocolVersion")
+        .and_then(serde_json::Value::as_u64)
+        != Some(ENVELOPE_PROTOCOL_VERSION)
+    {
+        return unreadable(UnreadableCause::UnreadableBody);
+    }
+    match serde_json::from_value::<WorkspaceOperationEnvelope>(raw.clone()) {
+        Ok(envelope) => Ok(DecodedEnvelope::Known(Box::new(envelope))),
+        Err(_) => unreadable(UnreadableCause::UnreadableBody),
+    }
+}
+
+/// Decodes the bytes of one replicated envelope, as chunked content and opened
+/// sealed content carry them.
+pub fn decode_replicated_envelope(bytes: &[u8]) -> Result<DecodedEnvelope, SyncValidationError> {
+    if bytes.len() > MAX_CONTENT_BYTES as usize {
+        return Err(SyncValidationError::OperationTooLarge {
+            maximum: MAX_CONTENT_BYTES as usize,
+        });
+    }
+    let raw: serde_json::Value =
+        serde_json::from_slice(bytes).map_err(|_| SyncValidationError::MalformedEnvelope)?;
+    decode_envelope_value(raw).map_err(|_| SyncValidationError::MalformedEnvelope)
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 #[serde(
     tag = "form",
     rename_all = "camelCase",
@@ -324,6 +441,65 @@ pub enum SyncOperationPayload {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         assets: Vec<SealedContent>,
     },
+    /// An inline operation a later release wrote. Never sent and never
+    /// serialized: storage keeps its raw JSON.
+    #[serde(skip)]
+    #[schemars(skip)]
+    Unreadable(Box<UnreadableOperation>),
+}
+
+#[derive(Deserialize)]
+#[serde(
+    tag = "form",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+enum WirePayload {
+    Inline {
+        operation: serde_json::Value,
+        #[serde(default)]
+        assets: Vec<ContentManifest>,
+    },
+    Chunked {
+        manifest: ContentManifest,
+    },
+    Sealed {
+        operation: SealedContent,
+        #[serde(default)]
+        assets: Vec<SealedContent>,
+    },
+}
+
+impl<'de> Deserialize<'de> for SyncOperationPayload {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        use serde::de::Error as _;
+        Ok(match WirePayload::deserialize(deserializer)? {
+            WirePayload::Inline { operation, assets } => {
+                let mut size = BoundedWriter::new(MAX_INLINE_SYNC_OPERATION_BYTES);
+                serde_json::to_writer(&mut size, &operation).map_err(|_| {
+                    D::Error::custom(EnvelopeDecodeError::TooLarge {
+                        maximum: MAX_INLINE_SYNC_OPERATION_BYTES,
+                    })
+                })?;
+                match decode_envelope_value(operation).map_err(D::Error::custom)? {
+                    DecodedEnvelope::Known(operation) => Self::Inline {
+                        operation: *operation,
+                        assets,
+                    },
+                    DecodedEnvelope::Unreadable(_) if !assets.is_empty() => {
+                        return Err(D::Error::custom(
+                            "an unreadable operation cannot carry asset manifests",
+                        ));
+                    }
+                    DecodedEnvelope::Unreadable(unreadable) => {
+                        Self::Unreadable(Box::new(unreadable))
+                    }
+                }
+            }
+            WirePayload::Chunked { manifest } => Self::Chunked { manifest },
+            WirePayload::Sealed { operation, assets } => Self::Sealed { operation, assets },
+        })
+    }
 }
 
 /// The out-of-band asset bytes a workspace operation declares. The sync layer
@@ -402,7 +578,15 @@ impl WorkspaceOperation {
             | Self::RecordProviderImport { .. }
             | Self::SetMediaMetadata { .. }
             | Self::SetPrompt { .. }
-            | Self::DeletePrompt { .. } => None,
+            | Self::DeletePrompt { .. }
+            | Self::ImportCalendarEvents(_) => None,
+            Self::CreateCalendar(operation) => Some(&operation.calendar.id),
+            Self::UpdateCalendar(operation) => Some(&operation.id),
+            Self::DeleteCalendar(operation) => Some(&operation.id),
+            Self::CreateCalendarEvent(operation) => Some(&operation.event.id),
+            Self::UpdateCalendarEvent(operation) => Some(&operation.id),
+            Self::DeleteCalendarEvent(operation) => Some(&operation.id),
+            Self::SplitCalendarSeries(operation) => Some(&operation.tail.id),
         }
     }
 }
@@ -466,7 +650,15 @@ impl SyncOperationPayload {
     pub fn inline_operation(&self) -> Option<&WorkspaceOperationEnvelope> {
         match self {
             Self::Inline { operation, .. } => Some(operation),
-            Self::Chunked { .. } | Self::Sealed { .. } => None,
+            Self::Chunked { .. } | Self::Sealed { .. } | Self::Unreadable(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub fn unreadable(&self) -> Option<&UnreadableOperation> {
+        match self {
+            Self::Unreadable(unreadable) => Some(unreadable),
+            Self::Inline { .. } | Self::Chunked { .. } | Self::Sealed { .. } => None,
         }
     }
 
@@ -474,7 +666,7 @@ impl SyncOperationPayload {
     pub fn assets(&self) -> &[ContentManifest] {
         match self {
             Self::Inline { assets, .. } => assets,
-            Self::Chunked { .. } | Self::Sealed { .. } => &[],
+            Self::Chunked { .. } | Self::Sealed { .. } | Self::Unreadable(_) => &[],
         }
     }
 
@@ -482,7 +674,7 @@ impl SyncOperationPayload {
     pub fn manifest(&self) -> Option<&ContentManifest> {
         match self {
             Self::Chunked { manifest } => Some(manifest),
-            Self::Inline { .. } | Self::Sealed { .. } => None,
+            Self::Inline { .. } | Self::Sealed { .. } | Self::Unreadable(_) => None,
         }
     }
 
@@ -492,7 +684,7 @@ impl SyncOperationPayload {
     pub fn sealed_content(&self) -> Option<(&SealedContent, &[SealedContent])> {
         match self {
             Self::Sealed { operation, assets } => Some((operation, assets)),
-            Self::Inline { .. } | Self::Chunked { .. } => None,
+            Self::Inline { .. } | Self::Chunked { .. } | Self::Unreadable(_) => None,
         }
     }
 
@@ -552,6 +744,7 @@ impl SyncOperationPayload {
                 }
                 Ok(())
             }
+            Self::Unreadable(_) => Ok(()),
         }
     }
 }
@@ -660,6 +853,11 @@ impl ClientSyncOperation {
         validate_sync_identifier("sync operation id", &self.operation_id)?;
         validate_sync_sequence("client sequence", self.client_sequence, false)?;
         validate_sync_sequence("base server sequence", self.base_server_sequence, true)?;
+        if self.payload.unreadable().is_some() {
+            return Err(SyncValidationError::UnsupportedOperation {
+                operation_type: "unreadable",
+            });
+        }
         if queued {
             self.payload.validate_queued(protocol_version)
         } else {
@@ -1003,7 +1201,7 @@ mod tests {
             operation_types.len(),
             WORKSPACE_OPERATION_SYNC_POLICY_V1.len()
         );
-        assert_eq!(WORKSPACE_OPERATION_SYNC_POLICY_V1.len(), 52);
+        assert_eq!(WORKSPACE_OPERATION_SYNC_POLICY_V1.len(), 60);
         assert_eq!(
             operation_types,
             serde_json::from_str::<serde_json::Value>(include_str!(
@@ -1225,5 +1423,132 @@ mod tests {
             latest_server_sequence: 1,
         };
         response.validate().expect("valid pull response");
+    }
+
+    fn pulled(payload: serde_json::Value) -> Result<SyncOperationPayload, serde_json::Error> {
+        serde_json::from_value(payload)
+    }
+
+    fn inline_json(operation: serde_json::Value) -> serde_json::Value {
+        json!({"form": "inline", "operation": {"protocolVersion": 1, "operation": operation}})
+    }
+
+    fn replicated(payload: SyncOperationPayload) -> ReplicatedWorkspaceOperation {
+        ReplicatedWorkspaceOperation {
+            operation_id: "op-1".into(),
+            device_id: "device-1".into(),
+            client_sequence: 1,
+            base_server_sequence: 0,
+            server_sequence: 1,
+            payload,
+        }
+    }
+
+    #[test]
+    fn an_unknown_type_is_kept_as_raw_json() {
+        let raw = inline_json(json!({"type": "create_calendar_connection", "id": "c-1"}));
+        let payload = pulled(raw.clone()).expect("an unknown type decodes");
+        let unreadable = payload.unreadable().expect("unreadable");
+        assert_eq!(unreadable.operation_type, "create_calendar_connection");
+        assert_eq!(unreadable.cause, super::UnreadableCause::UnknownType);
+        assert_eq!(unreadable.raw, raw["operation"]);
+        replicated(payload)
+            .validate(WORKSPACE_SYNC_PROTOCOL_VERSION)
+            .expect("a pulled unreadable operation validates");
+    }
+
+    #[test]
+    fn a_known_type_with_an_unknown_variant_is_kept() {
+        let raw = inline_json(json!({
+            "type": "create_folder", "id": "folder-1", "title": "Later",
+            "placement": {"parentId": null, "position": {"type": "between_two"}}, "at": 1
+        }));
+        let payload = pulled(raw).expect("a later shape decodes");
+        let unreadable = payload.unreadable().expect("unreadable");
+        assert_eq!(unreadable.cause, super::UnreadableCause::UnreadableBody);
+        let later = json!({"form": "inline", "operation": {
+            "protocolVersion": 2, "operation": {"type": "delete_tag", "id": "tag-1"}
+        }});
+        let unreadable = pulled(later).expect("a later envelope decodes");
+        assert_eq!(
+            unreadable.unreadable().map(|unreadable| unreadable.cause),
+            Some(super::UnreadableCause::UnreadableBody)
+        );
+    }
+
+    #[test]
+    fn an_invalid_known_operation_is_still_rejected() {
+        let payload = pulled(inline_json(json!({"type": "delete_tag", "id": ""})))
+            .expect("a known shape decodes");
+        assert!(payload.unreadable().is_none());
+        assert!(
+            replicated(payload)
+                .validate(WORKSPACE_SYNC_PROTOCOL_VERSION)
+                .is_err()
+        );
+        let local = pulled(inline_json(
+            json!({"type": "set_active_note", "noteId": null}),
+        ))
+        .expect("a device-local shape decodes");
+        assert!(matches!(
+            replicated(local).validate(WORKSPACE_SYNC_PROTOCOL_VERSION),
+            Err(SyncValidationError::DeviceLocalOperation { .. })
+        ));
+        for broken in [
+            json!({"form": "inline", "operation": "text"}),
+            json!({"form": "inline", "operation": {"protocolVersion": 1, "operation": {"type": 3}}}),
+            json!({"form": "inline", "operation": {"protocolVersion": 1}}),
+            json!({"form": "later", "operation": {}}),
+        ] {
+            assert!(pulled(broken.clone()).is_err(), "{broken}");
+        }
+        let oversized = inline_json(json!({
+            "type": "create_calendar",
+            "name": "x".repeat(super::MAX_INLINE_SYNC_OPERATION_BYTES)
+        }));
+        assert!(pulled(oversized).is_err());
+    }
+
+    #[test]
+    fn an_unreadable_payload_with_assets_is_rejected() {
+        let mut raw = inline_json(json!({"type": "create_calendar", "id": "cal-1"}));
+        raw["assets"] = json!([serde_json::to_value(envelope_manifest(b"asset")).expect("json")]);
+        assert!(pulled(raw).is_err());
+    }
+
+    #[test]
+    fn an_unreadable_payload_never_validates_for_push() {
+        let payload = pulled(inline_json(
+            json!({"type": "create_calendar", "id": "cal-1"}),
+        ))
+        .expect("decodes");
+        let operation = ClientSyncOperation {
+            operation_id: "op-1".into(),
+            client_sequence: 1,
+            base_server_sequence: 0,
+            payload,
+        };
+        assert!(matches!(
+            operation.validate(WORKSPACE_SYNC_PROTOCOL_VERSION),
+            Err(SyncValidationError::UnsupportedOperation { .. })
+        ));
+        assert!(matches!(
+            operation.validate_queued(WORKSPACE_SYNC_PROTOCOL_VERSION),
+            Err(SyncValidationError::UnsupportedOperation { .. })
+        ));
+    }
+
+    #[test]
+    fn replicated_envelope_bytes_decode_into_known_or_unreadable() {
+        let known = super::decode_replicated_envelope(
+            br#"{"protocolVersion":1,"operation":{"type":"delete_tag","id":"tag-1"}}"#,
+        )
+        .expect("known");
+        assert!(matches!(known, super::DecodedEnvelope::Known(_)));
+        let unknown =
+            super::decode_replicated_envelope(br#"{"protocolVersion":1,"operation":{"type":"x"}}"#)
+                .expect("unknown");
+        assert!(matches!(unknown, super::DecodedEnvelope::Unreadable(_)));
+        assert!(super::decode_replicated_envelope(b"not json").is_err());
     }
 }

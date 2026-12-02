@@ -18,6 +18,14 @@ import {
   replicateMediaBlob,
   requestExpecting,
 } from "./storage";
+import type { GoogleCalendarWrite } from "@skriuw/renderer-core/calendar/google-writes";
+import {
+  browserGoogleConnect,
+  browserGoogleConnections,
+  browserGoogleDisconnect,
+  browserGoogleSync,
+  browserGoogleWrite,
+} from "./google-calendar";
 import { activeWorkspaceSlot, adoptWorkspaceSlot, releaseWorkspaceSlot } from "./workspace-slot";
 
 type BrowserCommand = {
@@ -103,6 +111,17 @@ export async function invokeBrowser<T>(command: string, args: unknown): Promise<
     browserSync().setVisibility(visible, focused);
     return undefined as T;
   }
+  if (command === "read_sync_capability") {
+    return requestExpecting("read_sync_capability", null, "sync_capability") as Promise<T>;
+  }
+  if (command === "accept_older_device_pause") {
+    const { nowMs } = args as { nowMs: number };
+    return requestExpecting(
+      "accept_older_device_pause",
+      { nowMs },
+      "sync_capability",
+    ) as Promise<T>;
+  }
   if (command === "workspace_encryption_state") {
     return requestExpecting("sync_encryption_state", null, "sync_encryption_state") as Promise<T>;
   }
@@ -150,6 +169,21 @@ export async function invokeBrowser<T>(command: string, args: unknown): Promise<
     return sweepBrowserMediaBlobs(liveContentHashes ?? []) as Promise<T>;
   }
 
+  switch (command) {
+    case "google_calendar_connections":
+      return browserGoogleConnections() as Promise<T>;
+    case "google_calendar_connect":
+      return browserGoogleConnect() as Promise<T>;
+    case "google_calendar_disconnect":
+      return browserGoogleDisconnect((args as { id: string }).id) as Promise<T>;
+    case "google_calendar_sync":
+      return browserGoogleSync((args as { background?: boolean } | null)?.background !== true).then(
+        () => undefined,
+      ) as Promise<T>;
+    case "google_calendar_write":
+      return browserGoogleWrite((args as { change: GoogleCalendarWrite }).change) as Promise<T>;
+  }
+
   const mapped = browserCommand(command, args);
   if (command === "apply_workspace_operations") {
     browserSync().interruptForCommit();
@@ -192,6 +226,22 @@ function browserCommand(command: string, args: unknown): BrowserCommand {
       return { kind: "rebuild_search_index", expected: "search_index" };
     case "read_workspace_delta":
       return { kind: "read_workspace_delta", payload: args, expected: "workspace_delta" };
+    case "read_calendar_range":
+      return { kind: "read_calendar_range", payload: args, expected: "calendar_range" };
+    case "read_calendar_file":
+      return {
+        kind: "read_calendar_file",
+        payload: { contents: (args as { contents: string }).contents, now: Date.now() },
+        expected: "calendar_events",
+      };
+    case "write_calendar_file":
+      return {
+        kind: "write_calendar_file",
+        payload: { ...(args as { calendarId: string; name: string }), now: Date.now() },
+        expected: "calendar_file",
+      };
+    case "read_calendar_event":
+      return { kind: "read_calendar_event", payload: args, expected: "calendar_event" };
     case "note_lock_state":
       return {
         kind: "note_lock_state",

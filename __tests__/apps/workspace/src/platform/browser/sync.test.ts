@@ -429,7 +429,15 @@ test("the change payload reaches listeners and empty reports stay silent", async
   await harness.runDueTimer();
   unsubscribe();
 
-  assert.deepEqual(seen, [{ noteIds: ["n-1", "n-2"], structureChanged: true, full: false }]);
+  assert.deepEqual(seen, [
+    {
+      noteIds: ["n-1", "n-2"],
+      structureChanged: true,
+      full: false,
+      capabilityChanged: false,
+      calendarChanged: false,
+    },
+  ]);
 });
 
 test("a transient cycle failure backs off from one second and doubles to a minute", async () => {

@@ -26,6 +26,7 @@ use crate::queries::read_settings;
 
 mod annotations;
 mod backup;
+mod calendar;
 mod database_views;
 mod documents;
 mod maintenance;
@@ -38,6 +39,7 @@ mod settings;
 mod storage;
 mod sync_apply;
 mod sync_convergence;
+mod sync_deferred;
 mod sync_hydration;
 mod sync_outbox;
 mod sync_recovery;

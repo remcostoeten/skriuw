@@ -27,9 +27,45 @@ repository root, tagged `v2-v*`), which continues the version line the v1 deskto
 - **Media:** the Media page has three views, Wall, Desk and Context, on `1`, `2`
   and `3`, and `A` adds files. The keys work only on that page, show beside
   their buttons and can be changed in Settings.
+- **Calendar preview:** a setting under Editor, Journal that turns the Journal
+  into a calendar with Day, Week, Month and Agenda views on `D`, `W`, `M` and
+  `S`. Journal links open its day view.
+- **Calendar events:** the calendar preview shows and edits events. Week is a
+  time grid, Month shows up to three events a day, Agenda lists the next eight
+  weeks and Day puts the day's hours beside the journal page. Click a time to
+  add an event, or use the plus button. Events can repeat every day, week,
+  month or year, and one date of a series can be moved or deleted on its own.
+  The first event creates a calendar named Calendar. Events sync like notes.
+- **Calendar reminders:** an event can remind you at its start or 5 minutes
+  to a day before, with a system notification while Skriuw runs. New timed
+  events use the calendar's default of 10 minutes.
+- **Calendar files:** import an `.ics` file from the calendar sidebar into a
+  new calendar, and export any of your calendars as `.ics`.
+- **Calendar on the phone:** the journal day shows its schedule. Tap Add
+  event to add one with a time or a whole day and a repeat, and tap an event
+  to change or delete it, one date or all dates of a repeating one. Events
+  sync with the desktop.
+- **Google Calendar:** connect a Google account from the calendar
+  sidebar. Its calendars show beside your own, and events you add, move or
+  delete there are sent to Google. Skriuw pulls every five minutes, when the
+  window gets focus and on Sync now. Google events stay on this device; the
+  sign-in lives in the system key store.
 
 ### Changed
 
+- **Calendar in the browser and on phones:** Google Calendar, `.ics` import
+  and export, and reminders also work in the web app. On a phone the calendar
+  toolbar puts the views and the add button on their own row, and the event
+  panel keeps Save and Delete in view.
+- **Internal:** a recurrence and time zone engine for the calendar, used by
+  nothing yet ([ADR-0069](docs/adr/0069-recurrence-engine-in-the-domain.md)).
+- **Internal:** local calendars and events are stored and synced, and archives
+  that hold them are version 7
+  ([ADR-0071](docs/adr/0071-local-calendars-converge-by-field-group.md)).
+- **Internal:** a lossless iCalendar reader and writer for calendar import and
+  CalDAV, used by nothing yet. Edits rewrite only the changed properties.
+- **Notes:** a note that mentions a day or an event opens and keeps the mention
+  ([ADR-0068](docs/adr/0068-day-and-event-mentions.md)).
 - **Sync:** database layouts sync across devices. Changes to different folders
   both survive, the last change to the same one wins, and each device keeps at
   most 100 layouts
@@ -41,10 +77,20 @@ repository root, tagged `v2-v*`), which continues the version line the v1 deskto
 - **Tasks:** the page opens on a Today view with the work that slipped, what
   is due today and the next seven days. Due date and Note stay as views; `G`
   cycles through all three.
+- **Journal:** Go to date moved from `D` to `Shift+D`, and Next view from `W`
+  to `Shift+W`.
 - **Copy:** plainer wording across the apps, site and docs.
 
 ### Fixed
 
+- **Sync:** a change from a newer version of Skriuw no longer stops sync. It is
+  kept on the device, listed in Settings and applied after you update
+  ([ADR-0070](docs/adr/0070-tolerant-sync-reader.md)).
+- **Journal:** looking at a day no longer creates an empty entry. Writing,
+  pressing the page, choosing a mood or starting from a template does. A locked
+  entry shows the unlock pane.
+- **Journal:** a day that two offline devices both wrote shows the same main
+  page everywhere. The other pages are listed under it and can be merged.
 - **Sync:** two devices that change the same tag, note, property, task, prompt
   or comment while offline end with the same value. Renames and other changes
   reach a note another device trashed, a task change no longer loses the note

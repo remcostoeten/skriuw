@@ -3,7 +3,8 @@ import { Transform } from "prosemirror-transform";
 import type { WorkspaceOperation } from "@skriuw/renderer-core/contracts/workspace";
 import type { DateKey } from "@skriuw/renderer-core/journal/dates";
 import type { DocumentRecord, RendererState } from "@skriuw/renderer-core/store/types";
-import { JOURNAL_ROOT_ID, journalEntryDateKey } from "@/features/journal/model";
+import { JOURNAL_ROOT_ID } from "@skriuw/renderer-core/journal/constants";
+import { journalEntryDateKey } from "@skriuw/renderer-core/journal/days";
 import { countWords, productSchema, serializeProductMarkdown } from "@/features/editor/schema";
 import { availableNote } from "../relationships/model";
 
@@ -118,7 +119,9 @@ function urlRanges(text: string): Array<[number, number]> {
 
 function leafText(node: ProseMirrorNode): string {
   if (node.type.name === "mention_ref") {
-    return `${node.attrs.kind === "person" ? "$" : "@"}${String(node.attrs.label)}`;
+    const { kind } = node.attrs;
+    const prefix = kind === "person" ? "$" : kind === "note" ? "@" : "";
+    return `${prefix}${String(node.attrs.label)}`;
   }
   if (node.type.name === "tag_ref") {
     return `#${String(node.attrs.label)}`;

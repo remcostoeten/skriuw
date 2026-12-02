@@ -6,11 +6,17 @@ import type {
   OperationAck,
   SearchHit,
   SearchIndexStatus,
+  SyncCapabilityView,
   WorkspaceDelta,
+  CalendarConnection,
+  CalendarEvent,
+  CalendarEventDetail,
+  CalendarRange,
   WorkspaceDocument,
   WorkspaceOperationEnvelope,
   WorkspaceSnapshot,
 } from "@skriuw/renderer-core/contracts/workspace";
+import type { GoogleCalendarWrite } from "@skriuw/renderer-core/calendar/google-writes";
 import type {
   NoteLockSecretInput,
   SlotAdoption,
@@ -55,6 +61,47 @@ export function workspaceEventEpoch(): Promise<number> {
  */
 export function readWorkspaceDelta(ids: readonly string[]): Promise<WorkspaceDelta> {
   return invoke<WorkspaceDelta>("read_workspace_delta", { ids: [...ids] });
+}
+
+/** The occurrences that touch the days `from` to `to` (exclusive) in `zone`. */
+export function readCalendarRange(from: string, to: string, zone: string): Promise<CalendarRange> {
+  return invoke<CalendarRange>("read_calendar_range", { from, to, zone });
+}
+
+export function readCalendarEvent(eventId: string): Promise<CalendarEventDetail | null> {
+  return invoke<CalendarEventDetail | null>("read_calendar_event", { eventId });
+}
+
+/** The events of an `.ics` file, ready to import into a calendar. Desktop only. */
+export function readCalendarFile(contents: string): Promise<CalendarEvent[]> {
+  return invoke<CalendarEvent[]>("read_calendar_file", { contents });
+}
+
+/** One calendar as `.ics` text. Desktop only. */
+export function writeCalendarFile(calendarId: string, name: string): Promise<string> {
+  return invoke<string>("write_calendar_file", { calendarId, name });
+}
+
+export function googleCalendarConnections(): Promise<CalendarConnection[]> {
+  return invoke<CalendarConnection[]>("google_calendar_connections");
+}
+
+/** Opens Google sign-in in the browser and pulls the account's calendars. */
+export function googleCalendarConnect(): Promise<CalendarConnection> {
+  return invoke<CalendarConnection>("google_calendar_connect");
+}
+
+export function googleCalendarDisconnect(id: string): Promise<void> {
+  return invoke<void>("google_calendar_disconnect", { id });
+}
+
+/** Pulls connected accounts. A background pull never opens a sign-in window. */
+export function googleCalendarSync(background = false): Promise<void> {
+  return invoke<void>("google_calendar_sync", { background });
+}
+
+export function googleCalendarWrite(change: GoogleCalendarWrite): Promise<void> {
+  return invoke<void>("google_calendar_write", { change });
 }
 
 export function loadSidebarExpansion(): Promise<string[] | null> {
@@ -181,6 +228,14 @@ export function enableWorkspaceEncryption(): Promise<string> {
 
 export function unlockWorkspaceEncryption(recoveryCode: string): Promise<WorkspaceEncryptionState> {
   return invoke<WorkspaceEncryptionState>("unlock_workspace_encryption", { recoveryCode });
+}
+
+export function readSyncCapability(): Promise<SyncCapabilityView> {
+  return invoke<SyncCapabilityView>("read_sync_capability");
+}
+
+export function acceptOlderDevicePause(): Promise<SyncCapabilityView> {
+  return invoke<SyncCapabilityView>("accept_older_device_pause", { nowMs: Date.now() });
 }
 
 export function listBlockedSyncOperations(): Promise<SyncRecoveryView> {

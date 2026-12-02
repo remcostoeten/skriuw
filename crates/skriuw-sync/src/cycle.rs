@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 use skriuw_domain::{
     MAX_SYNC_BATCH_OPERATIONS, MAX_SYNC_PULL_OPERATIONS, ReplicatedWorkspaceOperation,
-    SyncPullResponse, WORKSPACE_SYNC_PROTOCOL_VERSION, WorkspaceEncryptionMarker,
-    WorkspaceOperation, carried_document,
+    SyncPullResponse, WORKSPACE_ARCHIVE_VERSION, WORKSPACE_SYNC_PROTOCOL_VERSION,
+    WorkspaceEncryptionMarker, WorkspaceOperation, carried_document,
 };
 use skriuw_storage::{
     Diagnostic, DiagnosticCategory, DiagnosticContext, RemoteSyncApplyOutcome, StorageError,
@@ -129,12 +129,24 @@ pub struct RemoteChangeSet {
     pub note_ids: Vec<String>,
     pub structure_changed: bool,
     pub full: bool,
+    /// What peers can read, the Worker's contract or the number of deferred
+    /// operations changed. The renderer reads the capability view again.
+    #[serde(default)]
+    pub capability_changed: bool,
+    /// A calendar or event changed. The renderer reads its loaded ranges
+    /// again and never the whole snapshot for it.
+    #[serde(default)]
+    pub calendar_changed: bool,
 }
 
 impl RemoteChangeSet {
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        !self.full && !self.structure_changed && self.note_ids.is_empty()
+        !self.full
+            && !self.structure_changed
+            && self.note_ids.is_empty()
+            && !self.capability_changed
+            && !self.calendar_changed
     }
 
     pub fn mark_full(&mut self) {
@@ -150,6 +162,14 @@ impl RemoteChangeSet {
                 self.record_note(id);
                 self.structure_changed = true;
             }
+            WorkspaceOperation::CreateCalendar(_)
+            | WorkspaceOperation::UpdateCalendar(_)
+            | WorkspaceOperation::DeleteCalendar(_)
+            | WorkspaceOperation::CreateCalendarEvent(_)
+            | WorkspaceOperation::ImportCalendarEvents(_)
+            | WorkspaceOperation::UpdateCalendarEvent(_)
+            | WorkspaceOperation::DeleteCalendarEvent(_)
+            | WorkspaceOperation::SplitCalendarSeries(_) => self.calendar_changed = true,
             _ => {
                 if let Some(document) = carried_document(operation) {
                     self.record_note(&document.note_id);
@@ -181,6 +201,9 @@ pub struct SyncCycleConfig {
     pub max_push_batches_per_cycle: usize,
     pub max_pull_pages_per_cycle: usize,
     pub blocked_retry_delay_ms: i64,
+    /// The newest archive version this build reads whole. A device that holds
+    /// a later checkpoint in part rebuilds once this reaches its version.
+    pub readable_archive_version: u16,
 }
 
 impl Default for SyncCycleConfig {
@@ -193,6 +216,7 @@ impl Default for SyncCycleConfig {
             max_push_batches_per_cycle: 16,
             max_pull_pages_per_cycle: 16,
             blocked_retry_delay_ms: 10 * 60 * 1_000,
+            readable_archive_version: WORKSPACE_ARCHIVE_VERSION,
         }
     }
 }
@@ -234,6 +258,7 @@ pub struct SyncCycleState {
     rejection: Option<RejectionTracker>,
     acknowledgement_rejections: u32,
     rehydration_requested: bool,
+    replay_attempted: bool,
     confirmed_encryption: Option<ConfirmedEncryption>,
     sent_acknowledgement: Option<SentAcknowledgement>,
 }
@@ -252,6 +277,7 @@ impl SyncCycleState {
             rejection: None,
             acknowledgement_rejections: 0,
             rehydration_requested: false,
+            replay_attempted: false,
             confirmed_encryption: None,
             sent_acknowledgement: None,
         }
@@ -453,6 +479,16 @@ impl Cycle<'_> {
             }
         }
 
+        let partial_now_readable = connection
+            .archive_incomplete
+            .is_some_and(|version| version <= self.config.readable_archive_version);
+        if !partial_now_readable
+            && !self.state.replay_attempted
+            && let Err(outcome) = self.replay_deferred()
+        {
+            return outcome;
+        }
+
         let (mut deferred, more_push_pending) = if connection.restored {
             (None, false)
         } else {
@@ -468,6 +504,16 @@ impl Cycle<'_> {
         if more_push_pending || more_pull_pending {
             return SyncCycleOutcome::retry(SyncStatus::Pending, self.clock.now_ms());
         }
+        if partial_now_readable {
+            match self.queue.has_pending_sync_operations() {
+                Ok(true) => {}
+                Ok(false) => {
+                    self.state.rehydration_requested = true;
+                    return SyncCycleOutcome::retry(SyncStatus::Rehydrating, self.clock.now_ms());
+                }
+                Err(error) => return self.storage_failure(&error),
+            }
+        }
 
         let connection = match self.queue.sync_connection() {
             Ok(Some(connection)) => connection,
@@ -475,17 +521,30 @@ impl Cycle<'_> {
             Err(error) => return self.storage_failure(&error),
         };
         let now = self.clock.now_ms();
+        let mut server_last = None;
         if connection.observed_server_sequence > 0
-            && self.state.acknowledgement_due(&connection, now)
+            && (connection.restored || self.state.acknowledgement_due(&connection, now))
         {
-            if let Err(error) = self.transport.acknowledge(
+            let receipt = match self.transport.acknowledge(
                 &connection.workspace_id,
                 &connection.device_id,
                 connection.observed_server_sequence,
                 self.cancellation,
             ) {
-                self.state.sent_acknowledgement = None;
-                return self.acknowledge_failure(&error);
+                Ok(receipt) => receipt,
+                Err(error) => {
+                    self.state.sent_acknowledgement = None;
+                    return self.acknowledge_failure(&error);
+                }
+            };
+            server_last = receipt.last_client_sequence;
+            match self.queue.record_peer_capability(
+                receipt.lowest_active_capability,
+                receipt.worker_contract,
+                now,
+            ) {
+                Ok(changed) => self.changes.capability_changed |= changed,
+                Err(error) => return self.storage_failure(&error),
             }
             self.state.sent_acknowledgement = Some(SentAcknowledgement {
                 workspace_id: connection.workspace_id.clone(),
@@ -495,7 +554,7 @@ impl Cycle<'_> {
             });
         }
         if connection.restored {
-            match self.queue.finish_restore(None) {
+            match self.queue.finish_restore(server_last) {
                 Ok(true) => {}
                 Ok(false) => {
                     return SyncCycleOutcome::retry(
@@ -1011,6 +1070,31 @@ impl Cycle<'_> {
         Ok(PullPage::Applied)
     }
 
+    /// Runs once per process: what a build can read does not change while
+    /// it runs, so a later attempt could only repeat the same answer.
+    fn replay_deferred(&mut self) -> Result<(), SyncCycleOutcome> {
+        match self.queue.deferred_operation_count() {
+            Ok(0) => {
+                self.state.replay_attempted = true;
+                return Ok(());
+            }
+            Ok(_) => {}
+            Err(error) => return Err(self.storage_failure(&error)),
+        }
+        match self.queue.replay_deferred_operations(self.clock.now_ms()) {
+            Ok(replayed) => {
+                for (operation, _) in &replayed {
+                    self.changes.record(operation);
+                }
+                self.changes.capability_changed |= !replayed.is_empty();
+                self.state.replay_attempted = true;
+                Ok(())
+            }
+            Err(StorageError::Busy(_)) => Err(self.busy_retry()),
+            Err(error) => Err(self.storage_failure(&error)),
+        }
+    }
+
     fn apply_sub_batch(
         &mut self,
         operations: &[ReplicatedWorkspaceOperation],
@@ -1020,6 +1104,9 @@ impl Cycle<'_> {
             .apply_remote_operations(operations, self.clock.now_ms())
         {
             Ok(outcomes) => {
+                self.changes.capability_changed |= outcomes
+                    .iter()
+                    .any(|outcome| matches!(outcome, RemoteSyncApplyOutcome::Deferred));
                 for (operation, outcome) in operations.iter().zip(outcomes.iter()) {
                     if matches!(
                         outcome,

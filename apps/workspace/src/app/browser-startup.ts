@@ -1,3 +1,4 @@
+import { startBrowserGoogleSync } from "@/platform/browser/google-calendar";
 import { bindInstallPrompt } from "@/platform/browser/install-prompt";
 import { applyShellUpdate, registerShellWorker } from "@/platform/browser/service-worker";
 import {
@@ -53,6 +54,7 @@ export function bindPageServices(): void {
   const unbindViewport = bindViewport(window, document.documentElement);
   const unbindShellWorker = isBrowserRuntime() ? registerShellWorker(offerShellUpdate) : () => {};
   const unbindInstallPrompt = isBrowserRuntime() ? bindInstallPrompt(window) : () => {};
+  const unbindGoogleCalendar = isBrowserRuntime() ? startBrowserGoogleSync() : () => {};
   window.addEventListener(
     "pagehide",
     () => {
@@ -60,6 +62,7 @@ export function bindPageServices(): void {
       unbindViewport();
       unbindShellWorker();
       unbindInstallPrompt();
+      unbindGoogleCalendar();
     },
     { once: true },
   );

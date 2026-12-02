@@ -51,6 +51,7 @@ test("default settings project every editable field", () => {
     editorDefaultRawMode: false,
     blockDragHandle: true,
     editorLineNumbers: false,
+    calendarPreview: false,
     showLineNumbers: true,
     vimMode: false,
     vimCursorStyle: "block",

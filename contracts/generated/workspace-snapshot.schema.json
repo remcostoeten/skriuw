@@ -16,6 +16,20 @@
         "$ref": "#/$defs/WorkspaceAnnotation"
       }
     },
+    "calendarReferences": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/CalendarReference"
+      }
+    },
+    "calendars": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/CalendarRecord"
+      }
+    },
     "documents": {
       "type": "array",
       "items": {
@@ -99,6 +113,17 @@
     "settings": {
       "$ref": "#/$defs/WorkspaceSettings"
     },
+    "syncCapability": {
+      "description": "What this device can read and what its peers report, when it syncs.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SyncCapabilityView"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "tags": {
       "type": "array",
       "default": [],
@@ -159,6 +184,91 @@
       "enum": [
         "open",
         "resolved"
+      ]
+    },
+    "CalendarRecord": {
+      "description": "A calendar as the snapshot shows it. Local calendars only until connected\nones arrive with their own kind and access.",
+      "type": "object",
+      "properties": {
+        "access": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        },
+        "connectionId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "createdAt": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "defaultReminders": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "defaultZone": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "remoteCalendarId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "updatedAt": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "color",
+        "kind",
+        "access",
+        "defaultZone",
+        "defaultReminders",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CalendarReference": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "occurrence": {
+          "type": "string"
+        },
+        "sourceNoteId": {
+          "type": "string"
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sourceNoteId",
+        "kind",
+        "targetId",
+        "occurrence"
       ]
     },
     "DocumentReference": {
@@ -244,6 +354,15 @@
         "name",
         "alt",
         "updatedAt"
+      ]
+    },
+    "NewOperationGate": {
+      "description": "Whether this workspace may write operations at a capability level.",
+      "type": "string",
+      "enum": [
+        "open",
+        "locked_older_devices",
+        "locked_unknown"
       ]
     },
     "NodeKind": {
@@ -527,6 +646,72 @@
         "keyId",
         "nonce",
         "ciphertext"
+      ]
+    },
+    "SyncCapabilityView": {
+      "description": "What the renderer needs to say about devices on older releases and\noperations this build keeps for a later one.",
+      "type": "object",
+      "properties": {
+        "archiveIncomplete": {
+          "description": "Set while this device holds a checkpoint from a later release in part.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "deferred": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "lowestPeerCapability": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "newOperations": {
+          "description": "The gate for local calendar operations.",
+          "$ref": "#/$defs/NewOperationGate"
+        },
+        "ownCapability": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "pauseAcceptedAt": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "peerCapabilityAt": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "viewVersion": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        }
+      },
+      "required": [
+        "viewVersion",
+        "ownCapability",
+        "deferred",
+        "newOperations"
       ]
     },
     "TaskPriority": {

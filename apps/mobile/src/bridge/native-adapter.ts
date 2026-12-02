@@ -5,7 +5,9 @@ import type {
 } from "@skriuw/renderer-core/bridge/port";
 import {
   WORKSPACE_PROTOCOL_VERSION,
+  type CalendarRange,
   type NoteLockState,
+  type SyncCapabilityView,
   type OperationAck,
   type WorkspaceDocument,
   type WorkspaceSnapshot,
@@ -29,6 +31,8 @@ export type RemoteWorkspaceChange = {
   noteIds: readonly string[];
   structureChanged: boolean;
   full: boolean;
+  capabilityChanged?: boolean;
+  calendarChanged?: boolean;
 };
 
 export type SyncEvent =
@@ -55,7 +59,13 @@ function ignoreOutcome(): void {
 }
 
 function readChange(json: string): RemoteWorkspaceChange {
-  let parsed: { noteIds?: unknown; structureChanged?: unknown; full?: unknown };
+  let parsed: {
+    noteIds?: unknown;
+    structureChanged?: unknown;
+    full?: unknown;
+    capabilityChanged?: unknown;
+    calendarChanged?: unknown;
+  };
   try {
     parsed = JSON.parse(json) as typeof parsed;
   } catch {
@@ -67,6 +77,8 @@ function readChange(json: string): RemoteWorkspaceChange {
       : [],
     structureChanged: parsed.structureChanged === true,
     full: parsed.full === true,
+    capabilityChanged: parsed.capabilityChanged === true,
+    calendarChanged: parsed.calendarChanged === true,
   };
 }
 
@@ -192,6 +204,13 @@ export function createNativeBridge(
     bootstrapWorkspace: () =>
       whenOpen(async () => parsePayload<WorkspaceSnapshot>(await core.bootstrap(), "bootstrap")),
 
+    readCalendarRange: (from, to, zone) =>
+      whenOpen(async () =>
+        parsePayload<CalendarRange>(await core.readCalendarRange(from, to, zone), "calendar range"),
+      ),
+
+    readCalendarEvent: () => Promise.resolve(null),
+
     readWorkspaceDelta: (ids) =>
       whenOpen(async () => {
         const loaded = await Promise.all(ids.map((id) => loadDocument(id)));
@@ -276,6 +295,19 @@ export function createNativeBridge(
 
     listBlockedSyncOperations: () =>
       whenOpen(async () => recoveryView(await core.syncRecoveryView())),
+
+    readSyncCapability: () =>
+      whenOpen(async () =>
+        parsePayload<SyncCapabilityView>(await core.syncCapabilityView(), "the sync capability"),
+      ),
+
+    acceptOlderDevicePause: () =>
+      whenOpen(async () =>
+        parsePayload<SyncCapabilityView>(
+          await core.acceptOlderDevicePause(Date.now()),
+          "the sync capability",
+        ),
+      ),
 
     retryBlockedSyncOperation: (blockedId) =>
       whenOpen(async () => recoveryView(await core.retryBlockedSyncOperation(blockedId))),

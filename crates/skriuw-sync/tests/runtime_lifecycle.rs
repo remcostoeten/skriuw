@@ -188,7 +188,7 @@ impl SyncTransport for FakeTransport {
         _: &str,
         _: u64,
         _: &SyncCancellation,
-    ) -> Result<(), TransportError> {
+    ) -> Result<skriuw_sync::AcknowledgementReceipt, TransportError> {
         Err(unavailable())
     }
 }

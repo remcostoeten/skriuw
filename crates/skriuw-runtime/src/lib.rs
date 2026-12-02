@@ -9,8 +9,8 @@ use std::{
 };
 
 use skriuw_domain::{
-    OperationAck, SearchHit, SearchIndexStatus, WorkspaceDelta, WorkspaceOperationEnvelope,
-    WorkspaceSnapshot, validate_operation_group,
+    CalendarEventDetail, OperationAck, SearchHit, SearchIndexStatus, WorkspaceDelta,
+    WorkspaceOperationEnvelope, WorkspaceSnapshot, validate_operation_group,
 };
 use skriuw_storage::{
     Diagnostic, DiagnosticCategory, DiagnosticContext, NoteLockAccess, SearchIndexMaintenance,
@@ -199,6 +199,32 @@ impl WorkspaceRuntime {
         Ok(Completion { receiver })
     }
 
+    pub fn read_calendar_range(
+        &self,
+        from: String,
+        to: String,
+        zone: String,
+    ) -> Result<Completion<String>, RuntimeError> {
+        let (sender, receiver) = mpsc::channel();
+        self.shared.submit(Request::CalendarRange {
+            from,
+            to,
+            zone,
+            sender,
+        })?;
+        Ok(Completion { receiver })
+    }
+
+    pub fn read_calendar_event(
+        &self,
+        event_id: String,
+    ) -> Result<Completion<Option<CalendarEventDetail>>, RuntimeError> {
+        let (sender, receiver) = mpsc::channel();
+        self.shared
+            .submit(Request::CalendarEvent { event_id, sender })?;
+        Ok(Completion { receiver })
+    }
+
     /// Runs one note-lock call on the storage thread, so key derivation and
     /// sealing never block the caller and always see the same connection the
     /// operations use.
@@ -208,6 +234,21 @@ impl WorkspaceRuntime {
     ) -> Result<Completion<T>, RuntimeError> {
         let (sender, receiver) = mpsc::channel();
         self.shared.submit(Request::NoteLock {
+            run: Box::new(move |storage| {
+                let _ = sender.send(call(storage));
+            }),
+        })?;
+        Ok(Completion { receiver })
+    }
+
+    /// Runs one storage call on the storage thread, for device-local state
+    /// that has no request of its own, such as connected calendars.
+    pub fn storage<T: Send + 'static>(
+        &self,
+        call: impl FnOnce(&dyn WorkspaceStorage) -> Result<T, StorageError> + Send + 'static,
+    ) -> Result<Completion<T>, RuntimeError> {
+        let (sender, receiver) = mpsc::channel();
+        self.shared.submit(Request::Storage {
             run: Box::new(move |storage| {
                 let _ = sender.send(call(storage));
             }),
@@ -327,12 +368,26 @@ enum Request {
         ids: Vec<String>,
         sender: Sender<Result<WorkspaceDelta, StorageError>>,
     },
+    CalendarRange {
+        from: String,
+        to: String,
+        zone: String,
+        sender: Sender<Result<String, StorageError>>,
+    },
+    CalendarEvent {
+        event_id: String,
+        sender: Sender<Result<Option<CalendarEventDetail>, StorageError>>,
+    },
     NoteLock {
         run: NoteLockCall,
+    },
+    Storage {
+        run: StorageCall,
     },
 }
 
 type NoteLockCall = Box<dyn FnOnce(&dyn NoteLockAccess) + Send>;
+type StorageCall = Box<dyn FnOnce(&dyn WorkspaceStorage) + Send>;
 
 fn run(
     storage: impl WorkspaceStorage + SearchIndexMaintenance + NoteLockAccess,
@@ -410,7 +465,19 @@ fn run(
             Request::ReadDelta { ids, sender } => {
                 let _ = sender.send(storage.read_workspace_delta(&ids));
             }
+            Request::CalendarRange {
+                from,
+                to,
+                zone,
+                sender,
+            } => {
+                let _ = sender.send(storage.read_calendar_range_json(&from, &to, &zone));
+            }
+            Request::CalendarEvent { event_id, sender } => {
+                let _ = sender.send(storage.read_calendar_event(&event_id));
+            }
             Request::NoteLock { run } => run(&storage),
+            Request::Storage { run } => run(&storage),
         }
     }
 }

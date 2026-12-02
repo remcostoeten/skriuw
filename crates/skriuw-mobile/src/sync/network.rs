@@ -21,10 +21,11 @@ use skriuw_domain::{
     WorkspaceEncryptionMarker,
 };
 use skriuw_sync::{
-    ProvisionFailure, ProvisionedWorkspace, SyncCancellation, SyncHttpEndpoints, SyncProvisioner,
-    SyncSessionToken, SyncTransport, TransportError, classify_http_failure,
-    classify_optional_route_failure, classify_provision_status, classify_rejected_response,
-    decode_provisioned_workspace, rejected_error_code, request_timeout_ms,
+    AcknowledgementReceipt, ProvisionFailure, ProvisionedWorkspace, SyncCancellation,
+    SyncHttpEndpoints, SyncProvisioner, SyncSessionToken, SyncTransport, TransportError,
+    classify_http_failure, classify_optional_route_failure, classify_provision_status,
+    classify_rejected_response, decode_provisioned_workspace, rejected_error_code,
+    request_timeout_ms,
 };
 
 use crate::error::MobileError;
@@ -412,9 +413,9 @@ impl SyncTransport for NetworkTransport {
         device_id: &str,
         server_sequence: u64,
         cancellation: &SyncCancellation,
-    ) -> Result<(), TransportError> {
+    ) -> Result<AcknowledgementReceipt, TransportError> {
         let url = self.endpoints.acknowledge(workspace_id);
-        let _: serde_json::Value = self.decode(
+        let body: serde_json::Value = self.decode(
             self.json_request(
                 "POST",
                 url,
@@ -425,7 +426,7 @@ impl SyncTransport for NetworkTransport {
             )?,
             cancellation,
         )?;
-        Ok(())
+        Ok(AcknowledgementReceipt::from_body(&body))
     }
 }
 

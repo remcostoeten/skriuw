@@ -433,6 +433,95 @@ const INSTALL_BANNER = `document.querySelector('[aria-label="Install Skriuw"]')`
  * event Chromium fires once per load when the app is installable; nothing in
  * the harness can be installed for real, so the run stops at the offer.
  */
+/** With the calendar preview on, the Journal tab reads Calendar and its sheet is the calendar's. */
+async function checkCompactCalendar(cdp, sessionId) {
+  await cdp.send(
+    "Page.navigate",
+    { url: `${baseUrl}/e2e/index.html?calendar=1#/journal/2026-11-30` },
+    sessionId,
+  );
+  await waitFor(
+    cdp,
+    sessionId,
+    `location.hash === "#/calendar/day/2026-11-30" && document.querySelector('.shell-tab[aria-label="Calendar"][aria-current="page"]') !== null`,
+    "calendar tab current",
+  );
+  check("the compact tab reads Calendar and is current", true, null);
+  await evaluate(cdp, sessionId, pressLabelled("Toggle sidebar"));
+  await waitForSheet(cdp, sessionId, "left", "calendar sheet");
+  check(
+    "the compact sheet is labelled Calendar",
+    (await evaluate(
+      cdp,
+      sessionId,
+      `document.querySelector('.mobile-sheet-root[data-state="open"] [role="dialog"]')?.getAttribute('aria-label')`,
+    )) === "Calendar",
+    null,
+  );
+  check(
+    "compact offers Day, Agenda and Month",
+    (await evaluate(
+      cdp,
+      sessionId,
+      `Array.from(document.querySelectorAll('[aria-label="Calendar view"] button')).map((button) => button.textContent).join(",")`,
+    )) === "Day,Agenda,Month",
+    null,
+  );
+
+  await pressKey(cdp, sessionId, "Escape", "Escape", 27);
+  await waitFor(cdp, sessionId, NO_SHEET, "calendar sheet closed");
+  await delay(400);
+  const calendarMain = `document.querySelector('main[aria-label="Calendar"]')`;
+  await tap(
+    cdp,
+    sessionId,
+    `${calendarMain}?.querySelector('button[aria-label="New event"]')`,
+    "new event",
+  );
+  const title = `document.querySelector('aside[aria-label="New event"] input[aria-label="Title"]')`;
+  await waitFor(cdp, sessionId, `Boolean(${title})`, "event panel");
+  const panel = await evaluate(
+    cdp,
+    sessionId,
+    centerOf(`document.querySelector('aside[aria-label="New event"]')`),
+  );
+  check("the event panel fills the phone width", panel.width >= VIEWPORT.width - 1, panel);
+  await evaluate(cdp, sessionId, `${title}.focus()`);
+  await cdp.send("Input.insertText", { text: "Dentist" }, sessionId);
+  await tap(
+    cdp,
+    sessionId,
+    `Array.from(document.querySelectorAll('aside[aria-label="New event"] button')).find((button) => button.textContent.trim() === "Save")`,
+    "save event",
+  );
+  const listed = `Array.from(${calendarMain}?.querySelectorAll("button") ?? []).some((button) => button.textContent.includes("Dentist"))`;
+  await waitFor(
+    cdp,
+    sessionId,
+    `document.querySelector('aside[aria-label="New event"]') === null && ${listed}`,
+    "event in the day",
+  );
+  check("an event added on a phone shows in its day", true, null);
+  const screenshots = process.env.SKRIUW_E2E_SCREENSHOTS ?? null;
+  async function shoot(name) {
+    if (!screenshots) return;
+    const { data } = await cdp.send("Page.captureScreenshot", { format: "png" }, sessionId);
+    await mkdir(screenshots, { recursive: true });
+    await writeFile(join(screenshots, name), Buffer.from(data, "base64"));
+  }
+  await shoot("calendar-day.png");
+  for (const [view, file] of [
+    ["agenda", "calendar-agenda.png"],
+    ["month", "calendar-month.png"],
+  ]) {
+    await evaluate(cdp, sessionId, `location.hash = "#/calendar/${view}/2026-11-30"`);
+    await waitFor(cdp, sessionId, listed, `event in ${view}`);
+    await delay(300);
+    await shoot(file);
+  }
+  check("the event shows in Agenda and Month on a phone", true, null);
+}
+
 async function checkInstallBanner(cdp, sessionId) {
   check(
     "no install strip before the browser offers",
@@ -1003,6 +1092,7 @@ try {
 
   const errors = await evaluate(cdp, sessionId, `window.__consoleErrors`);
   consoleErrors.push(...errors.filter((line) => !IGNORED_CONSOLE.test(line)));
+  await checkCompactCalendar(cdp, sessionId);
   check("the scenario logs no console errors", consoleErrors.length === 0, consoleErrors);
 
   await mkdir(dirname(output), { recursive: true });

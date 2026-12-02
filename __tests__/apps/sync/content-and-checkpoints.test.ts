@@ -481,7 +481,7 @@ describe("acknowledgement cursors and compaction", () => {
       }),
       harness.dependencies,
     );
-    expect(await accepted.json()).toEqual({
+    expect(await accepted.json()).toMatchObject({
       deviceId: DEVICE_ID,
       acknowledgedServerSequence: 0,
     });

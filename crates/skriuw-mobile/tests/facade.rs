@@ -278,3 +278,55 @@ fn concurrent_callers_are_serialized_without_deadlock() {
         .expect("documents carry a revision");
     assert!(revision > 1, "concurrent callers must have written");
 }
+
+#[test]
+fn a_local_event_reads_back_through_the_calendar_range() {
+    let directory = tempdir().expect("temporary directory");
+    let workspace = open(directory.path());
+    let envelope = |operation: Value| json!({ "protocolVersion": workspace_protocol_version(), "operation": operation });
+    let operations = json!([
+        envelope(json!({
+            "type": "create_calendar",
+            "calendar": {
+                "id": "calendar", "name": "Calendar", "color": "blue",
+                "defaultZone": "Europe/Amsterdam", "defaultReminders": [10],
+                "createdAt": 1, "updatedAt": 1
+            }
+        })),
+        envelope(json!({
+            "type": "create_calendar_event",
+            "event": {
+                "id": "lunch", "calendarId": "calendar", "uid": "lunch@skriuw.com",
+                "seriesId": null, "originalStart": null, "splitFrom": null,
+                "time": {
+                    "start": { "kind": "zoned", "local": "2026-12-02T12:00:00", "tz": "Europe/Amsterdam" },
+                    "end": { "kind": "zoned", "local": "2026-12-02T13:00:00", "tz": "Europe/Amsterdam" },
+                    "rrule": null, "rdates": [], "exdates": []
+                },
+                "details": {
+                    "title": "Lunch", "location": "", "description": "",
+                    "reminders": [], "transparency": "busy"
+                },
+                "status": { "status": "confirmed" },
+                "link": { "noteId": null, "taskId": null },
+                "createdAt": 2, "updatedAt": 2
+            }
+        })),
+    ]);
+    workspace
+        .submit_operations(operations.to_string())
+        .expect("event must be stored");
+    let range: Value = serde_json::from_str(
+        &workspace
+            .read_calendar_range(
+                "2026-12-01".into(),
+                "2027-01-01".into(),
+                "Europe/Amsterdam".into(),
+            )
+            .expect("range must read"),
+    )
+    .expect("range must be contract JSON");
+    assert_eq!(range["occurrences"][0]["key"], "lunch");
+    assert_eq!(range["occurrences"][0]["title"], "Lunch");
+    assert_eq!(range["calendars"][0]["name"], "Calendar");
+}

@@ -74,9 +74,9 @@ queries the tables they create. Do not run `wrangler deploy` on its own.
 ## Deploy order
 
 **The Worker ships first.** Clients read routes the Worker serves before they
-can do anything with them, and the browser client is deployed by hand from
-`daddy`, so a client change that needs a new route must not be deployed
-before the Worker that serves it. The order is:
+can do anything with them, and the browser client deploys from `daddy` through
+Vercel on every merge, so a client change that needs a new route must not be
+merged before the Worker that serves it is deployed. The order is:
 
 1. deploy the Worker (production), then
 2. merge the client change to `daddy`, then
@@ -89,6 +89,15 @@ the Worker queries the tables they create. It runs only once the `CLOUDFLARE_API
 notice and the deployment stays manual. `.github/workflows/release-v2.yml`
 refuses to publish a desktop release whose capabilities the deployed Worker
 does not report.
+
+Since schema 5 the Worker must not be rolled back below it: an older Worker
+cannot open a migrated workspace. `WORKER_CONTRACT` in `src/contracts.ts` is the
+number clients check before they write new kinds of operation, and the deploy
+workflow runs the capability check even when it has no credentials to deploy.
+
+An acknowledge may carry `?clientCapability=<1-1000>`. The answer then includes
+`lowestActiveCapability` and `activeDevices` over the devices that acknowledged
+in the last 30 days, `workerContract`, and the device's `lastClientSequence`.
 
 `GET /health` is the capability report both checks read, and
 `node tools/scripts/verify-cloud-capabilities.mjs [base-url]` checks any deployment

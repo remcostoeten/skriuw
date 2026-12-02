@@ -1,5 +1,9 @@
 export { Channel, Resource } from "../node_modules/@tauri-apps/api/core.js";
 import type {
+  CalendarEvent,
+  CalendarRange,
+  CalendarRecord,
+  EventOccurrence,
   WorkspaceOperationEnvelope,
   WorkspaceSnapshot,
 } from "@skriuw/renderer-core/contracts/workspace";
@@ -17,18 +21,77 @@ type InvokeArguments = {
   title?: string;
   fileName?: string;
   contents?: string;
+  from?: string;
+  to?: string;
+  zone?: string;
 };
 
 const calls: { command: string; arguments: InvokeArguments }[] = [];
 const nextFailures = new Map<string, string>();
 let snapshot: WorkspaceSnapshot | null = null;
 let backupCreated = false;
+const calendars: CalendarRecord[] = [];
+const events: CalendarEvent[] = [];
+
+function recordCalendarOperations(operations: readonly WorkspaceOperationEnvelope[]): void {
+  for (const { operation } of operations) {
+    if (operation.type === "create_calendar") {
+      calendars.push({
+        ...operation.calendar,
+        kind: "local",
+        access: "owner",
+        connectionId: null,
+        remoteCalendarId: null,
+      });
+    } else if (operation.type === "create_calendar_event") {
+      events.push(operation.event);
+    }
+  }
+}
+
+function wallMs(time: EventOccurrence["start"]): number {
+  return Date.parse(time.kind === "date" ? `${time.date}T00:00:00` : time.local);
+}
+
+function calendarRange(from: string, to: string, zone: string): CalendarRange {
+  const start = Date.parse(`${from}T00:00:00`);
+  const end = Date.parse(`${to}T00:00:00`);
+  const occurrences = events
+    .filter((event) => event.time.rrule === null && event.seriesId === null)
+    .map((event): EventOccurrence => ({
+      key: event.id,
+      eventId: event.id,
+      seriesId: null,
+      calendarId: event.calendarId,
+      originalStart: null,
+      start: event.time.start,
+      end: event.time.end,
+      startUtc: wallMs(event.time.start),
+      endUtc: wallMs(event.time.end),
+      title: event.details.title,
+      location: event.details.location,
+      status: event.status.status,
+      recurring: false,
+      editable: true,
+      noteId: null,
+      taskId: null,
+      reminders: event.details.reminders,
+    }))
+    .filter((occurrence) => occurrence.startUtc < end && occurrence.endUtc > start);
+  return { from, to, zone, calendars: [...calendars], occurrences, problems: [] };
+}
 
 export function configureBridge(nextSnapshot: WorkspaceSnapshot): void {
   snapshot = structuredClone(nextSnapshot);
   calls.length = 0;
   nextFailures.clear();
   backupCreated = false;
+  calendars.length = 0;
+  events.length = 0;
+}
+
+export function addPluginListener(): Promise<{ unregister: () => Promise<void> }> {
+  return Promise.resolve({ unregister: () => Promise.resolve() });
 }
 
 export function convertFileSrc(filePath: string, protocol = "asset"): string {
@@ -65,6 +128,7 @@ export function invoke<T>(command: string, arguments_: InvokeArguments = {}): Pr
   }
   if (command === "apply_workspace_operations") {
     const operations = arguments_.operations ?? [];
+    recordCalendarOperations(operations);
     return Promise.resolve({
       applied: operations.length,
       revisions: [],
@@ -223,6 +287,29 @@ export function invoke<T>(command: string, arguments_: InvokeArguments = {}): Pr
       rollbackFileName: "rollback-e2e.sqlite",
       failure: null,
     } as T);
+  }
+  if (command === "read_sync_capability" || command === "accept_older_device_pause") {
+    return Promise.resolve({
+      viewVersion: 1,
+      ownCapability: 1,
+      lowestPeerCapability: null,
+      peerCapabilityAt: null,
+      pauseAcceptedAt: null,
+      deferred: 0,
+      archiveIncomplete: null,
+      newOperations: "open",
+    } as T);
+  }
+  if (command === "read_calendar_range") {
+    return Promise.resolve(
+      calendarRange(arguments_.from ?? "", arguments_.to ?? "", arguments_.zone ?? "UTC") as T,
+    );
+  }
+  if (command === "google_calendar_connections") {
+    return Promise.resolve([] as T);
+  }
+  if (command === "read_calendar_event") {
+    return Promise.resolve(null as T);
   }
   return Promise.reject(new Error(`unexpected workflow bridge call: ${command}`));
 }

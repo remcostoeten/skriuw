@@ -5,12 +5,8 @@ import type {
 } from "@skriuw/renderer-core/contracts/workspace";
 import type { DateKey } from "@skriuw/renderer-core/journal/dates";
 import { hasLosslessMarkdownDocument } from "@/features/editor/schema";
-import {
-  JOURNAL_ROOT_ID,
-  JOURNAL_ROOT_TITLE,
-  journalDateProperty,
-  journalMoodProperty,
-} from "@/features/journal/model";
+import { JOURNAL_ROOT_ID, JOURNAL_ROOT_TITLE } from "@skriuw/renderer-core/journal/constants";
+import { journalDateProperty, journalMoodProperty } from "@skriuw/renderer-core/journal/operations";
 import type {
   MarkdownImportPlan,
   MarkdownImportReuseTarget,

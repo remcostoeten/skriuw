@@ -1,6 +1,28 @@
 use super::*;
 
 #[test]
+fn a_document_that_mentions_an_unknown_event_saves() {
+    let storage = SqliteWorkspace::open_in_memory().expect("open database");
+    storage
+        .apply_operations(&[create_note("note-1")])
+        .expect("create note");
+
+    storage
+        .apply_operations(&[op(WorkspaceOperation::SaveDocument {
+            note_id: "note-1".into(),
+            document_json: json!({"type": "doc", "content": [
+                {"type": "mention_ref", "attrs": {"kind": "event", "id": "unknown"}},
+                {"type": "mention_ref", "attrs": {"kind": "day", "id": "2026-11-30"}}
+            ]}),
+            markdown: "".into(),
+            word_count: 0,
+            expected_revision: 1,
+            at: 2,
+        })])
+        .expect("calendar mentions have no existence check");
+}
+
+#[test]
 fn rejects_stale_document_revision() {
     let storage = SqliteWorkspace::open_in_memory().expect("open database");
     storage

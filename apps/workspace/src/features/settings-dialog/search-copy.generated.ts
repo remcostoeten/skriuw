@@ -47,6 +47,8 @@ export const SETTINGS_SEARCH_COPY = {
     "Blocks and tabs",
     "Blocks, tabs and links",
     "Journal",
+    "Calendar preview",
+    "Replace the Journal with a calendar that holds your diary, your tasks and your own events.",
     "Weekly review",
     "Three things moved this week. The reading list finally has an ord",
   ],
@@ -198,6 +200,7 @@ export const SETTINGS_SEARCH_COPY = {
     "Deleting…",
     "Avatar",
     "Facehash avatar",
+    "Waiting for an update",
     "Blocked changes",
     "Discarded changes",
     "Retry",
@@ -364,8 +367,9 @@ export const SETTINGS_SEARCH_GROUPS = {
       id: "journal",
       title: "Journal",
       hint: "",
-      keywords: "daily word goal target count streak",
+      keywords: "daily word goal target count streak calendar preview events",
       rows: [
+        { label: "Calendar preview", detail: "Replace the Journal with a calendar that holds your diary, your tasks and your own events." },
         { label: "Daily word goal", detail: "Shows progress beside the journal entry and counts goal days in the stats. A change applies from today. Earlier days keep the goal they had." },
       ],
     },
@@ -515,6 +519,14 @@ export const SETTINGS_SEARCH_GROUPS = {
       keywords: "encryption end-to-end recovery code key",
       rows: [
         { label: "Recovery code", detail: "" },
+      ],
+    },
+    {
+      id: "sync-update",
+      title: "Waiting for an update",
+      hint: "",
+      keywords: "",
+      rows: [
       ],
     },
     {

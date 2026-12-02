@@ -19,13 +19,13 @@ use skriuw_sync::{
     BLOCKED_REASON_SEALED_CONTENT_UNREADABLE, BLOCKED_REASON_SERVER_TOO_OLD,
     BLOCKED_REASON_STORAGE_FAILURE, CheckpointPublication, CheckpointPublicationConfig,
     CheckpointPublicationState, SyncBackoffConfig, SyncCancellation, SyncClock, SyncCycleConfig,
-    SyncCycleOutcome, SyncCycleState, SyncStatus, derive_workspace_seal,
-    enable_workspace_encryption, new_recovery_code, run_checkpoint_publication, run_sync_cycle,
-    unlock_workspace_encryption,
+    SyncCycleOutcome, SyncCycleState, SyncStatus, SyncTransport, WorkspaceSealer,
+    derive_workspace_seal, enable_workspace_encryption, new_recovery_code,
+    run_checkpoint_publication, run_sync_cycle, unlock_workspace_encryption,
 };
 use support::{
-    FakeAssetStore, FakeClock, FakeServer, FakeTransport, attach_image, create_note, save_document,
-    save_large_document,
+    FakeAssetStore, FakeClock, FakeServer, FakeTransport, attach_image, create_note, rename_node,
+    save_document, save_large_document,
 };
 
 const WORKSPACE: &str = "workspace-1";
@@ -250,6 +250,60 @@ fn two_devices_converge_with_encryption_on_and_the_service_reads_nothing() {
     assert!(!readable.contains("note-1"));
     assert!(!readable.contains("save_document"));
     assert!(readable.contains("sealed"));
+}
+
+#[test]
+fn a_sealed_unknown_operation_is_kept() {
+    let clock = FakeClock::at(1_000);
+    let server = FakeServer::new(WORKSPACE);
+    let mut author = Device::open(&server, "device-a", &clock);
+    author.encrypt_with(RECOVERY_CODE);
+    author.apply(vec![create_note("note-1", "Before", 1)]);
+    assert_eq!(author.settle(), SyncStatus::UpToDate);
+
+    let seal = author
+        .storage
+        .workspace_seal()
+        .expect("read seal")
+        .expect("seal");
+    let sealer = WorkspaceSealer::from_seal(WORKSPACE, &seal).expect("sealer");
+    let later = FakeTransport::new(&server, "device-later");
+    let mut operation = skriuw_domain::ClientSyncOperation {
+        operation_id: "op-later".into(),
+        client_sequence: 1,
+        base_server_sequence: 1,
+        payload: skriuw_domain::SyncOperationPayload::inline(create_note("unused", "x", 2)),
+    };
+    sealer
+        .seal_envelope_bytes(
+            later.as_ref(),
+            "device-later",
+            &mut operation,
+            br#"{"protocolVersion":1,"operation":{"type":"create_calendar","id":"cal-1","at":2}}"#,
+            &SyncCancellation::new(),
+        )
+        .expect("seal later operation");
+    later
+        .push(
+            WORKSPACE,
+            &skriuw_domain::SyncPushRequest::v1("device-later", vec![operation]),
+            &SyncCancellation::new(),
+        )
+        .expect("push later operation");
+    author.apply(vec![rename_node("note-1", "After", 3)]);
+    assert_eq!(author.settle(), SyncStatus::UpToDate);
+
+    let mut reader = Device::open(&server, "device-b", &clock);
+    reader.encrypt_with(RECOVERY_CODE);
+    assert_eq!(reader.settle(), SyncStatus::UpToDate);
+    assert!(reader.shape().contains("After"));
+    assert_eq!(
+        reader
+            .storage
+            .deferred_operation_count()
+            .expect("deferred count"),
+        1
+    );
 }
 
 #[test]

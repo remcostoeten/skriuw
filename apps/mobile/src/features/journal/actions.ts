@@ -1,75 +1,15 @@
-import type { NoteProperty, WorkspaceOperation } from "@skriuw/renderer-core/contracts/workspace";
+import type { WorkspaceOperation } from "@skriuw/renderer-core/contracts/workspace";
 import type { DocumentRecord } from "@skriuw/renderer-core/store/types";
 import { commitOperations, type WorkspaceSession } from "../../bridge/commit";
 import { newNodeId } from "../../shell/identity";
 import type { DateKey } from "@skriuw/renderer-core/journal/dates";
-import { appendParagraphs, emptyEntryDocument } from "./entry-document";
+import { appendParagraphs } from "./entry-document";
+import { journalNoteIdForDate } from "@skriuw/renderer-core/journal/days";
 import {
-  JOURNAL_DATE_PROPERTY_ID,
-  JOURNAL_MOOD_PROPERTY_ID,
-  JOURNAL_ROOT_ID,
-  JOURNAL_ROOT_TITLE,
-  MOOD_PROPERTY_OPTIONS,
-  journalNoteIdForDate,
-  type MoodLevel,
-} from "./model";
-
-function dateProperty(noteId: string, dateKey: DateKey): NoteProperty {
-  return {
-    noteId,
-    id: JOURNAL_DATE_PROPERTY_ID,
-    name: "Date",
-    value: { valueVersion: 1, type: "date", value: dateKey },
-    options: [],
-    position: 0,
-  };
-}
-
-/**
- * The operations that put a journal entry for `dateKey` in the workspace: the
- * hidden `Journal` root when it is missing or trashed, the note, and the date
- * property that keys it. Separated from the commit so the capture queue can
- * batch a create and its append into one submission.
- */
-export function journalEntryOperations(
-  session: WorkspaceSession,
-  noteId: string,
-  dateKey: DateKey,
-  at: number,
-): WorkspaceOperation[] {
-  const state = session.store.getState();
-  const operations: WorkspaceOperation[] = [];
-  const root = state.sourceNodes.get(JOURNAL_ROOT_ID);
-  if (!root) {
-    operations.push({
-      type: "create_folder",
-      id: JOURNAL_ROOT_ID,
-      title: JOURNAL_ROOT_TITLE,
-      placement: { parentId: null, position: { type: "last" } },
-      at,
-    });
-  } else if (root.deletedAt !== null) {
-    operations.push({
-      type: "restore_subtree",
-      rootId: JOURNAL_ROOT_ID,
-      placement: { parentId: null, position: { type: "last" } },
-      at,
-    });
-  }
-  operations.push(
-    {
-      type: "create_note",
-      id: noteId,
-      title: "Untitled",
-      placement: { parentId: JOURNAL_ROOT_ID, position: { type: "last" } },
-      documentJson: emptyEntryDocument(),
-      markdown: "",
-      at,
-    },
-    { type: "set_note_property", property: dateProperty(noteId, dateKey), at },
-  );
-  return operations;
-}
+  journalEntryOperations,
+  journalMoodOperations,
+} from "@skriuw/renderer-core/journal/operations";
+import { type MoodLevel } from "@skriuw/renderer-core/journal/moods";
 
 /**
  * Creating a note makes it the workspace's active note, which is right when a
@@ -106,7 +46,7 @@ export function ensureJournalEntry(session: WorkspaceSession, dateKey: DateKey):
   keepingActiveNote(session, () => {
     void commitOperations(
       session,
-      journalEntryOperations(session, noteId, dateKey, Date.now()),
+      journalEntryOperations(session.store.getState(), { noteId, dateKey, at: Date.now() }),
     ).catch(session.reportFailure);
   });
   return noteId;
@@ -122,7 +62,11 @@ export async function createJournalEntry(
   noteId: string,
   dateKey: DateKey,
 ): Promise<void> {
-  const operations = journalEntryOperations(session, noteId, dateKey, Date.now());
+  const operations = journalEntryOperations(session.store.getState(), {
+    noteId,
+    dateKey,
+    at: Date.now(),
+  });
   let commit: Promise<void> = Promise.resolve();
   keepingActiveNote(session, () => {
     commit = commitOperations(session, operations);
@@ -135,29 +79,13 @@ export function setJournalMood(
   noteId: string,
   mood: MoodLevel | null,
 ): void {
-  const properties = session.store.getState().propertiesByNoteId.get(noteId) ?? [];
-  const existing = properties.find((property) => property.id === JOURNAL_MOOD_PROPERTY_ID);
-  const at = Date.now();
-  if (mood === null) {
-    if (!existing) {
-      return;
-    }
-    void commitOperations(session, [
-      { type: "remove_note_property", noteId, propertyId: JOURNAL_MOOD_PROPERTY_ID, at },
-    ]).catch(session.reportFailure);
-    return;
-  }
-  const property: NoteProperty = {
+  const operations = journalMoodOperations(session.store.getState(), {
     noteId,
-    id: JOURNAL_MOOD_PROPERTY_ID,
-    name: "Mood",
-    value: { valueVersion: 1, type: "select", value: mood },
-    options: MOOD_PROPERTY_OPTIONS.map((option) => ({ ...option })),
-    position: existing?.position ?? properties.length,
-  };
-  void commitOperations(session, [{ type: "set_note_property", property, at }]).catch(
-    session.reportFailure,
-  );
+    mood,
+    at: Date.now(),
+  });
+  if (operations.length === 0) return;
+  void commitOperations(session, operations).catch(session.reportFailure);
 }
 
 export type AppendRejection =

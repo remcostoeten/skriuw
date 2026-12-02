@@ -1,6 +1,5 @@
 import type { TagRecord } from "@skriuw/renderer-core/references/types";
-import type { RendererState } from "@skriuw/renderer-core/store/types";
-import type { JournalEntry } from "../model";
+import type { JournalEntry } from "@skriuw/renderer-core/journal/entries";
 
 export type JournalTag = {
   id: string;
@@ -8,30 +7,6 @@ export type JournalTag = {
   color: string | null;
   entryCount: number;
 };
-
-const NO_TAG_IDS: readonly string[] = [];
-
-/**
- * Canonical tag ids an entry references, in document order. Structured
- * references are the source of truth, so renaming a tag never breaks the link
- * and text that merely looks like a tag never creates one.
- */
-export function journalEntryTagIds(state: RendererState, noteId: string): readonly string[] {
-  const targets = state.outgoingReferences.get(noteId);
-  if (targets === undefined) {
-    return NO_TAG_IDS;
-  }
-  const ids: string[] = [];
-  for (const target of targets) {
-    if (target.kind !== "tag" || ids.includes(target.targetId)) {
-      continue;
-    }
-    if (state.tags.has(target.targetId)) {
-      ids.push(target.targetId);
-    }
-  }
-  return ids.length === 0 ? NO_TAG_IDS : ids;
-}
 
 /** Tags carried by at least one journal entry, most used first. */
 export function projectJournalTags(

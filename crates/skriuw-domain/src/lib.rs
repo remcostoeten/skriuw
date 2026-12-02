@@ -11,6 +11,9 @@ use thiserror::Error;
 mod ai;
 mod ai_history;
 mod annotation;
+mod calendar;
+mod calendar_mirror;
+mod capability;
 mod checkpoint;
 mod chunk;
 mod database_view;
@@ -41,6 +44,10 @@ pub use ai_history::{
     DEFAULT_AI_RUN_PAGE, MAX_AI_HISTORY_MAX_AGE_DAYS, MAX_AI_HISTORY_MAX_RUNS, MAX_AI_RUN_PAGE,
     ai_run_cost_micros, ai_run_record, ai_token_source_as_str, estimate_ai_tokens,
     parse_ai_token_source,
+};
+pub use capability::{
+    GATE_EXEMPT_OPERATIONS, GateFacts, LOCAL_CALENDAR_CAPABILITY, NewOperationGate,
+    SYNC_CAPABILITY_VIEW_VERSION, SyncCapabilityView, new_operation_gate, operation_capability,
 };
 pub use checkpoint::{
     CHECKPOINT_CONTENT_MIME_TYPE, CheckpointSeal, CheckpointValidationError,
@@ -90,17 +97,19 @@ pub use remote_ai::{
 };
 pub use search::{SEARCH_INDEX_VERSION, SearchIndexStatus, index_text};
 pub use sync::{
-    BlockedSyncOperationView, ClientSyncOperation, DiscardedSyncOperationView,
-    MAX_INLINE_SYNC_OPERATION_BYTES, MAX_OPERATION_ASSET_MANIFESTS, MAX_SAFE_SYNC_SEQUENCE,
-    MAX_SEAL_SCHEME_BYTES, MAX_SYNC_BATCH_BYTES, MAX_SYNC_BATCH_OPERATIONS,
-    MAX_SYNC_PULL_OPERATIONS, MIN_CHUNKED_CONTENT_PROTOCOL_VERSION,
-    MIN_SEALED_CONTENT_PROTOCOL_VERSION, ReplicatedWorkspaceOperation, RequiredAssetContent,
-    SEAL_KEY_ID_HEX_CHARACTERS, SEAL_NONCE_BASE64_CHARACTERS, SEALED_CONTENT_MIME_TYPE,
-    SUPPORTED_SYNC_PROTOCOL_VERSIONS, SYNC_RECOVERY_VIEW_VERSION, SealedContent, SealedTransport,
-    SyncAcceptedOperation, SyncOperationPayload, SyncPullResponse, SyncPushRequest,
-    SyncPushResponse, SyncRecoveryView, SyncReplicationClass, SyncValidationError,
+    BlockedSyncOperationView, CLIENT_SYNC_CAPABILITY, ClientSyncOperation, DecodedEnvelope,
+    DiscardedSyncOperationView, EnvelopeDecodeError, MAX_INLINE_SYNC_OPERATION_BYTES,
+    MAX_OPERATION_ASSET_MANIFESTS, MAX_SAFE_SYNC_SEQUENCE, MAX_SEAL_SCHEME_BYTES,
+    MAX_SYNC_BATCH_BYTES, MAX_SYNC_BATCH_OPERATIONS, MAX_SYNC_PULL_OPERATIONS,
+    MIN_CHUNKED_CONTENT_PROTOCOL_VERSION, MIN_SEALED_CONTENT_PROTOCOL_VERSION,
+    ReplicatedWorkspaceOperation, RequiredAssetContent, SEAL_KEY_ID_HEX_CHARACTERS,
+    SEAL_NONCE_BASE64_CHARACTERS, SEALED_CONTENT_MIME_TYPE, SUPPORTED_SYNC_PROTOCOL_VERSIONS,
+    SYNC_RECOVERY_VIEW_VERSION, SealedContent, SealedTransport, SyncAcceptedOperation,
+    SyncOperationPayload, SyncPullResponse, SyncPushRequest, SyncPushResponse, SyncRecoveryView,
+    SyncReplicationClass, SyncValidationError, UnreadableCause, UnreadableOperation,
     WORKSPACE_OPERATION_SYNC_POLICY_V1, WORKSPACE_SYNC_PROTOCOL_VERSION, WorkspaceEncryptionMarker,
-    WorkspaceOperationSyncPolicy, validate_sync_identifier, validate_sync_sequence,
+    WorkspaceOperationSyncPolicy, decode_envelope_value, decode_replicated_envelope,
+    validate_sync_identifier, validate_sync_sequence,
 };
 pub use sync_policy::{
     BlockedSyncReason, CanonicalDocument, InitialSyncError, OutboxAdmission, OutboxTail,
@@ -127,14 +136,41 @@ pub use annotation::{
     AnnotationComment, AnnotationStatus, MAX_ANNOTATION_ANCHOR_TEXT_BYTES,
     MAX_ANNOTATION_COMMENT_BYTES, MAX_ANNOTATION_COMMENTS, WorkspaceAnnotation,
 };
+pub use calendar::{
+    CALENDAR_COLORS, CALENDAR_TOMBSTONE_KINDS, CalendarArchive, CalendarChange, CalendarEvent,
+    CalendarEventChange, CalendarEventDetail, CalendarEventDetails, CalendarEventLink,
+    CalendarEventStatus, CalendarEventTime, CalendarMention, CalendarProblem, CalendarRange,
+    CalendarRecord, CalendarReference, CalendarTombstone, CreateCalendar, CreateCalendarEvent,
+    DeleteCalendar, DeleteCalendarEvent, EventOccurrence, EventStatus, ImportCalendarEvents,
+    MAX_IMPORTED_EVENTS, MAX_SPLIT_MOVED, SplitCalendarSeries, SplitFrom, Transparency,
+    UpdateCalendar, UpdateCalendarEvent, WorkspaceCalendar, calendar_mentions, rule_has_utc_until,
+};
+pub use calendar_mirror::{
+    CalendarConnection, MirrorCalendar, MirrorEvent, MirrorEventRef, MirrorPage,
+};
 pub use operation::{
     NodePlacement, NodePosition, WorkspaceOperation, WorkspaceOperationEnvelope,
     validate_operation_group,
 };
 
 pub const WORKSPACE_PROTOCOL_VERSION: u16 = 1;
-pub const WORKSPACE_ARCHIVE_VERSION: u16 = 6;
-pub const SUPPORTED_ARCHIVE_VERSIONS: [u16; 6] = [1, 2, 3, 4, 5, 6];
+pub const WORKSPACE_ARCHIVE_VERSION: u16 = 7;
+/// The version an archive without calendar data is written as, so a device
+/// on the release before calendars reads it whole.
+pub const ARCHIVE_VERSION_WITHOUT_CALENDARS: u16 = 6;
+pub const SUPPORTED_ARCHIVE_VERSIONS: [u16; 7] = [1, 2, 3, 4, 5, 6, 7];
+/// Archive versions a later release writes. A checkpoint of one is read for
+/// everything except its calendar data, and the device rebuilds after its
+/// update. A portable archive of one is refused: there is no log to fetch the
+/// rest from.
+pub const PARTIAL_ARCHIVE_VERSIONS: [u16; 1] = [8];
+
+/// What an archive is read for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ArchiveUse {
+    Checkpoint,
+    Portable,
+}
 pub const WORKSPACE_SETTINGS_VERSION: u16 = 1;
 pub const NOTE_PROPERTY_VALUE_VERSION: u16 = 1;
 pub const MAX_ENTITY_ID_BYTES: usize = 128;
@@ -768,6 +804,13 @@ pub struct WorkspaceSnapshot {
     pub annotations: Vec<WorkspaceAnnotation>,
     #[serde(default)]
     pub import_receipts: Vec<ProviderImportReceipt>,
+    /// What this device can read and what its peers report, when it syncs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sync_capability: Option<SyncCapabilityView>,
+    #[serde(default)]
+    pub calendars: Vec<CalendarRecord>,
+    #[serde(default)]
+    pub calendar_references: Vec<CalendarReference>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -847,6 +890,23 @@ pub struct WorkspaceArchive {
     /// material only, so an archive stays safe to hand around.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note_lock: Option<lock::NoteLockConfig>,
+    /// Local calendars, their events and tombstones. Decoded tolerantly: a
+    /// shape from a later release reads as `None`, and storage checks the
+    /// strict shape for versions this build writes.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "tolerant_calendar"
+    )]
+    pub calendar: Option<CalendarArchive>,
+}
+
+fn tolerant_calendar<'de, D>(deserializer: D) -> Result<Option<CalendarArchive>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = <Option<serde_json::Value> as serde::Deserialize>::deserialize(deserializer)?;
+    Ok(value.and_then(|value| serde_json::from_value(value).ok()))
 }
 
 impl WorkspaceArchive {
@@ -868,11 +928,36 @@ impl WorkspaceArchive {
             annotations: snapshot.annotations,
             note_lock: None,
             prompts: snapshot.prompts,
+            calendar: None,
         }
     }
 
+    /// Sets the calendar part and the version that follows from it: 7 with
+    /// calendar data, 6 without.
+    #[must_use]
+    pub fn with_calendar(mut self, calendar: Option<CalendarArchive>) -> Self {
+        self.archive_version = if calendar.is_some() {
+            WORKSPACE_ARCHIVE_VERSION
+        } else {
+            ARCHIVE_VERSION_WITHOUT_CALENDARS
+        };
+        self.calendar = calendar;
+        self
+    }
+
     pub fn validate(&self) -> Result<(), ArchiveValidationError> {
-        if !SUPPORTED_ARCHIVE_VERSIONS.contains(&self.archive_version) {
+        self.validate_for(ArchiveUse::Portable)
+    }
+
+    /// Whether this archive came from a later release and is read in part.
+    #[must_use]
+    pub fn is_partial(&self) -> bool {
+        PARTIAL_ARCHIVE_VERSIONS.contains(&self.archive_version)
+    }
+
+    pub fn validate_for(&self, usage: ArchiveUse) -> Result<(), ArchiveValidationError> {
+        let partial_allowed = usage == ArchiveUse::Checkpoint && self.is_partial();
+        if !SUPPORTED_ARCHIVE_VERSIONS.contains(&self.archive_version) && !partial_allowed {
             return Err(ArchiveValidationError::UnsupportedArchiveVersion(
                 self.archive_version,
             ));
@@ -884,6 +969,12 @@ impl WorkspaceArchive {
         }
         if self.exported_at < 0 {
             return archive_error("export timestamp cannot be negative");
+        }
+        if let Some(calendar) = &self.calendar {
+            if self.archive_version < WORKSPACE_ARCHIVE_VERSION {
+                return archive_error("calendar data needs archive version 7");
+            }
+            calendar.validate().map_err(archive_operation_error)?;
         }
 
         let mut nodes = BTreeMap::new();

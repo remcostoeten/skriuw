@@ -561,6 +561,154 @@ fn unappliable_remote_operations_are_superseded_while_later_operations_proceed()
 }
 
 #[test]
+fn an_unknown_operation_does_not_stop_later_operations() {
+    let clock = FakeClock::at(1_000);
+    let server = FakeServer::new(WORKSPACE);
+    let author = FakeTransport::new(&server, "device-c");
+    let request = SyncPushRequest::v1(
+        "device-c",
+        vec![ClientSyncOperation {
+            operation_id: "op-create".into(),
+            client_sequence: 1,
+            base_server_sequence: 0,
+            payload: SyncOperationPayload::inline(create_note("note-c", "Before", 1)),
+        }],
+    );
+    author
+        .push(WORKSPACE, &request, &SyncCancellation::new())
+        .expect("seed the note");
+    let mut device = Device::open(&server, "device-a", &clock);
+    device.connect("device-a");
+    assert_eq!(device.cycle().status, SyncStatus::UpToDate);
+    assert_eq!(device.cursor(), 1);
+
+    server.inject_raw(
+        "device-later",
+        serde_json::json!({
+            "form": "inline",
+            "operation": {
+                "protocolVersion": 1,
+                "operation": {"type": "create_calendar", "id": "cal-1", "name": "Work", "at": 2}
+            }
+        }),
+    );
+    let later = SyncPushRequest::v1(
+        "device-c",
+        vec![ClientSyncOperation {
+            operation_id: "op-rename".into(),
+            client_sequence: 2,
+            base_server_sequence: 2,
+            payload: SyncOperationPayload::inline(rename_node("note-c", "After", 3)),
+        }],
+    );
+    author
+        .push(WORKSPACE, &later, &SyncCancellation::new())
+        .expect("push the later rename");
+
+    assert_eq!(device.settle(), SyncStatus::UpToDate);
+    assert_eq!(device.cursor(), 3);
+    assert_eq!(device.note_titles(), ["After"]);
+}
+
+#[test]
+fn a_chunked_unknown_operation_is_kept() {
+    let clock = FakeClock::at(1_000);
+    let server = FakeServer::new(WORKSPACE);
+    let bytes = format!(
+        r#"{{"protocolVersion":1,"operation":{{"type":"create_calendar","id":"cal-1","notes":"{}"}}}}"#,
+        "x".repeat(2_000)
+    );
+    let manifest = skriuw_domain::ContentManifest::build(
+        skriuw_domain::ContentManifestKind::OperationEnvelope,
+        "application/json",
+        bytes.as_bytes(),
+    )
+    .expect("manifest");
+    let mut offset = 0;
+    for chunk in &manifest.chunks {
+        let end = offset + chunk.byte_length as usize;
+        server
+            .put_chunk(WORKSPACE, &chunk.digest, &bytes.as_bytes()[offset..end])
+            .expect("store chunk");
+        offset = end;
+    }
+    let author = FakeTransport::new(&server, "device-later");
+    author
+        .push(
+            WORKSPACE,
+            &SyncPushRequest::v1(
+                "device-later",
+                vec![ClientSyncOperation {
+                    operation_id: "op-later".into(),
+                    client_sequence: 1,
+                    base_server_sequence: 0,
+                    payload: SyncOperationPayload::Chunked { manifest },
+                }],
+            ),
+            &SyncCancellation::new(),
+        )
+        .expect("push chunked operation");
+    let mut device = Device::open(&server, "device-a", &clock);
+    device.connect("device-a");
+    device.apply(vec![create_note("note-a", "Local", 1)]);
+    assert_eq!(device.settle(), SyncStatus::UpToDate);
+    assert_eq!(device.cursor(), 2);
+    assert_eq!(device.note_titles(), ["Local"]);
+}
+
+fn gate(device: &Device) -> skriuw_domain::NewOperationGate {
+    device
+        .storage
+        .sync_capability()
+        .expect("capability view")
+        .new_operations
+}
+
+#[test]
+fn an_old_worker_never_parks_a_batch() {
+    let clock = FakeClock::at(1_000);
+    let server = FakeServer::new(WORKSPACE);
+    server.set_worker_contract(None);
+    let mut device = Device::open(&server, "device-a", &clock);
+    device.connect("device-a");
+    device.apply(vec![create_note("note-1", "Pushed anyway", 1)]);
+    assert_eq!(device.settle(), SyncStatus::UpToDate);
+    assert_eq!(
+        gate(&device),
+        skriuw_domain::NewOperationGate::LockedUnknown
+    );
+    assert_eq!(server.log_len(), 1, "the note edit reached the log");
+    assert!(device.blocked_reasons().is_empty(), "nothing was parked");
+}
+
+#[test]
+fn a_rolled_back_worker_locks_the_gate_again() {
+    let clock = FakeClock::at(1_000);
+    let server = FakeServer::new(WORKSPACE);
+    server.set_worker_contract(Some(2));
+    let mut device = Device::open(&server, "device-a", &clock);
+    device.connect("device-a");
+    device.apply(vec![create_note("note-1", "One", 1)]);
+    let first = device.cycle();
+    assert_eq!(first.status, SyncStatus::UpToDate);
+    assert!(first.changes.capability_changed);
+    assert_eq!(
+        gate(&device),
+        skriuw_domain::NewOperationGate::Open,
+        "every active device reads tolerantly and the Worker is at contract 2"
+    );
+
+    server.set_worker_contract(None);
+    clock.advance(ACKNOWLEDGEMENT_REFRESH_MS + 1);
+    let rolled_back = device.cycle();
+    assert!(rolled_back.changes.capability_changed);
+    assert_eq!(
+        gate(&device),
+        skriuw_domain::NewOperationGate::LockedUnknown
+    );
+}
+
+#[test]
 fn pull_transport_failures_retry_or_pause_without_advancing() {
     let clock = FakeClock::at(1_000);
     let server = FakeServer::new(WORKSPACE);
@@ -2371,7 +2519,7 @@ fn text_typed_right_after_a_restore_never_joins_an_old_row() {
 }
 
 #[test]
-fn a_restore_behind_the_compaction_floor_keeps_its_text() {
+fn a_restored_device_takes_its_counter_from_the_acknowledge() {
     let (bench, mut device) = RestoreBench::new();
     device.apply(vec![create_note("note-1", "start", 1)]);
     device.settle();
@@ -2394,10 +2542,68 @@ fn a_restore_behind_the_compaction_floor_keeps_its_text() {
     drop(device);
 
     let mut restored = bench.restore("backup.db", "restored.db");
+    restored.settle_until_blocked();
+    assert_ne!(
+        restored
+            .storage
+            .sync_connection()
+            .expect("connection")
+            .map(|connection| connection.restored),
+        Some(true),
+        "the Worker's last client sequence ends the restore"
+    );
+    assert!(
+        superseded_history(&restored.storage)
+            .iter()
+            .any(|(_, markdown)| markdown == "unsent body")
+    );
+    restored.apply(vec![rename_node("note-1", "Nine", 20)]);
+    restored.settle_until_blocked();
+    assert_eq!(restored.note_titles(), ["Nine"]);
+    let tail = bench
+        .server
+        .pull(WORKSPACE, bench.server.compacted_through(), 10)
+        .expect("pull the tail");
+    assert_eq!(
+        tail.operations
+            .iter()
+            .map(|operation| operation.client_sequence)
+            .collect::<Vec<_>>(),
+        [9],
+        "the next write continues after the Worker's count"
+    );
+}
+
+#[test]
+fn a_restore_behind_the_compaction_floor_keeps_its_text() {
+    let (bench, mut device) = RestoreBench::new();
+    device.apply(vec![create_note("note-1", "start", 1)]);
+    device.settle();
+    device.apply(vec![save_document("note-1", 1, "unsent body", 2)]);
+    bench.back_up(&device, "backup.db");
+    device.settle();
+    for index in 3..=8 {
+        device.apply(vec![rename_node(
+            "note-1",
+            &format!("Title {index}"),
+            index,
+        )]);
+        device.settle();
+    }
+    let archive = device.storage.export_archive(9).expect("archive");
+    bench
+        .server
+        .forge_plaintext_checkpoint(&archive, device.cursor());
+    bench.server.compact_through(device.cursor());
+    drop(device);
+    bench.server.set_worker_contract(None);
+
+    let mut restored = bench.restore("backup.db", "restored.db");
     let status = restored.settle_until_blocked();
     assert_eq!(
         blocked_reason(&status),
-        Some(BLOCKED_REASON_RESTORED_BACKUP_WAITING)
+        Some(BLOCKED_REASON_RESTORED_BACKUP_WAITING),
+        "a Worker that reports nothing leaves the restore waiting"
     );
     assert_eq!(restored.transport.push_calls(), 0);
     assert_eq!(restored.blocked_reasons(), ["restored_backup"]);
@@ -2554,4 +2760,100 @@ fn a_detach_next_to_a_body_edit_can_keep_two_titles() {
     b.settle();
     exchange(&mut a, &mut b);
     assert_ne!(a.linked_task().title, b.linked_task().title);
+}
+
+fn local_calendar(id: &str, name: &str) -> WorkspaceOperationEnvelope {
+    WorkspaceOperationEnvelope::v1(WorkspaceOperation::CreateCalendar(
+        skriuw_domain::CreateCalendar {
+            calendar: skriuw_domain::WorkspaceCalendar {
+                id: id.into(),
+                name: name.into(),
+                color: "green".into(),
+                default_zone: "Europe/Amsterdam".into(),
+                default_reminders: vec![],
+                created_at: 1,
+                updated_at: 1,
+            },
+        },
+    ))
+}
+
+fn local_event(id: &str, calendar_id: &str, title: &str) -> WorkspaceOperationEnvelope {
+    let event: skriuw_domain::CalendarEvent = serde_json::from_value(serde_json::json!({
+        "id": id, "calendarId": calendar_id, "uid": format!("{id}@skriuw.com"),
+        "seriesId": null, "originalStart": null, "splitFrom": null,
+        "time": {"start": {"kind": "date", "date": "2026-12-01"},
+                 "end": {"kind": "date", "date": "2026-12-02"},
+                 "rrule": null, "rdates": [], "exdates": []},
+        "details": {"title": title, "location": "", "description": "", "reminders": [],
+                    "transparency": "busy"},
+        "status": {"status": "confirmed"}, "link": {"noteId": null, "taskId": null},
+        "createdAt": 1, "updatedAt": 1
+    }))
+    .expect("event");
+    WorkspaceOperationEnvelope::v1(WorkspaceOperation::CreateCalendarEvent(
+        skriuw_domain::CreateCalendarEvent {
+            event: Box::new(event),
+        },
+    ))
+}
+
+fn calendar_names(device: &Device) -> Vec<String> {
+    device
+        .storage
+        .bootstrap()
+        .expect("bootstrap")
+        .calendars
+        .into_iter()
+        .map(|calendar| calendar.name)
+        .collect()
+}
+
+#[test]
+fn held_calendars_replicate_when_the_gate_opens() {
+    let clock = FakeClock::at(1_000);
+    let server = FakeServer::new(WORKSPACE);
+    server.set_worker_contract(Some(2));
+    let mut author = Device::open(&server, "device-a", &clock);
+    author.apply(vec![
+        create_note("note-1", "Diary", 1),
+        local_calendar("cal-home", "Home"),
+        local_event("event-1", "cal-home", "Birthday"),
+    ]);
+    author.connect("device-a");
+    assert_eq!(author.settle(), SyncStatus::UpToDate);
+    clock.advance(ACKNOWLEDGEMENT_REFRESH_MS + 1);
+    assert_eq!(author.settle(), SyncStatus::UpToDate);
+    assert_eq!(
+        server.log_len(),
+        3,
+        "the note, one calendar create and one import"
+    );
+    clock.advance(ACKNOWLEDGEMENT_REFRESH_MS + 1);
+    assert_eq!(author.settle(), SyncStatus::UpToDate);
+    assert_eq!(server.log_len(), 3, "a second opening sends nothing");
+
+    let mut reader = Device::open(&server, "device-b", &clock);
+    reader.connect("device-b");
+    assert_eq!(reader.settle(), SyncStatus::UpToDate);
+    assert_eq!(calendar_names(&reader), ["Home"]);
+}
+
+#[test]
+fn a_locked_gate_refuses_calendar_writes_and_note_edits_still_sync() {
+    let clock = FakeClock::at(1_000);
+    let server = FakeServer::new(WORKSPACE);
+    let mut device = Device::open(&server, "device-a", &clock);
+    device.connect("device-a");
+    assert_eq!(device.settle(), SyncStatus::UpToDate);
+    let refused = device
+        .storage
+        .apply_operations(&[local_calendar("cal-home", "Home")]);
+    assert!(
+        matches!(refused, Err(StorageError::InvalidOperation(_))),
+        "{refused:?}"
+    );
+    device.apply(vec![create_note("note-1", "Still syncing", 1)]);
+    assert_eq!(device.settle(), SyncStatus::UpToDate);
+    assert_eq!(server.log_len(), 1);
 }

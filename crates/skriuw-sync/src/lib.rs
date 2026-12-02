@@ -79,7 +79,9 @@ pub use seal::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use transport::SystemClock;
-pub use transport::{SyncCancellation, SyncClock, SyncTransport, TransportError};
+pub use transport::{
+    AcknowledgementReceipt, SyncCancellation, SyncClock, SyncTransport, TransportError,
+};
 #[cfg(not(target_arch = "wasm32"))]
 pub use wake::{
     WakeConnectError, WakeConnector, WakeFrame, WakeListener, WakeListenerConfig, WakeSocket,

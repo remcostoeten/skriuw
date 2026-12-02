@@ -42,7 +42,7 @@ Fixtures are stored in the canonical export order (nodes by `(parent_id, rank, i
 
 Exports always emit the current archive version (`WORKSPACE_ARCHIVE_VERSION`, currently 6). Importing an older supported fixture and re-exporting therefore produces the fixture's content at the current version. The SQLite round-trip tests compare against the fixture with only `archiveVersion` upgraded.
 
-Version 2 added the optional node field `pinnedAt`. Version 1 archives without it deserialize with `pinnedAt = null`. Version 3 added typed properties and property templates, version 4 added `tasks`, version 5 added workspace prompts, and version 6 added annotations. Older archives deserialize fields introduced later as empty collections.
+Version 2 added the optional node field `pinnedAt`. Version 1 archives without it deserialize with `pinnedAt = null`. Version 3 added typed properties and property templates, version 4 added `tasks`, version 5 added workspace prompts, version 6 added annotations, and version 7 added the optional `calendar` part with local calendars, events and their tombstones. An archive without calendar data is still written as version 6. Older archives deserialize fields introduced later as empty collections.
 
 ## Adding a new archive version
 

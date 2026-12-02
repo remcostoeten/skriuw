@@ -39,6 +39,10 @@ function fakeUi(overrides: Partial<CommandUiState> = {}): CommandUiState {
 const REGISTERED_COMMAND_IDS = [
   "ai-repeat-last",
   "annotate-note",
+  "calendar-view-agenda",
+  "calendar-view-day",
+  "calendar-view-month",
+  "calendar-view-week",
   "close-split",
   "close-tab",
   "cloud-sign-in",

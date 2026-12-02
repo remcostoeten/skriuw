@@ -2,18 +2,19 @@ use std::collections::BTreeMap;
 
 use rusqlite::{OptionalExtension, Transaction, TransactionBehavior, params};
 use skriuw_domain::{
-    BlockedSyncReason, CanonicalDocument, ClientSyncOperation, DATABASE_VIEWS_EXTENSION,
-    InitialSyncError, NodePlacement, OperationAck, OutboxAdmission, OutboxTail,
-    ParkedSyncOperation, RemoteApplyErrorKind, RemoteApplyFailure, RemoteOperationDecision,
-    RemoteTargetState, ReplicatedWorkspaceOperation, SYNC_RECOVERY_VIEW_VERSION,
-    SupersededNoteState, SyncConflictReason, SyncOperationPayload, SyncRecoveryView,
-    SyncValidationError, SyncWriteTarget, WORKSPACE_SYNC_PROTOCOL_VERSION, WorkspaceArchive,
-    WorkspaceOperation, WorkspaceOperationEnvelope, blocked_reason_is_retryable,
+    BlockedSyncReason, CLIENT_SYNC_CAPABILITY, CanonicalDocument, ClientSyncOperation,
+    DATABASE_VIEWS_EXTENSION, GateFacts, InitialSyncError, LOCAL_CALENDAR_CAPABILITY,
+    NodePlacement, OperationAck, OutboxAdmission, OutboxTail, ParkedSyncOperation,
+    RemoteApplyErrorKind, RemoteApplyFailure, RemoteOperationDecision, RemoteTargetState,
+    ReplicatedWorkspaceOperation, SYNC_CAPABILITY_VIEW_VERSION, SYNC_RECOVERY_VIEW_VERSION,
+    SupersededNoteState, SyncCapabilityView, SyncConflictReason, SyncOperationPayload,
+    SyncRecoveryView, SyncValidationError, SyncWriteTarget, WORKSPACE_SYNC_PROTOCOL_VERSION,
+    WorkspaceArchive, WorkspaceOperation, WorkspaceOperationEnvelope, blocked_reason_is_retryable,
     blocking_requires_release, carried_document, coalesces_into_tail, database_view_operations,
-    document_write_target, documents_equivalent, initial_sync_operations, outbox_admission,
-    primary_write_target, reconcile_remote_operation, remote_apply_failure, requeued_operation,
-    secondary_write, stored_database_view, superseded_document_plan, sync_write_targets,
-    task_record_half, validate_sync_identifier, validate_sync_sequence,
+    document_write_target, documents_equivalent, initial_sync_operations, new_operation_gate,
+    outbox_admission, primary_write_target, reconcile_remote_operation, remote_apply_failure,
+    requeued_operation, secondary_write, stored_database_view, superseded_document_plan,
+    sync_write_targets, task_record_half, validate_sync_identifier, validate_sync_sequence,
 };
 use skriuw_storage::{
     BlockedSyncOperation, Diagnostic, DiagnosticContext, HistoryProvenance, ImportSummary,
@@ -122,6 +123,10 @@ pub(crate) fn enqueue_sync_operations(
             )
             .map_err(backend)?;
         record_outbox_targets(transaction, &operation.operation_id, &envelope.operation)?;
+        latch_capability(
+            transaction,
+            skriuw_domain::operation_capability(&envelope.operation),
+        )?;
         next_client_sequence = next_client_sequence.checked_add(1).ok_or_else(|| {
             StorageError::InvalidOperation("sync client sequence exhausted".into())
         })?;
@@ -706,7 +711,9 @@ impl WorkspaceSyncQueue for SqliteWorkspace {
                 })?;
             enqueue_sync_operations(&transaction, &initial_operations)?;
             mark_database_views_replicated(&transaction)?;
+            crate::calendar::hold_every_row(&transaction)?;
         }
+        crate::calendar::replicate_held_calendars(&transaction)?;
         let connected = read_active_connection(&transaction)?
             .ok_or_else(|| StorageError::Backend("sync connection was not persisted".into()))?;
         transaction.commit().map_err(backend)?;
@@ -1251,7 +1258,9 @@ impl WorkspaceSyncQueue for SqliteWorkspace {
             operation
                 .validate(WORKSPACE_SYNC_PROTOCOL_VERSION)
                 .map_err(sync_validation)?;
-            replicated_envelope(operation)?;
+            if operation.payload.unreadable().is_none() {
+                replicated_envelope(operation)?;
+            }
         }
 
         let mut connection = self.lock()?;
@@ -1265,10 +1274,16 @@ impl WorkspaceSyncQueue for SqliteWorkspace {
         })?;
         let mut cursor = active.observed_server_sequence;
         let mut outcomes = Vec::with_capacity(operations.len());
+        let mut holds_deferred = has_deferred_operations(&transaction)?;
 
         for operation in operations {
-            let envelope = replicated_envelope(operation)?;
-            let operation_json = serde_json::to_string(envelope).map_err(json_backend)?;
+            let unreadable = operation.payload.unreadable();
+            let operation_json = match unreadable {
+                Some(unreadable) => serde_json::to_string(&unreadable.raw).map_err(json_backend)?,
+                None => {
+                    serde_json::to_string(replicated_envelope(operation)?).map_err(json_backend)?
+                }
+            };
             let expected_sequence = cursor.checked_add(1).ok_or_else(|| {
                 StorageError::InvalidOperation("sync server sequence exhausted".into())
             })?;
@@ -1304,6 +1319,22 @@ impl WorkspaceSyncQueue for SqliteWorkspace {
                     operation.server_sequence
                 )));
             }
+            if let Some(unreadable) = unreadable {
+                insert_received_operation(
+                    &transaction,
+                    operation,
+                    &operation_json,
+                    ReceivedOutcome::Deferred {
+                        reason: unreadable.cause.reason_code(),
+                    },
+                    received_at,
+                )?;
+                holds_deferred = true;
+                cursor = operation.server_sequence;
+                outcomes.push(RemoteSyncApplyOutcome::Deferred);
+                continue;
+            }
+            let envelope = replicated_envelope(operation)?;
 
             if let Some(outbox) = outbox_operation(&transaction, &operation.operation_id)? {
                 let echoes = operation.client_sequence == outbox.client_sequence
@@ -1350,140 +1381,17 @@ impl WorkspaceSyncQueue for SqliteWorkspace {
                 )));
             }
 
-            let promotes = matches!(
-                envelope.operation,
-                WorkspaceOperation::PromoteChecklistTask { .. }
-            );
-            let mut carried = CarriedBody::Absent;
-            if promotes {
-                carried = apply_carried_document(
-                    &transaction,
-                    &envelope.operation,
-                    operation.server_sequence,
-                    received_at,
-                )?;
-            }
-            let record = task_record_half(&envelope.operation, carried.landed())
-                .map(WorkspaceOperationEnvelope::v1);
-            let envelope = record.as_ref().unwrap_or(envelope);
-            let mut secondary = None;
-
-            let reconcile_state =
-                remote_target_state(&transaction, &envelope.operation, operation.server_sequence)?;
-            match reconcile_remote_operation(&envelope.operation, &reconcile_state) {
-                RemoteOperationDecision::ProtocolInvalid { operation_type } => {
-                    return Err(StorageError::InvalidOperation(format!(
-                        "operation {operation_type} cannot appear in the replicated sync log"
-                    )));
-                }
-                RemoteOperationDecision::AlreadyApplied => {
-                    insert_received_operation(
-                        &transaction,
-                        operation,
-                        &operation_json,
-                        ReceivedOutcome::NoOp,
-                        received_at,
-                    )?;
-                    advance_document_head(
-                        &transaction,
-                        &envelope.operation,
-                        operation.server_sequence,
-                    )?;
-                    cursor = operation.server_sequence;
-                    outcomes.push(RemoteSyncApplyOutcome::NoOp);
-                }
-                RemoteOperationDecision::Superseded { reason } => {
-                    record_superseded(
-                        &transaction,
-                        operation,
-                        &operation_json,
-                        reason,
-                        None,
-                        received_at,
-                    )?;
-                    if reason == SyncConflictReason::ConcurrentFieldEdit {
-                        secondary = apply_unopposed_secondary_writes(
-                            &transaction,
-                            &envelope.operation,
-                            operation.server_sequence,
-                        )?;
-                    }
-                    cursor = operation.server_sequence;
-                    outcomes.push(RemoteSyncApplyOutcome::Superseded { reason });
-                }
-                RemoteOperationDecision::Apply => {
-                    match apply_remote_envelope(&transaction, envelope) {
-                        Ok(acknowledgement) => {
-                            backfill_tombstone_provenance(&transaction, operation)?;
-                            reapply_outranking_secondary_writes(
-                                &transaction,
-                                &envelope.operation,
-                                &active.device_id,
-                                operation.server_sequence,
-                            )?;
-                            reapply_outranking_task_fields(
-                                &transaction,
-                                &envelope.operation,
-                                &active.device_id,
-                                operation.server_sequence,
-                            )?;
-                            insert_received_operation(
-                                &transaction,
-                                operation,
-                                &operation_json,
-                                ReceivedOutcome::Applied,
-                                received_at,
-                            )?;
-                            advance_document_head(
-                                &transaction,
-                                &envelope.operation,
-                                operation.server_sequence,
-                            )?;
-                            cursor = operation.server_sequence;
-                            outcomes.push(RemoteSyncApplyOutcome::Applied(acknowledgement));
-                        }
-                        Err(error) => {
-                            let RemoteApplyFailure::Supersede(reason) = remote_apply_failure(
-                                &envelope.operation,
-                                remote_apply_error_kind(&error),
-                            ) else {
-                                return Err(error);
-                            };
-                            record_superseded(
-                                &transaction,
-                                operation,
-                                &operation_json,
-                                reason,
-                                Some(&error),
-                                received_at,
-                            )?;
-                            cursor = operation.server_sequence;
-                            outcomes.push(RemoteSyncApplyOutcome::Superseded { reason });
-                        }
-                    }
-                }
-            }
-            if !promotes {
-                carried = apply_carried_document(
-                    &transaction,
-                    &replicated_envelope(operation)?.operation,
-                    operation.server_sequence,
-                    received_at,
-                )?;
-            }
-            if let CarriedBody::Applied { note_id, .. } = &carried {
-                reapply_outranking_task_records(
-                    &transaction,
-                    note_id,
-                    &active.device_id,
-                    operation.server_sequence,
-                )?;
-            }
-            for acknowledgement in secondary.into_iter().chain(carried.acknowledgement()) {
-                if let Some(outcome) = outcomes.last_mut() {
-                    merge_applied(outcome, acknowledgement);
-                }
-            }
+            let outcome = apply_known_remote(
+                &transaction,
+                operation,
+                envelope,
+                &operation_json,
+                received_at,
+                &active.device_id,
+                holds_deferred,
+            )?;
+            cursor = operation.server_sequence;
+            outcomes.push(outcome);
         }
 
         transaction
@@ -1496,6 +1404,78 @@ impl WorkspaceSyncQueue for SqliteWorkspace {
         prune_entity_heads(&transaction, cursor)?;
         transaction.commit().map_err(backend)?;
         Ok(outcomes)
+    }
+
+    fn record_peer_capability(
+        &self,
+        lowest_peer: Option<u16>,
+        worker_contract: Option<u16>,
+        now_ms: i64,
+    ) -> Result<bool, StorageError> {
+        let mut connection = self.lock()?;
+        let transaction = connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(backend)?;
+        let before = read_capability_row(&transaction)?;
+        transaction
+            .execute(
+                "UPDATE sync_connection SET lowest_peer_capability = ?1, \
+                 peer_capability_at = ?2, worker_contract = ?3 \
+                 WHERE singleton = 1 AND disconnected_at IS NULL",
+                params![lowest_peer, lowest_peer.map(|_| now_ms), worker_contract],
+            )
+            .map_err(backend)?;
+        crate::calendar::replicate_held_calendars(&transaction)?;
+        transaction.commit().map_err(backend)?;
+        Ok(before.lowest_peer != lowest_peer || before.worker_contract != worker_contract)
+    }
+
+    fn accept_older_device_pause(&self, now_ms: i64) -> Result<(), StorageError> {
+        let mut connection = self.lock()?;
+        let transaction = connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(backend)?;
+        transaction
+            .execute(
+                "UPDATE sync_connection SET peer_pause_accepted_at = ?1 \
+                 WHERE singleton = 1 AND disconnected_at IS NULL",
+                [now_ms],
+            )
+            .map_err(backend)?;
+        crate::calendar::replicate_held_calendars(&transaction)?;
+        transaction.commit().map_err(backend)
+    }
+
+    fn sync_capability(&self) -> Result<SyncCapabilityView, StorageError> {
+        let connection = self.lock()?;
+        read_sync_capability(&connection)
+    }
+
+    fn deferred_operation_count(&self) -> Result<u32, StorageError> {
+        let connection = self.lock()?;
+        connection
+            .query_row(
+                "SELECT COUNT(*) FROM sync_received_operations WHERE outcome = 'deferred'",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(backend)
+    }
+
+    fn replay_deferred_operations(
+        &self,
+        received_at: i64,
+    ) -> Result<Vec<(WorkspaceOperation, RemoteSyncApplyOutcome)>, StorageError> {
+        let mut connection = self.lock()?;
+        let transaction = connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(backend)?;
+        let Some(active) = read_active_connection(&transaction)? else {
+            return Ok(Vec::new());
+        };
+        let replayed = replay_deferred(&transaction, &active.device_id, received_at)?;
+        transaction.commit().map_err(backend)?;
+        Ok(replayed)
     }
 
     fn finish_restore(&self, server_last: Option<u64>) -> Result<bool, StorageError> {
@@ -1566,7 +1546,7 @@ impl WorkspaceSyncQueue for SqliteWorkspace {
         checkpoint_server_sequence: u64,
     ) -> Result<ImportSummary, StorageError> {
         archive
-            .validate()
+            .validate_for(skriuw_domain::ArchiveUse::Checkpoint)
             .map_err(|error| StorageError::InvalidOperation(error.to_string()))?;
         validate_sync_sequence(
             "checkpoint server sequence",
@@ -1592,6 +1572,7 @@ impl WorkspaceSyncQueue for SqliteWorkspace {
                 params![sql_sequence(checkpoint_server_sequence)?],
             )
             .map_err(backend)?;
+        record_archive_version(&transaction, archive)?;
         transaction.commit().map_err(backend)?;
         Ok(summary)
     }
@@ -1602,7 +1583,7 @@ impl WorkspaceSyncQueue for SqliteWorkspace {
         checkpoint_server_sequence: u64,
     ) -> Result<ImportSummary, StorageError> {
         archive
-            .validate()
+            .validate_for(skriuw_domain::ArchiveUse::Checkpoint)
             .map_err(|error| StorageError::InvalidOperation(error.to_string()))?;
         validate_sync_sequence(
             "checkpoint server sequence",
@@ -1628,6 +1609,7 @@ impl WorkspaceSyncQueue for SqliteWorkspace {
         let carried_history = read_history_rows(&transaction)?;
         let carried_cache = read_history_cache_rows(&transaction)?;
         let mut summary = replace_workspace_in_transaction(&transaction, archive, true)?;
+        record_archive_version(&transaction, archive)?;
         let archive_revisions = archive
             .documents
             .iter()
@@ -1884,7 +1866,7 @@ fn read_active_connection(
     connection
         .query_row(
             "SELECT workspace_id, device_id, connected_at, observed_server_sequence, \
-             next_client_sequence, rehydrated_through, restored FROM sync_connection \
+             next_client_sequence, rehydrated_through, restored, archive_incomplete FROM sync_connection \
              WHERE singleton = 1 AND disconnected_at IS NULL",
             [],
             read_connection_row,
@@ -1899,7 +1881,7 @@ fn read_connection(
     connection
         .query_row(
             "SELECT workspace_id, device_id, connected_at, observed_server_sequence, \
-             next_client_sequence, rehydrated_through, restored FROM sync_connection WHERE singleton = 1",
+             next_client_sequence, rehydrated_through, restored, archive_incomplete FROM sync_connection WHERE singleton = 1",
             [],
             read_connection_row,
         )
@@ -1916,6 +1898,7 @@ fn read_connection_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<SyncConnecti
         next_client_sequence: row_sequence(row, 4)?,
         rehydrated_through: row_sequence(row, 5)?,
         restored: row.get(6)?,
+        archive_incomplete: row.get(7)?,
     })
 }
 
@@ -2100,7 +2083,7 @@ fn require_matching_received(
         || existing.operation_json != operation_json
         || !matches!(
             existing.outcome.as_str(),
-            "applied" | "local_echo" | "superseded" | "no_op"
+            "applied" | "local_echo" | "superseded" | "no_op" | "deferred"
         )
     {
         return Err(StorageError::InvalidOperation(format!(
@@ -2120,6 +2103,9 @@ enum ReceivedOutcome<'a> {
         reason: SyncConflictReason,
         detail: Option<&'a str>,
     },
+    Deferred {
+        reason: &'static str,
+    },
 }
 
 fn insert_received_operation(
@@ -2136,6 +2122,7 @@ fn insert_received_operation(
         ReceivedOutcome::Superseded { reason, detail } => {
             ("superseded", Some(reason.code()), detail)
         }
+        ReceivedOutcome::Deferred { reason } => ("deferred", Some(reason), None),
     };
     transaction
         .execute(
@@ -2174,6 +2161,539 @@ fn remote_apply_error_kind(error: &StorageError) -> RemoteApplyErrorKind {
 
 /// Record an operation this device did not take and apply the document
 /// effects `superseded_document_plan` decides for it.
+/// Applies one readable remote operation whose sequence and echo checks have
+/// passed. A live pull and the replay of deferred operations share it, so a
+/// replayed operation meets exactly the rules it would have met on arrival.
+fn apply_known_remote(
+    transaction: &Transaction<'_>,
+    operation: &ReplicatedWorkspaceOperation,
+    envelope: &WorkspaceOperationEnvelope,
+    operation_json: &str,
+    received_at: i64,
+    active_device_id: &str,
+    holds_deferred: bool,
+) -> Result<RemoteSyncApplyOutcome, StorageError> {
+    let mut outcome: Option<RemoteSyncApplyOutcome>;
+    let promotes = matches!(
+        envelope.operation,
+        WorkspaceOperation::PromoteChecklistTask { .. }
+    );
+    let mut carried = CarriedBody::Absent;
+    if promotes {
+        carried = apply_carried_document(
+            transaction,
+            &envelope.operation,
+            operation.server_sequence,
+            received_at,
+        )?;
+    }
+    let record =
+        task_record_half(&envelope.operation, carried.landed()).map(WorkspaceOperationEnvelope::v1);
+    let envelope = record.as_ref().unwrap_or(envelope);
+    let mut secondary = None;
+
+    let reconcile_state =
+        remote_target_state(transaction, &envelope.operation, operation.server_sequence)?;
+    match reconcile_remote_operation(&envelope.operation, &reconcile_state) {
+        RemoteOperationDecision::ProtocolInvalid { operation_type } => {
+            return Err(StorageError::InvalidOperation(format!(
+                "operation {operation_type} cannot appear in the replicated sync log"
+            )));
+        }
+        RemoteOperationDecision::AlreadyApplied => {
+            insert_received_operation(
+                transaction,
+                operation,
+                operation_json,
+                ReceivedOutcome::NoOp,
+                received_at,
+            )?;
+            advance_document_head(transaction, &envelope.operation, operation.server_sequence)?;
+            outcome = Some(RemoteSyncApplyOutcome::NoOp);
+        }
+        RemoteOperationDecision::Superseded {
+            reason: SyncConflictReason::MissingDependency,
+        } if holds_deferred => {
+            defer_behind(transaction, operation, operation_json, received_at)?;
+            return Ok(RemoteSyncApplyOutcome::Deferred);
+        }
+        RemoteOperationDecision::Superseded { reason } => {
+            record_superseded(
+                transaction,
+                operation,
+                operation_json,
+                reason,
+                None,
+                received_at,
+            )?;
+            if reason == SyncConflictReason::ConcurrentFieldEdit {
+                secondary = apply_unopposed_secondary_writes(
+                    transaction,
+                    &envelope.operation,
+                    operation.server_sequence,
+                )?;
+            }
+            outcome = Some(RemoteSyncApplyOutcome::Superseded { reason });
+        }
+        RemoteOperationDecision::Apply => match apply_remote_envelope(transaction, envelope) {
+            Ok(acknowledgement) => {
+                backfill_tombstone_provenance(transaction, operation)?;
+                reapply_outranking_secondary_writes(
+                    transaction,
+                    &envelope.operation,
+                    active_device_id,
+                    operation.server_sequence,
+                )?;
+                reapply_outranking_task_fields(
+                    transaction,
+                    &envelope.operation,
+                    active_device_id,
+                    operation.server_sequence,
+                )?;
+                insert_received_operation(
+                    transaction,
+                    operation,
+                    operation_json,
+                    ReceivedOutcome::Applied,
+                    received_at,
+                )?;
+                advance_document_head(transaction, &envelope.operation, operation.server_sequence)?;
+                outcome = Some(RemoteSyncApplyOutcome::Applied(acknowledgement));
+            }
+            Err(error) => {
+                let RemoteApplyFailure::Supersede(reason) =
+                    remote_apply_failure(&envelope.operation, remote_apply_error_kind(&error))
+                else {
+                    return Err(error);
+                };
+                if holds_deferred && reason == SyncConflictReason::MissingDependency {
+                    defer_behind(transaction, operation, operation_json, received_at)?;
+                    return Ok(RemoteSyncApplyOutcome::Deferred);
+                }
+                record_superseded(
+                    transaction,
+                    operation,
+                    operation_json,
+                    reason,
+                    Some(&error),
+                    received_at,
+                )?;
+                outcome = Some(RemoteSyncApplyOutcome::Superseded { reason });
+            }
+        },
+    }
+    if !promotes {
+        carried = apply_carried_document(
+            transaction,
+            &replicated_envelope(operation)?.operation,
+            operation.server_sequence,
+            received_at,
+        )?;
+    }
+    if let CarriedBody::Applied { note_id, .. } = &carried {
+        reapply_outranking_task_records(
+            transaction,
+            note_id,
+            active_device_id,
+            operation.server_sequence,
+        )?;
+    }
+    for acknowledgement in secondary.into_iter().chain(carried.acknowledgement()) {
+        if let Some(outcome) = outcome.as_mut() {
+            merge_applied(outcome, acknowledgement);
+        }
+    }
+    outcome.ok_or_else(|| {
+        StorageError::InvalidOperation(format!(
+            "remote operation {} reached no outcome",
+            operation.operation_id
+        ))
+    })
+}
+
+pub(crate) const DEFERRED_BEHIND: &str = "behind_deferred";
+
+struct CapabilityRow {
+    connected: bool,
+    lowest_peer: Option<u16>,
+    recorded_at: Option<i64>,
+    accepted_at: Option<i64>,
+    worker_contract: Option<u16>,
+    latched: u16,
+    archive_incomplete: Option<u16>,
+}
+
+fn read_capability_row(connection: &rusqlite::Connection) -> Result<CapabilityRow, StorageError> {
+    let row = connection
+        .query_row(
+            "SELECT disconnected_at IS NULL, lowest_peer_capability, peer_capability_at, \
+             peer_pause_accepted_at, worker_contract, latched_capability, archive_incomplete \
+             FROM sync_connection WHERE singleton = 1",
+            [],
+            |row| {
+                Ok(CapabilityRow {
+                    connected: row.get(0)?,
+                    lowest_peer: row.get(1)?,
+                    recorded_at: row.get(2)?,
+                    accepted_at: row.get(3)?,
+                    worker_contract: row.get(4)?,
+                    latched: row.get(5)?,
+                    archive_incomplete: row.get(6)?,
+                })
+            },
+        )
+        .optional()
+        .map_err(backend)?;
+    Ok(row.unwrap_or(CapabilityRow {
+        connected: false,
+        lowest_peer: None,
+        recorded_at: None,
+        accepted_at: None,
+        worker_contract: None,
+        latched: CLIENT_SYNC_CAPABILITY,
+        archive_incomplete: None,
+    }))
+}
+
+/// Refuses a local calendar write that would reach the log while an older
+/// device or Worker could not hold it, and latches the gate open once one is
+/// written (D48).
+pub(crate) fn require_calendar_gate(transaction: &Transaction<'_>) -> Result<(), StorageError> {
+    if read_sync_capability(transaction)?.new_operations != skriuw_domain::NewOperationGate::Open {
+        return Err(StorageError::InvalidOperation(
+            "calendar writing is locked until every device is updated".into(),
+        ));
+    }
+    latch_capability(transaction, LOCAL_CALENDAR_CAPABILITY)
+}
+
+/// The capability projection the renderer reads at startup and after a
+/// change set says it moved. A workspace that does not sync is never locked.
+pub(crate) fn read_sync_capability(
+    connection: &rusqlite::Connection,
+) -> Result<SyncCapabilityView, StorageError> {
+    let row = read_capability_row(connection)?;
+    let deferred = connection
+        .query_row(
+            "SELECT COUNT(*) FROM sync_received_operations WHERE outcome = 'deferred'",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(backend)?;
+    let facts = GateFacts {
+        connected: row.connected,
+        worker_contract: row.worker_contract,
+        lowest_peer: row.lowest_peer,
+        recorded_at: row.recorded_at,
+        accepted_at: row.accepted_at,
+        latched: row.latched,
+    };
+    Ok(SyncCapabilityView {
+        view_version: SYNC_CAPABILITY_VIEW_VERSION,
+        own_capability: CLIENT_SYNC_CAPABILITY,
+        lowest_peer_capability: row.lowest_peer,
+        peer_capability_at: row.recorded_at,
+        pause_accepted_at: row.accepted_at,
+        deferred,
+        archive_incomplete: row.archive_incomplete,
+        // Storage has no clock on every target; the record is refreshed by each acknowledge.
+        new_operations: new_operation_gate(
+            &facts,
+            LOCAL_CALENDAR_CAPABILITY,
+            row.recorded_at.unwrap_or_default(),
+        ),
+    })
+}
+
+/// A checkpoint from a later release is held in part until this device can
+/// read it whole. Set and cleared in the transaction that hydrates.
+fn record_archive_version(
+    transaction: &Transaction<'_>,
+    archive: &WorkspaceArchive,
+) -> Result<(), StorageError> {
+    let incomplete = archive.is_partial().then_some(archive.archive_version);
+    transaction
+        .execute(
+            "UPDATE sync_connection SET archive_incomplete = ?1 WHERE singleton = 1",
+            [incomplete],
+        )
+        .map_err(backend)?;
+    let level = match archive.archive_version {
+        7 => LOCAL_CALENDAR_CAPABILITY,
+        8 => LOCAL_CALENDAR_CAPABILITY + 1,
+        _ => 1,
+    };
+    latch_capability(transaction, level)?;
+    crate::calendar::replicate_held_calendars(transaction)
+}
+
+/// Raises the capability latch of this connection. It never falls, so a
+/// workspace that holds operations of a level keeps its gate open for them
+/// whatever an old device or a rolled back Worker reports later.
+pub(crate) fn latch_capability(
+    transaction: &Transaction<'_>,
+    level: u16,
+) -> Result<(), StorageError> {
+    if level <= 1 {
+        return Ok(());
+    }
+    transaction
+        .execute(
+            "UPDATE sync_connection SET latched_capability = MAX(latched_capability, ?1) \
+             WHERE singleton = 1",
+            [level],
+        )
+        .map_err(backend)?;
+    Ok(())
+}
+
+struct DeferredRow {
+    operation: ReplicatedWorkspaceOperation,
+    raw: serde_json::Value,
+}
+
+fn deferred_rows(transaction: &Transaction<'_>) -> Result<Vec<DeferredRow>, StorageError> {
+    let mut statement = transaction
+        .prepare(
+            "SELECT operation_id, device_id, client_sequence, base_server_sequence, \
+             server_sequence, operation_json FROM sync_received_operations \
+             WHERE outcome = 'deferred' ORDER BY server_sequence",
+        )
+        .map_err(backend)?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, i64>(2)?,
+                row.get::<_, i64>(3)?,
+                row.get::<_, i64>(4)?,
+                row.get::<_, String>(5)?,
+            ))
+        })
+        .map_err(backend)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(backend)?;
+    rows.into_iter()
+        .map(|(operation_id, device_id, client, base, server, json)| {
+            let raw: serde_json::Value = serde_json::from_str(&json).map_err(json_backend)?;
+            let payload = match skriuw_domain::decode_envelope_value(raw.clone()) {
+                Ok(skriuw_domain::DecodedEnvelope::Known(envelope)) => {
+                    SyncOperationPayload::inline(*envelope)
+                }
+                Ok(skriuw_domain::DecodedEnvelope::Unreadable(unreadable)) => {
+                    SyncOperationPayload::Unreadable(Box::new(unreadable))
+                }
+                Err(error) => return Err(StorageError::InvalidOperation(error.to_string())),
+            };
+            Ok(DeferredRow {
+                operation: ReplicatedWorkspaceOperation {
+                    operation_id,
+                    device_id,
+                    client_sequence: u64::try_from(client).unwrap_or_default(),
+                    base_server_sequence: u64::try_from(base).unwrap_or_default(),
+                    server_sequence: u64::try_from(server).unwrap_or_default(),
+                    payload,
+                },
+                raw,
+            })
+        })
+        .collect()
+}
+
+/// Whether an operation received after `server_sequence` already wrote a
+/// field the replayed operation writes. Heads cannot answer this, because they
+/// are pruned at the cursor.
+fn written_later(
+    transaction: &Transaction<'_>,
+    operation: &WorkspaceOperation,
+    server_sequence: u64,
+) -> Result<bool, StorageError> {
+    let targets = skriuw_domain::sync_write_targets(operation);
+    if targets.is_empty() {
+        return Ok(false);
+    }
+    let mut statement = transaction
+        .prepare(
+            "SELECT operation_json FROM sync_received_operations \
+             WHERE server_sequence > ?1 AND outcome IN ('applied', 'local_echo', 'no_op')",
+        )
+        .map_err(backend)?;
+    let later = statement
+        .query_map([sql_sequence(server_sequence)?], |row| {
+            row.get::<_, String>(0)
+        })
+        .map_err(backend)?;
+    for json in later {
+        let json = json.map_err(backend)?;
+        let Ok(envelope) = serde_json::from_str::<WorkspaceOperationEnvelope>(&json) else {
+            continue;
+        };
+        let overlaps = skriuw_domain::sync_write_targets(&envelope.operation)
+            .iter()
+            .any(|target| targets.contains(target));
+        if overlaps {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn rewrite_received(
+    transaction: &Transaction<'_>,
+    operation_id: &str,
+    outcome: &str,
+    reason: Option<&str>,
+    operation_json: &str,
+) -> Result<(), StorageError> {
+    transaction
+        .execute(
+            "UPDATE sync_received_operations SET outcome = ?2, reason = ?3, detail = NULL, \
+             operation_json = ?4 WHERE operation_id = ?1",
+            params![operation_id, outcome, reason, operation_json],
+        )
+        .map_err(backend)?;
+    Ok(())
+}
+
+/// Applies the deferred operations this build can now read, in server order,
+/// with the rules they would have met on arrival. One that a later received
+/// operation already overwrote is superseded, and one whose target is missing
+/// behind an operation that is still unreadable keeps waiting.
+fn replay_deferred(
+    transaction: &Transaction<'_>,
+    active_device_id: &str,
+    received_at: i64,
+) -> Result<Vec<(WorkspaceOperation, RemoteSyncApplyOutcome)>, StorageError> {
+    let mut replayed = Vec::new();
+    let mut gap = false;
+    for row in deferred_rows(transaction)? {
+        let operation = &row.operation;
+        let Some(envelope) = operation.payload.inline_operation() else {
+            gap = true;
+            continue;
+        };
+        let operation_json = serde_json::to_string(envelope).map_err(json_backend)?;
+        let valid = operation.validate(skriuw_domain::WORKSPACE_SYNC_PROTOCOL_VERSION);
+        if valid.is_err() {
+            rewrite_received(
+                transaction,
+                &operation.operation_id,
+                "superseded",
+                Some(SyncConflictReason::DomainConflict.code()),
+                &operation_json,
+            )?;
+            continue;
+        }
+        if written_later(transaction, &envelope.operation, operation.server_sequence)? {
+            rewrite_received(
+                transaction,
+                &operation.operation_id,
+                "superseded",
+                Some(SyncConflictReason::ConcurrentFieldEdit.code()),
+                &operation_json,
+            )?;
+            replayed.push((
+                envelope.operation.clone(),
+                RemoteSyncApplyOutcome::Superseded {
+                    reason: SyncConflictReason::ConcurrentFieldEdit,
+                },
+            ));
+            continue;
+        }
+        transaction
+            .execute_batch("SAVEPOINT replay_deferred")
+            .map_err(backend)?;
+        transaction
+            .execute(
+                "DELETE FROM sync_received_operations WHERE operation_id = ?1",
+                [&operation.operation_id],
+            )
+            .map_err(backend)?;
+        let applied = apply_known_remote(
+            transaction,
+            operation,
+            envelope,
+            &operation_json,
+            received_at,
+            active_device_id,
+            gap,
+        );
+        match applied {
+            Ok(outcome) => {
+                transaction
+                    .execute_batch("RELEASE replay_deferred")
+                    .map_err(backend)?;
+                if !matches!(outcome, RemoteSyncApplyOutcome::Deferred) {
+                    replayed.push((envelope.operation.clone(), outcome));
+                }
+            }
+            Err(error @ StorageError::Busy(_)) => return Err(error),
+            Err(error) => {
+                transaction
+                    .execute_batch("ROLLBACK TO replay_deferred; RELEASE replay_deferred")
+                    .map_err(backend)?;
+                let raw = serde_json::to_string(&row.raw).map_err(json_backend)?;
+                rewrite_received(
+                    transaction,
+                    &operation.operation_id,
+                    "superseded",
+                    Some(SyncConflictReason::DomainConflict.code()),
+                    &raw,
+                )?;
+                tracing_detail(transaction, &operation.operation_id, &error)?;
+            }
+        }
+    }
+    Ok(replayed)
+}
+
+fn tracing_detail(
+    transaction: &Transaction<'_>,
+    operation_id: &str,
+    error: &StorageError,
+) -> Result<(), StorageError> {
+    transaction
+        .execute(
+            "UPDATE sync_received_operations SET detail = ?2 WHERE operation_id = ?1",
+            params![
+                operation_id,
+                error.diagnostic(DiagnosticContext::Sync).to_string()
+            ],
+        )
+        .map_err(backend)?;
+    Ok(())
+}
+
+/// A known operation whose target is missing while an operation this build
+/// cannot read is waiting: the target may come out of the replay.
+fn defer_behind(
+    transaction: &Transaction<'_>,
+    operation: &ReplicatedWorkspaceOperation,
+    operation_json: &str,
+    received_at: i64,
+) -> Result<(), StorageError> {
+    insert_received_operation(
+        transaction,
+        operation,
+        operation_json,
+        ReceivedOutcome::Deferred {
+            reason: DEFERRED_BEHIND,
+        },
+        received_at,
+    )
+}
+
+pub(crate) fn has_deferred_operations(transaction: &Transaction<'_>) -> Result<bool, StorageError> {
+    transaction
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM sync_received_operations WHERE outcome = 'deferred')",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(backend)
+}
+
 fn record_superseded(
     transaction: &Transaction<'_>,
     operation: &ReplicatedWorkspaceOperation,
@@ -2265,6 +2785,10 @@ fn backfill_tombstone_provenance(
         WorkspaceOperation::DeleteTask { id, .. } => ("task", id.as_str(), ""),
         WorkspaceOperation::DeletePrompt { id } => ("prompt", id.as_str(), ""),
         WorkspaceOperation::DeleteAnnotation { id } => ("annotation", id.as_str(), ""),
+        WorkspaceOperation::DeleteCalendar(delete) => ("calendar", delete.id.as_str(), ""),
+        WorkspaceOperation::DeleteCalendarEvent(delete) => {
+            ("calendar_event", delete.id.as_str(), "")
+        }
         _ => return Ok(()),
     };
     transaction
@@ -2322,7 +2846,7 @@ fn node_facts(transaction: &Transaction<'_>, id: &str) -> Result<Option<NodeFact
     }))
 }
 
-fn tombstoned(
+pub(crate) fn tombstoned(
     transaction: &Transaction<'_>,
     entity_kind: &str,
     entity_id: &str,
@@ -3257,17 +3781,103 @@ fn remote_target_state(
         }
         WorkspaceOperation::SetActiveNote { .. }
         | WorkspaceOperation::UpdateSettings { .. }
-        | WorkspaceOperation::RecordProviderImport { .. } => {}
+        | WorkspaceOperation::RecordProviderImport { .. }
+        | WorkspaceOperation::ImportCalendarEvents(_) => {}
+        WorkspaceOperation::CreateCalendar(create) => {
+            let id = &create.calendar.id;
+            state.target_tombstoned = tombstoned(transaction, "calendar", id, "")?;
+            if let Some(existing) = crate::calendar::read_calendar(transaction, id)? {
+                state.target_exists = true;
+                state.state_equivalent = existing == create.calendar;
+            }
+        }
+        WorkspaceOperation::UpdateCalendar(update) => {
+            state.target_tombstoned = tombstoned(transaction, "calendar", &update.id, "")?;
+            if let Some(existing) = crate::calendar::read_calendar(transaction, &update.id)? {
+                state.target_exists = true;
+                state.state_equivalent = match &update.change {
+                    skriuw_domain::CalendarChange::Name { name } => existing.name == *name,
+                    skriuw_domain::CalendarChange::Color { color } => existing.color == *color,
+                    skriuw_domain::CalendarChange::Defaults { zone, reminders } => {
+                        existing.default_zone == *zone && existing.default_reminders == *reminders
+                    }
+                };
+            }
+        }
+        WorkspaceOperation::DeleteCalendar(delete) => {
+            state.target_tombstoned = tombstoned(transaction, "calendar", &delete.id, "")?;
+            state.target_exists = crate::calendar::calendar_exists(transaction, &delete.id)?;
+        }
+        WorkspaceOperation::CreateCalendarEvent(create) => {
+            fill_calendar_create(transaction, &mut state, &create.event, true)?;
+        }
+        WorkspaceOperation::SplitCalendarSeries(split) => {
+            fill_calendar_create(transaction, &mut state, &split.tail, false)?;
+        }
+        WorkspaceOperation::UpdateCalendarEvent(update) => {
+            state.target_tombstoned = tombstoned(transaction, "calendar_event", &update.id, "")?;
+            if let Some(existing) = crate::calendar::read_event(transaction, &update.id)? {
+                state.target_exists = true;
+                state.state_equivalent = match update.change.as_ref() {
+                    skriuw_domain::CalendarEventChange::Time { time } => existing.time == *time,
+                    skriuw_domain::CalendarEventChange::Details { details } => {
+                        existing.details == *details
+                    }
+                    skriuw_domain::CalendarEventChange::Status { status } => {
+                        existing.status == *status
+                    }
+                    skriuw_domain::CalendarEventChange::Link { link } => existing.link == *link,
+                    skriuw_domain::CalendarEventChange::Calendar { calendar_id } => {
+                        existing.calendar_id == *calendar_id
+                    }
+                };
+            }
+        }
+        WorkspaceOperation::DeleteCalendarEvent(delete) => {
+            state.target_tombstoned = tombstoned(transaction, "calendar_event", &delete.id, "")?;
+            state.target_exists = crate::calendar::event_exists(transaction, &delete.id)?;
+        }
     }
     if let Some(target) = primary_write_target(operation) {
         let outranks = local_write_outranks(transaction, &target, server_sequence)?;
         if target.field_group == "created" {
-            state.local_create_outranks = outranks;
+            state.local_create_outranks = outranks
+                || crate::calendar::held_row(transaction, target.entity_kind, &target.entity_id)?;
         } else {
             state.local_write_outranks = outranks;
         }
     }
     Ok(state)
+}
+
+/// The facts of an event create: its own tombstone, those of its calendar and
+/// its series, and whether those exist. A split tail ignores its head.
+fn fill_calendar_create(
+    transaction: &Transaction<'_>,
+    state: &mut RemoteTargetState,
+    event: &skriuw_domain::CalendarEvent,
+    with_series: bool,
+) -> Result<(), StorageError> {
+    state.target_tombstoned = tombstoned(transaction, "calendar_event", &event.id, "")?;
+    let calendar_gone = tombstoned(transaction, "calendar", &event.calendar_id, "")?;
+    let series = event.series_id.as_deref().filter(|_| with_series);
+    let series_gone = series
+        .map(|id| tombstoned(transaction, "calendar_event", id, ""))
+        .transpose()?
+        .unwrap_or(false);
+    state.dependency_tombstoned = calendar_gone || series_gone;
+    let calendar_missing =
+        !calendar_gone && !crate::calendar::calendar_exists(transaction, &event.calendar_id)?;
+    let series_missing = match series {
+        Some(id) => !series_gone && !crate::calendar::event_exists(transaction, id)?,
+        None => false,
+    };
+    state.dependency_missing = calendar_missing || series_missing;
+    if let Some(existing) = crate::calendar::read_event(transaction, &event.id)? {
+        state.target_exists = true;
+        state.state_equivalent = existing == *event;
+    }
+    Ok(())
 }
 
 fn annotation_exists(transaction: &Transaction<'_>, id: &str) -> Result<bool, StorageError> {

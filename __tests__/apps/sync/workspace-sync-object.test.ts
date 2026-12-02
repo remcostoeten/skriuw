@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import goldenPush from "../../fixtures/contracts/sync-push-v1.json";
 import goldenPushV2 from "../../fixtures/contracts/sync-push-v2.json";
 import goldenPushV2Content from "../../fixtures/contracts/sync-push-v2-content.json";
+import calendarOperations from "../../fixtures/contracts/calendar-operations.json";
 import workspaceOperationSchema from "../../../contracts/generated/workspace-operation.schema.json";
 import { WorkspaceContentStore } from "../../../apps/sync/src/content-store";
 import { SYNC_ROUTE_NAMES } from "../../../apps/sync/src/public-api";
@@ -433,10 +434,14 @@ describe("public Worker boundary", () => {
       status: "ok",
       publicSync: true,
       syncProtocolVersions: [1, 2],
-      durableObjectSchemaVersion: 4,
+      durableObjectSchemaVersion: 5,
       routes: ["push", "pull", "chunk", "checkpoint", "encryption", "acknowledge", "events"],
       noteShares: true,
       authProviders: [],
+      workerContract: 2,
+      archiveVersions: [1, 2, 3, 4, 5, 6, 7],
+      operationTypes: expect.arrayContaining(["create_note", "save_document"]),
+      clientCapabilityReport: true,
     });
 
     const sync = await exports.default.fetch(
@@ -465,5 +470,13 @@ describe("public Worker boundary", () => {
       );
       expect(response.status, `advertised route ${route}`).not.toBe(404);
     }
+  });
+});
+
+describe("calendar operations", () => {
+  it("accepts every calendar operation", () => {
+    const types = calendarOperations.operations.map((entry) => entry.operation.operation.type);
+    expect(new Set(types).size).toBe(8);
+    expect(parseSyncPushRequest(calendarOperations).operations).toHaveLength(8);
   });
 });

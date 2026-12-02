@@ -487,6 +487,43 @@ describe("public sync validation and ordered-log integration", () => {
     });
   });
 
+  it("accepts an acknowledge without a capability and rejects a malformed one", async () => {
+    const context = createContext();
+    const workspaceId = "workspace-capability-query";
+    const deviceId = "device-capability-query";
+    context.memberships.allow(workspaceId, "editor", [deviceId]);
+    function acknowledge(query: string): Promise<Response> {
+      return handlePublicSyncRequest(
+        new Request(`https://example.test/v1/workspaces/${workspaceId}/acknowledge${query}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${VALID_TOKEN}`,
+          },
+          body: JSON.stringify({ deviceId, serverSequence: 0 }),
+        }),
+        context.dependencies,
+      );
+    }
+
+    const released = await acknowledge("");
+    expect(released.status).toBe(200);
+    expect(await released.json()).toEqual({
+      deviceId,
+      acknowledgedServerSequence: 0,
+      lowestActiveCapability: 0,
+      activeDevices: 1,
+      workerContract: 2,
+      lastClientSequence: 0,
+    });
+    const current = await acknowledge("?clientCapability=1");
+    expect(await current.json()).toMatchObject({ lowestActiveCapability: 1 });
+    for (const malformed of ["0", "1001", "1.5", "x", "-1", "", "01000"]) {
+      const rejected = await acknowledge(`?clientCapability=${malformed}`);
+      expect(rejected.status, malformed).toBe(400);
+    }
+  });
+
   it("writes only stable codes to the console for rejected requests", async () => {
     const context = createContext();
     context.dependencies.log = logSyncSecurityEvent;

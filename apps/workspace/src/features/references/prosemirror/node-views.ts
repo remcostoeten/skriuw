@@ -3,8 +3,16 @@ import type { NodeView } from "prosemirror-view";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { cancelHovercard, destroyHovercard, scheduleHovercard } from "../references/hovercard";
 import { activateReference } from "../navigation/navigate";
-import { referenceAriaLabel, referenceText, resolveReference } from "../references/resolver";
-import type { ReferenceKind } from "@skriuw/renderer-core/references/types";
+import {
+  referenceAriaLabel,
+  referenceText,
+  resolveReference,
+  type CalendarMentions,
+} from "../references/resolver";
+import {
+  isCalendarMentionKind,
+  type MentionKind,
+} from "@skriuw/renderer-core/references/calendar-mentions";
 
 export type ReferenceNodeViews = {
   nodeViews: Record<string, (node: ProseMirrorNode) => NodeView>;
@@ -20,17 +28,13 @@ type TokenPaint = {
 
 type TokenBinding = {
   dom: HTMLElement;
-  kind: ReferenceKind;
+  kind: MentionKind;
   targetId: string;
   fallbackLabel: string;
   painted: TokenPaint | null;
 };
 
-function referenceColor(
-  state: RendererState,
-  kind: ReferenceKind,
-  targetId: string,
-): string | null {
+function referenceColor(state: RendererState, kind: MentionKind, targetId: string): string | null {
   if (kind === "tag") {
     return state.tags.get(targetId)?.color ?? null;
   }
@@ -45,9 +49,19 @@ function referenceColor(
  * values that actually changed are written, which leaves the DOM untouched
  * for the common save that renames nothing.
  */
-function paintToken(store: RendererStore, binding: TokenBinding): void {
+function paintToken(
+  store: RendererStore,
+  binding: TokenBinding,
+  calendarMentions: CalendarMentions,
+): void {
   const state = store.getState();
-  const resolved = resolveReference(state, binding.kind, binding.targetId, binding.fallbackLabel);
+  const resolved = resolveReference(
+    state,
+    binding.kind,
+    binding.targetId,
+    binding.fallbackLabel,
+    calendarMentions,
+  );
   const next: TokenPaint = {
     text: referenceText(binding.kind, resolved),
     ariaLabel: referenceAriaLabel(binding.kind, resolved),
@@ -75,10 +89,25 @@ function paintToken(store: RendererStore, binding: TokenBinding): void {
   }
 }
 
-export function createReferenceNodeViews(store: RendererStore): ReferenceNodeViews {
+function createUnknownToken(node: ProseMirrorNode): NodeView {
+  const dom = document.createElement("span");
+  dom.className = "reference-token reference-token-unknown";
+  dom.dataset.refKind = String(node.attrs.kind);
+  dom.dataset.refId = String(node.attrs.id);
+  dom.dataset.refLabel = String(node.attrs.label);
+  dom.dataset.refAvailability = "inert";
+  dom.textContent = String(node.attrs.label);
+  dom.setAttribute("aria-label", String(node.attrs.label));
+  return { dom };
+}
+
+export function createReferenceNodeViews(
+  store: RendererStore,
+  calendarMentions: CalendarMentions = "open",
+): ReferenceNodeViews {
   const bindings = new Set<TokenBinding>();
 
-  function createToken(kind: ReferenceKind, node: ProseMirrorNode): NodeView {
+  function createToken(kind: MentionKind, node: ProseMirrorNode): NodeView {
     const dom = document.createElement("span");
     dom.className = `reference-token reference-token-${kind}`;
     dom.dataset.refKind = kind;
@@ -91,7 +120,7 @@ export function createReferenceNodeViews(store: RendererStore): ReferenceNodeVie
       fallbackLabel: String(node.attrs.label),
       painted: null,
     };
-    paintToken(store, binding);
+    paintToken(store, binding, calendarMentions);
     bindings.add(binding);
     function handleMouseDown(event: MouseEvent) {
       if (event.button !== 0 || dom.dataset.refAvailability !== "resolved") {
@@ -110,6 +139,7 @@ export function createReferenceNodeViews(store: RendererStore): ReferenceNodeVie
       if (dom.dataset.refAvailability !== "resolved") {
         return;
       }
+      if (isCalendarMentionKind(binding.kind)) return;
       scheduleHovercard(store, dom, binding.kind, binding.targetId);
     }
     dom.addEventListener("mousedown", handleMouseDown);
@@ -133,7 +163,7 @@ export function createReferenceNodeViews(store: RendererStore): ReferenceNodeVie
     (state) => ({ tags: state.tags, people: state.people, sourceNodes: state.sourceNodes }),
     () => {
       for (const binding of bindings) {
-        paintToken(store, binding);
+        paintToken(store, binding, calendarMentions);
       }
     },
     (left, right) =>
@@ -145,7 +175,11 @@ export function createReferenceNodeViews(store: RendererStore): ReferenceNodeVie
   return {
     nodeViews: {
       tag_ref: (node) => createToken("tag", node),
-      mention_ref: (node) => createToken(node.attrs.kind === "note" ? "note" : "person", node),
+      mention_ref: (node) => {
+        const { kind } = node.attrs;
+        const isKnown = kind === "note" || kind === "person" || isCalendarMentionKind(kind);
+        return isKnown ? createToken(kind, node) : createUnknownToken(node);
+      },
     },
     destroy: () => {
       unsubscribe();

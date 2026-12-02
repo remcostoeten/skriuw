@@ -95,6 +95,31 @@ try {
     );
   }
 
+  const calendar = await evaluate(
+    cdp,
+    sessionId,
+    "window.browserStorageE2e.calendar().then(value => ({ ok: true, value }), error => ({ ok: false, error: String(error?.message ?? JSON.stringify(error)) }))",
+  );
+  if (!calendar.ok) {
+    throw new Error(`browser calendar failed: ${calendar.error}`);
+  }
+  const expectedLocal = [
+    "web-standup@2026-12-01T09:00:00",
+    "web-standup@2026-12-08T09:00:00",
+    "web-standup@2026-12-15T09:00:00",
+  ];
+  if (
+    expectedLocal.some((key) => !calendar.value.local.includes(key)) ||
+    !calendar.value.exported ||
+    calendar.value.imported.filter((title) => title === "Standup").length !== 3 ||
+    calendar.value.google.join() !== "Dentist" ||
+    !calendar.value.planned.startsWith(
+      "DELETE https://www.googleapis.com/calendar/v3/calendars/primary%40example.com/events/g1",
+    )
+  ) {
+    throw new Error(`browser calendar returned the wrong data: ${JSON.stringify(calendar.value)}`);
+  }
+
   const rejection = await evaluate(
     cdp,
     sessionId,
@@ -110,7 +135,7 @@ try {
   }
 
   process.stdout.write(
-    `browser OPFS durability passed: ${result.value.initialNodes} initial nodes, one persisted write, archive round trip restored, FTS5 content search and rebuild verified\n`,
+    `browser OPFS durability passed: ${result.value.initialNodes} initial nodes, one persisted write, archive round trip restored, FTS5 content search and rebuild verified, calendar reads, .ics round trip and Google mirror verified\n`,
   );
 } finally {
   socket?.close();

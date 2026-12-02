@@ -70,8 +70,12 @@ Optional connected-mode operational state, all excluded from portable archives a
 - `sync_document_heads`: per note, the greatest server sequence of a document write this device has incorporated. It is the input to the document decision.
 - `sync_outbox_targets`: the field groups each pending outbox row writes. Rows go with their outbox row.
 - `sync_entity_heads`: per field group, the server sequence of an acknowledged local write the pull cursor has not passed yet. It is the input to the field decision. See [ADR-0067](adr/0067-field-writes-converge-by-server-order.md).
-- `sync_tombstones`: terminal identity tombstones for purged nodes and deleted tags, people, properties, templates, tasks, prompts, and annotations.
+- `sync_tombstones`: terminal identity tombstones for purged nodes and deleted tags, people, properties, templates, tasks, prompts, annotations, calendars, and calendar events. The kind `calendar_connection` is accepted for connected calendars.
+- `calendars`, `calendar_events`, `calendar_event_details`: local calendars and their events, one row per master, single event or override. `held` marks rows that exist on this device only. Events have no foreign key to their calendar, so a deleted calendar leaves its events unreachable rather than gone ([ADR-0071](adr/0071-local-calendars-converge-by-field-group.md)).
+- `calendar_series_bounds`: the first and last day a recurring master can touch, with the tzdb version they were computed with. Derived and rebuildable.
+- `calendar_references`: day and event mentions per note, rebuilt with the note's other references.
 - `sync_dangling_references`: note mentions whose target has not yet arrived through the log, resolved when the target's create applies.
+- Day and event mentions are `mention_ref` kinds and not references: they have no row in `document_references` or `sync_dangling_references`.
 
 ### `app_state`
 

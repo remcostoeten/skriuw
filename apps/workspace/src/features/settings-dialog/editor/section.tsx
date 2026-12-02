@@ -22,7 +22,7 @@ import {
   parseWordGoalInput,
   selectWordGoalHistory,
   wordGoalOn,
-} from "@/features/journal/word-goal";
+} from "@skriuw/renderer-core/journal/word-goal";
 import {
   SettingSegmented,
   SettingToggle,
@@ -200,7 +200,18 @@ export function EditorSection({ store }: SectionProps) {
           />
         )}
       </SettingsGroup>
-      <SettingsGroup id="journal" title="Journal" keywords="daily word goal target count streak">
+      <SettingsGroup
+        id="journal"
+        title="Journal"
+        keywords="daily word goal target count streak calendar preview events"
+      >
+        <SettingToggle
+          label="Calendar preview"
+          detail="Replace the Journal with a calendar that holds your diary, your tasks and your own events."
+          checked={settings.calendarPreview}
+          changed={changed("calendarPreview")}
+          onChange={(checked) => change("calendarPreview", checked)}
+        />
         <WordGoalSetting store={store} />
       </SettingsGroup>
       <MathMacrosSettings store={store} />

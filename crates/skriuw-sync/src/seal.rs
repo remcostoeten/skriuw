@@ -16,7 +16,7 @@ use skriuw_crypto::{
     encode_base64, open, seal,
 };
 use skriuw_domain::{
-    CheckpointSeal, ClientSyncOperation, ContentManifest, ContentManifestKind,
+    CheckpointSeal, ClientSyncOperation, ContentManifest, ContentManifestKind, DecodedEnvelope,
     SEALED_CONTENT_MIME_TYPE, SealedContent, SealedTransport, SyncOperationPayload,
     SyncPullResponse, SyncPushRequest, WORKSPACE_SYNC_PROTOCOL_VERSION, WorkspaceCheckpoint,
     WorkspaceOperationEnvelope, content_digest,
@@ -316,6 +316,39 @@ impl WorkspaceSealer {
         Ok(AssetExternalization { attached, missing })
     }
 
+    /// Seals envelope bytes this build may not be able to read into the
+    /// operation's payload, as a later release does with its own operation
+    /// types. Readers of every release receive it through the same pull path.
+    #[doc(hidden)]
+    pub fn seal_envelope_bytes(
+        &self,
+        transport: &dyn SyncTransport,
+        device_id: &str,
+        operation: &mut ClientSyncOperation,
+        envelope_bytes: &[u8],
+        cancellation: &SyncCancellation,
+    ) -> Result<(), TransportError> {
+        let slot = OperationSlot {
+            operation_id: &operation.operation_id,
+            device_id,
+            client_sequence: operation.client_sequence,
+            base_server_sequence: operation.base_server_sequence,
+        };
+        let sealed = self.seal_bytes(
+            &operation_context(&self.workspace_id, &slot),
+            envelope_bytes,
+        )?;
+        let content = self.transport_for(
+            transport,
+            ContentManifestKind::OperationEnvelope,
+            sealed,
+            operation,
+            cancellation,
+        )?;
+        operation.payload = SyncOperationPayload::sealed(content, Vec::new());
+        Ok(())
+    }
+
     /// Opens every sealed operation in a pull page, restoring exactly the
     /// plaintext payload the apply path would have received from an
     /// unencrypted workspace. Asset bytes are verified against the digest the
@@ -359,13 +392,26 @@ impl WorkspaceSealer {
                 &operation_context(&self.workspace_id, &slot),
                 cancellation,
             )?;
-            let envelope =
-                serde_json::from_slice::<WorkspaceOperationEnvelope>(&bytes).map_err(|error| {
-                    OpenFailure::Rejected(format!(
-                        "sealed operation {} did not open into a readable envelope: {error}",
+            let decoded = skriuw_domain::decode_replicated_envelope(&bytes).map_err(|error| {
+                OpenFailure::Rejected(format!(
+                    "sealed operation {} did not open into a readable envelope: {error}",
+                    operation.operation_id
+                ))
+            })?;
+            let envelope = match decoded {
+                DecodedEnvelope::Known(envelope) => *envelope,
+                DecodedEnvelope::Unreadable(_) if !sealed_assets.is_empty() => {
+                    return Err(OpenFailure::Rejected(format!(
+                        "sealed operation {} cannot be read by this build and carries assets",
                         operation.operation_id
-                    ))
-                })?;
+                    )));
+                }
+                DecodedEnvelope::Unreadable(unreadable) => {
+                    operation.payload = SyncOperationPayload::Unreadable(Box::new(unreadable));
+                    opened += 1;
+                    continue;
+                }
+            };
             envelope
                 .validate()
                 .map_err(|error| OpenFailure::Rejected(error.to_string()))?;

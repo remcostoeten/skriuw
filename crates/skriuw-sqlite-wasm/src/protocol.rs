@@ -76,6 +76,48 @@ pub enum BrowserWorkerCommand {
     ReadWorkspaceDelta {
         ids: Vec<String>,
     },
+    ReadCalendarRange {
+        from: String,
+        to: String,
+        zone: String,
+    },
+    ReadCalendarEvent {
+        event_id: String,
+    },
+    CalendarConnections,
+    SaveCalendarConnection {
+        connection: skriuw_domain::CalendarConnection,
+    },
+    DeleteCalendarConnection {
+        id: String,
+    },
+    GoogleCalendarList {
+        connection_id: String,
+        items: Vec<serde_json::Value>,
+        now: i64,
+    },
+    MirrorCalendars {
+        connection_id: String,
+    },
+    GoogleCalendarEvents {
+        calendar: skriuw_domain::MirrorCalendar,
+        full: bool,
+        items: Vec<serde_json::Value>,
+        sync_token: Option<String>,
+        now: i64,
+    },
+    PlanGoogleWrite {
+        change: skriuw_calendar_io::GoogleCalendarWrite,
+    },
+    ReadCalendarFile {
+        contents: String,
+        now: i64,
+    },
+    WriteCalendarFile {
+        calendar_id: String,
+        name: String,
+        now: i64,
+    },
     SyncConnection,
     SyncConnect {
         token: String,
@@ -93,6 +135,12 @@ pub enum BrowserWorkerCommand {
     /// like the desktop coordinator's refresh request.
     SyncRefresh,
     SyncEncryptionState,
+    /// What this device can read and what its peers report.
+    ReadSyncCapability,
+    /// The user accepted that devices on an older release pause.
+    AcceptOlderDevicePause {
+        now_ms: i64,
+    },
     /// Turns on end-to-end encryption with entropy the page supplied from
     /// `crypto.getRandomValues`, so no random-number source enters the
     /// shared crates.
@@ -218,11 +266,19 @@ pub enum BrowserWorkerValue {
     ImportSummary(BrowserImportSummary),
     Integrity(BrowserIntegrityReport),
     WorkspaceDelta(Box<WorkspaceDelta>),
+    CalendarRange(Box<skriuw_domain::CalendarRange>),
+    CalendarEvent(Option<Box<skriuw_domain::CalendarEventDetail>>),
+    CalendarConnections(Vec<skriuw_domain::CalendarConnection>),
+    MirrorCalendars(Vec<skriuw_domain::MirrorCalendar>),
+    GoogleWritePlan(Box<skriuw_calendar_io::WritePlan>),
+    CalendarEvents(Vec<skriuw_domain::CalendarEvent>),
+    CalendarFile(String),
     SyncConnection(Option<BrowserSyncConnection>),
     SyncStatus(SyncStatus),
     SyncCycle(BrowserSyncCycleReport),
     SyncEncryptionState(BrowserSyncEncryptionState),
     SyncRecoveryCode(String),
+    SyncCapability(skriuw_domain::SyncCapabilityView),
     NoteLockState(NoteLockState),
     NoteLockRecoveryCode(String),
     LockedDocuments(Vec<WorkspaceDocument>),

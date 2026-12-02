@@ -205,7 +205,32 @@ pub trait SyncTransport: Send + Sync {
         device_id: &str,
         server_sequence: u64,
         cancellation: &SyncCancellation,
-    ) -> Result<(), TransportError>;
+    ) -> Result<AcknowledgementReceipt, TransportError>;
+}
+
+/// What a Worker answers to an acknowledge. An older Worker answers none of
+/// it, and a field that is missing or malformed reads as `None` without
+/// failing the acknowledge.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct AcknowledgementReceipt {
+    pub lowest_active_capability: Option<u16>,
+    pub active_devices: Option<u32>,
+    pub worker_contract: Option<u16>,
+    pub last_client_sequence: Option<u64>,
+}
+
+impl AcknowledgementReceipt {
+    #[must_use]
+    pub fn from_body(body: &serde_json::Value) -> Self {
+        let number = |key: &str| body.get(key).and_then(serde_json::Value::as_u64);
+        Self {
+            lowest_active_capability: number("lowestActiveCapability")
+                .and_then(|value| u16::try_from(value).ok()),
+            active_devices: number("activeDevices").and_then(|value| u32::try_from(value).ok()),
+            worker_contract: number("workerContract").and_then(|value| u16::try_from(value).ok()),
+            last_client_sequence: number("lastClientSequence"),
+        }
+    }
 }
 
 /// Millisecond clock seam so cycle behavior, lease expiry, and backoff are

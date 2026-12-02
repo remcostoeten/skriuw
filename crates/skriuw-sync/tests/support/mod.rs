@@ -133,6 +133,9 @@ pub struct FakeServer {
     device_cursors: Mutex<std::collections::HashMap<String, u64>>,
     compacted_through: AtomicI64,
     encryption: Mutex<Option<WorkspaceEncryptionMarker>>,
+    raw_payloads: Mutex<std::collections::BTreeMap<u64, serde_json::Value>>,
+    device_capabilities: Mutex<std::collections::HashMap<String, u16>>,
+    worker_contract: Mutex<Option<u16>>,
 }
 
 impl FakeServer {
@@ -146,6 +149,9 @@ impl FakeServer {
             device_cursors: Mutex::new(std::collections::HashMap::new()),
             compacted_through: AtomicI64::new(0),
             encryption: Mutex::new(None),
+            raw_payloads: Mutex::new(std::collections::BTreeMap::new()),
+            device_capabilities: Mutex::new(std::collections::HashMap::new()),
+            worker_contract: Mutex::new(Some(1)),
         })
     }
 
@@ -291,6 +297,26 @@ impl FakeServer {
         });
     }
 
+    /// Appends an operation whose payload is raw JSON, standing in for an
+    /// operation a later release wrote. Pulls deliver it through the same JSON
+    /// decoding a real transport applies to a response body.
+    pub fn inject_raw(&self, device_id: &str, payload: serde_json::Value) {
+        let mut log = self.state.lock().expect("server state");
+        let server_sequence = log.len() as u64 + 1;
+        log.push(ReplicatedWorkspaceOperation {
+            operation_id: format!("raw-{server_sequence}"),
+            device_id: device_id.into(),
+            client_sequence: server_sequence,
+            base_server_sequence: 0,
+            server_sequence,
+            payload: SyncOperationPayload::inline(rename_node("raw", "replaced on pull", 0)),
+        });
+        self.raw_payloads
+            .lock()
+            .expect("raw payloads")
+            .insert(server_sequence, payload);
+    }
+
     /// Reattributes every sealed operation on the log to another device,
     /// standing in for a service that moves a ciphertext to a different slot.
     pub fn reattribute_sealed_operations(&self, device_id: &str) {
@@ -321,6 +347,49 @@ impl FakeServer {
         let mut checkpoints = self.checkpoints.lock().expect("checkpoint store");
         checkpoints.clear();
         checkpoints.push(checkpoint);
+    }
+
+    /// Publishes a checkpoint over archive JSON exactly as given, standing in
+    /// for a later release whose archive this build reads in part.
+    pub fn publish_raw_checkpoint(
+        &self,
+        archive: &serde_json::Value,
+        archive_version: u16,
+        server_sequence: u64,
+        created_at: i64,
+    ) {
+        let bytes = serde_json::to_vec(archive).expect("archive json");
+        let content = skriuw_domain::ContentManifest::build(
+            skriuw_domain::ContentManifestKind::Checkpoint,
+            skriuw_domain::CHECKPOINT_CONTENT_MIME_TYPE,
+            &bytes,
+        )
+        .expect("checkpoint manifest");
+        let mut chunks = self.chunks.lock().expect("chunk store");
+        let mut offset = 0;
+        for chunk in &content.chunks {
+            let end = offset + chunk.byte_length as usize;
+            chunks.insert(chunk.digest.clone(), bytes[offset..end].to_vec());
+            offset = end;
+        }
+        self.checkpoints
+            .lock()
+            .expect("checkpoint store")
+            .push(WorkspaceCheckpoint {
+                checkpoint_version: skriuw_domain::WORKSPACE_CHECKPOINT_VERSION,
+                sync_protocol_version: skriuw_domain::WORKSPACE_SYNC_PROTOCOL_VERSION,
+                archive_version,
+                workspace_id: self.workspace_id.clone(),
+                server_sequence,
+                created_at,
+                content,
+                seal: None,
+            });
+    }
+
+    #[must_use]
+    pub fn checkpoint_count(&self) -> usize {
+        self.checkpoints.lock().expect("checkpoint store").len()
     }
 
     #[must_use]
@@ -478,12 +547,19 @@ impl FakeServer {
         }
     }
 
+    /// Stands for a Worker of another contract, or with `None` for one
+    /// deployed before acknowledgements answered anything.
+    pub fn set_worker_contract(&self, contract: Option<u16>) {
+        *self.worker_contract.lock().expect("worker contract") = contract;
+    }
+
     pub fn acknowledge(
         &self,
         workspace_id: &str,
         device_id: &str,
         server_sequence: u64,
-    ) -> Result<(), TransportError> {
+        capability: u16,
+    ) -> Result<skriuw_sync::AcknowledgementReceipt, TransportError> {
         if workspace_id != self.workspace_id {
             return Err(TransportError::AuthorizationDenied);
         }
@@ -495,7 +571,34 @@ impl FakeServer {
         let mut cursors = self.device_cursors.lock().expect("device cursors");
         let cursor = cursors.entry(device_id.into()).or_insert(0);
         *cursor = (*cursor).max(server_sequence);
-        Ok(())
+        let Some(contract) = *self.worker_contract.lock().expect("worker contract") else {
+            return Ok(skriuw_sync::AcknowledgementReceipt::default());
+        };
+        let mut capabilities = self.device_capabilities.lock().expect("capabilities");
+        capabilities.insert(device_id.into(), capability);
+        let last_client_sequence = self
+            .state
+            .lock()
+            .expect("server state")
+            .iter()
+            .filter(|entry| entry.device_id == device_id)
+            .map(|entry| entry.client_sequence)
+            .max()
+            .unwrap_or(0);
+        Ok(skriuw_sync::AcknowledgementReceipt {
+            lowest_active_capability: capabilities.values().min().copied(),
+            active_devices: u32::try_from(capabilities.len()).ok(),
+            worker_contract: Some(contract),
+            last_client_sequence: Some(last_client_sequence),
+        })
+    }
+
+    /// Records an acknowledgement from a device that runs an older release.
+    pub fn report_capability(&self, device_id: &str, capability: u16) {
+        self.device_capabilities
+            .lock()
+            .expect("capabilities")
+            .insert(device_id.into(), capability);
     }
 
     #[must_use]
@@ -646,16 +749,34 @@ impl FakeServer {
             return Err(TransportError::LogTruncated);
         }
         let log = self.state.lock().expect("server state");
-        let operations = log
+        let operations: Vec<_> = log
             .iter()
             .filter(|entry| entry.server_sequence > after_server_sequence)
             .take(limit)
             .cloned()
             .collect();
-        Ok(SyncPullResponse {
+        let response = SyncPullResponse {
             sync_protocol_version: WORKSPACE_SYNC_PROTOCOL_VERSION,
             operations,
             latest_server_sequence: log.len() as u64,
+        };
+        let raw = self.raw_payloads.lock().expect("raw payloads");
+        let carries_raw = response
+            .operations
+            .iter()
+            .any(|entry| raw.contains_key(&entry.server_sequence));
+        if !carries_raw {
+            return Ok(response);
+        }
+        let mut body = serde_json::to_value(&response).expect("serialize pull response");
+        for entry in body["operations"].as_array_mut().expect("operations") {
+            let sequence = entry["serverSequence"].as_u64().expect("server sequence");
+            if let Some(payload) = raw.get(&sequence) {
+                entry["payload"] = payload.clone();
+            }
+        }
+        serde_json::from_value(body).map_err(|error| {
+            TransportError::Transient(format!("cloud response was invalid: {error}"))
         })
     }
 }
@@ -959,7 +1080,7 @@ impl SyncTransport for FakeTransport {
         device_id: &str,
         server_sequence: u64,
         cancellation: &SyncCancellation,
-    ) -> Result<(), TransportError> {
+    ) -> Result<skriuw_sync::AcknowledgementReceipt, TransportError> {
         self.acknowledge_calls.fetch_add(1, Ordering::SeqCst);
         self.ensure_live(cancellation)?;
         if device_id != self.device_id {
@@ -967,8 +1088,12 @@ impl SyncTransport for FakeTransport {
                 "device identity mismatch".into(),
             ));
         }
-        self.server
-            .acknowledge(workspace_id, device_id, server_sequence)
+        self.server.acknowledge(
+            workspace_id,
+            device_id,
+            server_sequence,
+            skriuw_domain::CLIENT_SYNC_CAPABILITY,
+        )
     }
 
     fn push(

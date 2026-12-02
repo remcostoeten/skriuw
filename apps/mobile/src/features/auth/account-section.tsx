@@ -4,6 +4,9 @@ import { useAnnouncement } from "../../shell/announce";
 import { MINIMUM_TOUCH_TARGET } from "../../shell/metrics";
 import { useTheme } from "../../shell/theme";
 import { describeSyncStatus } from "../sync/status";
+import type { RendererState } from "@skriuw/renderer-core/store/types";
+import { syncUpdateNotice } from "@skriuw/renderer-core/sync/update-notice";
+import { useWorkspaceSelector } from "../../shell/workspace-provider";
 import { useAccountAvailability, useAccountState } from "./account-provider";
 import type { AccountRuntime } from "./account-runtime";
 import {
@@ -173,8 +176,13 @@ type SignedInProps = {
   warning: string | null;
 };
 
+function selectSyncCapability(state: RendererState) {
+  return state.syncCapability;
+}
+
 function SignedIn({ runtime, summary, connection, warning }: SignedInProps) {
   const theme = useTheme();
+  const notice = syncUpdateNotice(useWorkspaceSelector(selectSyncCapability));
   return (
     <View style={[styles.form, styles.inset]}>
       <View>
@@ -204,6 +212,11 @@ function SignedIn({ runtime, summary, connection, warning }: SignedInProps) {
       </View>
       {warning !== null ? (
         <Text style={[styles.detail, { color: theme.color("destructive") }]}>{warning}</Text>
+      ) : null}
+      {notice !== null ? (
+        <Text style={[styles.detail, { color: theme.color("sidebar-foreground", 0.5) }]}>
+          {notice}
+        </Text>
       ) : null}
       {connection.retry ? (
         <PressableScale

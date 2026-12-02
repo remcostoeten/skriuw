@@ -47,6 +47,18 @@ fn document_references_lists_each_target_once() {
 }
 
 #[test]
+fn day_and_event_mentions_are_not_references() {
+    let document = serde_json::json!({
+        "type": "doc",
+        "content": [
+            { "type": "mention_ref", "attrs": { "kind": "day", "id": "2026-11-30" } },
+            { "type": "mention_ref", "attrs": { "kind": "event", "id": "dentist" } }
+        ]
+    });
+    assert_eq!(super::document_references(&document), vec![]);
+}
+
+#[test]
 fn typed_property_wire_format_and_validation_are_stable() {
     let property = NoteProperty {
         note_id: "note-1".into(),
@@ -154,6 +166,7 @@ fn validates_portable_archive_graph() {
         prompts: Vec::new(),
         annotations: Vec::new(),
         note_lock: None,
+        calendar: None,
     };
 
     archive.validate().expect("valid archive");
@@ -216,6 +229,7 @@ fn rejects_archive_parent_cycle() {
         prompts: Vec::new(),
         annotations: Vec::new(),
         note_lock: None,
+        calendar: None,
     };
 
     assert!(matches!(
@@ -418,6 +432,7 @@ fn archive_rejects_unsupported_settings_version() {
         prompts: Vec::new(),
         annotations: Vec::new(),
         note_lock: None,
+        calendar: None,
     };
     archive.settings.settings_version = 2;
 
@@ -493,6 +508,7 @@ fn rejects_active_note_below_trashed_ancestor() {
         prompts: Vec::new(),
         annotations: Vec::new(),
         note_lock: None,
+        calendar: None,
     };
 
     assert!(matches!(
@@ -551,6 +567,7 @@ fn archive_validates_structured_reference_targets() {
         prompts: Vec::new(),
         annotations: Vec::new(),
         note_lock: None,
+        calendar: None,
     };
     archive.validate().expect("valid reference");
     archive.tags.clear();

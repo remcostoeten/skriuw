@@ -1,0 +1,270 @@
+{
+  "syncProtocolVersion": 1,
+  "deviceId": "device-1",
+  "operations": [
+    {
+      "operationId": "calendar-1",
+      "clientSequence": 1,
+      "baseServerSequence": 0,
+      "operation": {
+        "protocolVersion": 1,
+        "operation": {
+          "type": "create_calendar",
+          "calendar": {
+            "id": "cal-home",
+            "name": "Home",
+            "color": "teal",
+            "defaultZone": "Europe/Amsterdam",
+            "defaultReminders": [
+              10
+            ],
+            "createdAt": 1755600000000,
+            "updatedAt": 1755600000000
+          }
+        }
+      }
+    },
+    {
+      "operationId": "calendar-2",
+      "clientSequence": 2,
+      "baseServerSequence": 0,
+      "operation": {
+        "protocolVersion": 1,
+        "operation": {
+          "type": "update_calendar",
+          "id": "cal-home",
+          "change": {
+            "field": "name",
+            "name": "Family"
+          },
+          "at": 1755600000100
+        }
+      }
+    },
+    {
+      "operationId": "calendar-3",
+      "clientSequence": 3,
+      "baseServerSequence": 0,
+      "operation": {
+        "protocolVersion": 1,
+        "operation": {
+          "type": "create_calendar_event",
+          "event": {
+            "id": "event-birthday",
+            "calendarId": "cal-home",
+            "uid": "event-birthday@skriuw.com",
+            "seriesId": null,
+            "originalStart": null,
+            "splitFrom": null,
+            "time": {
+              "start": {
+                "kind": "date",
+                "date": "2026-12-01"
+              },
+              "end": {
+                "kind": "date",
+                "date": "2026-12-02"
+              },
+              "rrule": null,
+              "rdates": [],
+              "exdates": []
+            },
+            "details": {
+              "title": "Birthday",
+              "location": "",
+              "description": "",
+              "reminders": [
+                -540
+              ],
+              "transparency": "busy"
+            },
+            "status": {
+              "status": "confirmed"
+            },
+            "link": {
+              "noteId": null,
+              "taskId": null
+            },
+            "createdAt": 1755600000000,
+            "updatedAt": 1755600000000
+          }
+        }
+      }
+    },
+    {
+      "operationId": "calendar-4",
+      "clientSequence": 4,
+      "baseServerSequence": 0,
+      "operation": {
+        "protocolVersion": 1,
+        "operation": {
+          "type": "import_calendar_events",
+          "calendarId": "cal-work",
+          "events": [
+            {
+              "id": "event-weekly",
+              "calendarId": "cal-work",
+              "uid": "event-weekly@skriuw.com",
+              "seriesId": null,
+              "originalStart": null,
+              "splitFrom": null,
+              "time": {
+                "start": {
+                  "kind": "zoned",
+                  "local": "2026-12-01T09:00:00",
+                  "tz": "America/New_York"
+                },
+                "end": {
+                  "kind": "zoned",
+                  "local": "2026-12-01T09:15:00",
+                  "tz": "America/New_York"
+                },
+                "rrule": "FREQ=WEEKLY;BYDAY=TU",
+                "rdates": [],
+                "exdates": [
+                  "2026-12-22T09:00:00"
+                ]
+              },
+              "details": {
+                "title": "Standup",
+                "location": "",
+                "description": "",
+                "reminders": [],
+                "transparency": "busy"
+              },
+              "status": {
+                "status": "confirmed"
+              },
+              "link": {
+                "noteId": "note-review",
+                "taskId": null
+              },
+              "createdAt": 1755600000000,
+              "updatedAt": 1755600000000
+            }
+          ]
+        }
+      }
+    },
+    {
+      "operationId": "calendar-5",
+      "clientSequence": 5,
+      "baseServerSequence": 0,
+      "operation": {
+        "protocolVersion": 1,
+        "operation": {
+          "type": "update_calendar_event",
+          "id": "event-birthday",
+          "change": {
+            "group": "status",
+            "status": {
+              "status": "tentative"
+            }
+          },
+          "at": 1755600000200
+        }
+      }
+    },
+    {
+      "operationId": "calendar-6",
+      "clientSequence": 6,
+      "baseServerSequence": 0,
+      "operation": {
+        "protocolVersion": 1,
+        "operation": {
+          "type": "split_calendar_series",
+          "id": "event-weekly",
+          "head": {
+            "start": {
+              "kind": "zoned",
+              "local": "2026-12-01T09:00:00",
+              "tz": "America/New_York"
+            },
+            "end": {
+              "kind": "zoned",
+              "local": "2026-12-01T09:15:00",
+              "tz": "America/New_York"
+            },
+            "rrule": "FREQ=WEEKLY;BYDAY=TU;UNTIL=20261228T235959",
+            "rdates": [],
+            "exdates": [
+              "2026-12-22T09:00:00"
+            ]
+          },
+          "tail": {
+            "id": "event-tail",
+            "calendarId": "cal-work",
+            "uid": "event-tail@skriuw.com",
+            "seriesId": null,
+            "originalStart": null,
+            "splitFrom": {
+              "seriesId": "event-weekly",
+              "at": "2026-12-29T09:00:00"
+            },
+            "time": {
+              "start": {
+                "kind": "zoned",
+                "local": "2026-12-01T09:00:00",
+                "tz": "America/New_York"
+              },
+              "end": {
+                "kind": "zoned",
+                "local": "2026-12-01T09:15:00",
+                "tz": "America/New_York"
+              },
+              "rrule": "FREQ=WEEKLY;BYDAY=TU",
+              "rdates": [],
+              "exdates": [
+                "2026-12-22T09:00:00"
+              ]
+            },
+            "details": {
+              "title": "Standup",
+              "location": "",
+              "description": "",
+              "reminders": [],
+              "transparency": "busy"
+            },
+            "status": {
+              "status": "confirmed"
+            },
+            "link": {
+              "noteId": null,
+              "taskId": null
+            },
+            "createdAt": 1755600000000,
+            "updatedAt": 1755600000000
+          },
+          "moved": [],
+          "at": 1755600000300
+        }
+      }
+    },
+    {
+      "operationId": "calendar-7",
+      "clientSequence": 7,
+      "baseServerSequence": 0,
+      "operation": {
+        "protocolVersion": 1,
+        "operation": {
+          "type": "delete_calendar_event",
+          "id": "event-birthday",
+          "at": 1755600000400
+        }
+      }
+    },
+    {
+      "operationId": "calendar-8",
+      "clientSequence": 8,
+      "baseServerSequence": 0,
+      "operation": {
+        "protocolVersion": 1,
+        "operation": {
+          "type": "delete_calendar",
+          "id": "cal-home",
+          "at": 1755600000500
+        }
+      }
+    }
+  ]
+}

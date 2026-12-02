@@ -22,6 +22,7 @@ const providerImportOnly = process.argv.includes("--provider-import-only");
 const journalOnly = process.argv.includes("--journal-only");
 const mermaidOnly = process.argv.includes("--mermaid-only");
 const excalidrawOnly = process.argv.includes("--excalidraw-only");
+const calendarOnly = process.argv.includes("--calendar-only");
 function sleep(milliseconds) {
   return new Promise((resolveSleep) => setTimeout(resolveSleep, milliseconds));
 }
@@ -633,17 +634,100 @@ async function pressOutsideEntry(cdp, sessionId, key, code, virtualKeyCode, text
   await dispatchKey(cdp, sessionId, key, code, virtualKeyCode, text, modifiers);
 }
 
-async function checkJournalNavigation(cdp, sessionId, checks) {
-  const openDialog = "document.querySelector('dialog[open] input[aria-label=\"Date to go to\"]')";
-  const preview = "(document.querySelector('dialog[open] [role=status]')?.textContent ?? '')";
+const WRITE_SURFACE = "document.querySelector('[data-journal-write]')";
+const JOURNAL_EDITOR =
+  "document.querySelector('[data-journal-entry] .ProseMirror[contenteditable=\"true\"]')";
+
+async function journalCommits(cdp, sessionId) {
+  const { bridgeCommands } = await evaluate(
+    cdp,
+    sessionId,
+    "window.__SKRIUW_WORKFLOW_E2E__.state()",
+  );
+  return bridgeCommands.filter((command) => command === "apply_workspace_operations").length;
+}
+
+/**
+ * Looking at a day writes nothing: not on open, not while tabbing past the
+ * write surface and not while stepping. A click and a first key do.
+ */
+async function checkUnwrittenDays(cdp, sessionId, checks) {
+  await evaluate(cdp, sessionId, "window.location.hash = '#/journal/2025-06-15'");
+  await waitFor(cdp, sessionId, `${WRITE_SURFACE} !== null`, "write surface");
+  await evaluate(cdp, sessionId, "window.__SKRIUW_WORKFLOW_E2E__.settle()");
+  const before = await journalCommits(cdp, sessionId);
+  for (let step = 0; step < 20; step += 1) {
+    await pressOutsideEntry(cdp, sessionId, "]", "BracketRight", 221, "]", 0);
+  }
+  await waitFor(cdp, sessionId, "window.location.hash === '#/journal/2025-07-05'", "20 day steps");
+  await evaluate(cdp, sessionId, `${WRITE_SURFACE}.focus(); true`);
+  await dispatchKey(cdp, sessionId, "Tab", "Tab", 9);
+  await waitFor(
+    cdp,
+    sessionId,
+    `document.activeElement !== ${WRITE_SURFACE}`,
+    "Tab leaves the write surface",
+  );
+  await dispatchKey(cdp, sessionId, "Tab", "Tab", 9, undefined, SHIFT);
+  await waitFor(
+    cdp,
+    sessionId,
+    `document.activeElement === ${WRITE_SURFACE}`,
+    "Shift+Tab returns to the write surface",
+  );
+  await evaluate(cdp, sessionId, "window.__SKRIUW_WORKFLOW_E2E__.settle()");
+  const after = await journalCommits(cdp, sessionId);
+  assert(
+    checks,
+    "journal-view-creates-nothing",
+    after === before && (await evaluate(cdp, sessionId, `${JOURNAL_EDITOR} === null`)),
+    `${after - before} commits after 20 steps and tabbing past the surface`,
+  );
+
+  for (const [key, code, virtualKeyCode, date] of [
+    ["h", "KeyH", 72, "2025-07-05"],
+    ["t", "KeyT", 84, "2025-07-06"],
+  ]) {
+    await evaluate(cdp, sessionId, `window.location.hash = '#/journal/${date}'`);
+    await waitFor(
+      cdp,
+      sessionId,
+      `${WRITE_SURFACE}?.ariaLabel.includes('July ${Number(date.slice(8))}') === true`,
+      `write surface of ${date}`,
+    );
+    await evaluate(cdp, sessionId, `${WRITE_SURFACE}.focus(); true`);
+    await dispatchKey(cdp, sessionId, key, code, virtualKeyCode, key);
+    await waitFor(
+      cdp,
+      sessionId,
+      `${JOURNAL_EDITOR}?.textContent === '${key}' && window.location.hash === '#/journal/${date}'`,
+      `first key ${key} lands in the entry`,
+    );
+    await evaluate(cdp, sessionId, "window.__SKRIUW_WORKFLOW_E2E__.settle()");
+  }
+  assert(checks, "journal-first-key", true, "the first key is the entry's text, also for T");
+
   await evaluate(cdp, sessionId, "window.location.hash = '#/journal/2026-01-31'");
   await waitFor(
     cdp,
     sessionId,
-    'document.querySelector(\'main[aria-label="Journal"] .ProseMirror[contenteditable="true"]\') !== null',
-    "journal entry editor",
+    `${WRITE_SURFACE}?.ariaLabel.includes('January 31, 2026') === true`,
+    "unwritten January 31",
   );
-  await evaluate(cdp, sessionId, "window.__SKRIUW_WORKFLOW_E2E__.settle()");
+  await evaluate(cdp, sessionId, `${WRITE_SURFACE}.click(); true`);
+  await waitFor(
+    cdp,
+    sessionId,
+    `${JOURNAL_EDITOR} !== null && document.activeElement === ${JOURNAL_EDITOR}`,
+    "a click opens the entry with the caret in it",
+  );
+  assert(checks, "journal-click-creates", true, "a click creates the entry and focuses it");
+}
+
+async function checkJournalNavigation(cdp, sessionId, checks) {
+  const openDialog = "document.querySelector('dialog[open] input[aria-label=\"Date to go to\"]')";
+  const preview = "(document.querySelector('dialog[open] [role=status]')?.textContent ?? '')";
+  await checkUnwrittenDays(cdp, sessionId, checks);
   await evaluate(
     cdp,
     sessionId,
@@ -694,7 +778,7 @@ async function checkJournalNavigation(cdp, sessionId, checks) {
     "typed entry text survives month and week steps",
   );
 
-  await pressOutsideEntry(cdp, sessionId, "d", "KeyD", 68, "d", 0);
+  await pressOutsideEntry(cdp, sessionId, "D", "KeyD", 68, "D", SHIFT);
   await waitFor(
     cdp,
     sessionId,
@@ -742,7 +826,7 @@ async function checkJournalNavigation(cdp, sessionId, checks) {
   );
   assert(checks, "journal-go-to-month", true, await journalHash(cdp, sessionId));
 
-  await pressOutsideEntry(cdp, sessionId, "d", "KeyD", 68, "d", 0);
+  await pressOutsideEntry(cdp, sessionId, "D", "KeyD", 68, "D", SHIFT);
   await waitFor(cdp, sessionId, `${openDialog} !== null`, "go to date dialog reopened");
   await typeText(cdp, sessionId, "tomorrow");
   await dispatchKey(cdp, sessionId, "Escape", "Escape", 27);
@@ -786,14 +870,21 @@ async function checkJournalViews(cdp, sessionId, checks) {
   );
   assert(checks, "journal-repeated-steps", true, await journalHash(cdp, sessionId));
   await dispatchKey(cdp, sessionId, "Enter", "Enter", 13);
-  await waitFor(cdp, sessionId, focused, "Enter puts the caret in the entry");
+  await waitFor(
+    cdp,
+    sessionId,
+    `document.activeElement === ${WRITE_SURFACE}`,
+    "Enter focuses the unwritten day",
+  );
+  await dispatchKey(cdp, sessionId, "Enter", "Enter", 13);
+  await waitFor(cdp, sessionId, focused, "a second Enter opens the entry");
   await typeText(cdp, sessionId, "Second draft");
   await dispatchKey(cdp, sessionId, "Escape", "Escape", 27);
   await waitFor(cdp, sessionId, `!(${focused})`, "Escape leaves the entry");
   assert(checks, "journal-enter-and-escape", true, "caret moves in and out of the entry");
   await evaluate(cdp, sessionId, "window.__SKRIUW_WORKFLOW_E2E__.settle()");
 
-  await pressOutsideEntry(cdp, sessionId, "w", "KeyW", 87, "w", 0);
+  await pressOutsideEntry(cdp, sessionId, "W", "KeyW", 87, "W", SHIFT);
   await waitFor(cdp, sessionId, `${view}?.textContent === 'Stream'`, "stream view");
   const read = "document.querySelector('[data-day=\"2026-01-31\"] [data-read]')";
   await waitFor(cdp, sessionId, `${read} !== null && ${entry} !== null`, "stream days");
@@ -815,7 +906,7 @@ async function checkJournalViews(cdp, sessionId, checks) {
     "the same editor moved into the clicked day",
   );
 
-  await pressOutsideEntry(cdp, sessionId, "w", "KeyW", 87, "w", 0);
+  await pressOutsideEntry(cdp, sessionId, "W", "KeyW", 87, "W", SHIFT);
   await waitFor(cdp, sessionId, `${view}?.textContent === 'Month'`, "month view");
   const cell = "document.querySelector('[data-cell=\"2026-01-29\"]')";
   await evaluate(cdp, sessionId, `${cell}.focus(); ${cell}.click(); true`);
@@ -826,8 +917,136 @@ async function checkJournalViews(cdp, sessionId, checks) {
     "a month cell opens its day and keeps focus",
   );
   assert(checks, "journal-month-cell", true, await journalHash(cdp, sessionId));
-  await pressOutsideEntry(cdp, sessionId, "w", "KeyW", 87, "w", 0);
+  await pressOutsideEntry(cdp, sessionId, "W", "KeyW", 87, "W", SHIFT);
   await waitFor(cdp, sessionId, `${view}?.textContent === 'Page'`, "page view again");
+}
+
+/**
+ * The calendar preview: old journal links land on the day view, the four view
+ * keys and the stepping keys move the hash with one history entry per view
+ * change, and `g then m` focuses the content without switching to Month.
+ */
+async function checkCalendarRoute(cdp, sessionId, checks) {
+  const pressed =
+    "document.querySelector('[aria-label=\"Calendar view\"] [aria-pressed=true]')?.textContent";
+  await evaluate(cdp, sessionId, "window.location.hash = '#/journal/2026-11-30'");
+  await waitFor(
+    cdp,
+    sessionId,
+    "window.location.hash === '#/calendar/day/2026-11-30' && document.querySelector('main[aria-label=\"Calendar\"]') !== null",
+    "journal link lands on the calendar day",
+  );
+  assert(checks, "calendar-journal-alias", true, await journalHash(cdp, sessionId));
+  for (const [key, code, virtualKeyCode, view, label] of [
+    ["w", "KeyW", 87, "week", "Week"],
+    ["m", "KeyM", 77, "month", "Month"],
+    ["s", "KeyS", 83, "agenda", "Agenda"],
+    ["d", "KeyD", 68, "day", "Day"],
+  ]) {
+    await pressOutsideEntry(cdp, sessionId, key, code, virtualKeyCode, key, 0);
+    await waitFor(
+      cdp,
+      sessionId,
+      `window.location.hash === '#/calendar/${view}/2026-11-30' && ${pressed} === '${label}'`,
+      `${label} view key`,
+    );
+  }
+  assert(checks, "calendar-view-keys", true, "d, w, m and s switch the view and aria-pressed");
+
+  await pressOutsideEntry(cdp, sessionId, "m", "KeyM", 77, "m", 0);
+  await waitFor(cdp, sessionId, "window.location.hash === '#/calendar/month/2026-11-30'", "month");
+  const length = await evaluate(cdp, sessionId, "window.history.length");
+  await pressOutsideEntry(cdp, sessionId, "]", "BracketRight", 221, "]", 0);
+  await pressOutsideEntry(cdp, sessionId, "]", "BracketRight", 221, "]", 0);
+  await waitFor(
+    cdp,
+    sessionId,
+    "window.location.hash === '#/calendar/month/2027-01-30'",
+    "two month steps",
+  );
+  assert(
+    checks,
+    "calendar-steps-replace",
+    (await evaluate(cdp, sessionId, "window.history.length")) === length,
+    "stepping adds no history entry",
+  );
+
+  await pressOutsideEntry(cdp, sessionId, "D", "KeyD", 68, "D", SHIFT);
+  const field = "document.querySelector('dialog[open] input[aria-label=\"Date to go to\"]')";
+  await waitFor(cdp, sessionId, `document.activeElement === ${field}`, "go to date dialog");
+  await typeText(cdp, sessionId, "dec 2025");
+  await dispatchKey(cdp, sessionId, "Enter", "Enter", 13);
+  await waitFor(
+    cdp,
+    sessionId,
+    "window.location.hash === '#/calendar/day/2025-12-01' && document.querySelector('dialog[open]') === null",
+    "go to dec 2025 in the calendar",
+  );
+  assert(checks, "calendar-go-to-date", true, await journalHash(cdp, sessionId));
+
+  await pressOutsideEntry(cdp, sessionId, "g", "KeyG", 71, "g", 0);
+  await dispatchKey(cdp, sessionId, "m", "KeyM", 77, "m", 0);
+  await waitFor(
+    cdp,
+    sessionId,
+    "document.activeElement?.closest('main') !== null",
+    "g then m focuses the main content",
+  );
+  assert(
+    checks,
+    "calendar-g-then-m",
+    (await journalHash(cdp, sessionId)) === "#/calendar/day/2025-12-01",
+    "g then m leaves the view alone",
+  );
+
+  assert(
+    checks,
+    "calendar-rail-item",
+    await evaluate(
+      cdp,
+      sessionId,
+      "document.querySelector('nav[aria-label=\"Primary\"] a[aria-current=page]')?.getAttribute('aria-label')?.startsWith('Calendar') === true",
+    ),
+    "the rail item reads Calendar and is current",
+  );
+
+  await evaluate(cdp, sessionId, "window.location.hash = '#/calendar/week/2026-11-30'");
+  await waitFor(
+    cdp,
+    sessionId,
+    "document.querySelector('[aria-label=\"New event on 2026-12-01 at 10:00\"]') !== null",
+    "week grid",
+  );
+  await evaluate(
+    cdp,
+    sessionId,
+    "document.querySelector('[aria-label=\"New event on 2026-12-01 at 10:00\"]').click()",
+  );
+  const title =
+    'document.querySelector(\'aside[aria-label="New event"] input[aria-label="Title"]\')';
+  await waitFor(cdp, sessionId, `document.activeElement === ${title}`, "new event panel");
+  await typeText(cdp, sessionId, "Planning");
+  await evaluate(
+    cdp,
+    sessionId,
+    "[...document.querySelectorAll('aside[aria-label=\"New event\"] button')].find((button) => button.textContent === 'Save').click()",
+  );
+  const chip =
+    "[...document.querySelectorAll('main[aria-label=\"Calendar\"] button')].some((button) => button.textContent.includes('Planning'))";
+  await waitFor(
+    cdp,
+    sessionId,
+    `document.querySelector('aside[aria-label="New event"]') === null && ${chip}`,
+    "the new event shows in the week",
+  );
+  await evaluate(cdp, sessionId, "window.location.hash = '#/calendar/month/2026-12-01'");
+  await waitFor(cdp, sessionId, chip, "the new event shows in the month");
+  assert(
+    checks,
+    "calendar-create-event",
+    true,
+    "an event made in the week shows in week and month",
+  );
 }
 
 const MERMAID_BLOCK = "document.querySelector('pre.code-block[data-language=\"mermaid\"]')";
@@ -1357,7 +1576,11 @@ async function runWorkflow() {
         );
       }
     });
-    await cdp.send("Page.navigate", { url: `${baseUrl}/e2e/index.html` }, sessionId);
+    await cdp.send(
+      "Page.navigate",
+      { url: `${baseUrl}/e2e/index.html${calendarOnly ? "?calendar=1" : ""}` },
+      sessionId,
+    );
     await waitFor(
       cdp,
       sessionId,
@@ -1499,6 +1722,24 @@ async function runWorkflow() {
       return {
         browser: browser.product,
         steps: ["excalidraw-drawings"],
+        checks,
+        consoleErrors,
+        pageErrors,
+      };
+    }
+
+    if (calendarOnly) {
+      await checkCalendarRoute(cdp, sessionId, checks);
+      assert(
+        checks,
+        "calendar-browser-errors-empty",
+        consoleErrors.length === 0 && pageErrors.length === 0,
+        JSON.stringify({ consoleErrors, pageErrors }),
+      );
+      cdp.close();
+      return {
+        browser: browser.product,
+        steps: ["calendar-route"],
         checks,
         consoleErrors,
         pageErrors,
@@ -2603,7 +2844,7 @@ try {
     schemaVersion: 1,
     verifiedAt: new Date().toISOString(),
     revision: git.stdout.trim(),
-    command: `node apps/workspace/e2e/run.mjs${personalOnly ? " --personal-only" : journalOnly ? " --journal-only" : providerImportOnly ? " --provider-import-only" : tasksOnly ? " --tasks-only" : mermaidOnly ? " --mermaid-only" : excalidrawOnly ? " --excalidraw-only" : ""} --output ${output}`,
+    command: `node apps/workspace/e2e/run.mjs${personalOnly ? " --personal-only" : journalOnly ? " --journal-only" : calendarOnly ? " --calendar-only" : providerImportOnly ? " --provider-import-only" : tasksOnly ? " --tasks-only" : mermaidOnly ? " --mermaid-only" : excalidrawOnly ? " --excalidraw-only" : ""} --output ${output}`,
     machine: {
       hostname: hostname(),
       platform: platform(),

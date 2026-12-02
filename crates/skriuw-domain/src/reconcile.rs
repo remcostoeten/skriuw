@@ -127,6 +127,9 @@ pub struct RemoteTargetState {
     /// A local create of the same identity is unsent, or was accepted above
     /// the incoming sequence.
     pub local_create_outranks: bool,
+    /// A required dependency, such as the calendar or the master of an
+    /// override, has no row and no tombstone.
+    pub dependency_missing: bool,
 }
 
 /// Decide how a validated replicated remote operation reconciles against
@@ -192,6 +195,16 @@ pub fn reconcile_remote_operation(
             reconcile_scalar_update(state)
         }
         WorkspaceOperation::DeleteTask { .. } => reconcile_delete(state),
+        WorkspaceOperation::CreateCalendar(_)
+        | WorkspaceOperation::CreateCalendarEvent(_)
+        | WorkspaceOperation::SplitCalendarSeries(_) => reconcile_calendar_create(state),
+        WorkspaceOperation::ImportCalendarEvents(_) => RemoteOperationDecision::Apply,
+        WorkspaceOperation::UpdateCalendar(_) | WorkspaceOperation::UpdateCalendarEvent(_) => {
+            reconcile_scalar_update(state)
+        }
+        WorkspaceOperation::DeleteCalendar(_) | WorkspaceOperation::DeleteCalendarEvent(_) => {
+            reconcile_delete(state)
+        }
         WorkspaceOperation::SetActiveNote { .. }
         | WorkspaceOperation::UpdateSettings { .. }
         | WorkspaceOperation::RecordProviderImport { .. } => {
@@ -212,6 +225,30 @@ fn reconcile_create(state: &RemoteTargetState) -> RemoteOperationDecision {
     if state.target_exists {
         if state.state_equivalent {
             return RemoteOperationDecision::AlreadyApplied;
+        }
+        return superseded(SyncConflictReason::IdentityConflict);
+    }
+    RemoteOperationDecision::Apply
+}
+
+/// A calendar or event create. An existing row is adopted when this device's
+/// own create of it outranks the incoming one: the remote record wins except
+/// for groups a local update still outranks, which storage keeps. Two devices
+/// restored from one backup converge on the first create in the log.
+#[must_use]
+pub fn reconcile_calendar_create(state: &RemoteTargetState) -> RemoteOperationDecision {
+    if state.target_tombstoned || state.dependency_tombstoned {
+        return superseded(SyncConflictReason::TombstoneBlocked);
+    }
+    if state.dependency_missing {
+        return superseded(SyncConflictReason::MissingDependency);
+    }
+    if state.target_exists {
+        if state.state_equivalent {
+            return RemoteOperationDecision::AlreadyApplied;
+        }
+        if state.local_create_outranks {
+            return RemoteOperationDecision::Apply;
         }
         return superseded(SyncConflictReason::IdentityConflict);
     }
@@ -395,7 +432,15 @@ pub fn classify_apply_failure(operation: &WorkspaceOperation) -> SyncConflictRea
         | WorkspaceOperation::UpdateAnnotationComment { .. }
         | WorkspaceOperation::DeleteAnnotationComment { .. }
         | WorkspaceOperation::ResolveAnnotation { .. }
-        | WorkspaceOperation::ReopenAnnotation { .. } => SyncConflictReason::ConcurrentFieldEdit,
+        | WorkspaceOperation::ReopenAnnotation { .. }
+        | WorkspaceOperation::UpdateCalendar(_)
+        | WorkspaceOperation::UpdateCalendarEvent(_) => SyncConflictReason::ConcurrentFieldEdit,
+        WorkspaceOperation::CreateCalendar(_)
+        | WorkspaceOperation::DeleteCalendar(_)
+        | WorkspaceOperation::CreateCalendarEvent(_)
+        | WorkspaceOperation::ImportCalendarEvents(_)
+        | WorkspaceOperation::DeleteCalendarEvent(_)
+        | WorkspaceOperation::SplitCalendarSeries(_) => SyncConflictReason::DomainConflict,
         WorkspaceOperation::CreateTask { .. }
         | WorkspaceOperation::PromoteChecklistTask { .. }
         | WorkspaceOperation::DeleteTask { .. }

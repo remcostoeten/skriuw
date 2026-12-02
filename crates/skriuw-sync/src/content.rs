@@ -1,7 +1,6 @@
 use skriuw_domain::{
     CANONICAL_CHUNK_BYTES, ClientSyncOperation, ContentManifest, ContentManifestKind,
-    SyncOperationPayload, SyncPullResponse, SyncPushRequest, WorkspaceOperationEnvelope,
-    content_digest,
+    DecodedEnvelope, SyncOperationPayload, SyncPullResponse, SyncPushRequest, content_digest,
 };
 
 use crate::transport::{SyncCancellation, SyncTransport, TransportError};
@@ -195,13 +194,19 @@ pub fn resolve_chunked_operations(
             continue;
         };
         let bytes = download_content(transport, workspace_id, &manifest, cancellation)?;
-        let envelope =
-            serde_json::from_slice::<WorkspaceOperationEnvelope>(&bytes).map_err(|error| {
-                TransportError::Validation(format!(
-                    "chunked operation {} is not a readable envelope: {error}",
-                    operation.operation_id
-                ))
-            })?;
+        let envelope = match skriuw_domain::decode_replicated_envelope(&bytes).map_err(|error| {
+            TransportError::Validation(format!(
+                "chunked operation {} is not a readable envelope: {error}",
+                operation.operation_id
+            ))
+        })? {
+            DecodedEnvelope::Known(envelope) => *envelope,
+            DecodedEnvelope::Unreadable(unreadable) => {
+                operation.payload = SyncOperationPayload::Unreadable(Box::new(unreadable));
+                resolved += 1;
+                continue;
+            }
+        };
         envelope
             .validate()
             .map_err(|error| TransportError::Validation(error.to_string()))?;

@@ -1,4 +1,12 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { hasTauriRuntime } from "@/platform/runtime/runtime";
 import { BrowserStorageNotice } from "@/shell/browser-storage-notice";
 import { AccountMenu } from "@/shell/account";
@@ -22,6 +30,11 @@ import { DatabaseView } from "@/features/database/database-view";
 import { MediaLibraryView } from "@/features/media/media-library-view";
 import { HistoryView } from "@/features/history/history-view";
 import { JournalView } from "@/features/journal/journal-view";
+import { CalendarView } from "@/features/calendar/calendar-view";
+import { CalendarSidebar } from "@/features/calendar/calendar-sidebar";
+import { canonicalCalendarHash } from "@skriuw/renderer-core/calendar/route";
+import { todayKey } from "@skriuw/renderer-core/journal/dates";
+import { calendarLastView, showsCalendar } from "@/features/settings/settings-model";
 import {
   FOCUS_GRID_TEMPLATE,
   METADATA_RESIZE_BOUNDS,
@@ -43,7 +56,7 @@ import { NoteShareHost } from "@/features/sharing/share-dialog";
 import { TransferDialogs } from "@/features/transfer/transfer-dialogs";
 import { WorkspaceShortcuts } from "@/commands/workspace-shortcuts";
 import { useShortcutHints } from "@/commands/hints";
-import { useAppRoute, useRouteFocus } from "@/shared/routing/app-route";
+import { replaceRouteHash, useAppRoute, useRouteFocus } from "@/shared/routing/app-route";
 import {
   CloudSignInDrawer,
   JournalAutoTitles,
@@ -85,6 +98,7 @@ import { Tooltip } from "@skriuw/shared/ui/tooltip";
 import { selectShowToasts } from "@/features/settings/selectors";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
+import { startCalendarReminders } from "@/features/calendar/reminders";
 import { AiOptInGate, selectAiEnabled } from "@/features/ai/opt-in-gate";
 
 type Props = {
@@ -139,6 +153,10 @@ function DatabaseRoute({ store, sidebarOpen, onToggleSidebar }: DatabaseRoutePro
 
 const DATABASE_SHORTCUT_IDS = ["toggleSidebar"] as const;
 
+function selectShowsCalendar(state: RendererState): boolean {
+  return showsCalendar(state.settings);
+}
+
 function selectHasActiveNote(state: RendererState): boolean {
   return state.activeNoteId !== null;
 }
@@ -186,6 +204,21 @@ function WorkspaceShell({ store }: Props) {
   const swipeRef = useRef<SwipeStart | null>(null);
   const showToasts = useRendererSelector(store, selectShowToasts);
   const aiEnabled = useRendererSelector(store, selectAiEnabled);
+  const calendarPreview = useRendererSelector(store, selectShowsCalendar);
+  useLayoutEffect(() => {
+    function canonicalize(): void {
+      const next = canonicalCalendarHash(
+        window.location.hash,
+        calendarPreview,
+        todayKey(),
+        calendarLastView(store.getState().settings),
+      );
+      if (next !== null) replaceRouteHash(next);
+    }
+    canonicalize();
+    window.addEventListener("hashchange", canonicalize);
+    return () => window.removeEventListener("hashchange", canonicalize);
+  }, [calendarPreview, store]);
   const shortcutHints = useShortcutHints(store, TOOLBAR_SHORTCUT_IDS);
   const ui: CommandUiState = {
     route,
@@ -481,9 +514,12 @@ function WorkspaceShell({ store }: Props) {
   }
 
   const sidebarContent = (
-    <div className="h-full" hidden={route !== "notes" && route !== "database"}>
-      <Sidebar store={store} onOpenCommandPalette={openPalette} />
-    </div>
+    <>
+      <div className="h-full" hidden={route !== "notes" && route !== "database"}>
+        <Sidebar store={store} onOpenCommandPalette={openPalette} />
+      </div>
+      {route === "calendar" && <CalendarSidebar store={store} />}
+    </>
   );
   const accountMenuProps = {
     store,
@@ -691,6 +727,15 @@ function WorkspaceShell({ store }: Props) {
             onOpenCommandPalette={mode === "compact" ? openPalette : undefined}
           />
         )}
+        {route === "calendar" && (
+          <CalendarView
+            store={store}
+            compact={mode === "compact"}
+            sidebarOpen={shownSidebarOpen}
+            onToggleSidebar={() => toggleSidebar(true)}
+            onOpenCommandPalette={mode === "compact" ? openPalette : undefined}
+          />
+        )}
         {route === "tasks" && <TasksView store={store} />}
         {route === "database" && (
           <DatabaseRoute
@@ -714,7 +759,11 @@ function WorkspaceShell({ store }: Props) {
         {route === "people" && <EntityView store={store} kind="person" />}
         {!focusActive && <InstallBanner compact={mode === "compact"} />}
         {mode === "compact" && !focusActive && (
-          <TabBar route={route} account={<AccountMenu {...accountMenuProps} />} />
+          <TabBar
+            route={route}
+            calendar={calendarPreview}
+            account={<AccountMenu {...accountMenuProps} />}
+          />
         )}
         {mode === "compact" && !focusActive && routeHasSidebar(route) && (
           <div
@@ -747,7 +796,7 @@ function WorkspaceShell({ store }: Props) {
         <MobileSheet
           side="left"
           open={sidebarSheetOpen}
-          label="Notes"
+          label={route === "calendar" ? "Calendar" : "Notes"}
           onClose={() => setSidebarOpen(false)}
         >
           {sidebarContent}
@@ -814,6 +863,7 @@ function WorkspaceShell({ store }: Props) {
 }
 
 export function App({ store }: Props) {
+  useEffect(() => startCalendarReminders(store), [store]);
   return (
     <AppProviders store={store}>
       <WorkspaceShell store={store} />

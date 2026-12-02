@@ -16,7 +16,7 @@ use skriuw_sync::{
 };
 use support::{
     FakeAssetStore, FakeClock, FakeServer, FakeTransport, PullFault, PushFault, create_note,
-    save_document,
+    rename_node, save_document,
 };
 
 const WORKSPACE: &str = "workspace-1";
@@ -246,7 +246,9 @@ fn publication_waits_for_the_operation_interval_after_the_first_checkpoint() {
     let server = FakeServer::new(WORKSPACE);
     let mut publisher = Device::open(&server, "device-a", &clock);
     publisher.checkpoint_config = CheckpointPublicationConfig {
-        publish_interval_operations: 4,
+        minimum_interval_operations: 4,
+        maximum_interval_operations: 4,
+        ..CheckpointPublicationConfig::default()
     };
     publisher.connect("device-a");
 
@@ -377,7 +379,9 @@ fn a_device_offline_beyond_the_compaction_horizon_rehydrates_from_the_checkpoint
     let server = FakeServer::new(WORKSPACE);
     let mut publisher = seed_publisher(&server, &clock, 2);
     publisher.checkpoint_config = CheckpointPublicationConfig {
-        publish_interval_operations: 2,
+        minimum_interval_operations: 2,
+        maximum_interval_operations: 2,
+        ..CheckpointPublicationConfig::default()
     };
 
     let mut stale = Device::open(&server, "device-b", &clock);
@@ -493,4 +497,175 @@ fn rehydration_is_refused_while_local_work_is_waiting_and_blocked_without_a_chec
     );
     assert_eq!(stale.cursor(), 1);
     assert_eq!(stale.note_titles(), ["Note 1", "Unsent"]);
+}
+
+fn unknown_operation() -> serde_json::Value {
+    serde_json::json!({
+        "form": "inline",
+        "operation": {
+            "protocolVersion": 1,
+            "operation": {"type": "create_calendar", "id": "cal-1", "name": "Work", "at": 2}
+        }
+    })
+}
+
+#[test]
+fn the_interval_grows_with_the_checkpoint() {
+    let config = CheckpointPublicationConfig::default();
+    const MIB: u64 = 1024 * 1024;
+    for (bytes, interval) in [
+        (1_000, 64),
+        (MIB, 64),
+        (4 * MIB, 256),
+        (20 * MIB, 1_280),
+        (64 * MIB, 4_096),
+        (200 * MIB, 4_096),
+    ] {
+        assert_eq!(config.interval(bytes), interval, "{bytes} bytes");
+    }
+}
+
+#[test]
+fn a_device_with_deferred_rows_never_publishes() {
+    let clock = FakeClock::at(1_000);
+    let server = FakeServer::new(WORKSPACE);
+    let mut publisher = seed_publisher(&server, &clock, 2);
+    server.inject_raw("device-later", unknown_operation());
+    publisher.checkpoint_config = CheckpointPublicationConfig {
+        minimum_interval_operations: 1,
+        maximum_interval_operations: 1,
+        ..CheckpointPublicationConfig::default()
+    };
+    publisher.apply(vec![create_note("note-3", "Note 3", 3)]);
+    assert_eq!(publisher.settle().status, SyncStatus::UpToDate);
+    assert_eq!(
+        server.checkpoint_count(),
+        1,
+        "only the seed checkpoint exists"
+    );
+    assert_eq!(server.latest_checkpoint_sequence(), Some(2));
+}
+
+#[test]
+fn a_quiet_day_publishes_after_24_hours_and_the_minimum() {
+    let clock = FakeClock::at(1_000);
+    let server = FakeServer::new(WORKSPACE);
+    let mut publisher = seed_publisher(&server, &clock, 1);
+    publisher.checkpoint_config = CheckpointPublicationConfig {
+        minimum_interval_operations: 2,
+        bytes_per_operation: 1,
+        maximum_interval_operations: 1_000,
+        daily_interval_ms: 24 * 60 * 60 * 1_000,
+    };
+    publisher.apply(vec![create_note("note-2", "Note 2", 2)]);
+    publisher.apply(vec![create_note("note-3", "Note 3", 3)]);
+    assert_eq!(publisher.settle().status, SyncStatus::UpToDate);
+    assert_eq!(
+        server.latest_checkpoint_sequence(),
+        Some(1),
+        "a busy hour waits"
+    );
+    clock.advance(24 * 60 * 60 * 1_000);
+    assert_eq!(publisher.publish_checkpoints(), None);
+    assert_eq!(
+        server.latest_checkpoint_sequence(),
+        Some(3),
+        "a day later it publishes"
+    );
+}
+
+#[test]
+fn a_second_publisher_steps_back() {
+    let clock = FakeClock::at(1_000);
+    let server = FakeServer::new(WORKSPACE);
+    let mut first = seed_publisher(&server, &clock, 1);
+    let mut second = Device::open(&server, "device-b", &clock);
+    second.connect("device-b");
+    assert_eq!(second.settle().status, SyncStatus::UpToDate);
+    for device in [&mut first, &mut second] {
+        device.checkpoint_config = CheckpointPublicationConfig {
+            minimum_interval_operations: 2,
+            maximum_interval_operations: 2,
+            ..CheckpointPublicationConfig::default()
+        };
+    }
+    first.apply(vec![create_note("note-2", "Note 2", 2)]);
+    first.apply(vec![create_note("note-3", "Note 3", 3)]);
+    assert_eq!(first.settle().status, SyncStatus::UpToDate);
+    assert_eq!(server.checkpoint_count(), 2);
+    assert_eq!(second.cycle().status, SyncStatus::UpToDate);
+    assert_eq!(second.publish_checkpoints(), None);
+    assert_eq!(
+        server.checkpoint_count(),
+        2,
+        "the second device found the newer one"
+    );
+}
+
+fn later_archive(publisher: &Device) -> serde_json::Value {
+    let archive = publisher.storage.export_archive(5).expect("export");
+    let mut value = serde_json::to_value(archive).expect("archive json");
+    value["archiveVersion"] = 8.into();
+    value["calendar"] = serde_json::json!({"calendars": [{"id": "cal-1", "name": "Work"}]});
+    value
+}
+
+#[test]
+fn an_expired_device_takes_its_notes_from_archive_8() {
+    let clock = FakeClock::at(1_000);
+    let server = FakeServer::new(WORKSPACE);
+    let publisher = seed_publisher(&server, &clock, 2);
+    server.inject_raw("device-later", unknown_operation());
+    server.publish_raw_checkpoint(&later_archive(&publisher), 8, 3, clock.now_ms());
+    server.compact_through(3);
+
+    let mut away = Device::open(&server, "device-b", &clock);
+    away.connect("device-b");
+    assert_eq!(away.settle().status, SyncStatus::UpToDate);
+    assert_eq!(away.note_titles(), ["Note 1", "Note 2"]);
+    let connection = away
+        .storage
+        .sync_connection()
+        .expect("connection")
+        .expect("active");
+    assert_eq!(connection.archive_incomplete, Some(8));
+    assert_eq!(connection.observed_server_sequence, 3);
+
+    away.checkpoint_config = CheckpointPublicationConfig {
+        minimum_interval_operations: 1,
+        maximum_interval_operations: 1,
+        ..CheckpointPublicationConfig::default()
+    };
+    away.apply(vec![rename_node("note-1", "Renamed away", 4)]);
+    assert_eq!(away.settle().status, SyncStatus::UpToDate);
+    assert_eq!(
+        server.checkpoint_count(),
+        2,
+        "a partial reader publishes nothing"
+    );
+}
+
+#[test]
+fn an_updated_device_rehydrates_before_it_replays() {
+    let clock = FakeClock::at(1_000);
+    let server = FakeServer::new(WORKSPACE);
+    let publisher = seed_publisher(&server, &clock, 2);
+    server.inject_raw("device-later", unknown_operation());
+    server.publish_raw_checkpoint(&later_archive(&publisher), 8, 3, clock.now_ms());
+    server.compact_through(3);
+    let mut away = Device::open(&server, "device-b", &clock);
+    away.connect("device-b");
+    assert_eq!(away.settle().status, SyncStatus::UpToDate);
+    away.apply(vec![rename_node("note-1", "Waiting edit", 4)]);
+
+    away.config.readable_archive_version = 8;
+    let pushes_before = away.transport.push_calls();
+    let outcome = away.cycle();
+    assert_eq!(outcome.status, SyncStatus::Rehydrating);
+    assert_eq!(
+        away.transport.push_calls(),
+        pushes_before + 1,
+        "the waiting edit goes first"
+    );
+    assert!(away.state.rehydration_requested());
 }

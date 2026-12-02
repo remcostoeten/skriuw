@@ -207,6 +207,74 @@ where
                 .read_workspace_delta(&ids)
                 .map(|delta| BrowserWorkerValue::WorkspaceDelta(Box::new(delta)))
                 .map_err(map_storage_error),
+            BrowserWorkerCommand::ReadCalendarRange { from, to, zone } => backend
+                .read_calendar_range(&from, &to, &zone)
+                .map(|range| BrowserWorkerValue::CalendarRange(Box::new(range)))
+                .map_err(map_storage_error),
+            BrowserWorkerCommand::CalendarConnections => backend
+                .calendar_connections()
+                .map(BrowserWorkerValue::CalendarConnections)
+                .map_err(map_storage_error),
+            BrowserWorkerCommand::SaveCalendarConnection { connection } => backend
+                .save_calendar_connection(&connection)
+                .map(|()| BrowserWorkerValue::Unit)
+                .map_err(map_storage_error),
+            BrowserWorkerCommand::DeleteCalendarConnection { id } => backend
+                .delete_calendar_connection(&id)
+                .map(|()| BrowserWorkerValue::Unit)
+                .map_err(map_storage_error),
+            BrowserWorkerCommand::GoogleCalendarList {
+                connection_id,
+                items,
+                now,
+            } => skriuw_calendar_io::apply_calendar_list(backend, &connection_id, &items, now)
+                .map(BrowserWorkerValue::MirrorCalendars)
+                .map_err(BrowserStorageError::invalid),
+            BrowserWorkerCommand::MirrorCalendars { connection_id } => backend
+                .mirror_calendars(&connection_id)
+                .map(BrowserWorkerValue::MirrorCalendars)
+                .map_err(map_storage_error),
+            BrowserWorkerCommand::GoogleCalendarEvents {
+                calendar,
+                full,
+                items,
+                sync_token,
+                now,
+            } => {
+                skriuw_calendar_io::apply_events(backend, &calendar, full, &items, sync_token, now)
+                    .map(|()| BrowserWorkerValue::Unit)
+                    .map_err(BrowserStorageError::invalid)
+            }
+            BrowserWorkerCommand::PlanGoogleWrite { change } => {
+                skriuw_calendar_io::plan_write(backend, change)
+                    .map(|plan| BrowserWorkerValue::GoogleWritePlan(Box::new(plan)))
+                    .map_err(BrowserStorageError::invalid)
+            }
+            BrowserWorkerCommand::ReadCalendarFile { contents, now } => {
+                let mut next = 0_u64;
+                skriuw_calendar_io::events_from_file(contents.as_bytes(), now, || {
+                    next += 1;
+                    format!("import{next}")
+                })
+                .map(BrowserWorkerValue::CalendarEvents)
+                .map_err(BrowserStorageError::invalid)
+            }
+            BrowserWorkerCommand::WriteCalendarFile {
+                calendar_id,
+                name,
+                now,
+            } => backend
+                .calendar_events(&calendar_id)
+                .map(|events| {
+                    BrowserWorkerValue::CalendarFile(skriuw_calendar_io::file_from_events(
+                        &name, &events, now,
+                    ))
+                })
+                .map_err(map_storage_error),
+            BrowserWorkerCommand::ReadCalendarEvent { event_id } => backend
+                .read_calendar_event(&event_id)
+                .map(|detail| BrowserWorkerValue::CalendarEvent(detail.map(Box::new)))
+                .map_err(map_storage_error),
             BrowserWorkerCommand::NoteLockState { now_ms } => backend
                 .note_lock_state(now_ms)
                 .map(BrowserWorkerValue::NoteLockState)
@@ -279,6 +347,8 @@ where
             | BrowserWorkerCommand::SyncInterrupt
             | BrowserWorkerCommand::SyncRefresh
             | BrowserWorkerCommand::SyncEncryptionState
+            | BrowserWorkerCommand::ReadSyncCapability
+            | BrowserWorkerCommand::AcceptOlderDevicePause { .. }
             | BrowserWorkerCommand::EnableSyncEncryption { .. }
             | BrowserWorkerCommand::UnlockSyncEncryption { .. } => {
                 Err(BrowserStorageError::invalid(
@@ -394,6 +464,15 @@ where
             BrowserWorkerCommand::SyncEncryptionState => sync
                 .encryption_state(backend)
                 .map(BrowserWorkerValue::SyncEncryptionState),
+            BrowserWorkerCommand::ReadSyncCapability => backend
+                .sync_capability()
+                .map(BrowserWorkerValue::SyncCapability)
+                .map_err(map_storage_error),
+            BrowserWorkerCommand::AcceptOlderDevicePause { now_ms } => backend
+                .accept_older_device_pause(now_ms)
+                .and_then(|()| backend.sync_capability())
+                .map(BrowserWorkerValue::SyncCapability)
+                .map_err(map_storage_error),
             BrowserWorkerCommand::EnableSyncEncryption { entropy } => sync
                 .enable_encryption(backend, &entropy, environment.clock.now_ms())
                 .map(BrowserWorkerValue::SyncRecoveryCode),
@@ -425,6 +504,8 @@ fn is_sync_command(command: &BrowserWorkerCommand) -> bool {
             | BrowserWorkerCommand::SyncInterrupt
             | BrowserWorkerCommand::SyncRefresh
             | BrowserWorkerCommand::SyncEncryptionState
+            | BrowserWorkerCommand::ReadSyncCapability
+            | BrowserWorkerCommand::AcceptOlderDevicePause { .. }
             | BrowserWorkerCommand::EnableSyncEncryption { .. }
             | BrowserWorkerCommand::UnlockSyncEncryption { .. }
     )
@@ -601,6 +682,31 @@ fn validate_command(command: &BrowserWorkerCommand) -> Result<(), BrowserStorage
             } else {
                 Ok(())
             }
+        }
+        BrowserWorkerCommand::ReadCalendarRange { from, to, zone } => {
+            if from.len() > 10 || to.len() > 10 || zone.is_empty() || zone.len() > 64 {
+                return Err(BrowserStorageError::invalid(
+                    "Calendar ranges take two dates and a time zone name.",
+                ));
+            }
+            Ok(())
+        }
+        BrowserWorkerCommand::GoogleCalendarList { items, .. }
+        | BrowserWorkerCommand::GoogleCalendarEvents { items, .. } => {
+            if items.len() > 100_000 {
+                return Err(BrowserStorageError::invalid(
+                    "A Google page holds at most 100,000 items.",
+                ));
+            }
+            Ok(())
+        }
+        BrowserWorkerCommand::ReadCalendarEvent { event_id } => {
+            if event_id.is_empty() || event_id.len() > 256 {
+                return Err(BrowserStorageError::invalid(
+                    "Calendar event ids are 1 to 256 bytes.",
+                ));
+            }
+            Ok(())
         }
         BrowserWorkerCommand::ReadWorkspaceDelta { ids } => {
             if ids.len() > MAX_DELTA_IDS_PER_REQUEST

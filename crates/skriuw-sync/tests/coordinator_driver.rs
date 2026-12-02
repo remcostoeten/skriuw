@@ -152,7 +152,7 @@ impl SyncTransport for ConcurrencyProbeTransport {
         device_id: &str,
         server_sequence: u64,
         cancellation: &SyncCancellation,
-    ) -> Result<(), TransportError> {
+    ) -> Result<skriuw_sync::AcknowledgementReceipt, TransportError> {
         self.inner
             .acknowledge(workspace_id, device_id, server_sequence, cancellation)
     }
@@ -262,8 +262,8 @@ impl SyncTransport for BlockingTransport {
         _device_id: &str,
         _server_sequence: u64,
         _cancellation: &SyncCancellation,
-    ) -> Result<(), TransportError> {
-        Ok(())
+    ) -> Result<skriuw_sync::AcknowledgementReceipt, TransportError> {
+        Ok(skriuw_sync::AcknowledgementReceipt::default())
     }
 
     fn push(
@@ -395,7 +395,7 @@ impl SyncTransport for TokenCheckedTransport {
         device_id: &str,
         server_sequence: u64,
         cancellation: &SyncCancellation,
-    ) -> Result<(), TransportError> {
+    ) -> Result<skriuw_sync::AcknowledgementReceipt, TransportError> {
         self.session()?;
         self.inner
             .acknowledge(workspace_id, device_id, server_sequence, cancellation)

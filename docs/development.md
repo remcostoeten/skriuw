@@ -115,8 +115,8 @@ bun --cwd apps/sync run deploy:preview
 ```
 
 The Worker is deployed before the clients that need it, never after: the
-browser client is deployed by hand from `daddy`, so a client change that depends
-on a new Worker route must not be deployed first. See
+browser client deploys from `daddy` through Vercel on every merge, so a client
+change that depends on a new Worker route must not be merged first. See
 [the deploy order](../apps/sync/README.md#deploy-order). `GET /health` reports the
 deployment's supported sync protocol versions, workspace schema version, and
 routes; `node tools/scripts/verify-cloud-capabilities.mjs [base-url]` checks a

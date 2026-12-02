@@ -1,5 +1,5 @@
 import type { DateKey } from "@skriuw/renderer-core/journal/dates";
-import type { MoodLevel } from "@/features/journal/model";
+import type { MoodLevel } from "@skriuw/renderer-core/journal/moods";
 import type { MarkdownTree } from "@/features/transfer/import/parsing/tree";
 
 export type ImportedPropertyValue =

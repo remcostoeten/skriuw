@@ -206,5 +206,37 @@
   {
     "operationType": "delete_prompt",
     "replicationClass": "replicated_workspace_content"
+  },
+  {
+    "operationType": "create_calendar",
+    "replicationClass": "replicated_workspace_content"
+  },
+  {
+    "operationType": "update_calendar",
+    "replicationClass": "replicated_workspace_content"
+  },
+  {
+    "operationType": "delete_calendar",
+    "replicationClass": "replicated_workspace_content"
+  },
+  {
+    "operationType": "create_calendar_event",
+    "replicationClass": "replicated_workspace_content"
+  },
+  {
+    "operationType": "import_calendar_events",
+    "replicationClass": "replicated_workspace_content"
+  },
+  {
+    "operationType": "update_calendar_event",
+    "replicationClass": "replicated_workspace_content"
+  },
+  {
+    "operationType": "delete_calendar_event",
+    "replicationClass": "replicated_workspace_content"
+  },
+  {
+    "operationType": "split_calendar_series",
+    "replicationClass": "replicated_workspace_content"
   }
 ]

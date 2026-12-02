@@ -6,7 +6,17 @@ import workspaceOperationSchema from "../../../contracts/generated/workspace-ope
 export const WORKSPACE_SYNC_PROTOCOL_VERSION = 2;
 export const SUPPORTED_SYNC_PROTOCOL_VERSIONS: readonly number[] = [1, 2];
 /** The Durable Object SQL schema this Worker migrates every workspace to. */
-export const WORKSPACE_DURABLE_OBJECT_SCHEMA_VERSION = 4;
+export const WORKSPACE_DURABLE_OBJECT_SCHEMA_VERSION = 5;
+/**
+ * What this Worker can store and order. A client refuses to write operations
+ * whose contract this number does not reach, because the web client deploys
+ * from `daddy` on merge and a Worker deploy can be skipped. 1: acknowledges
+ * report client capabilities. C12 raises it to 2, C32 to 3.
+ */
+export const WORKER_CONTRACT = 2;
+/** Devices that acknowledged within this window count as active. */
+export const ACTIVE_DEVICE_WINDOW_SECONDS = 30 * 24 * 60 * 60;
+export const MAX_CLIENT_CAPABILITY = 1000;
 export const MIN_CHUNKED_CONTENT_PROTOCOL_VERSION = 2;
 export const MIN_SEALED_CONTENT_PROTOCOL_VERSION = 2;
 export const SEALED_CONTENT_MIME_TYPE = "application/octet-stream";
@@ -20,7 +30,7 @@ export const MAX_MANIFEST_CHUNKS = 256;
 export const MAX_CONTENT_BYTES = CANONICAL_CHUNK_BYTES * MAX_MANIFEST_CHUNKS;
 export const WORKSPACE_CHECKPOINT_VERSION = 1;
 export const CHECKPOINT_CONTENT_MIME_TYPE = "application/json";
-export const SUPPORTED_ARCHIVE_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6];
+export const SUPPORTED_ARCHIVE_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7];
 export const MAX_RETAINED_CHECKPOINTS = 2;
 export const MAX_SYNC_BATCH_OPERATIONS = 64;
 export const MAX_SYNC_PULL_OPERATIONS = 256;
@@ -144,7 +154,13 @@ export type WorkspaceCheckpointRecord = {
 };
 
 export type AcknowledgementResult =
-  | { ok: true; acknowledgedServerSequence: number }
+  | {
+      ok: true;
+      acknowledgedServerSequence: number;
+      lowestActiveCapability: number;
+      activeDevices: number;
+      lastClientSequence: number;
+    }
   | { ok: false; code: "sequence_ahead_of_workspace" };
 
 export type CompactionResult = {

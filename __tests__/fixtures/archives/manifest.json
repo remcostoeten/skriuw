@@ -5,7 +5,8 @@
     3,
     4,
     5,
-    6
+    6,
+    7
   ],
   "fixtures": [
     {
@@ -35,6 +36,10 @@
     {
       "archiveVersion": 6,
       "file": "v6/annotations.json"
+    },
+    {
+      "archiveVersion": 7,
+      "file": "v7/calendar.json"
     }
   ]
 }

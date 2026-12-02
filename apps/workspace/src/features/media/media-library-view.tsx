@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType }
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import type { ShortcutActionId } from "@/commands/definitions";
 import { useShortcutHints } from "@/commands/hints";
-import { journalEntryDateKey } from "@/features/journal/model";
+import { journalEntryDateKey } from "@skriuw/renderer-core/journal/days";
 import { openJournalDay } from "@/features/journal/navigation";
 import type { MediaUsage } from "@/features/media/media-library-model";
 import { useMediaLibrary } from "@/features/media/use-media-library";

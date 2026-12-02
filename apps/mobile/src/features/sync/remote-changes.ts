@@ -1,4 +1,8 @@
-import type { WorkspaceDelta, WorkspaceSnapshot } from "@skriuw/renderer-core/contracts/workspace";
+import type {
+  SyncCapabilityView,
+  WorkspaceDelta,
+  WorkspaceSnapshot,
+} from "@skriuw/renderer-core/contracts/workspace";
 import type { CommitGate } from "@skriuw/renderer-core/store/commit-gate";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import type { RemoteWorkspaceChange } from "../../bridge/native-adapter";
@@ -8,6 +12,8 @@ export type RemoteChangeReconcilerOptions = {
   gate: CommitGate;
   bootstrap: () => Promise<WorkspaceSnapshot>;
   readDelta: (noteIds: readonly string[]) => Promise<WorkspaceDelta>;
+  readCapability: () => Promise<SyncCapabilityView>;
+  onCalendarChanged?: () => void;
   onError: (error: unknown) => void;
 };
 
@@ -28,6 +34,8 @@ function merge(
     noteIds: [...new Set([...left.noteIds, ...right.noteIds])],
     structureChanged: left.structureChanged || right.structureChanged,
     full: left.full || right.full,
+    capabilityChanged: left.capabilityChanged === true || right.capabilityChanged === true,
+    calendarChanged: left.calendarChanged === true || right.calendarChanged === true,
   };
 }
 
@@ -62,6 +70,12 @@ export function createRemoteChangeReconciler(
         if (disposed) return;
         store.applyRemoteDocuments(delta);
       }
+      if (change.capabilityChanged && !change.full && !change.structureChanged) {
+        const view = await options.readCapability();
+        if (disposed) return;
+        store.setSyncCapability(view);
+      }
+      if (change.calendarChanged || change.full) options.onCalendarChanged?.();
       if (gate.commitSequence() !== sequenceBefore) {
         pending = merge(pending, change);
       }

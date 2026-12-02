@@ -507,7 +507,7 @@ impl<T: SyncTransport> SyncTransport for ProgressReportingTransport<T> {
         device_id: &str,
         server_sequence: u64,
         cancellation: &SyncCancellation,
-    ) -> Result<(), TransportError> {
+    ) -> Result<skriuw_sync::AcknowledgementReceipt, TransportError> {
         self.inner
             .acknowledge(workspace_id, device_id, server_sequence, cancellation)
     }

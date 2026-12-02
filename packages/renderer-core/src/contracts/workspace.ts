@@ -269,6 +269,26 @@ export type WorkspaceSnapshot = {
   prompts?: WorkspacePrompt[];
   annotations?: WorkspaceAnnotation[];
   importReceipts?: ProviderImportReceipt[];
+  syncCapability?: SyncCapabilityView;
+  calendars?: CalendarRecord[];
+  calendarReferences?: CalendarReference[];
+};
+
+/** Whether this workspace may write operations a later capability needs. */
+export type NewOperationGate = "open" | "locked_older_devices" | "locked_unknown";
+
+/** What this device reads and what its peers report, from the sync core. */
+export type SyncCapabilityView = {
+  viewVersion: number;
+  ownCapability: number;
+  lowestPeerCapability: number | null;
+  peerCapabilityAt: number | null;
+  pauseAcceptedAt: number | null;
+  /** Received operations this build keeps for a later one. */
+  deferred: number;
+  /** Set while a checkpoint from a later release is held in part. */
+  archiveIncomplete: number | null;
+  newOperations: NewOperationGate;
 };
 
 export type ProviderImportReceipt = {
@@ -435,7 +455,185 @@ export type WorkspaceOperation =
   | { type: "reopen_annotation"; id: string }
   | { type: "delete_annotation"; id: string }
   | { type: "set_prompt"; prompt: WorkspacePrompt }
-  | { type: "delete_prompt"; id: string };
+  | { type: "delete_prompt"; id: string }
+  | { type: "create_calendar"; calendar: WorkspaceCalendar }
+  | { type: "update_calendar"; id: string; change: CalendarChange; at: number }
+  | { type: "delete_calendar"; id: string; at: number }
+  | { type: "create_calendar_event"; event: CalendarEvent }
+  | { type: "import_calendar_events"; calendarId: string; events: CalendarEvent[] }
+  | { type: "update_calendar_event"; id: string; change: CalendarEventChange; at: number }
+  | { type: "delete_calendar_event"; id: string; at: number }
+  | {
+      type: "split_calendar_series";
+      id: string;
+      head: CalendarEventTime;
+      tail: CalendarEvent;
+      moved: string[];
+      at: number;
+    };
+
+export type CalendarColor =
+  | "gray"
+  | "red"
+  | "orange"
+  | "amber"
+  | "green"
+  | "teal"
+  | "blue"
+  | "purple"
+  | "pink";
+
+export type DateKeyText = string;
+export type LocalDateTimeText = string;
+
+export type EventTime =
+  | { kind: "date"; date: DateKeyText }
+  | { kind: "floating"; local: LocalDateTimeText }
+  | { kind: "zoned"; local: LocalDateTimeText; tz: string }
+  | { kind: "utc"; local: LocalDateTimeText };
+
+export type WorkspaceCalendar = {
+  id: string;
+  name: string;
+  color: CalendarColor;
+  defaultZone: string;
+  defaultReminders: number[];
+  createdAt: number;
+  updatedAt: number;
+};
+
+export type CalendarRecord = {
+  id: string;
+  name: string;
+  color: CalendarColor;
+  kind: "local" | "google" | "caldav";
+  access: "owner" | "writer" | "reader";
+  connectionId: string | null;
+  remoteCalendarId: string | null;
+  defaultZone: string;
+  defaultReminders: number[];
+  createdAt: number;
+  updatedAt: number;
+};
+
+export type CalendarEventTime = {
+  start: EventTime;
+  end: EventTime;
+  rrule: string | null;
+  rdates: string[];
+  exdates: string[];
+};
+
+export type CalendarEventDetails = {
+  title: string;
+  location: string;
+  description: string;
+  reminders: number[];
+  transparency: "busy" | "free";
+};
+
+export type CalendarEventStatus = { status: "confirmed" | "tentative" | "cancelled" };
+
+export type CalendarEventLink = { noteId: string | null; taskId: string | null };
+
+export type CalendarEvent = {
+  id: string;
+  calendarId: string;
+  uid: string;
+  seriesId: string | null;
+  originalStart: string | null;
+  splitFrom: { seriesId: string; at: string } | null;
+  time: CalendarEventTime;
+  details: CalendarEventDetails;
+  status: CalendarEventStatus;
+  link: CalendarEventLink;
+  createdAt: number;
+  updatedAt: number;
+};
+
+/** One date of an event. `key` is the event id for a single event and `seriesId@originalStart` for a date of a series. */
+export type EventOccurrence = {
+  key: string;
+  eventId: string;
+  seriesId: string | null;
+  calendarId: string;
+  originalStart: string | null;
+  start: EventTime;
+  end: EventTime;
+  startUtc: number;
+  endUtc: number;
+  title: string;
+  location: string;
+  status: CalendarEventStatus["status"];
+  recurring: boolean;
+  editable: boolean;
+  noteId: string | null;
+  taskId: string | null;
+  /** Minutes before the start to remind. */
+  reminders: number[];
+};
+
+export type CalendarProblem = {
+  eventId: string;
+  reason: "unsupported_rule" | "truncated" | "invalid" | "duplicate_split";
+};
+
+/** The occurrences that touch the days `from` to `to` (exclusive) in `zone`. */
+export type CalendarRange = {
+  from: DateKeyText;
+  to: DateKeyText;
+  zone: string;
+  calendars: CalendarRecord[];
+  occurrences: EventOccurrence[];
+  problems: CalendarProblem[];
+};
+
+export type CalendarEventDetail = {
+  event: CalendarEvent;
+  overrides: CalendarEvent[];
+  editable: boolean;
+};
+
+/** A connected calendar account on this device. */
+export type CalendarConnection = {
+  id: string;
+  provider: "google";
+  account: string;
+  createdAt: number;
+  lastSyncedAt: number | null;
+  lastError: string | null;
+};
+
+/** A calendar of a connected account, with the token of its last pull. */
+export type MirrorCalendar = {
+  id: string;
+  connectionId: string;
+  remoteId: string;
+  name: string;
+  color: CalendarColor;
+  access: "owner" | "writer" | "reader";
+  defaultZone: string;
+  syncToken: string | null;
+};
+
+export type CalendarEventChange =
+  | { group: "time"; time: CalendarEventTime }
+  | { group: "details"; details: CalendarEventDetails }
+  | { group: "status"; status: CalendarEventStatus }
+  | { group: "link"; link: CalendarEventLink }
+  | { group: "calendar"; calendarId: string };
+
+export type CalendarChange =
+  | { field: "name"; name: string }
+  | { field: "color"; color: CalendarColor }
+  | { field: "defaults"; zone: string; reminders: number[] };
+
+export type CalendarReference = {
+  sourceNoteId: string;
+  kind: "day" | "event";
+  targetId: string;
+  occurrence: string;
+};
 
 export type WorkspaceOperationEnvelope = {
   protocolVersion: number;
