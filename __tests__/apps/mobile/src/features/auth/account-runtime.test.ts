@@ -206,6 +206,8 @@ test("a remote structural change re-reads the workspace into the open store", as
     gate: createCommitGate(),
     bootstrap: () => bridge.bootstrapWorkspace(),
     readDelta: (noteIds) => bridge.readWorkspaceDelta(noteIds),
+
+    readCapability: () => Promise.reject(new Error("capability is not read here")),
     onError: (error) => {
       throw error;
     },

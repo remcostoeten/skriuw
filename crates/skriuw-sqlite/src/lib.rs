@@ -11,9 +11,11 @@ use rusqlite::{
     params,
 };
 use skriuw_domain::{
-    HistoryHeader, NodeKind, NoteLockState, OperationAck, SEARCH_INDEX_VERSION, SearchHit,
-    SearchIndexStatus, WorkspaceArchive, WorkspaceDelta, WorkspaceDocument, WorkspaceImage,
-    WorkspaceOperation, WorkspaceOperationEnvelope, WorkspaceSnapshot,
+    CalendarConnection, CalendarEvent, CalendarEventDetail, CalendarRange, HistoryHeader,
+    MirrorCalendar, MirrorEventRef, MirrorPage, NodeKind, NoteLockState, OperationAck,
+    SEARCH_INDEX_VERSION, SearchHit, SearchIndexStatus, WorkspaceArchive, WorkspaceDelta,
+    WorkspaceDocument, WorkspaceImage, WorkspaceOperation, WorkspaceOperationEnvelope,
+    WorkspaceSnapshot,
 };
 use skriuw_storage::{
     ConfigureNoteLockRequest, Diagnostic, HistoryCache, HistoryMaterialization, HistoryProvenance,
@@ -24,6 +26,9 @@ use skriuw_storage::{
 
 mod ai_history;
 mod backup;
+mod calendar;
+mod calendar_mirror;
+mod calendar_range;
 mod error;
 mod lock;
 mod migration;
@@ -276,6 +281,7 @@ impl SqliteWorkspace {
             .map_err(backend)?;
         crate::sync_heads::backfill_outbox_targets(&transaction)?;
         crate::sync::replicate_legacy_database_views(&transaction)?;
+        crate::calendar::build_references_once(&transaction)?;
         transaction.commit().map_err(backend)
     }
 
@@ -466,6 +472,77 @@ impl WorkspaceStorage for SqliteWorkspace {
             nodes: read_nodes_by_id(&connection, ids)?,
         })
     }
+
+    fn read_calendar_range(
+        &self,
+        from: &str,
+        to: &str,
+        zone: &str,
+    ) -> Result<CalendarRange, StorageError> {
+        let connection = self.lock()?;
+        calendar_range::read_calendar_range(&connection, from, to, zone)
+    }
+
+    fn read_calendar_event(
+        &self,
+        event_id: &str,
+    ) -> Result<Option<CalendarEventDetail>, StorageError> {
+        let connection = self.lock()?;
+        calendar_range::read_calendar_event(&connection, event_id)
+    }
+
+    fn calendar_connections(&self) -> Result<Vec<CalendarConnection>, StorageError> {
+        let connection = self.lock()?;
+        calendar_mirror::calendar_connections(&connection)
+    }
+
+    fn save_calendar_connection(&self, account: &CalendarConnection) -> Result<(), StorageError> {
+        let connection = self.lock()?;
+        calendar_mirror::save_calendar_connection(&connection, account)
+    }
+
+    fn delete_calendar_connection(&self, id: &str) -> Result<(), StorageError> {
+        let connection = self.lock()?;
+        calendar_mirror::delete_calendar_connection(&connection, id)
+    }
+
+    fn mirror_calendars(&self, connection_id: &str) -> Result<Vec<MirrorCalendar>, StorageError> {
+        let connection = self.lock()?;
+        calendar_mirror::mirror_calendars(&connection, connection_id)
+    }
+
+    fn replace_mirror_calendars(
+        &self,
+        connection_id: &str,
+        calendars: &[MirrorCalendar],
+        now: i64,
+    ) -> Result<(), StorageError> {
+        let mut connection = self.lock()?;
+        let transaction = connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(backend)?;
+        calendar_mirror::replace_mirror_calendars(&transaction, connection_id, calendars, now)?;
+        transaction.commit().map_err(backend)
+    }
+
+    fn apply_mirror_page(&self, page: &MirrorPage) -> Result<(), StorageError> {
+        let mut connection = self.lock()?;
+        let transaction = connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(backend)?;
+        calendar_mirror::apply_mirror_page(&transaction, page)?;
+        transaction.commit().map_err(backend)
+    }
+
+    fn mirror_event_ref(&self, event_id: &str) -> Result<Option<MirrorEventRef>, StorageError> {
+        let connection = self.lock()?;
+        calendar_mirror::mirror_event_ref(&connection, event_id)
+    }
+
+    fn calendar_events(&self, calendar_id: &str) -> Result<Vec<CalendarEvent>, StorageError> {
+        let connection = self.lock()?;
+        calendar_range::calendar_events(&connection, calendar_id)
+    }
 }
 
 /// A single save runs about twenty distinct cached statements; rusqlite's
@@ -595,6 +672,18 @@ impl WorkspaceMaintenance for SqliteWorkspace {
     fn export_archive(&self, exported_at: i64) -> Result<WorkspaceArchive, StorageError> {
         let connection = self.lock()?;
         let archive = read_archive(&connection, exported_at)?;
+        archive
+            .validate()
+            .map_err(|error| StorageError::InvalidOperation(error.to_string()))?;
+        Ok(archive)
+    }
+
+    fn export_checkpoint_archive(
+        &self,
+        exported_at: i64,
+    ) -> Result<WorkspaceArchive, StorageError> {
+        let connection = self.lock()?;
+        let archive = crate::queries::read_checkpoint_archive(&connection, exported_at)?;
         archive
             .validate()
             .map_err(|error| StorageError::InvalidOperation(error.to_string()))?;
@@ -941,8 +1030,13 @@ pub(crate) fn replace_workspace_in_transaction(
     archive: &WorkspaceArchive,
     preserve_sync_connection: bool,
 ) -> Result<ImportSummary, StorageError> {
+    let usage = if preserve_sync_connection {
+        skriuw_domain::ArchiveUse::Checkpoint
+    } else {
+        skriuw_domain::ArchiveUse::Portable
+    };
     archive
-        .validate()
+        .validate_for(usage)
         .map_err(|error| StorageError::InvalidOperation(error.to_string()))?;
     let note_projection = archive
         .nodes
@@ -962,6 +1056,7 @@ pub(crate) fn replace_workspace_in_transaction(
              DELETE FROM documents_fts;\
              DELETE FROM documents;\
              DELETE FROM document_references;\
+             DELETE FROM calendar_references;\
              DELETE FROM note_images;\
              DELETE FROM media_metadata;\
              DELETE FROM note_properties;\
@@ -980,6 +1075,18 @@ pub(crate) fn replace_workspace_in_transaction(
     if let Some(note_lock) = &archive.note_lock {
         lock::write_lock_config(transaction, note_lock)?;
     }
+    transaction
+        .execute(
+            "DELETE FROM calendars WHERE held = 0 OR ?1 = 0",
+            [preserve_sync_connection],
+        )
+        .map_err(backend)?;
+    transaction
+        .execute(
+            "DELETE FROM calendar_events WHERE held = 0 OR ?1 = 0",
+            [preserve_sync_connection],
+        )
+        .map_err(backend)?;
     if !preserve_sync_connection {
         transaction
             .execute_batch(
@@ -1197,6 +1304,9 @@ pub(crate) fn replace_workspace_in_transaction(
                 )
                 .map_err(backend)?;
         }
+    }
+    if let Some(calendar) = &archive.calendar {
+        crate::calendar::import_calendar_archive(transaction, calendar, !preserve_sync_connection)?;
     }
     for prompt in &archive.prompts {
         transaction

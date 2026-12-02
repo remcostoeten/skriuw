@@ -11,6 +11,7 @@ cargo build \
   --target wasm32-unknown-unknown \
   --locked
 
+node tools/scripts/check-recurrence-parity.mjs
 ./tools/scripts/build-browser-wasm.sh
 bun --cwd=apps/workspace run e2e:browser-storage
 bun --cwd=apps/workspace run e2e:browser-reset

@@ -1,4 +1,8 @@
-import type { WorkspaceDelta, WorkspaceSnapshot } from "@skriuw/renderer-core/contracts/workspace";
+import type {
+  SyncCapabilityView,
+  WorkspaceDelta,
+  WorkspaceSnapshot,
+} from "@skriuw/renderer-core/contracts/workspace";
 import type { CommitGate } from "@skriuw/renderer-core/store/commit-gate";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { mergeWorkspaceChanges, type WorkspaceChange } from "./workspace-change";
@@ -8,6 +12,8 @@ type Dependencies = {
   gate: CommitGate;
   bootstrap: () => Promise<WorkspaceSnapshot>;
   readDelta: (noteIds: readonly string[]) => Promise<WorkspaceDelta>;
+  readCapability: () => Promise<SyncCapabilityView>;
+  onCalendarChanged?: () => void;
   onError: (error: unknown) => void;
   onRecoveryNeeded?: () => void;
   retryDelaysMs?: readonly number[];
@@ -32,7 +38,7 @@ export type SyncReconciler = {
  * more pass so it is never overwritten by stale canonical state.
  */
 export function createSyncReconciler(dependencies: Dependencies): SyncReconciler {
-  const { store, gate, bootstrap, readDelta, onError } = dependencies;
+  const { store, gate, bootstrap, readDelta, readCapability, onError } = dependencies;
   let pending: WorkspaceChange | null = null;
   let running: Promise<void> | null = null;
   let disposed = false;
@@ -67,6 +73,12 @@ export function createSyncReconciler(dependencies: Dependencies): SyncReconciler
         if (disposed) return;
         store.applyRemoteDocuments(delta);
       }
+      if (change.capabilityChanged && !change.full && !change.structureChanged) {
+        const view = await readCapability();
+        if (disposed) return;
+        store.setSyncCapability(view);
+      }
+      if (change.calendarChanged || change.full) dependencies.onCalendarChanged?.();
       if (gate.commitSequence() !== sequenceBefore) {
         pending = mergeWorkspaceChanges(pending, change);
       }

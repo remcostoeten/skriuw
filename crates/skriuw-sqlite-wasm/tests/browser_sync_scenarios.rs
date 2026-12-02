@@ -127,7 +127,7 @@ impl SyncTransport for SharedTransport {
         device_id: &str,
         server_sequence: u64,
         cancellation: &SyncCancellation,
-    ) -> Result<(), TransportError> {
+    ) -> Result<skriuw_sync::AcknowledgementReceipt, TransportError> {
         self.0
             .acknowledge(workspace_id, device_id, server_sequence, cancellation)
     }

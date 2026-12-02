@@ -146,8 +146,12 @@ client or a release gate can learn its capabilities before depending on them:
   "status": "ok",
   "publicSync": true,
   "syncProtocolVersions": [1, 2],
-  "durableObjectSchemaVersion": 4,
-  "routes": ["push", "pull", "chunk", "checkpoint", "encryption", "acknowledge", "events"]
+  "durableObjectSchemaVersion": 5,
+  "routes": ["push", "pull", "chunk", "checkpoint", "encryption", "acknowledge", "events"],
+  "workerContract": 1,
+  "archiveVersions": [1, 2, 3, 4, 5, 6],
+  "operationTypes": ["add_annotation_comment", "..."],
+  "clientCapabilityReport": true
 }
 ```
 

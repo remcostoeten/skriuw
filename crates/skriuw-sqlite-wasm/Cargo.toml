@@ -11,6 +11,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 rusqlite.workspace = true
+skriuw-calendar-io = { path = "../skriuw-calendar-io" }
 skriuw-domain = { path = "../skriuw-domain" }
 skriuw-storage = { path = "../skriuw-storage" }
 skriuw-sync = { path = "../skriuw-sync" }

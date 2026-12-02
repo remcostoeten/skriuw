@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { formatLongDate } from "@skriuw/renderer-core/journal/dates";
 import {
   referenceAriaLabel,
   referenceText,
@@ -58,4 +59,23 @@ test("deleted targets keep the last committed label as unresolved text", () => {
   assert.equal(referenceAriaLabel("person", person), "Person Ada, no longer exists");
   const note = resolveReference(store.getState(), "note", "note-a", "Alpha note");
   assert.deepEqual(note, { label: "Alpha note", availability: "unresolved" });
+});
+
+test("day and event mentions resolve by the token table", () => {
+  const state = fixtureStore().getState();
+  const day = resolveReference(state, "day", "2026-11-30", "2026-11-30");
+  assert.deepEqual(day, { label: "2026-11-30", availability: "resolved" });
+  assert.equal(referenceText("day", day), "2026-11-30");
+  assert.equal(referenceAriaLabel("day", day), `Day ${formatLongDate("2026-11-30")}`);
+
+  const inert = resolveReference(state, "day", "2026-11-30", "2026-11-30", "inert");
+  assert.equal(inert.availability, "inert");
+
+  const event = resolveReference(state, "event", "dentist", "Dentist");
+  assert.deepEqual(event, { label: "Dentist", availability: "inert" });
+  assert.equal(referenceAriaLabel("event", event), "Event Dentist");
+
+  const broken = resolveReference(state, "day", "2026-02-30", "soon");
+  assert.equal(broken.availability, "unresolved");
+  assert.equal(referenceAriaLabel("day", broken), "Day soon, no longer exists");
 });

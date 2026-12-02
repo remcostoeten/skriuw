@@ -5,6 +5,7 @@ export type AppRoute =
   | "people"
   | "history"
   | "journal"
+  | "calendar"
   | "tasks"
   | "database"
   | "media"
@@ -15,7 +16,7 @@ export type AppRoute =
  * collapse state and resize handle across them, only its content swaps.
  */
 export function routeHasSidebar(route: AppRoute): boolean {
-  return route === "notes" || route === "database";
+  return route === "notes" || route === "database" || route === "calendar";
 }
 
 export function resolveAppRoute(hash: string): AppRoute {
@@ -39,6 +40,9 @@ export function resolveAppRoute(hash: string): AppRoute {
   }
   if (hash === "#/journal" || hash.startsWith("#/journal/")) {
     return "journal";
+  }
+  if (hash === "#/calendar" || hash.startsWith("#/calendar/") || hash.startsWith("#/calendar?")) {
+    return "calendar";
   }
   if (hash === "#/tasks" || hash.startsWith("#/tasks/")) {
     return "tasks";
@@ -79,6 +83,9 @@ export function appRouteHash(route: AppRoute): string {
   }
   if (route === "journal") {
     return "#/journal";
+  }
+  if (route === "calendar") {
+    return "#/calendar";
   }
   if (route === "tasks") {
     return "#/tasks";

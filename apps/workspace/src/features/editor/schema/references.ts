@@ -1,4 +1,17 @@
 import type { NodeSpec } from "prosemirror-model";
+import { isDateKey } from "@skriuw/renderer-core/journal/dates";
+import { parseEventMentionId } from "@skriuw/renderer-core/references/calendar-mentions";
+
+function isMentionOf(kind: string | null, id: string): boolean {
+  if (kind === "day") return isDateKey(id);
+  if (kind === "event") return parseEventMentionId(id) !== null;
+  return kind === "person" || kind === "note";
+}
+
+function mentionPrefix(kind: unknown): string {
+  if (kind === "person") return "$";
+  return kind === "note" ? "@" : "";
+}
 
 export const tagRefSpec: NodeSpec = {
   inline: true,
@@ -48,15 +61,15 @@ export const mentionRefSpec: NodeSpec = {
       "data-ref-id": String(node.attrs.id),
       "data-ref-label": String(node.attrs.label),
     },
-    `${node.attrs.kind === "person" ? "$" : "@"}${node.attrs.label}`,
+    `${mentionPrefix(node.attrs.kind)}${node.attrs.label}`,
   ],
   parseDOM: [
     {
-      tag: "span[data-ref-kind='person'], span[data-ref-kind='note']",
+      tag: "span[data-ref-kind='person'], span[data-ref-kind='note'], span[data-ref-kind='day'], span[data-ref-kind='event']",
       getAttrs: (dom) => {
         const id = dom.getAttribute("data-ref-id");
         const kind = dom.getAttribute("data-ref-kind");
-        return id && (kind === "person" || kind === "note")
+        return id && isMentionOf(kind, id)
           ? { kind, id, label: dom.getAttribute("data-ref-label") ?? "" }
           : false;
       },

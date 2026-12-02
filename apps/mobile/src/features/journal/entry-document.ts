@@ -16,12 +16,6 @@ type ProseMirrorNode = {
   content?: unknown;
 };
 
-const EMPTY_PARAGRAPH = { type: "paragraph" } as const;
-
-export function emptyEntryDocument(): unknown {
-  return { type: "doc", content: [EMPTY_PARAGRAPH] };
-}
-
 export function countWords(markdown: string): number {
   return markdown
     .replace(/^\s*#[^\n]*$/gm, "")

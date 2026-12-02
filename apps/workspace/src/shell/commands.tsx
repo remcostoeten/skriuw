@@ -26,6 +26,7 @@ import {
   toggleSplitOrientation,
 } from "@/features/workspace-layout/panes";
 import { navigateNote, noteNavigationOrder } from "@/features/notes/navigation";
+import { showsCalendar } from "@/features/settings/settings-model";
 import { setAllFoldersExpanded } from "@/features/sidebar/tree-state";
 import {
   ArrowLeftIcon,
@@ -453,11 +454,12 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     {
       id: "go-to-journal",
       label: "Go to journal",
+      labelFor: (state) => (showsCalendar(state.settings) ? "Go to calendar" : "Go to journal"),
       group: "Navigation",
       keywords: ["journal", "diary", "calendar", "day"],
       icon: <CalendarDaysIcon size={15} />,
       shortcut: "goToJournal",
-      visible: (_state, ui) => ui.route !== "journal",
+      visible: (_state, ui) => ui.route !== "journal" && ui.route !== "calendar",
       run: () => controls.navigate("journal"),
     },
     {

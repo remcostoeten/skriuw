@@ -150,6 +150,10 @@ class SkriuwCoreModule : Module() {
       offThread { workspace().bootstrap() }
     }
 
+    AsyncFunction("readCalendarRange") Coroutine { from: String, to: String, zone: String ->
+      offThread { workspace().readCalendarRange(from, to, zone) }
+    }
+
     AsyncFunction("submitOperations") Coroutine { operationsJson: String ->
       offThread { workspace().submitOperations(operationsJson) }
     }
@@ -250,6 +254,14 @@ class SkriuwCoreModule : Module() {
 
     AsyncFunction("syncRecoveryView") Coroutine { ->
       offThread { sync().recoveryView() }
+    }
+
+    AsyncFunction("syncCapabilityView") Coroutine { ->
+      offThread { sync().capabilityView() }
+    }
+
+    AsyncFunction("acceptOlderDevicePause") Coroutine { nowMs: Long ->
+      offThread { sync().acceptOlderDevicePause(nowMs) }
     }
 
     AsyncFunction("retryBlockedSyncOperation") Coroutine { blockedId: String ->

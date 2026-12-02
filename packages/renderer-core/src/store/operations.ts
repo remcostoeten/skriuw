@@ -117,6 +117,14 @@ export function reduceOperation(
     case "resolve_annotation":
     case "reopen_annotation":
     case "delete_annotation":
+    case "create_calendar":
+    case "update_calendar":
+    case "delete_calendar":
+    case "create_calendar_event":
+    case "import_calendar_events":
+    case "update_calendar_event":
+    case "delete_calendar_event":
+    case "split_calendar_series":
       return nodes;
     case "create_folder":
     case "create_note": {

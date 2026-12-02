@@ -15,7 +15,9 @@ import { formatRelativeTime } from "@/shared/format/relative-time";
 import { InlineConfirm } from "@/shared/ui/inline-confirm";
 import { AccountAvatar } from "@/features/auth/account-avatar";
 import { accountInitials } from "@/features/auth/account-identity";
-import type { RendererStore } from "@skriuw/renderer-core/store/types";
+import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
+import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
+import { syncUpdateNotice } from "@skriuw/renderer-core/sync/update-notice";
 import {
   SettingToggle,
   SettingsGroup,
@@ -221,6 +223,7 @@ export function AccountSection({ store, onRequestSignIn }: AccountSectionProps) 
         />
       ) : null}
       {signedIn ? <SyncEncryptionPanel status={sync.status} /> : null}
+      {signedIn ? <SyncUpdateNotice store={store} /> : null}
       {user && !browser ? (
         <BlockedChanges
           recovery={recovery}
@@ -306,6 +309,20 @@ type BlockedChangesProps = {
   onRetry: (blockedId: string) => void;
   onDiscard: (blockedId: string) => void;
 };
+
+function selectSyncCapability(state: RendererState) {
+  return state.syncCapability;
+}
+
+function SyncUpdateNotice({ store }: { store: RendererStore }) {
+  const notice = syncUpdateNotice(useRendererSelector(store, selectSyncCapability));
+  if (notice === null) return null;
+  return (
+    <SettingsGroup id="sync-update" title="Waiting for an update">
+      <p className="m-0 py-1.5 text-[12px] text-theme-secondary">{notice}</p>
+    </SettingsGroup>
+  );
+}
 
 function BlockedChanges({ recovery, error, busyId, onRetry, onDiscard }: BlockedChangesProps) {
   const blocked = recovery?.blocked ?? [];

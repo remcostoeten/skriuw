@@ -10,6 +10,8 @@ export type BrowserSyncChange = {
   noteIds: string[];
   structureChanged: boolean;
   full: boolean;
+  capabilityChanged: boolean;
+  calendarChanged: boolean;
 };
 
 const progressListeners = new Set<(progress: BrowserSyncProgress) => void>();
@@ -107,6 +109,8 @@ function normalizeChange(
       : [],
     structureChanged: changes?.structureChanged === true,
     full: changes?.full === true,
+    capabilityChanged: changes?.capabilityChanged === true,
+    calendarChanged: changes?.calendarChanged === true,
   };
 }
 
@@ -114,7 +118,13 @@ export function publishBrowserWorkspaceChange(
   changes: Partial<BrowserSyncChange> | null | undefined,
 ): void {
   const change = normalizeChange(changes);
-  if (!change.full && !change.structureChanged && change.noteIds.length === 0) return;
+  const unchanged =
+    !change.full &&
+    !change.structureChanged &&
+    !change.capabilityChanged &&
+    !change.calendarChanged &&
+    change.noteIds.length === 0;
+  if (unchanged) return;
   for (const listener of workspaceChangeListeners) listener(change);
 }
 

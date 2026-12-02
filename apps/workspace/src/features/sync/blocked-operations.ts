@@ -31,6 +31,14 @@ const OPERATION_LABELS: Record<string, string> = {
   delete_note_property_template: "Delete property template",
   reorder_note_property_templates: "Reorder property templates",
   set_database_view: "Change database layout",
+  create_calendar: "Create calendar",
+  update_calendar: "Change calendar",
+  delete_calendar: "Delete calendar",
+  create_calendar_event: "Create event",
+  import_calendar_events: "Import events",
+  update_calendar_event: "Change event",
+  delete_calendar_event: "Delete event",
+  split_calendar_series: "Split repeating event",
 };
 
 /** Human label for one blocked change: the action plus the note it touches. */

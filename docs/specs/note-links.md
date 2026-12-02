@@ -14,6 +14,23 @@ Structured note links serialize as `[[current title]]` in raw Markdown and porta
 
 Bracketed syntax is therefore an interchange representation, not a second rich-editor authoring method. An unresolved or ambiguous imported wiki-link remains literal source text, and standard Markdown links containing brackets must not become note references.
 
+## Day and event mentions
+
+`mention_ref` has two more kinds. A `day` has a date key as its id and is
+written `[[2026-11-30]]`. An `event` has an event id, or an event id and one
+occurrence, and is written `[Title](skriuw://event/<id>)` with `?on=` for the
+occurrence. `[[2026-02-30]]` is not a date and stays a note link, and an event
+link with another mark stays a link.
+
+Neither kind is a reference: they enter no reference projection and need no
+target. A day opens its journal day. An event opens nothing yet. In the
+standalone editor both are inert. A kind this build does not know shows its
+label. Public links carry the label text only
+([ADR-0068](../adr/0068-day-and-event-mentions.md)).
+
+An imported `[[2026-11-30]]` becomes a note mention when exactly one imported
+file outside the journal has that title.
+
 ## Relationship panel
 
 The inspector exposes stable relationships only:

@@ -10,6 +10,8 @@ on:
             - daddy
         paths:
             - "apps/sync/**"
+            - "contracts/generated/workspace-operation.schema.json"
+            - "contracts/generated/workspace-operation-sync-policy-v1.json"
     workflow_dispatch:
         inputs:
             environment:
@@ -101,10 +103,10 @@ jobs:
                   command: ${{ steps.target.outputs.command }}
 
             - uses: actions/setup-node@v5
-              if: steps.credentials.outputs.configured == 'true'
               with:
                   node-version: "24"
 
+            # runs without deploy credentials too: a skipped deploy must still
+            # fail when production cannot serve what this checkout's clients need
             - name: Verify the deployed capabilities
-              if: steps.credentials.outputs.configured == 'true'
-              run: node tools/scripts/verify-cloud-capabilities.mjs "${{ steps.target.outputs.url }}"
+              run: node tools/scripts/verify-cloud-capabilities.mjs "${{ steps.target.outputs.url || 'https://skriuw-v2-cloud.remcostoeten.workers.dev' }}"

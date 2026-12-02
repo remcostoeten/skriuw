@@ -3,10 +3,11 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::{
-    ArchiveValidationError, ContentManifest, ContentManifestKind, ContentValidationError,
-    MAX_SAFE_SYNC_SEQUENCE, SEALED_CONTENT_MIME_TYPE, SUPPORTED_ARCHIVE_VERSIONS,
-    SUPPORTED_SYNC_PROTOCOL_VERSIONS, SealedContent, SealedTransport, SyncValidationError,
-    WORKSPACE_ARCHIVE_VERSION, WORKSPACE_SYNC_PROTOCOL_VERSION, WorkspaceArchive, validate_id,
+    ArchiveUse, ArchiveValidationError, ContentManifest, ContentManifestKind,
+    ContentValidationError, MAX_SAFE_SYNC_SEQUENCE, PARTIAL_ARCHIVE_VERSIONS,
+    SEALED_CONTENT_MIME_TYPE, SUPPORTED_ARCHIVE_VERSIONS, SUPPORTED_SYNC_PROTOCOL_VERSIONS,
+    SealedContent, SealedTransport, SyncValidationError, WORKSPACE_ARCHIVE_VERSION,
+    WORKSPACE_SYNC_PROTOCOL_VERSION, WorkspaceArchive, validate_id,
 };
 
 pub const WORKSPACE_CHECKPOINT_VERSION: u16 = 1;
@@ -157,7 +158,9 @@ impl WorkspaceCheckpoint {
                 self.sync_protocol_version,
             ));
         }
-        if !SUPPORTED_ARCHIVE_VERSIONS.contains(&self.archive_version) {
+        if !SUPPORTED_ARCHIVE_VERSIONS.contains(&self.archive_version)
+            && !PARTIAL_ARCHIVE_VERSIONS.contains(&self.archive_version)
+        {
             return Err(CheckpointValidationError::UnsupportedArchiveVersion(
                 self.archive_version,
             ));
@@ -229,7 +232,7 @@ impl WorkspaceCheckpoint {
         if archive.archive_version != self.archive_version {
             return Err(CheckpointValidationError::ArchiveVersionMismatch);
         }
-        archive.validate()?;
+        archive.validate_for(ArchiveUse::Checkpoint)?;
         Ok(archive)
     }
 
@@ -264,6 +267,7 @@ mod tests {
             prompts: Vec::new(),
             annotations: Vec::new(),
             note_lock: None,
+            calendar: None,
         }
     }
 
@@ -336,5 +340,58 @@ mod tests {
             checkpoint.validate(),
             Err(CheckpointValidationError::UnexpectedManifestKind)
         );
+    }
+
+    fn later_archive(version: u16) -> serde_json::Value {
+        let mut value = serde_json::to_value(archive()).expect("archive json");
+        value["archiveVersion"] = version.into();
+        value["calendar"] = serde_json::json!({"calendars": [{"id": "cal-1"}]});
+        value
+    }
+
+    fn checkpoint_over(value: &serde_json::Value, version: u16) -> (WorkspaceCheckpoint, Vec<u8>) {
+        let bytes = serde_json::to_vec(value).expect("bytes");
+        let content = crate::ContentManifest::build(
+            ContentManifestKind::Checkpoint,
+            super::CHECKPOINT_CONTENT_MIME_TYPE,
+            &bytes,
+        )
+        .expect("manifest");
+        let checkpoint = WorkspaceCheckpoint {
+            checkpoint_version: WORKSPACE_CHECKPOINT_VERSION,
+            sync_protocol_version: crate::WORKSPACE_SYNC_PROTOCOL_VERSION,
+            archive_version: version,
+            workspace_id: "workspace-1".into(),
+            server_sequence: 4,
+            created_at: 1,
+            content,
+            seal: None,
+        };
+        (checkpoint, bytes)
+    }
+
+    #[test]
+    fn a_checkpoint_of_archive_8_is_read_without_its_connections() {
+        let (checkpoint, bytes) = checkpoint_over(&later_archive(8), 8);
+        let archive = checkpoint.verify_content(&bytes).expect("read in part");
+        assert!(archive.is_partial());
+        assert_eq!(archive.nodes.len(), self::archive().nodes.len());
+    }
+
+    #[test]
+    fn archive_9_is_refused() {
+        let (checkpoint, bytes) = checkpoint_over(&later_archive(9), 9);
+        assert!(matches!(
+            checkpoint.verify_content(&bytes),
+            Err(CheckpointValidationError::UnsupportedArchiveVersion(9))
+        ));
+    }
+
+    #[test]
+    fn a_portable_import_of_archive_8_is_refused() {
+        let archive: WorkspaceArchive =
+            serde_json::from_value(later_archive(8)).expect("archive decodes");
+        assert!(archive.validate().is_err());
+        assert!(archive.validate_for(crate::ArchiveUse::Checkpoint).is_ok());
     }
 }

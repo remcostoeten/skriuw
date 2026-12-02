@@ -1,7 +1,7 @@
 import type { RendererState } from "@skriuw/renderer-core/store/types";
 import type { DateKey } from "@skriuw/renderer-core/journal/dates";
 import { MAX_TITLE_INPUT_BYTES } from "@/features/ai/title-completion";
-import { selectJournalEntries } from "./model";
+import { selectJournalEntries } from "@skriuw/renderer-core/journal/entries";
 
 export const JOURNAL_AUTO_TITLE_SETTING = "aiJournalTitles";
 export const JOURNAL_AUTO_TITLE_ORIGIN = "journal:auto-title";

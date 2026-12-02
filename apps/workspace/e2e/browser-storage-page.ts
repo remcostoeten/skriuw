@@ -3,6 +3,9 @@ import {
   applyWorkspaceOperations,
   bootstrapWorkspace,
   closeWorkspaceWindow,
+  readCalendarFile,
+  readCalendarRange,
+  writeCalendarFile,
   exportWorkspaceArchive,
   importWorkspaceArchive,
   rebuildSearchIndex,
@@ -10,6 +13,8 @@ import {
   searchWorkspace,
 } from "../src/platform/runtime/commands";
 import type { WorkspaceOperationEnvelope } from "@skriuw/renderer-core/contracts/workspace";
+import { importOperations } from "@skriuw/renderer-core/calendar/import";
+import { requestExpecting } from "../src/platform/browser/storage";
 
 declare global {
   var browserStorageE2e: {
@@ -24,6 +29,13 @@ declare global {
       opaqueHits: number;
       rebuiltHits: number;
       needsRebuildAfter: boolean;
+    }>;
+    calendar(): Promise<{
+      local: string[];
+      exported: boolean;
+      imported: string[];
+      google: string[];
+      planned: string;
     }>;
   };
 }
@@ -122,6 +134,141 @@ window.browserStorageE2e = {
       opaqueHits: opaque.length,
       rebuiltHits: rebuilt.length,
       needsRebuildAfter: (await searchIndexStatus()).needsRebuild || status.needsRebuild,
+    };
+  },
+  /**
+   * The calendar path of the web: local events, an .ics round trip and a
+   * Google page all go through the WebAssembly worker and OPFS SQLite.
+   */
+  async calendar() {
+    await bootstrapWorkspace();
+    const now = Date.now();
+    function envelope(
+      operation: WorkspaceOperationEnvelope["operation"],
+    ): WorkspaceOperationEnvelope {
+      return { protocolVersion: 1, operation };
+    }
+    await applyWorkspaceOperations([
+      envelope({
+        type: "create_calendar",
+        calendar: {
+          id: "web-cal",
+          name: "Web",
+          color: "blue",
+          defaultZone: "UTC",
+          defaultReminders: [10],
+          createdAt: now,
+          updatedAt: now,
+        },
+      }),
+      envelope({
+        type: "create_calendar_event",
+        event: {
+          id: "web-standup",
+          calendarId: "web-cal",
+          uid: "web-standup@skriuw.com",
+          seriesId: null,
+          originalStart: null,
+          splitFrom: null,
+          time: {
+            start: { kind: "zoned", local: "2026-12-01T09:00:00", tz: "Europe/Amsterdam" },
+            end: { kind: "zoned", local: "2026-12-01T09:30:00", tz: "Europe/Amsterdam" },
+            rrule: "FREQ=WEEKLY;COUNT=3",
+            rdates: [],
+            exdates: [],
+          },
+          details: {
+            title: "Standup",
+            location: "",
+            description: "",
+            reminders: [10],
+            transparency: "busy",
+          },
+          status: { status: "confirmed" },
+          link: { noteId: null, taskId: null },
+          createdAt: now,
+          updatedAt: now,
+        },
+      }),
+    ]);
+    const local = (
+      await readCalendarRange("2026-12-01", "2027-01-01", "Europe/Amsterdam")
+    ).occurrences.map((occurrence) => occurrence.key);
+    const file = await writeCalendarFile("web-cal", "Web");
+    const events = await readCalendarFile(file);
+    await applyWorkspaceOperations(
+      importOperations("web-copy", "Copy", events, "UTC", "teal", now).map(envelope),
+    );
+    const imported = (
+      await readCalendarRange("2026-12-01", "2027-01-01", "Europe/Amsterdam")
+    ).occurrences
+      .filter((occurrence) => occurrence.calendarId === "web-copy")
+      .map((occurrence) => occurrence.title);
+    await requestExpecting(
+      "save_calendar_connection",
+      {
+        connection: {
+          id: "web-google",
+          provider: "google",
+          account: "me@example.com",
+          createdAt: now,
+          lastSyncedAt: null,
+          lastError: null,
+        },
+      },
+      "unit",
+    );
+    const calendars = (await requestExpecting(
+      "google_calendar_list",
+      {
+        connectionId: "web-google",
+        items: [
+          {
+            id: "primary@example.com",
+            summary: "Me",
+            accessRole: "owner",
+            timeZone: "Europe/Amsterdam",
+          },
+        ],
+        now,
+      },
+      "mirror_calendars",
+    )) as { id: string }[];
+    await requestExpecting(
+      "google_calendar_events",
+      {
+        calendar: calendars[0],
+        full: true,
+        items: [
+          {
+            id: "g1",
+            status: "confirmed",
+            summary: "Dentist",
+            start: { dateTime: "2026-12-03T10:00:00+01:00", timeZone: "Europe/Amsterdam" },
+            end: { dateTime: "2026-12-03T11:00:00+01:00", timeZone: "Europe/Amsterdam" },
+          },
+        ],
+        syncToken: "token-1",
+        now,
+      },
+      "unit",
+    );
+    const google = (
+      await readCalendarRange("2026-12-01", "2027-01-01", "Europe/Amsterdam")
+    ).occurrences
+      .filter((occurrence) => occurrence.calendarId === calendars[0]?.id)
+      .map((occurrence) => occurrence.title);
+    const plan = (await requestExpecting(
+      "plan_google_write",
+      { change: { kind: "delete", eventId: `${calendars[0]?.id}-g1` } },
+      "google_write_plan",
+    )) as { method: string; url: string };
+    return {
+      local,
+      exported: file.includes("RRULE:FREQ=WEEKLY;COUNT=3"),
+      imported,
+      google,
+      planned: `${plan.method} ${plan.url}`,
     };
   },
   async invalidArchiveRejected() {

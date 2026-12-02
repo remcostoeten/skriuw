@@ -1,0 +1,15 @@
+[package]
+name = "skriuw-calendar-io"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+skriuw-domain = { path = "../skriuw-domain" }
+skriuw-ical = { path = "../skriuw-ical" }
+skriuw-recurrence = { path = "../skriuw-recurrence" }
+skriuw-storage = { path = "../skriuw-storage" }

@@ -539,3 +539,42 @@ test("typed text survives leaving the note and restarting the app", async () => 
   assert.deepEqual(restarted.reported, []);
   await restarted.close();
 });
+
+test("a document with day and event mentions passes through load and change untouched", async () => {
+  const harness = await openHost();
+  harness.says({ type: "ready" });
+  harness.sent.length = 0;
+  const content = [
+    { type: "mention_ref", attrs: { kind: "day", id: "2026-11-30", label: "2026-11-30" } },
+    { type: "mention_ref", attrs: { kind: "event", id: "dentist", label: "Dentist" } },
+  ];
+  const documentJson = { type: "doc", content: [{ type: "paragraph", content }] };
+  const markdown = "[[2026-11-30]][Dentist](skriuw://event/dentist)";
+  harness.says({
+    type: "change",
+    changeId: 1,
+    noteId: OPEN_NOTE,
+    document: null,
+    revision: 1,
+    operations: [
+      envelope({
+        type: "save_document",
+        noteId: OPEN_NOTE,
+        documentJson,
+        markdown,
+        wordCount: 2,
+        expectedRevision: 1,
+        at: 1,
+      }),
+    ],
+  });
+  await drain();
+  const record = harness.workspace.store.getState().documents.get(OPEN_NOTE);
+  assert.deepEqual(record?.documentJson, documentJson);
+  harness.workspace.store.setActiveNote(OTHER_NOTE);
+  harness.workspace.store.setActiveNote(OPEN_NOTE);
+  const load = only(harness.sent, "load").at(-1);
+  assert.equal(load?.markdown, markdown);
+  assert.deepEqual(load?.document, documentJson);
+  await harness.close();
+});

@@ -7,7 +7,7 @@ import {
   JOURNAL_WORD_GOAL_SETTING,
   changeWordGoal,
   wordGoalHistory,
-} from "@/features/journal/word-goal";
+} from "@skriuw/renderer-core/journal/word-goal";
 
 const LIFECYCLE_SETTING_KEYS = [
   "noteTemplateIds",

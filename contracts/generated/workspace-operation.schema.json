@@ -57,6 +57,417 @@
         "resolved"
       ]
     },
+    "CalendarChange": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "field": {
+              "type": "string",
+              "const": "name"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "field",
+            "name"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "color": {
+              "type": "string"
+            },
+            "field": {
+              "type": "string",
+              "const": "color"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "field",
+            "color"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "field": {
+              "type": "string",
+              "const": "defaults"
+            },
+            "reminders": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            },
+            "zone": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "field",
+            "zone",
+            "reminders"
+          ]
+        }
+      ]
+    },
+    "CalendarEvent": {
+      "type": "object",
+      "properties": {
+        "calendarId": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "details": {
+          "$ref": "#/$defs/CalendarEventDetails"
+        },
+        "id": {
+          "type": "string"
+        },
+        "link": {
+          "$ref": "#/$defs/CalendarEventLink"
+        },
+        "originalStart": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "seriesId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "splitFrom": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SplitFrom"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/CalendarEventStatus"
+        },
+        "time": {
+          "$ref": "#/$defs/CalendarEventTime"
+        },
+        "uid": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "calendarId",
+        "uid",
+        "time",
+        "details",
+        "status",
+        "link",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CalendarEventChange": {
+      "description": "One replicated field group of an event. Each group converges on its own.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "group": {
+              "type": "string",
+              "const": "time"
+            },
+            "time": {
+              "$ref": "#/$defs/CalendarEventTime"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "group",
+            "time"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "details": {
+              "$ref": "#/$defs/CalendarEventDetails"
+            },
+            "group": {
+              "type": "string",
+              "const": "details"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "group",
+            "details"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "group": {
+              "type": "string",
+              "const": "status"
+            },
+            "status": {
+              "$ref": "#/$defs/CalendarEventStatus"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "group",
+            "status"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "group": {
+              "type": "string",
+              "const": "link"
+            },
+            "link": {
+              "$ref": "#/$defs/CalendarEventLink"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "group",
+            "link"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "calendarId": {
+              "type": "string"
+            },
+            "group": {
+              "type": "string",
+              "const": "calendar"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "group",
+            "calendarId"
+          ]
+        }
+      ]
+    },
+    "CalendarEventDetails": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "location": {
+          "type": "string"
+        },
+        "reminders": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "title": {
+          "type": "string"
+        },
+        "transparency": {
+          "$ref": "#/$defs/Transparency"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "location",
+        "description",
+        "reminders",
+        "transparency"
+      ]
+    },
+    "CalendarEventLink": {
+      "type": "object",
+      "properties": {
+        "noteId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "taskId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "CalendarEventStatus": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/EventStatus"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "status"
+      ]
+    },
+    "CalendarEventTime": {
+      "type": "object",
+      "properties": {
+        "end": {
+          "$ref": "#/$defs/EventTime"
+        },
+        "exdates": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rdates": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rrule": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "start": {
+          "$ref": "#/$defs/EventTime"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "start",
+        "end",
+        "rdates",
+        "exdates"
+      ]
+    },
+    "DateKey": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "EventStatus": {
+      "type": "string",
+      "enum": [
+        "confirmed",
+        "tentative",
+        "cancelled"
+      ]
+    },
+    "EventTime": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "date": {
+              "$ref": "#/$defs/DateKey"
+            },
+            "kind": {
+              "type": "string",
+              "const": "date"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "date"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "floating"
+            },
+            "local": {
+              "$ref": "#/$defs/LocalDateTime"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "local"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "zoned"
+            },
+            "local": {
+              "$ref": "#/$defs/LocalDateTime"
+            },
+            "tz": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "local",
+            "tz"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "utc"
+            },
+            "local": {
+              "$ref": "#/$defs/LocalDateTime"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "local"
+          ]
+        }
+      ]
+    },
+    "LocalDateTime": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$"
+    },
     "MediaMetadata": {
       "description": "Librarian metadata a person types about one stored file. Keyed by content\nhash rather than by image row: the same bytes are attached once per note,\nand detaching an image prunes those rows, which would take the name with\nthem.",
       "type": "object",
@@ -457,6 +868,23 @@
         "ciphertext"
       ]
     },
+    "SplitFrom": {
+      "description": "On a tail: the head it was cut from and the first key that is no longer\nthe head's.",
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "string"
+        },
+        "seriesId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "seriesId",
+        "at"
+      ]
+    },
     "TaskPriority": {
       "type": "string",
       "enum": [
@@ -516,6 +944,13 @@
         "todo",
         "in_progress",
         "done"
+      ]
+    },
+    "Transparency": {
+      "type": "string",
+      "enum": [
+        "busy",
+        "free"
       ]
     },
     "VersionedNotePropertyValue": {
@@ -786,6 +1221,48 @@
         "status",
         "anchorText",
         "createdAt"
+      ]
+    },
+    "WorkspaceCalendar": {
+      "type": "object",
+      "properties": {
+        "color": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "defaultReminders": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "defaultZone": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "color",
+        "defaultZone",
+        "defaultReminders",
+        "createdAt",
+        "updatedAt"
       ]
     },
     "WorkspaceImage": {
@@ -1981,6 +2458,197 @@
           "required": [
             "type",
             "id"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "calendar": {
+              "$ref": "#/$defs/WorkspaceCalendar"
+            },
+            "type": {
+              "type": "string",
+              "const": "create_calendar"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "calendar"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "at": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "change": {
+              "$ref": "#/$defs/CalendarChange"
+            },
+            "id": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "update_calendar"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "id",
+            "change",
+            "at"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "at": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "id": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "delete_calendar"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "id",
+            "at"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "event": {
+              "$ref": "#/$defs/CalendarEvent"
+            },
+            "type": {
+              "type": "string",
+              "const": "create_calendar_event"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "event"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "calendarId": {
+              "type": "string"
+            },
+            "events": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/CalendarEvent"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "import_calendar_events"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "calendarId",
+            "events"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "at": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "change": {
+              "$ref": "#/$defs/CalendarEventChange"
+            },
+            "id": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "update_calendar_event"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "id",
+            "change",
+            "at"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "at": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "id": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "delete_calendar_event"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "id",
+            "at"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "at": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "head": {
+              "$ref": "#/$defs/CalendarEventTime"
+            },
+            "id": {
+              "type": "string"
+            },
+            "moved": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "tail": {
+              "$ref": "#/$defs/CalendarEvent"
+            },
+            "type": {
+              "type": "string",
+              "const": "split_calendar_series"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "id",
+            "head",
+            "tail",
+            "moved",
+            "at"
           ]
         }
       ]

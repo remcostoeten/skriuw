@@ -318,11 +318,11 @@ describe("compaction floor", () => {
   it("still accepts acknowledgements below the floor", async () => {
     const { workspace } = await compactedWorkspace("floor-ack");
 
-    expect(await workspace.acknowledgeOperations(OTHER_DEVICE_ID, 1, NOW)).toEqual({
+    expect(await workspace.acknowledgeOperations(OTHER_DEVICE_ID, 1, NOW)).toMatchObject({
       ok: true,
       acknowledgedServerSequence: 1,
     });
-    expect(await workspace.acknowledgeOperations(DEVICE_ID, 0, NOW)).toEqual({
+    expect(await workspace.acknowledgeOperations(DEVICE_ID, 0, NOW)).toMatchObject({
       ok: true,
       acknowledgedServerSequence: 2,
     });
@@ -628,7 +628,8 @@ describe("schema migration", () => {
     await runInDurableObject(workspace, (_instance, state) => {
       state.storage.sql.exec(`
         DROP TABLE sync_encryption;
-        DELETE FROM _sql_schema_migrations WHERE id = 4;
+        ALTER TABLE sync_device_cursors DROP COLUMN client_capability;
+        DELETE FROM _sql_schema_migrations WHERE id IN (4, 5);
       `);
     });
     await evictDurableObject(workspace);
@@ -646,7 +647,7 @@ describe("schema migration", () => {
           .exec<{ version: number }>("SELECT MAX(id) AS version FROM _sql_schema_migrations")
           .one().version,
     );
-    expect(version).toBe(4);
+    expect(version).toBe(5);
   });
 
   it("upgrades an existing version-2 object and backfills the operation index", async () => {
@@ -667,7 +668,8 @@ describe("schema migration", () => {
         DROP TABLE sync_chunk_sizes;
         DROP TABLE sync_storage_usage;
         DROP TABLE sync_encryption;
-        DELETE FROM _sql_schema_migrations WHERE id IN (3, 4);
+        DROP TABLE sync_device_cursors;
+        DELETE FROM _sql_schema_migrations WHERE id IN (3, 4, 5);
       `);
     });
     await evictDurableObject(workspace);
@@ -695,7 +697,7 @@ describe("schema migration", () => {
           .exec<{ version: number }>("SELECT MAX(id) AS version FROM _sql_schema_migrations")
           .one().version,
     );
-    expect(version).toBe(4);
+    expect(version).toBe(5);
 
     const retried = accepted(
       await reopened.pushOperations({
@@ -707,5 +709,108 @@ describe("schema migration", () => {
     expect(retried.accepted).toEqual([
       { operationId: "operation-2", clientSequence: 2, serverSequence: 2 },
     ]);
+  });
+});
+
+describe("client capability report", () => {
+  const DAY = 24 * 60 * 60;
+
+  it("migrates a version 4 object to version 5", async () => {
+    const workspaceId = "migration-v4-to-v5";
+    const workspace = env.WORKSPACES.getByName(workspaceId);
+    accepted(
+      await workspace.pushOperations({
+        syncProtocolVersion: 2,
+        deviceId: DEVICE_ID,
+        operations: [folderOperation("operation-1", 1, 0)],
+      }),
+    );
+    await workspace.acknowledgeOperations(DEVICE_ID, 1, NOW);
+    await runInDurableObject(workspace, (_instance, state) => {
+      state.storage.sql.exec(`
+        ALTER TABLE sync_device_cursors DROP COLUMN client_capability;
+        DELETE FROM _sql_schema_migrations WHERE id = 5;
+      `);
+    });
+    await evictDurableObject(workspace);
+
+    const reopened = env.WORKSPACES.getByName(workspaceId);
+    expect(await reopened.acknowledgeOperations(OTHER_DEVICE_ID, 1, NOW, 1)).toMatchObject({
+      ok: true,
+      lowestActiveCapability: 0,
+      activeDevices: 2,
+    });
+  });
+
+  it("migrates a version 3 object to version 5", async () => {
+    const workspaceId = "migration-v3-to-v5";
+    const workspace = env.WORKSPACES.getByName(workspaceId);
+    accepted(
+      await workspace.pushOperations({
+        syncProtocolVersion: 2,
+        deviceId: DEVICE_ID,
+        operations: [folderOperation("operation-1", 1, 0)],
+      }),
+    );
+    await runInDurableObject(workspace, (_instance, state) => {
+      state.storage.sql.exec(`
+        DROP TABLE sync_encryption;
+        ALTER TABLE sync_device_cursors DROP COLUMN client_capability;
+        DELETE FROM _sql_schema_migrations WHERE id IN (4, 5);
+      `);
+    });
+    await evictDurableObject(workspace);
+
+    const reopened = env.WORKSPACES.getByName(workspaceId);
+    expect(await reopened.acknowledgeOperations(DEVICE_ID, 1, NOW, 1)).toMatchObject({
+      ok: true,
+      lowestActiveCapability: 1,
+    });
+    const versions = await runInDurableObject(reopened, (_instance, state) =>
+      state.storage.sql
+        .exec<{ id: number }>("SELECT id FROM _sql_schema_migrations ORDER BY id")
+        .toArray()
+        .map(({ id }) => id),
+    );
+    expect(versions.slice(-2)).toEqual([4, 5]);
+  });
+
+  it("reports the lowest capability of active devices", async () => {
+    const workspace = env.WORKSPACES.getByName("capability-lowest");
+    await workspace.acknowledgeOperations(DEVICE_ID, 0, NOW, 2);
+    expect(await workspace.acknowledgeOperations(OTHER_DEVICE_ID, 0, NOW, 1)).toMatchObject({
+      ok: true,
+      lowestActiveCapability: 1,
+      activeDevices: 2,
+    });
+    expect(await workspace.acknowledgeOperations(OTHER_DEVICE_ID, 0, NOW + 1, 3)).toMatchObject({
+      lowestActiveCapability: 2,
+    });
+  });
+
+  it("ignores devices idle for more than 30 days", async () => {
+    const workspace = env.WORKSPACES.getByName("capability-idle");
+    await workspace.acknowledgeOperations(OTHER_DEVICE_ID, 0, NOW - 31 * DAY, 0);
+    expect(await workspace.acknowledgeOperations(DEVICE_ID, 0, NOW, 1)).toMatchObject({
+      lowestActiveCapability: 1,
+      activeDevices: 1,
+    });
+  });
+
+  it("answers the last client sequence, and 0 for a device that never pushed", async () => {
+    const workspace = env.WORKSPACES.getByName("capability-heads");
+    accepted(
+      await workspace.pushOperations({
+        syncProtocolVersion: 2,
+        deviceId: DEVICE_ID,
+        operations: [folderOperation("operation-1", 1, 0), folderOperation("operation-2", 2, 0)],
+      }),
+    );
+    expect(await workspace.acknowledgeOperations(DEVICE_ID, 2, NOW, 1)).toMatchObject({
+      lastClientSequence: 2,
+    });
+    expect(await workspace.acknowledgeOperations(OTHER_DEVICE_ID, 2, NOW, 1)).toMatchObject({
+      lastClientSequence: 0,
+    });
   });
 });

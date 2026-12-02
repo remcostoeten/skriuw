@@ -5,13 +5,15 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::{
-    AnnotationComment, BoundedWriter, MAX_ANNOTATION_COMMENT_BYTES, MAX_NOTE_PROPERTIES,
+    AnnotationComment, BoundedWriter, CreateCalendar, CreateCalendarEvent, DeleteCalendar,
+    DeleteCalendarEvent, ImportCalendarEvents, MAX_ANNOTATION_COMMENT_BYTES, MAX_NOTE_PROPERTIES,
     MAX_OPERATION_GROUP, MAX_OPERATION_GROUP_BYTES, MediaMetadata, NoteProperty,
-    NotePropertyTemplate, OperationValidationError, ProviderImportReceipt, TaskSourceDocument,
-    WORKSPACE_PROTOCOL_VERSION, WorkspaceAnnotation, WorkspaceImage, WorkspacePerson,
-    WorkspacePrompt, WorkspaceSettings, WorkspaceTag, WorkspaceTask, lock, validate_bounded_text,
-    validate_cover_gradient, validate_cover_transform, validate_database_view, validate_document,
-    validate_id, validate_math_macros, validate_optional_id, validate_ordered_ids, validate_person,
+    NotePropertyTemplate, OperationValidationError, ProviderImportReceipt, SplitCalendarSeries,
+    TaskSourceDocument, UpdateCalendar, UpdateCalendarEvent, WORKSPACE_PROTOCOL_VERSION,
+    WorkspaceAnnotation, WorkspaceImage, WorkspacePerson, WorkspacePrompt, WorkspaceSettings,
+    WorkspaceTag, WorkspaceTask, lock, validate_bounded_text, validate_cover_gradient,
+    validate_cover_transform, validate_database_view, validate_document, validate_id,
+    validate_math_macros, validate_optional_id, validate_ordered_ids, validate_person,
     validate_placement, validate_reference_color, validate_reference_name, validate_revision,
     validate_tag, validate_task_document, validate_timestamp, validate_title,
 };
@@ -372,6 +374,14 @@ pub enum WorkspaceOperation {
     DeletePrompt {
         id: String,
     },
+    CreateCalendar(CreateCalendar),
+    UpdateCalendar(UpdateCalendar),
+    DeleteCalendar(DeleteCalendar),
+    CreateCalendarEvent(CreateCalendarEvent),
+    ImportCalendarEvents(ImportCalendarEvents),
+    UpdateCalendarEvent(UpdateCalendarEvent),
+    DeleteCalendarEvent(DeleteCalendarEvent),
+    SplitCalendarSeries(SplitCalendarSeries),
 }
 
 impl WorkspaceOperation {
@@ -630,6 +640,14 @@ impl WorkspaceOperation {
             }
             Self::SetPrompt { prompt } => prompt.validate(),
             Self::DeletePrompt { id } => validate_id("prompt id", id),
+            Self::CreateCalendar(operation) => operation.validate(),
+            Self::UpdateCalendar(operation) => operation.validate(),
+            Self::DeleteCalendar(operation) => operation.validate(),
+            Self::CreateCalendarEvent(operation) => operation.validate(),
+            Self::ImportCalendarEvents(operation) => operation.validate(),
+            Self::UpdateCalendarEvent(operation) => operation.validate(),
+            Self::DeleteCalendarEvent(operation) => operation.validate(),
+            Self::SplitCalendarSeries(operation) => operation.validate(),
         }
     }
 }

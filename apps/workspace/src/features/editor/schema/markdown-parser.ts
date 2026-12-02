@@ -1,3 +1,8 @@
+import { isDateKey } from "@skriuw/renderer-core/journal/dates";
+import {
+  eventMentionId,
+  parseEventMentionHref,
+} from "@skriuw/renderer-core/references/calendar-mentions";
 import { extractDrawingFence } from "@/features/drawing/layer";
 import { isDueDate } from "@skriuw/renderer-core/tasks/due-dates";
 import { normalizeRecurrence } from "@skriuw/renderer-core/tasks/recurrence";
@@ -402,7 +407,7 @@ const productMarkdownParser = new MarkdownParser(productSchema, defaultMarkdownP
   wiki_link: {
     node: "mention_ref",
     getAttrs: (tok) => ({
-      kind: "note",
+      kind: isDateKey(tok.content) ? "day" : "note",
       id: tok.content,
       label: tok.content,
     }),
@@ -678,6 +683,30 @@ function upgradeMediaParagraphs(node: unknown): unknown {
   };
 }
 
+function eventLink(node: JsonNode): JsonNode | null {
+  if (node.type !== "text" || typeof node.text !== "string" || !Array.isArray(node.marks)) {
+    return null;
+  }
+  const [mark, ...others] = node.marks as { type?: unknown; attrs?: { href?: unknown } }[];
+  const href = mark?.attrs?.href;
+  if (mark?.type !== "link" || others.length > 0 || typeof href !== "string") return null;
+  const mention = parseEventMentionHref(href);
+  if (mention === null) return null;
+  return {
+    type: "mention_ref",
+    attrs: { kind: "event", id: eventMentionId(mention), label: node.text },
+  };
+}
+
+function upgradeEventLinks(node: unknown): unknown {
+  if (node === null || typeof node !== "object") return node;
+  const record = node as JsonNode;
+  const link = eventLink(record);
+  if (link) return link;
+  if (!Array.isArray(record.content)) return record;
+  return { ...record, content: record.content.map((child) => upgradeEventLinks(child)) };
+}
+
 /**
  * CommonMark has no task-list syntax, so `- [ ] thing` parses as a plain
  * bullet item whose text starts with the checkbox marker. Rewrites runs of
@@ -744,7 +773,9 @@ function parseMarkdownBody(markdown: string): ProseMirrorNode {
     const parsed = productMarkdownParser.parse(markdown);
     try {
       const [upgraded] = upgradeSpecialLists(parsed.toJSON());
-      return productSchema.nodeFromJSON(upgradeMediaParagraphs(joinImageRows(upgraded)));
+      return productSchema.nodeFromJSON(
+        upgradeEventLinks(upgradeMediaParagraphs(joinImageRows(upgraded))),
+      );
     } catch {
       return parsed;
     }

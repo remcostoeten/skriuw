@@ -13,6 +13,7 @@ import { requestSessionUnlock } from "./session/node-lock";
 type Props = {
   store: RendererStore;
   noteId: string;
+  focusOnOpen?: boolean;
 };
 
 function selectLock(state: RendererState) {
@@ -23,7 +24,7 @@ function selectLock(state: RendererState) {
  * Stands in for the editor while a locked note's body is withheld. The editor
  * never mounts behind it, so nothing can save over the sealed body.
  */
-export function UnlockPane({ store, noteId }: Props) {
+export function UnlockPane({ store, noteId, focusOnOpen = true }: Props) {
   const lock = useRendererSelector(store, selectLock);
   const selectTitle = useMemo(
     () => (state: RendererState) => state.nodes.get(noteId)?.title ?? "",
@@ -48,7 +49,7 @@ export function UnlockPane({ store, noteId }: Props) {
             type="button"
             className={cn(settingsButton, settingsButtonPrimary)}
             onClick={requestSessionUnlock}
-            autoFocus
+            autoFocus={focusOnOpen}
           >
             Unlock notes…
           </button>

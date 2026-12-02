@@ -5,7 +5,8 @@ import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-se
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { Tooltip } from "@skriuw/shared/ui/tooltip";
 import { useShortcutHints } from "@/commands/hints";
-import { RAIL_ITEMS, type RailItem } from "@/commands/rail-items";
+import { RAIL_ITEMS, railItemActive, railItemFor, type RailItem } from "@/commands/rail-items";
+import { showsCalendar } from "@/features/settings/settings-model";
 import { useToday } from "@/shared/format/use-today";
 import { AppIcon } from "@/shared/icons/app-icon";
 import { PanelLeftIcon, SkriuwLogo } from "@/shared/icons/static";
@@ -155,6 +156,10 @@ function RailNavItem({
   );
 }
 
+function selectShowsCalendar(state: RendererState): boolean {
+  return showsCalendar(state.settings);
+}
+
 export function PrimaryRail({
   store,
   route,
@@ -174,6 +179,7 @@ export function PrimaryRail({
     [today],
   );
   const dueCount = useRendererSelector(store, selectDueCount);
+  const calendar = useRendererSelector(store, selectShowsCalendar);
   const journalUnwritten = useRendererSelector(store, selectJournalUnwritten);
   const numbersHeld = useNumbersHeld(!hidden);
 
@@ -181,19 +187,20 @@ export function PrimaryRail({
     if (item.route === "tasks" && dueCount > 0) {
       return { kind: "count", count: dueCount };
     }
-    if (item.route === "journal" && journalUnwritten) {
+    if (item.actionId === "goToJournal" && journalUnwritten) {
       return { kind: "dot", label: "today not written yet" };
     }
     return null;
   }
 
-  function navItem(item: RailItem) {
+  function navItem(railItem: RailItem) {
+    const item = railItemFor(railItem, calendar);
     return (
       <RailNavItem
         key={item.actionId}
         item={item}
-        position={RAIL_ITEMS.indexOf(item) + 1}
-        active={route === item.route}
+        position={RAIL_ITEMS.indexOf(railItem) + 1}
+        active={railItemActive(item, route)}
         wide={wide}
         shortcut={hints[item.actionId]}
         numbersHeld={numbersHeld}

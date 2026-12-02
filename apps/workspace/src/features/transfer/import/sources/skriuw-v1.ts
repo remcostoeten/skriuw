@@ -1,6 +1,6 @@
 import { isMap, isScalar, isSeq, parseDocument } from "yaml";
 import { isDateKey } from "@skriuw/renderer-core/journal/dates";
-import { isMoodLevel } from "@/features/journal/model";
+import { isMoodLevel } from "@skriuw/renderer-core/journal/moods";
 import type { MarkdownTree } from "@/features/transfer/import/parsing/tree";
 import type {
   ImportBundle,

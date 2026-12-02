@@ -11,7 +11,7 @@ to every field outside documents.
   superseded / protocol-invalid) for every replicated operation family; the
   four-rule document decision over `sync_document_heads`; terminal identity
   tombstones for node purge, tag, person, note-property, template, task,
-  prompt, and annotation deletion; tombstone-blocked resurrection prevention;
+  prompt, annotation, calendar and calendar event deletion; tombstone-blocked resurrection prevention;
   superseded received-operation records carrying a stable reason and bounded
   detail; history preservation of every losing document body with
   provenance `superseded`; batching-independent deterministic replay;
@@ -184,6 +184,14 @@ the final word.
 | `ResolveAnnotation` / replicated | Existing annotation | Later server sequence wins between resolve and reopen; duplicate is **No-op** | Different annotations commute | Deleted annotation blocks | Apply/no-op or `R(tombstone_blocked)` | resolve/reopen in both orders |
 | `ReopenAnnotation` / replicated | Existing annotation | Same as resolve | Different annotations commute | Deleted annotation blocks | Apply/no-op or `R(tombstone_blocked)` | reopen/resolve; reopen after delete |
 | `DeleteAnnotation` / replicated | Existing annotation | Duplicate is **No-op** with tombstone; later comment/resolve/reopen is superseded | Different annotations commute | Creates `T(annotation, id)` | Apply/no-op plus tombstone | delete/comment; duplicate delete |
+| `CreateCalendar` / replicated | Calendar id | Equivalent is **No-op**; this device's outranking create adopts the remote record, else the first keeps | Different calendars commute | `T(calendar, id)` blocks | Apply/no-op or `R(identity_conflict)` / `R(tombstone_blocked)` | two devices from one backup; create after delete |
+| `UpdateCalendar` / replicated | Existing calendar | Per field (`name`, `color`, `defaults`), later server sequence wins | Different fields commute | Deleted calendar blocks | Apply/no-op or `R(concurrent_field_edit)` / `R(tombstone_blocked)` | rename/recolor; rename/rename |
+| `DeleteCalendar` / replicated | Existing calendar | Duplicate is **No-op**; its events stay as unreachable rows | A later move of one event out of it lands | Creates `T(calendar, id)` | Apply/no-op plus tombstone | delete/move in both orders |
+| `CreateCalendarEvent` / replicated | Event id; calendar and master exist or are tombstoned | Same adoption rule as calendars | Different events commute | Event, calendar or master tombstone blocks; missing calendar or master is `R(missing_dependency)` | Apply/no-op or `R(identity_conflict)` / `R(tombstone_blocked)` | override next to a split; create in deleted calendar |
+| `ImportCalendarEvents` / replicated | 1 to 100 events of one calendar | Each event by the create rule; blocked and existing events are skipped | Different imports commute | As create, per event | Apply when one event lands, else **No-op** | import over an existing and a deleted event |
+| `UpdateCalendarEvent` / replicated | Existing event | Per group (`time`, `details`, `status`, `link`, `calendar`), later server sequence wins | Different groups commute | Deleted event blocks | Apply/no-op or `R(concurrent_field_edit)` / `R(tombstone_blocked)` | title/status both survive; time/time |
+| `DeleteCalendarEvent` / replicated | Existing event | Duplicate is **No-op**; overrides of a deleted master stay as rows | A concurrent update is superseded in either order | Creates `T(calendar_event, id)` | Apply/no-op plus tombstone | delete/update in both orders |
+| `SplitCalendarSeries` / replicated | Tail by the create rule, also when the head is tombstoned | Tail create, head time, and the listed overrides moved | An override created beside the split keeps the head as its series | Tail tombstone blocks | Apply/no-op or `R(tombstone_blocked)` | split/head move; split/head delete |
 
 No row authorizes an operation to bypass normal domain validation. Server
 order selects between two otherwise-valid intents, but it cannot legalize a
@@ -218,6 +226,20 @@ The reason vocabulary is `SyncConflictReason` in `skriuw-domain`:
 `revision_conflict` is not a reason: a replicated document write carries its
 expected revision rebased to the local revision before domain validation, so
 the device-local counter cannot reject it.
+
+### Deferred operations
+
+An operation this build cannot read is not refused. Its type is not in the
+operation policy, or its body is a later shape. It is stored with outcome
+`deferred`, reason `unknown_type` or `unreadable_body`, and its raw JSON, and the
+cursor moves past it. A known operation that would be `missing_dependency` while
+a deferred row exists is deferred with reason `behind_deferred`. Once per
+process, before the first push, the cycle replays every deferred row this build
+can now read in server order, with the rules of a live pull. A replayed write
+that a later received operation already overwrote (same field group) becomes
+`concurrent_field_edit`. Rehydration and a new connection drop deferred rows
+with the other received rows. See
+[ADR-0070](../adr/0070-tolerant-sync-reader.md).
 
 ### Failures that are not superseded records
 
@@ -653,6 +675,28 @@ operation per call, in allowed pull batches, in sub-batches of 32, or across
 restarts; **then** canonical state, cursor, tombstones, heads, superseded
 records, and history-row payload hashes are identical. Only transaction and
 receive-time diagnostics may differ.
+
+#### S37 — An unknown operation in the log
+
+**Given** a log of a rename, an operation of a type this build does not know,
+and another rename; **when** a device pulls it inline, chunked or sealed;
+**then** the unknown operation is `deferred`, the cursor reaches 3, both
+renames apply and the status is `upToDate`.
+
+#### S38 — Replay after an update
+
+**Given** a deferred operation this build can now read; **when** the next cycle
+starts; **then** it applies before the push, in server order, its stored JSON is
+the decoded envelope, a later write of the same field keeps its value, and an
+operation whose target comes from a row that is still unreadable stays
+`deferred`.
+
+#### S39 — A checkpoint from a later release
+
+**Given** a device away for longer than the log keeps and a latest checkpoint
+of archive version 7; **when** it hydrates; **then** its notes are back,
+`archive_incomplete` is 7, it publishes no checkpoint, and after an update that
+reads version 7 it pushes its waiting work and then rebuilds from the log.
 
 ### Propagation and session scenarios
 

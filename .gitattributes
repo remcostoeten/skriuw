@@ -1,1 +1,4 @@
 * text=auto eol=lf
+
+# Calendar fixtures keep the line endings each test is about.
+__tests__/fixtures/ical/*.ics -text

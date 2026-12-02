@@ -15,9 +15,10 @@ use std::{
 
 const FACADE: &str = "skriuw-mobile";
 
-const ALLOWED_WORKSPACE_CRATES: [&str; 6] = [
+const ALLOWED_WORKSPACE_CRATES: [&str; 7] = [
     "skriuw-crypto",
     "skriuw-domain",
+    "skriuw-recurrence",
     "skriuw-runtime",
     "skriuw-sqlite",
     "skriuw-storage",
@@ -172,6 +173,7 @@ fn skriuw_domain_gained_no_dependency_from_the_mobile_work() {
             "serde",
             "serde_json",
             "sha2",
+            "skriuw-recurrence",
             "thiserror"
         ]
     );

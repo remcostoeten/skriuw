@@ -1,6 +1,7 @@
 use crate::state::{AppState, wait_for, workspace_runtime};
 use skriuw_domain::{
-    OperationAck, SearchHit, SearchIndexStatus, WorkspaceDelta, WorkspaceOperationEnvelope,
+    CalendarEventDetail, OperationAck, SearchHit, SearchIndexStatus, WorkspaceDelta,
+    WorkspaceOperationEnvelope,
 };
 use tauri::State;
 use tauri::ipc::Response;
@@ -128,6 +129,31 @@ pub async fn read_workspace_delta(
 ) -> Result<WorkspaceDelta, String> {
     let completion = workspace_runtime(&state)?
         .read_workspace_delta(ids)
+        .map_err(|error| error.to_string())?;
+    wait_for(completion).await
+}
+
+/// Resolves to `CalendarRange` JSON for the days `from` to `to` (exclusive).
+#[tauri::command]
+pub async fn read_calendar_range(
+    from: String,
+    to: String,
+    zone: String,
+    state: State<'_, AppState>,
+) -> Result<Response, String> {
+    let completion = workspace_runtime(&state)?
+        .read_calendar_range(from, to, zone)
+        .map_err(|error| error.to_string())?;
+    wait_for(completion).await.map(Response::new)
+}
+
+#[tauri::command]
+pub async fn read_calendar_event(
+    event_id: String,
+    state: State<'_, AppState>,
+) -> Result<Option<CalendarEventDetail>, String> {
+    let completion = workspace_runtime(&state)?
+        .read_calendar_event(event_id)
         .map_err(|error| error.to_string())?;
     wait_for(completion).await
 }

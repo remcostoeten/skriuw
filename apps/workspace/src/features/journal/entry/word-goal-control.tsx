@@ -24,7 +24,7 @@ import {
   wordGoalFraction,
   wordGoalOn,
   type WordGoalMilestone,
-} from "../word-goal";
+} from "@skriuw/renderer-core/journal/word-goal";
 
 type Props = {
   store: RendererStore;

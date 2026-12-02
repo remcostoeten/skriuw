@@ -12,6 +12,8 @@ import { readBoundedBytes } from "./bounded-body";
 import { type WorkspaceContentStore, isContentDigest } from "./content-store";
 import {
   type AcknowledgementResult,
+  MAX_CLIENT_CAPABILITY,
+  WORKER_CONTRACT,
   CANONICAL_CHUNK_BYTES,
   MAX_SYNC_BATCH_BYTES,
   MAX_SYNC_PULL_OPERATIONS,
@@ -53,6 +55,7 @@ type WorkspaceSyncRpc = {
     deviceId: string,
     serverSequence: number,
     nowEpochSeconds: number,
+    clientCapability?: number,
   ): Promise<AcknowledgementResult>;
   compact(nowEpochSeconds: number, maxDeviceIdleSeconds: number): Promise<CompactionResult>;
 };
@@ -210,18 +213,28 @@ export async function handlePublicSyncRequest(
     if (route.name === "acknowledge") {
       const body = await readBoundedJson(request);
       const { deviceId, serverSequence } = parseAcknowledgement(body);
+      const clientCapability = parseClientCapability(new URL(request.url).searchParams);
       if (!membershipAllowsDevice(access.access.membership, deviceId)) {
         throw new PublicApiError(403, "device_not_authorized");
       }
       const acknowledged = await dependencies
         .resolveWorkspace(route.workspaceId)
-        .acknowledgeOperations(deviceId, serverSequence, dependencies.nowEpochSeconds());
+        .acknowledgeOperations(
+          deviceId,
+          serverSequence,
+          dependencies.nowEpochSeconds(),
+          clientCapability,
+        );
       if (!acknowledged.ok) {
         throw new PublicApiError(400, "sync_rejected", acknowledged.code);
       }
       return jsonResponse({
         deviceId,
         acknowledgedServerSequence: acknowledged.acknowledgedServerSequence,
+        lowestActiveCapability: acknowledged.lowestActiveCapability,
+        activeDevices: acknowledged.activeDevices,
+        workerContract: WORKER_CONTRACT,
+        lastClientSequence: acknowledged.lastClientSequence,
       });
     }
 
@@ -441,6 +454,23 @@ function parseAcknowledgement(input: unknown): {
   } catch (error) {
     throw normalizeContractError(error);
   }
+}
+
+/**
+ * The capability a client reports in the acknowledge query. Released clients
+ * send none and count as 0. The query keeps old Workers working: they match
+ * the route by path and ignore it.
+ */
+function parseClientCapability(parameters: URLSearchParams): number {
+  const value = parameters.get("clientCapability");
+  if (value === null) {
+    return 0;
+  }
+  const capability = /^[0-9]{1,4}$/.test(value) ? Number(value) : Number.NaN;
+  if (!Number.isInteger(capability) || capability < 1 || capability > MAX_CLIENT_CAPABILITY) {
+    throw new PublicApiError(400, "invalid_request");
+  }
+  return capability;
 }
 
 function publishError(code: string): PublicApiError {

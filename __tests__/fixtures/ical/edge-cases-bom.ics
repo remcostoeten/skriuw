@@ -1,0 +1,22 @@
+﻿BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Skriuw//Fixtures//EN
+X-UNKNOWN-TOP;X-PARAM="a:b;c":value with a : colon
+BEGIN:VEVENT
+UID:edge-1
+DTSTAMP:20261201T000000Z
+DTSTART:20261201T090000
+SUMMARY;X-EMPTY=;LANGUAGE=nl:Een\, twee\; drie\\vier\nvijf \x kept
+DESCRIPTION;ALTREP="cid:part1.0001@example.test":Tekst met ^ en "quotes"
+ATTENDEE;CN="Mara ^'de Wit^'";X-NOTE="line^nbreak":mailto:mara@example.test
+X-EMPTY-VALUE:
+COMMENT:Ëmojis 😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀 folded 
+ inside the sequence
+BEGIN:X-CUSTOM
+X-A:1
+BEGIN:X-NESTED
+X-B:2
+END:X-NESTED
+END:X-CUSTOM
+END:VEVENT
+END:VCALENDAR

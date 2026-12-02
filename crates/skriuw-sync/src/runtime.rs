@@ -18,7 +18,7 @@ use std::{
     time::Duration,
 };
 
-use skriuw_domain::SyncRecoveryView;
+use skriuw_domain::{SyncCapabilityView, SyncRecoveryView};
 use skriuw_storage::{StorageError, SyncRecovery, WorkspaceMaintenance, WorkspaceSyncQueue};
 use thiserror::Error;
 
@@ -401,6 +401,33 @@ where
                     "could not read the local sync connection",
                 ))?
                 .map(|connection| connection.workspace_id))
+        })
+    }
+
+    /// What this device can read and what its peers report.
+    pub fn capability_view(&self) -> Result<SyncCapabilityView, SyncRuntimeError> {
+        self.with_workspace(|workspace| {
+            workspace
+                .sync_capability()
+                .map_err(SyncRuntimeError::storage(
+                    "could not read the sync capability",
+                ))
+        })
+    }
+
+    /// Records that the user accepts that devices on an older release pause,
+    /// and answers the capability view that follows.
+    pub fn accept_older_device_pause(
+        &self,
+        now_ms: i64,
+    ) -> Result<SyncCapabilityView, SyncRuntimeError> {
+        self.with_workspace(|workspace| {
+            workspace
+                .accept_older_device_pause(now_ms)
+                .and_then(|()| workspace.sync_capability())
+                .map_err(SyncRuntimeError::storage(
+                    "could not record the accepted pause",
+                ))
         })
     }
 

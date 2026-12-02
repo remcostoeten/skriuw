@@ -5,7 +5,8 @@ import type { BridgePort } from "@skriuw/renderer-core/bridge/port";
 import { JOURNAL_ROOT_ID } from "@skriuw/renderer-core/journal/constants";
 import { createNote } from "@/shell/tree-actions";
 import { openWorkspaceSession, type ShellSession } from "@/shell/workspace-session";
-import { journalNoteIdForDate, selectJournalEntries } from "@/features/journal/model";
+import { journalNoteIdForDate } from "@skriuw/renderer-core/journal/days";
+import { selectJournalEntries } from "@skriuw/renderer-core/journal/entries";
 import {
   captureLines,
   decodeCaptureRecords,

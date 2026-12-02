@@ -4,7 +4,10 @@ import type {
   OperationAck,
   SearchHit,
   SearchIndexStatus,
+  SyncCapabilityView,
   WorkspaceDelta,
+  CalendarEventDetail,
+  CalendarRange,
   WorkspaceDocument,
   WorkspaceOperationEnvelope,
   WorkspaceSnapshot,
@@ -74,6 +77,8 @@ export type NoteLockSecretInput = {
 export type BridgePort = {
   bootstrapWorkspace: () => Promise<WorkspaceSnapshot>;
   readWorkspaceDelta: (ids: readonly string[]) => Promise<WorkspaceDelta>;
+  readCalendarRange: (from: string, to: string, zone: string) => Promise<CalendarRange>;
+  readCalendarEvent: (eventId: string) => Promise<CalendarEventDetail | null>;
   applyWorkspaceOperations: (operations: WorkspaceOperationEnvelope[]) => Promise<OperationAck>;
   loadSidebarExpansion: () => Promise<string[] | null>;
   saveSidebarExpansion: (folderIds: readonly string[]) => Promise<void>;
@@ -102,6 +107,8 @@ export type BridgePort = {
   setWorkspaceSyncOnline: (online: boolean) => Promise<void>;
   setWorkspaceSyncVisibility: (visible: boolean, focused: boolean) => Promise<void>;
   listBlockedSyncOperations: () => Promise<SyncRecoveryView>;
+  readSyncCapability: () => Promise<SyncCapabilityView>;
+  acceptOlderDevicePause: () => Promise<SyncCapabilityView>;
   retryBlockedSyncOperation: (blockedId: string) => Promise<SyncRecoveryView>;
   discardBlockedSyncOperation: (blockedId: string) => Promise<SyncRecoveryView>;
   adoptWorkspaceSlot: (workspaceId: string) => Promise<SlotAdoption>;

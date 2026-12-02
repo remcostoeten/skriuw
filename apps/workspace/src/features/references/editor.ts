@@ -1,5 +1,8 @@
 import type { Node as ProseMirrorNode } from "prosemirror-model";
-import type { ReferenceKind } from "@skriuw/renderer-core/references/types";
+import {
+  isCalendarMentionKind,
+  type MentionKind,
+} from "@skriuw/renderer-core/references/calendar-mentions";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import type { EditorExtension } from "@/features/editor/extensions";
 import { createLinkedNote } from "@/features/notes/operations";
@@ -10,8 +13,9 @@ import { createReferenceNodeViews } from "./prosemirror/node-views";
 import { resolveReference } from "./references/resolver";
 
 export { createMentionPlugin } from "./prosemirror/mention-plugin";
+export { createReferenceNodeViews } from "./prosemirror/node-views";
 
-function referenceOf(node: ProseMirrorNode): { kind: ReferenceKind; targetId: string } | null {
+function referenceOf(node: ProseMirrorNode): { kind: MentionKind; targetId: string } | null {
   const id = typeof node.attrs.id === "string" ? node.attrs.id : null;
   if (!id) {
     return null;
@@ -20,7 +24,9 @@ function referenceOf(node: ProseMirrorNode): { kind: ReferenceKind; targetId: st
     return { kind: "tag", targetId: id };
   }
   if (node.type.name === "mention_ref") {
-    return { kind: node.attrs.kind === "note" ? "note" : "person", targetId: id };
+    const { kind } = node.attrs;
+    const isKnown = kind === "note" || kind === "person" || isCalendarMentionKind(kind);
+    return isKnown ? { kind, targetId: id } : null;
   }
   return null;
 }

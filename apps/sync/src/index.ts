@@ -12,8 +12,11 @@ import {
 } from "./auth";
 import { SYNC_ROUTE_NAMES, handlePublicSyncRequest, logSyncSecurityEvent } from "./public-api";
 import {
+  SUPPORTED_ARCHIVE_VERSIONS,
   SUPPORTED_SYNC_PROTOCOL_VERSIONS,
+  WORKER_CONTRACT,
   WORKSPACE_DURABLE_OBJECT_SCHEMA_VERSION,
+  WORKSPACE_OPERATION_SYNC_POLICY_V1,
 } from "./contracts";
 import { handleSyncProvisionRequest, handleSyncWorkspaceStateRequest } from "./provision";
 import { handleDesktopSignInRequest } from "./desktop-sign-in";
@@ -40,6 +43,12 @@ function healthReport(env: Env) {
     routes: SYNC_ROUTE_NAMES,
     noteShares: true,
     authProviders: configuredOAuthProviders(env),
+    workerContract: WORKER_CONTRACT,
+    archiveVersions: SUPPORTED_ARCHIVE_VERSIONS,
+    operationTypes: WORKSPACE_OPERATION_SYNC_POLICY_V1.map(
+      ({ operationType }) => operationType,
+    ).sort(),
+    clientCapabilityReport: true,
   };
 }
 

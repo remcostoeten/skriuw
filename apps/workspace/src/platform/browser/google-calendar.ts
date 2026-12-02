@@ -1,0 +1,391 @@
+import type { CalendarConnection, MirrorCalendar } from "@skriuw/renderer-core/contracts/workspace";
+import type { GoogleCalendarWrite } from "@skriuw/renderer-core/calendar/google-writes";
+import { publishBrowserWorkspaceChange } from "./sync-events";
+import { requestExpecting } from "./storage";
+
+type TokenResponse = { access_token?: string; expires_in?: number; error?: string };
+
+type TokenClient = {
+  requestAccessToken: (options?: { prompt?: string; login_hint?: string }) => void;
+};
+
+type GoogleIdentity = {
+  accounts: {
+    oauth2: {
+      initTokenClient: (config: {
+        client_id: string;
+        scope: string;
+        callback: (response: TokenResponse) => void;
+        error_callback?: (error: { type?: string; message?: string }) => void;
+      }) => TokenClient;
+      revoke: (token: string, done: () => void) => void;
+    };
+  };
+};
+
+type WritePlan = {
+  calendar: MirrorCalendar;
+  method: string;
+  url: string;
+  body: unknown;
+};
+
+declare global {
+  var google: GoogleIdentity | undefined;
+}
+
+const API = "https://www.googleapis.com/calendar/v3";
+const SCOPE = "openid email https://www.googleapis.com/auth/calendar";
+const GIS_URL = "https://accounts.google.com/gsi/client";
+const TOKENS_KEY = "skriuw.google-calendar.tokens";
+const POLL_MS = 5 * 60_000;
+const MAX_PAGES = 40;
+
+class GoogleStatus extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+let identity: Promise<GoogleIdentity> | null = null;
+
+function loadedIdentity(): GoogleIdentity | null {
+  return globalThis.google?.accounts?.oauth2 ? globalThis.google : null;
+}
+let syncing: Promise<boolean> | null = null;
+let interactive = false;
+
+function clientId(): string {
+  const id = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
+  if (!id) throw new Error("This build has no Google client. Set VITE_GOOGLE_CLIENT_ID.");
+  return id;
+}
+
+function loadIdentity(): Promise<GoogleIdentity> {
+  identity ??= new Promise((resolve, reject) => {
+    const existing = loadedIdentity();
+    if (existing) {
+      resolve(existing);
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = GIS_URL;
+    script.async = true;
+    script.onload = () => {
+      const loaded = loadedIdentity();
+      if (loaded) resolve(loaded);
+      else reject(new Error("Google sign-in did not load."));
+    };
+    script.onerror = () => {
+      identity = null;
+      reject(new Error("Google sign-in could not load. Check the connection."));
+    };
+    document.head.append(script);
+  });
+  return identity;
+}
+
+function readTokens(): Record<string, { token: string; until: number }> {
+  try {
+    const value: unknown = JSON.parse(sessionStorage.getItem(TOKENS_KEY) ?? "{}");
+    return value !== null && typeof value === "object"
+      ? (value as Record<string, { token: string; until: number }>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveToken(connectionId: string, token: string | null, lifetime = 3_600): void {
+  try {
+    const tokens = readTokens();
+    if (token === null) delete tokens[connectionId];
+    else tokens[connectionId] = { token, until: Date.now() + (lifetime - 120) * 1_000 };
+    sessionStorage.setItem(TOKENS_KEY, JSON.stringify(tokens));
+  } catch {
+    return;
+  }
+}
+
+async function requestToken(
+  prompt: string,
+  hint?: string,
+): Promise<{ token: string; lifetime: number }> {
+  const google = await loadIdentity();
+  return new Promise((resolve, reject) => {
+    const client = google.accounts.oauth2.initTokenClient({
+      client_id: clientId(),
+      scope: SCOPE,
+      callback: (response) => {
+        if (response.access_token) {
+          resolve({ token: response.access_token, lifetime: response.expires_in ?? 3_600 });
+        } else {
+          reject(new Error(response.error ?? "Google did not grant access."));
+        }
+      },
+      error_callback: (error) =>
+        reject(
+          new Error(
+            error.type === "popup_closed"
+              ? "The Google window was closed."
+              : (error.message ?? "Google sign-in was blocked. Allow pop-ups and try again."),
+          ),
+        ),
+    });
+    client.requestAccessToken(hint ? { prompt, login_hint: hint } : { prompt });
+  });
+}
+
+async function accessToken(connection: CalendarConnection, fresh: boolean): Promise<string> {
+  const cached = readTokens()[connection.id];
+  if (!fresh && cached && cached.until > Date.now()) return cached.token;
+  if (!interactive) throw new Error("Sign in to Google again to keep this calendar in sync.");
+  const granted = await requestToken("", connection.account);
+  saveToken(connection.id, granted.token, granted.lifetime);
+  return granted.token;
+}
+
+async function call(
+  connection: CalendarConnection,
+  method: string,
+  url: string,
+  body?: unknown,
+): Promise<Record<string, unknown> | null> {
+  for (const fresh of [false, true]) {
+    const token = await accessToken(connection, fresh);
+    const response = await fetch(url, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(body === undefined || body === null ? {} : { "Content-Type": "application/json" }),
+      },
+      body: body === undefined || body === null ? undefined : JSON.stringify(body),
+    });
+    if (response.status === 401 && !fresh) continue;
+    const text = await response.text();
+    if (!response.ok) {
+      let reason = "";
+      try {
+        reason = (JSON.parse(text) as { error?: { message?: string } }).error?.message ?? "";
+      } catch {
+        reason = "";
+      }
+      throw new GoogleStatus(
+        response.status,
+        `Google answered ${response.status}. ${reason}`.trim(),
+      );
+    }
+    return text.trim() === "" ? null : (JSON.parse(text) as Record<string, unknown>);
+  }
+  throw new Error("Google refused the sign-in twice.");
+}
+
+async function pages(
+  connection: CalendarConnection,
+  url: string,
+): Promise<{ items: unknown[]; syncToken: string | null }> {
+  const items: unknown[] = [];
+  let syncToken: string | null = null;
+  let page: string | null = null;
+  for (let index = 0; index < MAX_PAGES; index += 1) {
+    const address: string =
+      page === null
+        ? url
+        : `${url}${url.includes("?") ? "&" : "?"}pageToken=${encodeURIComponent(page)}`;
+    const value = await call(connection, "GET", address);
+    if (Array.isArray(value?.["items"])) items.push(...(value["items"] as unknown[]));
+    if (typeof value?.["nextSyncToken"] === "string") syncToken = value["nextSyncToken"];
+    page = typeof value?.["nextPageToken"] === "string" ? value["nextPageToken"] : null;
+    if (page === null) break;
+  }
+  return { items, syncToken };
+}
+
+function eventsUrl(calendar: MirrorCalendar, incremental: boolean): string {
+  const base = `${API}/calendars/${encodeURIComponent(calendar.remoteId)}/events?maxResults=2500`;
+  return incremental && calendar.syncToken
+    ? `${base}&syncToken=${encodeURIComponent(calendar.syncToken)}`
+    : base;
+}
+
+async function pullCalendar(
+  connection: CalendarConnection,
+  calendar: MirrorCalendar,
+): Promise<boolean> {
+  const incremental = calendar.syncToken !== null;
+  let full = !incremental;
+  let page: { items: unknown[]; syncToken: string | null };
+  try {
+    page = await pages(connection, eventsUrl(calendar, incremental));
+  } catch (error) {
+    if (!(error instanceof GoogleStatus) || error.status !== 410) throw error;
+    page = await pages(connection, eventsUrl(calendar, false));
+    full = true;
+  }
+  if (!full && page.items.length === 0) return false;
+  await requestExpecting(
+    "google_calendar_events",
+    { calendar, full, items: page.items, syncToken: page.syncToken, now: Date.now() },
+    "unit",
+  );
+  return true;
+}
+
+async function saveConnection(connection: CalendarConnection): Promise<void> {
+  await requestExpecting("save_calendar_connection", { connection }, "unit");
+}
+
+async function syncConnection(connection: CalendarConnection): Promise<boolean> {
+  try {
+    const list = await pages(connection, `${API}/users/me/calendarList?maxResults=250`);
+    const calendars = (await requestExpecting(
+      "google_calendar_list",
+      { connectionId: connection.id, items: list.items, now: Date.now() },
+      "mirror_calendars",
+    )) as MirrorCalendar[];
+    let changed = false;
+    for (const calendar of calendars) {
+      changed = (await pullCalendar(connection, calendar)) || changed;
+    }
+    await saveConnection({ ...connection, lastSyncedAt: Date.now(), lastError: null });
+    return changed;
+  } catch (error) {
+    await saveConnection({
+      ...connection,
+      lastError: error instanceof Error ? error.message : String(error),
+    });
+    throw error;
+  }
+}
+
+/**
+ * @name browserGoogleConnections
+ * @description The Google accounts connected in this browser.
+ * @example await browserGoogleConnections()
+ */
+export async function browserGoogleConnections(): Promise<CalendarConnection[]> {
+  return (await requestExpecting(
+    "calendar_connections",
+    {},
+    "calendar_connections",
+  )) as CalendarConnection[];
+}
+
+/**
+ * @name browserGoogleSync
+ * @description Pulls every connected account once. Calls that arrive while a
+ * pull runs share it.
+ * @example await browserGoogleSync()
+ */
+export function browserGoogleSync(fromUser = true): Promise<boolean> {
+  interactive = fromUser;
+  syncing ??= (async () => {
+    let changed = false;
+    let failure: unknown = null;
+    for (const connection of await browserGoogleConnections()) {
+      try {
+        changed = (await syncConnection(connection)) || changed;
+      } catch (error) {
+        failure = error;
+      }
+    }
+    if (changed) publishBrowserWorkspaceChange({ calendarChanged: true });
+    if (failure !== null && !changed) throw failure;
+    return changed;
+  })().finally(() => {
+    syncing = null;
+    interactive = false;
+  });
+  return syncing;
+}
+
+/**
+ * @name browserGoogleConnect
+ * @description Signs in to Google in a pop-up and pulls the account's
+ * calendars into this browser.
+ * @example await browserGoogleConnect()
+ */
+export async function browserGoogleConnect(): Promise<CalendarConnection> {
+  const granted = await requestToken("consent");
+  const profile = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+    headers: { Authorization: `Bearer ${granted.token}` },
+  }).then((response) => response.json() as Promise<{ email?: string }>);
+  const account = profile.email ?? "Google account";
+  const existing = (await browserGoogleConnections()).find((item) => item.account === account);
+  const connection: CalendarConnection = existing ?? {
+    id: crypto.randomUUID().replaceAll("-", ""),
+    provider: "google",
+    account,
+    createdAt: Date.now(),
+    lastSyncedAt: null,
+    lastError: null,
+  };
+  saveToken(connection.id, granted.token, granted.lifetime);
+  await saveConnection(connection);
+  await syncConnection(connection).catch(() => undefined);
+  publishBrowserWorkspaceChange({ calendarChanged: true });
+  return connection;
+}
+
+export async function browserGoogleDisconnect(id: string): Promise<void> {
+  const token = readTokens()[id]?.token;
+  saveToken(id, null);
+  await requestExpecting("delete_calendar_connection", { id }, "unit");
+  if (token) {
+    loadIdentity()
+      .then((google) => google.accounts.oauth2.revoke(token, () => undefined))
+      .catch(() => undefined);
+  }
+  publishBrowserWorkspaceChange({ calendarChanged: true });
+}
+
+/**
+ * @name browserGoogleWrite
+ * @description Sends one change to Google, then pulls its calendar again.
+ * @example await browserGoogleWrite({ kind: "delete", eventId })
+ */
+export async function browserGoogleWrite(change: GoogleCalendarWrite): Promise<void> {
+  interactive = true;
+  const plan = (await requestExpecting(
+    "plan_google_write",
+    { change },
+    "google_write_plan",
+  )) as WritePlan;
+  const connection = (await browserGoogleConnections()).find(
+    (item) => item.id === plan.calendar.connectionId,
+  );
+  if (!connection) throw new Error("That Google account is no longer connected.");
+  try {
+    await call(connection, plan.method, plan.url, plan.body);
+  } catch (error) {
+    const gone = error instanceof GoogleStatus && (error.status === 404 || error.status === 410);
+    if (!(gone && plan.method === "DELETE")) throw error;
+  }
+  try {
+    await pullCalendar(connection, plan.calendar);
+  } finally {
+    interactive = false;
+  }
+  publishBrowserWorkspaceChange({ calendarChanged: true });
+}
+
+/**
+ * @name startBrowserGoogleSync
+ * @description Pulls connected Google accounts every five minutes while the
+ * tab is visible. A pull that needs a new sign-in records the error for the
+ * sidebar instead of opening a window.
+ * @example const stop = startBrowserGoogleSync();
+ */
+export function startBrowserGoogleSync(): () => void {
+  function tick(): void {
+    if (document.visibilityState !== "visible") return;
+    browserGoogleSync(false).catch((error: unknown) =>
+      console.warn("google calendar sync failed", error),
+    );
+  }
+  const timer = setInterval(tick, POLL_MS);
+  return () => clearInterval(timer);
+}

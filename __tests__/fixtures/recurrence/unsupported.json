@@ -1,0 +1,14 @@
+[
+  {"rrule": "FREQ=SECONDLY", "reason": "SubDaily"},
+  {"rrule": "FREQ=MINUTELY;INTERVAL=20", "reason": "SubDaily"},
+  {"rrule": "FREQ=HOURLY;INTERVAL=3", "reason": "SubDaily"},
+  {"rrule": "RSCALE=CHINESE;FREQ=YEARLY", "reason": "Rscale"},
+  {"rrule": "FREQ=MONTHLY;SKIP=OMIT", "reason": "Rscale"},
+  {"rrule": "EXRULE:FREQ=WEEKLY", "reason": "ExRule"},
+  {"rrule": "FREQ=WEEKLY\nFREQ=DAILY", "reason": "MultipleRules"},
+  {"rrule": "FREQ=DAILY;X-NEW=1", "reason": "UnknownPart(\"X-NEW\")"},
+  {"rrule": "FREQ=DAILY;INTERVAL=0", "reason": "OutOfRange(\"INTERVAL\")"},
+  {"rrule": "FREQ=MONTHLY;BYMONTHDAY=32", "reason": "OutOfRange(\"BYMONTHDAY\")"},
+  {"rrule": "FREQ=WEEKLY;BYDAY=1MO", "reason": "Contradiction(\"BYDAY with a number\")"},
+  {"rrule": "FREQ=DAILY;BYSETPOS=1", "reason": "Contradiction(\"BYSETPOS without another BY part\")"}
+]

@@ -1,4 +1,5 @@
 import type { WorkspaceSettings } from "@skriuw/renderer-core/contracts/workspace";
+import { isCalendarView, type CalendarViewName } from "@skriuw/renderer-core/calendar/route";
 import { BUILTIN_THEMES, builtinThemeLabel, resolveTheme } from "@skriuw/theme";
 import type { ShortcutActionId } from "@/commands/definitions";
 import {
@@ -58,6 +59,7 @@ export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
   editorDefaultRawMode: false,
   blockDragHandle: true,
   editorLineNumbers: false,
+  calendarPreview: false,
   vimMode: false,
   vimCursorStyle: "block",
   vimCursorBlink: false,
@@ -88,6 +90,7 @@ export type SettingsViewModel = {
   editorDefaultRawMode: boolean;
   blockDragHandle: boolean;
   editorLineNumbers: boolean;
+  calendarPreview: boolean;
   showLineNumbers: boolean;
   vimMode: boolean;
   vimCursorStyle: VimCursorStyle;
@@ -138,6 +141,7 @@ export function projectSettings(settings: WorkspaceSettings): SettingsViewModel 
     editorDefaultRawMode: settings.editorDefaultRawMode === true,
     blockDragHandle: usesBlockDragHandle(settings),
     editorLineNumbers: showsEditorLineNumbers(settings),
+    calendarPreview: showsCalendar(settings),
     showLineNumbers: settings.showLineNumbers === true,
     vimMode: usesVimMode(settings),
     vimCursorStyle: vimCursorStyle(settings),
@@ -234,6 +238,71 @@ export function dimsFocusParagraphs(settings: WorkspaceSettings): boolean {
  */
 export function showsEditorLineNumbers(settings: WorkspaceSettings): boolean {
   return settings["editorLineNumbers"] === true;
+}
+
+/**
+ * @name showsCalendar
+ * @description Whether the Journal rail item opens the calendar preview. Off
+ * unless explicitly turned on.
+ *
+ * @example
+ * const route = showsCalendar(settings) ? "calendar" : "journal";
+ */
+export function showsCalendar(settings: WorkspaceSettings): boolean {
+  return settings["calendarPreview"] === true;
+}
+
+/**
+ * @name calendarLastView
+ * @description The calendar view opened last on this device, week when none
+ * is stored or the stored value is unknown.
+ *
+ * @example
+ * calendarHash(calendarLastView(settings), todayKey());
+ */
+export function calendarLastView(settings: WorkspaceSettings): CalendarViewName {
+  const stored = settings["calendarLastView"];
+  return typeof stored === "string" && isCalendarView(stored) ? stored : "week";
+}
+
+/**
+ * @name calendarDefaultId
+ * @description The calendar new events go to, or null for the local calendar.
+ *
+ * @example
+ * const target = calendarDefaultId(settings) ?? localCalendarId;
+ */
+export function calendarDefaultId(settings: WorkspaceSettings): string | null {
+  const stored = settings["calendarDefaultId"];
+  return typeof stored === "string" && stored !== "" ? stored : null;
+}
+
+/**
+ * @name calendarDefaultReminders
+ * @description Minutes before the start that new events remind at.
+ *
+ * @example
+ * const reminders = calendarDefaultReminders(settings);
+ */
+export function calendarDefaultReminders(settings: WorkspaceSettings): number[] {
+  const stored = settings["calendarDefaultReminders"];
+  return Array.isArray(stored)
+    ? stored.filter((value): value is number => Number.isInteger(value))
+    : [];
+}
+
+/**
+ * @name calendarHiddenIds
+ * @description Calendars hidden from the views on this device.
+ *
+ * @example
+ * const shown = calendars.filter((calendar) => !calendarHiddenIds(settings).includes(calendar.id));
+ */
+export function calendarHiddenIds(settings: WorkspaceSettings): string[] {
+  const stored = settings["calendarHiddenIds"];
+  return Array.isArray(stored)
+    ? stored.filter((value): value is string => typeof value === "string")
+    : [];
 }
 
 export function vimCursorStyle(settings: WorkspaceSettings): VimCursorStyle {

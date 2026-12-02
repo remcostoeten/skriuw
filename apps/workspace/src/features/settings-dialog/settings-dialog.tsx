@@ -3,7 +3,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import { activateNote } from "@/features/notes/navigation";
 import { appRouteHash } from "@skriuw/renderer-core/route/app-route";
 import { isBrowserRuntime } from "@/platform/runtime/runtime";
-import { journalEntryDateKey } from "@/features/journal/model";
+import { journalEntryDateKey } from "@skriuw/renderer-core/journal/days";
 import { openJournalDay } from "@/features/journal/navigation";
 import { CloseIcon, SearchIcon } from "@/shared/icons/static";
 import { cn } from "@/shared/styling/class-names";

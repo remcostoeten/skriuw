@@ -7,6 +7,7 @@ import {
   type OperationAck,
   type SearchHit,
   type SearchIndexStatus,
+  type SyncCapabilityView,
   type WorkspaceDocument,
   type WorkspaceNode,
   type WorkspaceOperation,
@@ -201,6 +202,19 @@ export function createMemoryBridge(options: MemoryBridgeOptions = {}): BridgePor
     return lock;
   }
 
+  function localCapability(): SyncCapabilityView {
+    return {
+      viewVersion: 1,
+      ownCapability: 1,
+      lowestPeerCapability: null,
+      peerCapabilityAt: null,
+      pauseAcceptedAt: null,
+      deferred: 0,
+      archiveIncomplete: null,
+      newOperations: "open",
+    };
+  }
+
   function syncStatus(): WorkspaceSyncStatus {
     if (!syncConnected) {
       return { state: "localOnly" };
@@ -292,6 +306,17 @@ export function createMemoryBridge(options: MemoryBridgeOptions = {}): BridgePor
 
   return {
     bootstrapWorkspace: async () => snapshotFromState(canonical.getState()),
+
+    readCalendarRange: async (from, to, zone) => ({
+      from,
+      to,
+      zone,
+      calendars: [...canonical.getState().calendars],
+      occurrences: [],
+      problems: [],
+    }),
+
+    readCalendarEvent: async () => null,
 
     readWorkspaceDelta: async (ids) => {
       const state = canonical.getState();
@@ -453,6 +478,10 @@ export function createMemoryBridge(options: MemoryBridgeOptions = {}): BridgePor
     setWorkspaceSyncVisibility: async () => undefined,
 
     listBlockedSyncOperations: async () => ({ viewVersion: 1, blocked: [], discarded: [] }),
+
+    readSyncCapability: async () => localCapability(),
+
+    acceptOlderDevicePause: async () => localCapability(),
 
     retryBlockedSyncOperation: async (blockedId) => {
       throw new Error(`No blocked sync operation ${blockedId}.`);

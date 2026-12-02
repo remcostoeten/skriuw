@@ -11,7 +11,8 @@ import {
   JOURNAL_MOOD_PROPERTY_ID,
   JOURNAL_ROOT_ID,
 } from "@skriuw/renderer-core/journal/constants";
-import { journalEntryMood, journalNoteIdForDate } from "@/features/journal/model";
+import { journalEntryMood } from "@skriuw/renderer-core/journal/entries";
+import { journalNoteIdForDate } from "@skriuw/renderer-core/journal/days";
 import { createInitialState, createRendererStore } from "@skriuw/renderer-core/store/store";
 import { setupTauriInvokeStub } from "../../shared/tauri-stub";
 

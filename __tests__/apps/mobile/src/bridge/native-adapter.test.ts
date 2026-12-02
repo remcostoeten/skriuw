@@ -205,7 +205,13 @@ test("observer events arrive parsed, and a malformed status is dropped", async (
     { kind: "status", status: { state: "upToDate" } },
     {
       kind: "workspaceChanged",
-      change: { noteIds: ["note-1"], structureChanged: false, full: false },
+      change: {
+        noteIds: ["note-1"],
+        structureChanged: false,
+        full: false,
+        capabilityChanged: false,
+        calendarChanged: false,
+      },
     },
     { kind: "sessionExpired" },
   ]);

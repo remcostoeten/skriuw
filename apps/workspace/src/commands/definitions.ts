@@ -84,6 +84,10 @@ export type ShortcutActionId =
   | "journalNextYear"
   | "journalGoToDate"
   | "journalNextView"
+  | "calendarDayView"
+  | "calendarWeekView"
+  | "calendarMonthView"
+  | "calendarAgendaView"
   | "mediaViewWall"
   | "mediaViewDesk"
   | "mediaViewContext"
@@ -777,7 +781,7 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   },
   {
     id: "journalGoToDate",
-    keys: "d",
+    keys: "shift+d",
     label: "Go to date…",
     description:
       "Open a field that jumps to a day, month, or year from a typed expression like “next week thursday”, “312”, or “dec 2025”. A plain key, so it only fires while the caret is outside the entry.",
@@ -787,12 +791,44 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   },
   {
     id: "journalNextView",
-    keys: "w",
+    keys: "shift+w",
     label: "Next journal view",
     description: "Switch between the Page, Stream and Month views of the journal.",
     group: "Journal",
     guards: ["modal"],
     scopes: "journal",
+  },
+  {
+    id: "calendarDayView",
+    keys: "d",
+    label: "Day view",
+    group: "Calendar",
+    guards: ["modal"],
+    scopes: "calendar",
+  },
+  {
+    id: "calendarWeekView",
+    keys: "w",
+    label: "Week view",
+    group: "Calendar",
+    guards: ["modal"],
+    scopes: "calendar",
+  },
+  {
+    id: "calendarMonthView",
+    keys: "m",
+    label: "Month view",
+    group: "Calendar",
+    guards: ["modal"],
+    scopes: "calendar",
+  },
+  {
+    id: "calendarAgendaView",
+    keys: "s",
+    label: "Agenda view",
+    group: "Calendar",
+    guards: ["modal"],
+    scopes: "calendar",
   },
   {
     id: "mediaViewWall",
