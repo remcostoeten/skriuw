@@ -15,9 +15,10 @@ use std::{
 
 const FACADE: &str = "skriuw-mobile";
 
-const ALLOWED_WORKSPACE_CRATES: [&str; 6] = [
+const ALLOWED_WORKSPACE_CRATES: [&str; 7] = [
     "skriuw-crypto",
     "skriuw-domain",
+    "skriuw-recurrence",
     "skriuw-runtime",
     "skriuw-sqlite",
     "skriuw-storage",
