@@ -307,6 +307,17 @@ export function createMemoryBridge(options: MemoryBridgeOptions = {}): BridgePor
   return {
     bootstrapWorkspace: async () => snapshotFromState(canonical.getState()),
 
+    readCalendarRange: async (from, to, zone) => ({
+      from,
+      to,
+      zone,
+      calendars: [...canonical.getState().calendars],
+      occurrences: [],
+      problems: [],
+    }),
+
+    readCalendarEvent: async () => null,
+
     readWorkspaceDelta: async (ids) => {
       const state = canonical.getState();
       const documents: WorkspaceDocument[] = [];

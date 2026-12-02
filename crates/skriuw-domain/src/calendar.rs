@@ -1121,3 +1121,55 @@ mod tests {
         }
     }
 }
+
+/// One date of an event as a view shows it. `key` is the event id for a
+/// single event and `seriesId@originalStart` for a date of a series.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct EventOccurrence {
+    pub key: String,
+    pub event_id: String,
+    pub series_id: Option<String>,
+    pub calendar_id: String,
+    pub original_start: Option<String>,
+    pub start: EventTime,
+    pub end: EventTime,
+    pub start_utc: i64,
+    pub end_utc: i64,
+    pub title: String,
+    pub location: String,
+    pub status: EventStatus,
+    pub recurring: bool,
+    pub editable: bool,
+    pub note_id: Option<String>,
+    pub task_id: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct CalendarProblem {
+    pub event_id: String,
+    pub reason: String,
+}
+
+/// The occurrences that touch the days `from` to `to` (exclusive) in a
+/// viewer's zone, with the calendars they belong to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct CalendarRange {
+    pub from: String,
+    pub to: String,
+    pub zone: String,
+    pub calendars: Vec<CalendarRecord>,
+    pub occurrences: Vec<EventOccurrence>,
+    pub problems: Vec<CalendarProblem>,
+}
+
+/// An event row with the overrides of its series, for the editor.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct CalendarEventDetail {
+    pub event: CalendarEvent,
+    pub overrides: Vec<CalendarEvent>,
+    pub editable: bool,
+}

@@ -1,8 +1,13 @@
 import { memo, useMemo } from "react";
 import { useToday } from "@/shared/format/use-today";
 import { cn } from "@/shared/styling/class-names";
-import { MOOD_TREND_SPAN, moodBarLevel, moodTrend, moodTrendSummary } from "../history/mood-trend";
-import type { JournalEntry } from "../model";
+import {
+  MOOD_TREND_SPAN,
+  moodBarLevel,
+  moodTrend,
+  moodTrendSummary,
+} from "@skriuw/renderer-core/journal/mood-trend";
+import type { JournalEntry } from "@skriuw/renderer-core/journal/entries";
 import { openJournalDay } from "../navigation";
 import { MOOD_FILL, dayLabel, shortDate } from "./parts";
 

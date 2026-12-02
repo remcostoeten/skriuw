@@ -13,8 +13,9 @@ import {
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
 import { InlineConfirm } from "@/shared/ui/inline-confirm";
-import { deleteJournalEntry, setJournalMood } from "../actions";
-import { MOOD_LEVELS, MOOD_OPTIONS, type MoodLevel } from "../model";
+import { deleteJournalEntry, ensureJournalEntry, setJournalMood } from "../actions";
+import { MOOD_LEVELS, type MoodLevel } from "@skriuw/renderer-core/journal/moods";
+import { MOOD_OPTIONS } from "../model";
 import { useEntry } from "../views/hooks";
 import { MoodDot, iconButton, quietButton } from "../views/parts";
 import { WordGoalControl } from "./word-goal-control";
@@ -33,26 +34,26 @@ const MOOD_KEY_STEPS: Record<string, number | undefined> = {
 
 function toggleMood(
   store: RendererStore,
-  noteId: string | null,
+  dateKey: DateKey,
   current: MoodLevel | null,
   next: MoodLevel,
 ): void {
-  if (noteId !== null) setJournalMood(store, noteId, current === next ? null : next);
+  setJournalMood(store, ensureJournalEntry(store, dateKey), current === next ? null : next);
 }
 
 export function MoodRow({ store, dateKey }: Props) {
-  const { noteId, mood } = useEntry(store, dateKey);
+  const { mood, dayState } = useEntry(store, dateKey);
   const groupRef = useRef<HTMLDivElement>(null);
   const tabStop = mood ?? MOOD_LEVELS[0];
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
     const step = MOOD_KEY_STEPS[event.key];
-    if (step === undefined || noteId === null || tabStop === undefined) return;
+    if (step === undefined || dayState === "sealed" || tabStop === undefined) return;
     event.preventDefault();
     const index = MOOD_LEVELS.indexOf(tabStop) + step + MOOD_LEVELS.length;
     const next = MOOD_LEVELS[index % MOOD_LEVELS.length];
     if (next === undefined) return;
-    setJournalMood(store, noteId, next);
+    setJournalMood(store, ensureJournalEntry(store, dateKey), next);
     groupRef.current?.querySelector<HTMLElement>(`[data-mood="${next}"]`)?.focus();
   }
 
@@ -72,9 +73,9 @@ export function MoodRow({ store, dateKey }: Props) {
           data-mood={level}
           aria-checked={mood === level}
           aria-label={MOOD_OPTIONS[level].label}
-          disabled={noteId === null}
+          disabled={dayState === "sealed"}
           tabIndex={level === tabStop ? 0 : -1}
-          onClick={() => toggleMood(store, noteId, mood, level)}
+          onClick={() => toggleMood(store, dateKey, mood, level)}
           className={cn(quietButton, "gap-2 px-2.5 aria-checked:text-foreground max-[420px]:px-2")}
         >
           <MoodDot
@@ -89,11 +90,15 @@ export function MoodRow({ store, dateKey }: Props) {
 }
 
 export function MoodMenu({ store, dateKey }: Props) {
-  const { noteId, mood } = useEntry(store, dateKey);
+  const { mood, dayState } = useEntry(store, dateKey);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" className={cn(quietButton, "-ml-2.5 gap-2")}>
+        <button
+          type="button"
+          disabled={dayState === "sealed"}
+          className={cn(quietButton, "-ml-2.5 gap-2")}
+        >
           <MoodDot mood={mood} />
           {mood === null ? "Set mood" : MOOD_OPTIONS[mood].label}
         </button>
@@ -103,7 +108,7 @@ export function MoodMenu({ store, dateKey }: Props) {
           <DropdownMenuCheckboxItem
             key={level}
             checked={mood === level}
-            onSelect={() => toggleMood(store, noteId, mood, level)}
+            onSelect={() => toggleMood(store, dateKey, mood, level)}
           >
             <MoodDot mood={level} />
             {MOOD_OPTIONS[level].label}
@@ -116,7 +121,8 @@ export function MoodMenu({ store, dateKey }: Props) {
 
 export function WordGoal({ store, dateKey }: Props) {
   const today = useToday();
-  const { noteId, wordCount } = useEntry(store, dateKey);
+  const { noteId, wordCount, dayState } = useEntry(store, dateKey);
+  if (dayState === "sealed") return null;
   return (
     <WordGoalControl
       store={store}

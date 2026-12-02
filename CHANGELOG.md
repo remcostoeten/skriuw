@@ -27,13 +27,22 @@ repository root, tagged `v2-v*`), which continues the version line the v1 deskto
 - **Media:** the Media page has three views, Wall, Desk and Context, on `1`, `2`
   and `3`, and `A` adds files. The keys work only on that page, show beside
   their buttons and can be changed in Settings.
+- **Calendar preview:** a setting under Editor, Journal that turns the Journal
+  into a calendar with Day, Week, Month and Agenda views on `D`, `W`, `M` and
+  `S`. Journal links open its day view.
+- **Calendar events:** the calendar preview shows and edits events. Week is a
+  time grid, Month shows up to three events a day, Agenda lists the next eight
+  weeks and Day puts the day's hours beside the journal page. Click a time to
+  add an event, or use the plus button. Events can repeat every day, week,
+  month or year, and one date of a series can be moved or deleted on its own.
+  The first event creates a calendar named Calendar. Events sync like notes.
 
 ### Changed
 
 - **Internal:** a recurrence and time zone engine for the calendar, used by
   nothing yet ([ADR-0069](docs/adr/0069-recurrence-engine-in-the-domain.md)).
 - **Internal:** local calendars and events are stored and synced, and archives
-  that hold them are version 7. Nothing shows them yet
+  that hold them are version 7
   ([ADR-0071](docs/adr/0071-local-calendars-converge-by-field-group.md)).
 - **Sync:** database layouts sync across devices. Changes to different folders
   both survive, the last change to the same one wins, and each device keeps at
@@ -43,6 +52,8 @@ repository root, tagged `v2-v*`), which continues the version line the v1 deskto
   Page, Stream and Month. `W` switches and the last view is remembered on the
   device. Opening a day no longer takes keyboard focus; `Enter` starts writing
   and `Escape` leaves the entry.
+- **Journal:** Go to date moved from `D` to `Shift+D`, and Next view from `W`
+  to `Shift+W`.
 - **Copy:** plainer wording across the apps, site and docs.
 
 ### Fixed
@@ -50,6 +61,11 @@ repository root, tagged `v2-v*`), which continues the version line the v1 deskto
 - **Sync:** a change from a newer version of Skriuw no longer stops sync. It is
   kept on the device, listed in Settings and applied after you update
   ([ADR-0070](docs/adr/0070-tolerant-sync-reader.md)).
+- **Journal:** looking at a day no longer creates an empty entry. Writing,
+  pressing the page, choosing a mood or starting from a template does. A locked
+  entry shows the unlock pane.
+- **Journal:** a day that two offline devices both wrote shows the same main
+  page everywhere. The other pages are listed under it and can be merged.
 - **Sync:** two devices that change the same tag, note, property, task, prompt
   or comment while offline end with the same value. Renames and other changes
   reach a note another device trashed, a task change no longer loses the note

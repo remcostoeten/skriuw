@@ -5,10 +5,12 @@ import {
   type DateKey,
 } from "@skriuw/renderer-core/journal/dates";
 import { cn } from "@/shared/styling/class-names";
-import { MOOD_OPTIONS, type JournalEntry, type MoodLevel } from "../model";
+import { MOOD_OPTIONS } from "../model";
+import { type JournalEntry } from "@skriuw/renderer-core/journal/entries";
+import { type MoodLevel } from "@skriuw/renderer-core/journal/moods";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import type { KeyboardEvent } from "react";
-import { entryExcerpt } from "../history/on-this-day";
+import { entryExcerpt } from "@skriuw/renderer-core/journal/on-this-day";
 
 export type JournalViewProps = {
   store: RendererStore;

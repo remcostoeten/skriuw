@@ -791,3 +791,264 @@ fn a_late_move_out_of_a_deleted_calendar_lands() {
         .expect("apply");
     assert_eq!(read(&storage, "weekly").expect("event").calendar_id, "work");
 }
+
+fn range(storage: &SqliteWorkspace, from: &str, to: &str) -> skriuw_domain::CalendarRange {
+    storage
+        .read_calendar_range(from, to, "Europe/Amsterdam")
+        .expect("range")
+}
+
+fn keys(range: &skriuw_domain::CalendarRange) -> Vec<String> {
+    range
+        .occurrences
+        .iter()
+        .map(|occurrence| occurrence.key.clone())
+        .collect()
+}
+
+fn timed(day: &str, from: &str, to: &str) -> CalendarEventTime {
+    serde_json::from_value(json!({
+        "start": { "kind": "zoned", "local": format!("{day}T{from}:00"), "tz": "Europe/Amsterdam" },
+        "end": { "kind": "zoned", "local": format!("{day}T{to}:00"), "tz": "Europe/Amsterdam" },
+        "rrule": null, "rdates": [], "exdates": []
+    }))
+    .expect("time")
+}
+
+#[test]
+fn a_range_shows_singles_and_every_date_of_a_series_inside_it() {
+    let storage = SqliteWorkspace::open_in_memory().expect("open");
+    seeded(&storage);
+    storage
+        .apply_operations(&[
+            create_event(event("party", "cal", day_time("2026-12-24", "2026-12-26"))),
+            create_event(event("later", "cal", day_time("2027-02-01", "2027-02-02"))),
+        ])
+        .expect("events");
+    let december = range(&storage, "2026-12-01", "2027-01-01");
+    assert_eq!(
+        keys(&december),
+        [
+            "weekly@2026-12-01T09:00:00",
+            "weekly@2026-12-08T09:00:00",
+            "weekly@2026-12-15T09:00:00",
+            "weekly@2026-12-22T09:00:00",
+            "party",
+            "weekly@2026-12-29T09:00:00",
+        ]
+    );
+    assert!(december.occurrences[0].recurring);
+    assert!(!december.occurrences[4].recurring);
+    assert_eq!(december.calendars.len(), 1);
+    assert_eq!(
+        keys(&range(&storage, "2027-01-01", "2027-02-01")),
+        ["weekly@2027-01-05T09:00:00"]
+    );
+}
+
+#[test]
+fn overrides_move_and_cancel_their_date_and_keep_its_key() {
+    let storage = SqliteWorkspace::open_in_memory().expect("open");
+    seeded(&storage);
+    let mut moved = override_of("moved", "weekly", "2026-12-08T09:00:00");
+    moved.time = timed("2026-12-09", "14:00", "15:00");
+    moved.details.title = "Moved".into();
+    let mut away = override_of("away", "weekly", "2026-12-29T09:00:00");
+    away.time = timed("2027-01-02", "09:00", "10:00");
+    let mut cancelled = override_of("cancelled", "weekly", "2026-12-15T09:00:00");
+    cancelled.status.status = EventStatus::Cancelled;
+    storage
+        .apply_operations(&[
+            create_event(moved),
+            create_event(away),
+            create_event(cancelled),
+        ])
+        .expect("overrides");
+    let december = range(&storage, "2026-12-01", "2027-01-01");
+    assert_eq!(
+        keys(&december),
+        [
+            "weekly@2026-12-01T09:00:00",
+            "weekly@2026-12-08T09:00:00",
+            "weekly@2026-12-22T09:00:00",
+        ]
+    );
+    let moved = &december.occurrences[1];
+    assert_eq!(moved.event_id, "moved");
+    assert_eq!(moved.title, "Moved");
+    assert_eq!(moved.series_id.as_deref(), Some("weekly"));
+    let january = range(&storage, "2027-01-01", "2027-02-01");
+    assert_eq!(
+        keys(&january),
+        ["weekly@2026-12-29T09:00:00", "weekly@2027-01-05T09:00:00"]
+    );
+    assert!(january.occurrences[0].recurring);
+}
+
+#[test]
+fn a_split_series_shows_every_date_once() {
+    let storage = SqliteWorkspace::open_in_memory().expect("open");
+    seeded(&storage);
+    let mut head = weekly_time();
+    head.rrule = Some("FREQ=WEEKLY".into());
+    head.start = serde_json::from_value(
+        json!({ "kind": "zoned", "local": "2026-12-01T08:00:00", "tz": "Europe/Amsterdam" }),
+    )
+    .expect("start");
+    head.end = serde_json::from_value(
+        json!({ "kind": "zoned", "local": "2026-12-01T09:00:00", "tz": "Europe/Amsterdam" }),
+    )
+    .expect("end");
+    let mut tail = event("tail", "cal", weekly_time());
+    tail.time.start = serde_json::from_value(
+        json!({ "kind": "zoned", "local": "2026-12-15T09:00:00", "tz": "Europe/Amsterdam" }),
+    )
+    .expect("start");
+    tail.time.end = serde_json::from_value(
+        json!({ "kind": "zoned", "local": "2026-12-15T10:00:00", "tz": "Europe/Amsterdam" }),
+    )
+    .expect("end");
+    tail.time.rrule = Some("FREQ=WEEKLY;COUNT=3".into());
+    tail.split_from = Some(SplitFrom {
+        series_id: "weekly".into(),
+        at: "2026-12-15T09:00:00".into(),
+    });
+    let mut cancelled = override_of("gone", "weekly", "2026-12-22T09:00:00");
+    cancelled.status.status = EventStatus::Cancelled;
+    let mut until = weekly_time();
+    until.rrule = Some("FREQ=WEEKLY;UNTIL=20261214T235959".into());
+    storage
+        .apply_operations(&[op(WorkspaceOperation::SplitCalendarSeries(
+            SplitCalendarSeries {
+                id: "weekly".into(),
+                head: Box::new(until),
+                tail: Box::new(tail),
+                moved: vec![],
+                at: 4,
+            },
+        ))])
+        .expect("split");
+    storage
+        .apply_operations(&[
+            create_event(cancelled),
+            op(WorkspaceOperation::UpdateCalendarEvent(
+                UpdateCalendarEvent {
+                    id: "weekly".into(),
+                    change: Box::new(CalendarEventChange::Time { time: head }),
+                    at: 5,
+                },
+            )),
+        ])
+        .expect("edit head");
+    assert_eq!(
+        keys(&range(&storage, "2026-12-01", "2027-01-01")),
+        [
+            "weekly@2026-12-01T08:00:00",
+            "weekly@2026-12-08T08:00:00",
+            "tail@2026-12-15T09:00:00",
+            "tail@2026-12-29T09:00:00",
+        ]
+    );
+    storage
+        .apply_operations(&[op(WorkspaceOperation::DeleteCalendarEvent(
+            DeleteCalendarEvent {
+                id: "tail".into(),
+                at: 6,
+            },
+        ))])
+        .expect("delete tail");
+    assert_eq!(
+        range(&storage, "2026-12-01", "2027-01-01")
+            .occurrences
+            .len(),
+        5
+    );
+}
+
+#[test]
+fn a_deleted_calendar_or_master_shows_nothing() {
+    let storage = SqliteWorkspace::open_in_memory().expect("open");
+    seeded(&storage);
+    storage
+        .apply_operations(&[
+            create_calendar(calendar("work", "Work")),
+            create_event(event(
+                "review",
+                "work",
+                day_time("2026-12-03", "2026-12-04"),
+            )),
+            create_event(override_of("moved", "weekly", "2026-12-08T09:00:00")),
+            op(WorkspaceOperation::DeleteCalendar(DeleteCalendar {
+                id: "work".into(),
+                at: 3,
+            })),
+            op(WorkspaceOperation::DeleteCalendarEvent(
+                DeleteCalendarEvent {
+                    id: "weekly".into(),
+                    at: 3,
+                },
+            )),
+        ])
+        .expect("deletes");
+    let december = range(&storage, "2026-12-01", "2027-01-01");
+    assert!(december.occurrences.is_empty());
+    assert_eq!(december.calendars.len(), 1);
+}
+
+#[test]
+fn an_unreadable_rule_is_a_problem_and_bad_ranges_are_refused() {
+    let storage = SqliteWorkspace::open_in_memory().expect("open");
+    seeded(&storage);
+    storage
+        .lock()
+        .expect("lock")
+        .execute(
+            "UPDATE calendar_events SET rrule = 'FREQ=NEVER' WHERE id = 'weekly'",
+            [],
+        )
+        .expect("corrupt");
+    let december = range(&storage, "2026-12-01", "2027-01-01");
+    assert!(december.occurrences.is_empty());
+    assert_eq!(december.problems.len(), 1);
+    assert_eq!(december.problems[0].event_id, "weekly");
+    assert!(
+        storage
+            .read_calendar_range("2026-01-01", "2027-03-01", "UTC")
+            .is_err()
+    );
+    assert!(
+        storage
+            .read_calendar_range("2026-12-01", "2027-01-01", "Mars/Olympus")
+            .is_err()
+    );
+    assert!(
+        storage
+            .read_calendar_range("2026-12-01", "2026-12-01", "UTC")
+            .is_err()
+    );
+}
+
+#[test]
+fn the_detail_lists_the_overrides_of_a_series() {
+    let storage = SqliteWorkspace::open_in_memory().expect("open");
+    seeded(&storage);
+    storage
+        .apply_operations(&[create_event(override_of(
+            "moved",
+            "weekly",
+            "2026-12-08T09:00:00",
+        ))])
+        .expect("override");
+    let detail = storage
+        .read_calendar_event("weekly")
+        .expect("detail")
+        .expect("found");
+    assert_eq!(detail.event.id, "weekly");
+    assert_eq!(detail.overrides.len(), 1);
+    assert!(
+        storage
+            .read_calendar_event("missing")
+            .expect("read")
+            .is_none()
+    );
+}

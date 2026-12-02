@@ -3,7 +3,8 @@ import type { CSSStyle } from "react-native-reanimated";
 import { MINIMUM_TOUCH_TARGET } from "../../shell/metrics";
 import { PRESS_EASING, STATE_MS } from "../../shell/motion";
 import { useTheme } from "../../shell/theme";
-import { MOOD_LEVELS, MOOD_OPTIONS, type MoodLevel } from "./model";
+import { MOOD_LEVELS, type MoodLevel } from "@skriuw/renderer-core/journal/moods";
+import { MOOD_OPTIONS } from "./model";
 import { PressableScale } from "../../shell/pressable-scale";
 
 type Props = {

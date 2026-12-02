@@ -691,12 +691,13 @@ mod tests {
             structure_changed: true,
             full: false,
             capability_changed: false,
+            calendar_changed: false,
         });
 
         assert_eq!(
             *observer.changes.lock().expect("changes"),
             vec![
-                r#"{"noteIds":["note-1"],"structureChanged":true,"full":false,"capabilityChanged":false}"#
+                r#"{"noteIds":["note-1"],"structureChanged":true,"full":false,"capabilityChanged":false,"calendarChanged":false}"#
                     .to_string()
             ],
         );

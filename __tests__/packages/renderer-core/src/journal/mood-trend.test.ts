@@ -5,8 +5,9 @@ import {
   moodBarLevel,
   moodTrend,
   moodTrendSummary,
-} from "@/features/journal/history/mood-trend";
-import type { JournalEntry, MoodLevel } from "@/features/journal/model";
+} from "../../../../../packages/renderer-core/src/journal/mood-trend";
+import type { JournalEntry } from "../../../../../packages/renderer-core/src/journal/entries";
+import type { MoodLevel } from "../../../../../packages/renderer-core/src/journal/moods";
 
 function entry(dateKey: string, mood: MoodLevel | null, wordCount = 10): JournalEntry {
   return { noteId: `note-${dateKey}`, dateKey, title: dateKey, mood, wordCount, tagIds: [] };

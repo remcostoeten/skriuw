@@ -1,5 +1,5 @@
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
-import { journalEntryDateKey } from "@/features/journal/model";
+import { journalEntryDateKey } from "@skriuw/renderer-core/journal/days";
 import { openJournalDay } from "@/features/journal/navigation";
 import {
   projectMediaLibrary,

@@ -284,7 +284,7 @@ fn write_bounds_days(time: &CalendarEventTime) -> (String, String) {
     }
 }
 
-type EventRow = (
+pub(crate) type EventRow = (
     (
         String,
         String,
@@ -308,13 +308,13 @@ type EventRow = (
     (Option<String>, Option<String>, i64, i64, String),
 );
 
-const EVENT_COLUMNS: &str = "e.id, e.calendar_id, e.uid, e.series_id, e.original_start, \
+pub(crate) const EVENT_COLUMNS: &str = "e.id, e.calendar_id, e.uid, e.series_id, e.original_start, \
     e.split_from, e.split_at, e.start_kind, e.start_local, e.start_tz, e.end_local, e.end_tz, \
     e.rrule, e.rdates_json, e.exdates_json, e.title, e.location, e.transparency, \
     e.reminders_json, e.status, e.note_id, e.task_id, e.created_at, e.updated_at, \
     COALESCE(d.description, '')";
 
-fn event_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<EventRow> {
+pub(crate) fn event_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<EventRow> {
     Ok((
         (
             row.get(0)?,
@@ -352,7 +352,7 @@ fn event_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<EventRow> {
     ))
 }
 
-fn event_from(row: EventRow) -> Result<CalendarEvent, StorageError> {
+pub(crate) fn event_from(row: EventRow) -> Result<CalendarEvent, StorageError> {
     let (
         (id, calendar_id, uid, series_id, original_start, split_from, split_at),
         times,

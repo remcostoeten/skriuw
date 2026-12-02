@@ -133,6 +133,10 @@ pub struct RemoteChangeSet {
     /// operations changed. The renderer reads the capability view again.
     #[serde(default)]
     pub capability_changed: bool,
+    /// A calendar or event changed. The renderer reads its loaded ranges
+    /// again and never the whole snapshot for it.
+    #[serde(default)]
+    pub calendar_changed: bool,
 }
 
 impl RemoteChangeSet {
@@ -142,6 +146,7 @@ impl RemoteChangeSet {
             && !self.structure_changed
             && self.note_ids.is_empty()
             && !self.capability_changed
+            && !self.calendar_changed
     }
 
     pub fn mark_full(&mut self) {
@@ -164,7 +169,7 @@ impl RemoteChangeSet {
             | WorkspaceOperation::ImportCalendarEvents(_)
             | WorkspaceOperation::UpdateCalendarEvent(_)
             | WorkspaceOperation::DeleteCalendarEvent(_)
-            | WorkspaceOperation::SplitCalendarSeries(_) => {}
+            | WorkspaceOperation::SplitCalendarSeries(_) => self.calendar_changed = true,
             _ => {
                 if let Some(document) = carried_document(operation) {
                     self.record_note(&document.note_id);

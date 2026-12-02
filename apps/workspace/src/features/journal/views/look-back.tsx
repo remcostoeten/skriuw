@@ -10,7 +10,7 @@ import {
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { useToday } from "@/shared/format/use-today";
 import { JournalCalendar } from "../calendar/month-calendar";
-import { groupEntriesByMonth } from "../history/totals";
+import { groupEntriesByMonth } from "@skriuw/renderer-core/journal/totals";
 import { openJournalDay } from "../navigation";
 import { FindField, useFind } from "./find";
 import { useEntries, useTotals } from "./hooks";

@@ -9,6 +9,7 @@ import {
   resolveAppRoute,
   resolveHistoryVersion,
   resolveRouteFocus,
+  routeHasSidebar,
 } from "../../../../../packages/renderer-core/src/route/app-route";
 
 test("trash has a dedicated hash route and unknown routes return to notes", () => {
@@ -85,4 +86,14 @@ test("database routes carry an optional folder id", () => {
   assert.equal(resolveAppRoute(hash), "database");
   assert.equal(resolveRouteFocus(hash), "folder/1");
   assert.equal(appRouteHash("database"), "#/database");
+});
+
+test("calendar routes resolve, keep the sidebar and never become a focus", () => {
+  assert.equal(resolveAppRoute("#/calendar"), "calendar");
+  assert.equal(resolveAppRoute("#/calendar/week/2026-11-30"), "calendar");
+  assert.equal(resolveAppRoute("#/calendar/day/2026-11-30?e=x"), "calendar");
+  assert.equal(resolveAppRoute("#/calendarish"), "notes");
+  assert.equal(resolveRouteFocus("#/calendar/week/2026-11-30"), null);
+  assert.equal(routeHasSidebar("calendar"), true);
+  assert.equal(appRouteHash("calendar"), "#/calendar");
 });

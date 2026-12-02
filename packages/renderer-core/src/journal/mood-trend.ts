@@ -1,11 +1,6 @@
-/**
- * The Stats strip's projection, shared word for word with
- * `apps/workspace/src/features/journal/history/mood-trend.ts` and specified in
- * `docs/specs/journal-daily.md` under "Mood trend".
- */
-
 import { shiftDay, type DateKey } from "@skriuw/renderer-core/journal/dates";
-import { MOOD_LEVELS, MOOD_OPTIONS, type JournalEntry, type MoodLevel } from "./model";
+import { MOOD_LEVELS, MOOD_LABELS, type MoodLevel } from "./moods";
+import { type JournalEntry } from "./entries";
 
 export type MoodTrendDay = {
   dateKey: DateKey;
@@ -116,7 +111,7 @@ export function moodTrendSummary(trend: MoodTrend): string {
   if (dominant === null) {
     return "No moods logged yet";
   }
-  const lead = `Mostly ${MOOD_OPTIONS[dominant].label.toLowerCase()}`;
+  const lead = `Mostly ${MOOD_LABELS[dominant].toLowerCase()}`;
   if (trend.direction === "up") {
     return `${lead}, trending up`;
   }

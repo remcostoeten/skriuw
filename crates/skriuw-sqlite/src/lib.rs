@@ -11,9 +11,10 @@ use rusqlite::{
     params,
 };
 use skriuw_domain::{
-    HistoryHeader, NodeKind, NoteLockState, OperationAck, SEARCH_INDEX_VERSION, SearchHit,
-    SearchIndexStatus, WorkspaceArchive, WorkspaceDelta, WorkspaceDocument, WorkspaceImage,
-    WorkspaceOperation, WorkspaceOperationEnvelope, WorkspaceSnapshot,
+    CalendarEventDetail, CalendarRange, HistoryHeader, NodeKind, NoteLockState, OperationAck,
+    SEARCH_INDEX_VERSION, SearchHit, SearchIndexStatus, WorkspaceArchive, WorkspaceDelta,
+    WorkspaceDocument, WorkspaceImage, WorkspaceOperation, WorkspaceOperationEnvelope,
+    WorkspaceSnapshot,
 };
 use skriuw_storage::{
     ConfigureNoteLockRequest, Diagnostic, HistoryCache, HistoryMaterialization, HistoryProvenance,
@@ -25,6 +26,7 @@ use skriuw_storage::{
 mod ai_history;
 mod backup;
 mod calendar;
+mod calendar_range;
 mod error;
 mod lock;
 mod migration;
@@ -467,6 +469,24 @@ impl WorkspaceStorage for SqliteWorkspace {
             documents: read_documents_by_id(&connection, ids)?,
             nodes: read_nodes_by_id(&connection, ids)?,
         })
+    }
+
+    fn read_calendar_range(
+        &self,
+        from: &str,
+        to: &str,
+        zone: &str,
+    ) -> Result<CalendarRange, StorageError> {
+        let connection = self.lock()?;
+        calendar_range::read_calendar_range(&connection, from, to, zone)
+    }
+
+    fn read_calendar_event(
+        &self,
+        event_id: &str,
+    ) -> Result<Option<CalendarEventDetail>, StorageError> {
+        let connection = self.lock()?;
+        calendar_range::read_calendar_event(&connection, event_id)
     }
 }
 

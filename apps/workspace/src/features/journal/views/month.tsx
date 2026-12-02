@@ -23,7 +23,9 @@ import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "@/shared/icons/sta
 import { cn } from "@/shared/styling/class-names";
 import { EntryMenu, MoodRow, WordGoal } from "../entry/controls";
 import { EntryEditor } from "../entry/entry-editor";
-import { MOOD_LEVELS, MOOD_OPTIONS, type JournalEntry, type MoodLevel } from "../model";
+import { MOOD_LEVELS, type MoodLevel } from "@skriuw/renderer-core/journal/moods";
+import { MOOD_OPTIONS } from "../model";
+import { type JournalEntry } from "@skriuw/renderer-core/journal/entries";
 import { openJournalDay, openJournalDayOffset } from "../navigation";
 import { FindField, useFind } from "./find";
 import { useEntries, useRecalled, useScrollTopOn, useTotals } from "./hooks";

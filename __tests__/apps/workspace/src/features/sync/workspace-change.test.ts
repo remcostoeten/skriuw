@@ -12,6 +12,7 @@ test("merged changes union note ids and widen to the broadest scope", () => {
     structureChanged: true,
     full: false,
     capabilityChanged: false,
+    calendarChanged: false,
   });
   assert.deepEqual(
     mergeWorkspaceChanges(null, { noteIds: [], structureChanged: false, full: true }),

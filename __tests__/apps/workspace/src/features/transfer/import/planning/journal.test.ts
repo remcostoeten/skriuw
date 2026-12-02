@@ -5,7 +5,7 @@ import {
   JOURNAL_DATE_PROPERTY_ID,
   JOURNAL_MOOD_PROPERTY_ID,
   JOURNAL_ROOT_ID,
-} from "@/features/journal/model";
+} from "@skriuw/renderer-core/journal/constants";
 import type { ImportBundle } from "@/features/transfer/import/parsing/bundle";
 import { planImportBundle } from "@/features/transfer/import/planning/bundle";
 import { applyImportGrouping } from "@/features/transfer/import/planning/grouping";

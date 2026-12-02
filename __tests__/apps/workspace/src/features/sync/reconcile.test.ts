@@ -314,3 +314,33 @@ test("a capability change reads the capability view and nothing else", async () 
   assert.deepEqual(views, ["deferred:2"]);
   assert.deepEqual(log, []);
 });
+
+test("a remote calendar change reads calendar ranges and never the snapshot", async () => {
+  const reads: string[] = [];
+  const reconciler = createSyncReconciler({
+    store: fakeStore([]),
+    gate: createCommitGate(),
+    readCapability: () => Promise.reject(new Error("capability is not read here")),
+    bootstrap: async () => {
+      reads.push("bootstrap");
+      return emptySnapshot;
+    },
+    readDelta: async (noteIds) => {
+      reads.push(`delta:${noteIds.join(",")}`);
+      return deltaFor(noteIds);
+    },
+    onCalendarChanged: () => reads.push("calendar"),
+    onError: (error) => assert.fail(String(error)),
+  });
+  reconciler.report({ noteIds: [], structureChanged: false, full: false, calendarChanged: true });
+  await reconciler.settled();
+  reconciler.report({
+    noteIds: ["a"],
+    structureChanged: false,
+    full: false,
+    calendarChanged: true,
+  });
+  await reconciler.settled();
+  assert.deepEqual(reads, ["calendar", "delta:a", "calendar"]);
+  reconciler.dispose();
+});

@@ -10,6 +10,7 @@ import {
 import { showToast } from "@/shared/ui/toast";
 import { commitGate } from "@skriuw/renderer-core/store/commit-gate";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
+import { calendarRanges } from "@/features/calendar/ranges";
 
 type SyncStartup = {
   attach(store: RendererStore): void;
@@ -42,6 +43,7 @@ export async function listenForSyncChanges(): Promise<SyncStartup> {
         bootstrap: bootstrapWorkspace,
         readDelta: readWorkspaceDelta,
         readCapability: readSyncCapability,
+        onCalendarChanged: () => calendarRanges.invalidate(),
         onError: (error) => console.error("synced workspace reconciliation failed", error),
         onRecoveryNeeded: () =>
           showToast({

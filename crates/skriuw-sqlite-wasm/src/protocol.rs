@@ -76,6 +76,14 @@ pub enum BrowserWorkerCommand {
     ReadWorkspaceDelta {
         ids: Vec<String>,
     },
+    ReadCalendarRange {
+        from: String,
+        to: String,
+        zone: String,
+    },
+    ReadCalendarEvent {
+        event_id: String,
+    },
     SyncConnection,
     SyncConnect {
         token: String,
@@ -224,6 +232,8 @@ pub enum BrowserWorkerValue {
     ImportSummary(BrowserImportSummary),
     Integrity(BrowserIntegrityReport),
     WorkspaceDelta(Box<WorkspaceDelta>),
+    CalendarRange(Box<skriuw_domain::CalendarRange>),
+    CalendarEvent(Option<Box<skriuw_domain::CalendarEventDetail>>),
     SyncConnection(Option<BrowserSyncConnection>),
     SyncStatus(SyncStatus),
     SyncCycle(BrowserSyncCycleReport),

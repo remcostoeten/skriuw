@@ -13,6 +13,7 @@ type Dependencies = {
   bootstrap: () => Promise<WorkspaceSnapshot>;
   readDelta: (noteIds: readonly string[]) => Promise<WorkspaceDelta>;
   readCapability: () => Promise<SyncCapabilityView>;
+  onCalendarChanged?: () => void;
   onError: (error: unknown) => void;
   onRecoveryNeeded?: () => void;
   retryDelaysMs?: readonly number[];
@@ -77,6 +78,7 @@ export function createSyncReconciler(dependencies: Dependencies): SyncReconciler
         if (disposed) return;
         store.setSyncCapability(view);
       }
+      if (change.calendarChanged || change.full) dependencies.onCalendarChanged?.();
       if (gate.commitSequence() !== sequenceBefore) {
         pending = mergeWorkspaceChanges(pending, change);
       }

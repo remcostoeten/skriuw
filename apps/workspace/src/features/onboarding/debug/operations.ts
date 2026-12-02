@@ -4,7 +4,7 @@ import {
   JOURNAL_DATE_PROPERTY_ID,
   JOURNAL_ROOT_ID,
   JOURNAL_ROOT_TITLE,
-} from "@/features/journal/model";
+} from "@skriuw/renderer-core/journal/constants";
 import { documentJson, emptyDocument, markdown, type Block } from "./document";
 import {
   ARCHIVE_ID,

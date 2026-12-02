@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { activateNote } from "@/features/notes/navigation";
 import { appRouteHash, journalDayHash } from "@skriuw/renderer-core/route/app-route";
 import { JOURNAL_ROOT_ID } from "@skriuw/renderer-core/journal/constants";
-import { journalEntryDateKey } from "@/features/journal/model";
+import { journalEntryDateKey } from "@skriuw/renderer-core/journal/days";
 import { searchWorkspace } from "@/platform/runtime/commands";
 import type { CommandRegistry, CommandUiState } from "@/commands/registry";
 import type { SearchHit } from "@skriuw/renderer-core/contracts/workspace";

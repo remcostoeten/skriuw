@@ -23,17 +23,19 @@ entry, in a text field, or behind an open dialog.
 | Previous / next week | `Shift+[` / `Shift+]` |
 | Previous / next month | `Alt+[` / `Alt+]` |
 | Previous / next year | `Alt+Shift+[` / `Alt+Shift+]` |
-| Go to date… | `d` |
+| Go to date… | `Shift+D` |
 | Today | `t` |
 | Search entries | `/` |
-| Next view | `w` |
+| Next view | `Shift+W` |
 
 The bracket family keeps every step on the main block of a 60% keyboard, with
 no Home, End, PageUp, or PageDown. Browsers, WebKitGTK, and the editor do not
 claim these chords. The editor does not see them either, because none of them
 fire while typing. On macOS Option+bracket types a character, so the chords
 match on the physical key code (`shortcutMatchesPhysicalKey`) as well.
-`d` stays clear of `g`, which starts the `g then t then <n>` rail sequences.
+`Shift+D` and `Shift+W` stay clear of `g`, which starts the `g then t then <n>`
+rail sequences, and leave plain `d` and `w` to the calendar preview's day and
+week views.
 
 Months and years keep the day of the month and clamp to the end of shorter
 months: January 31 plus a month is February 28 (29 in leap years), and
@@ -50,7 +52,7 @@ save pipeline flushes the previous entry exactly as it does for `[`/`]`.
 
 ## Go to date… dialog
 
-- `d`, or the palette command, opens the dialog for the day being viewed. Closed,
+- `Shift+D`, or the palette command, opens the dialog for the day being viewed. Closed,
   it renders nothing and subscribes to nothing. Each open mounts a fresh body.
 - While the field is empty, a suggestion listbox shows one example per grammar
   shape. Each suggestion shows its resolved date for the viewed day. Arrow keys

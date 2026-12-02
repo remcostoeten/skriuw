@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { createInitialState, createRendererStore } from "@skriuw/renderer-core/store/store";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
+import { journalNoteIdForDate } from "@skriuw/renderer-core/journal/days";
+import { selectEntryDateKeys, selectJournalEntries } from "@skriuw/renderer-core/journal/entries";
 import {
-  journalNoteIdForDate,
-  selectEntryDateKeys,
-  selectJournalEntries,
-} from "@/features/journal/model";
-import { dominantMood, moodTrend, moodTrendSummary } from "@/features/journal/mood-trend";
-import { entryExcerpt, onThisDay } from "@/features/journal/on-this-day";
+  dominantMood,
+  moodTrend,
+  moodTrendSummary,
+} from "@skriuw/renderer-core/journal/mood-trend";
+import { entryExcerpt, onThisDay } from "@skriuw/renderer-core/journal/on-this-day";
 import {
   FIXTURE_EMPTY_DAY,
   FIXTURE_ENTRIES,

@@ -1,5 +1,5 @@
 import { dayDistance, shiftDay, type DateKey } from "@skriuw/renderer-core/journal/dates";
-import type { JournalEntry } from "../model";
+import type { JournalEntry } from "@skriuw/renderer-core/journal/entries";
 
 export type StreamItem =
   | { type: "day"; key: DateKey; entry: JournalEntry | null }

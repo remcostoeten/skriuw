@@ -551,6 +551,47 @@ export type CalendarEvent = {
   updatedAt: number;
 };
 
+/** One date of an event. `key` is the event id for a single event and `seriesId@originalStart` for a date of a series. */
+export type EventOccurrence = {
+  key: string;
+  eventId: string;
+  seriesId: string | null;
+  calendarId: string;
+  originalStart: string | null;
+  start: EventTime;
+  end: EventTime;
+  startUtc: number;
+  endUtc: number;
+  title: string;
+  location: string;
+  status: CalendarEventStatus["status"];
+  recurring: boolean;
+  editable: boolean;
+  noteId: string | null;
+  taskId: string | null;
+};
+
+export type CalendarProblem = {
+  eventId: string;
+  reason: "unsupported_rule" | "truncated" | "invalid" | "duplicate_split";
+};
+
+/** The occurrences that touch the days `from` to `to` (exclusive) in `zone`. */
+export type CalendarRange = {
+  from: DateKeyText;
+  to: DateKeyText;
+  zone: string;
+  calendars: CalendarRecord[];
+  occurrences: EventOccurrence[];
+  problems: CalendarProblem[];
+};
+
+export type CalendarEventDetail = {
+  event: CalendarEvent;
+  overrides: CalendarEvent[];
+  editable: boolean;
+};
+
 export type CalendarEventChange =
   | { group: "time"; time: CalendarEventTime }
   | { group: "details"; details: CalendarEventDetails }

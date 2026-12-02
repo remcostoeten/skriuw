@@ -8,6 +8,8 @@ import type {
   SearchIndexStatus,
   SyncCapabilityView,
   WorkspaceDelta,
+  CalendarEventDetail,
+  CalendarRange,
   WorkspaceDocument,
   WorkspaceOperationEnvelope,
   WorkspaceSnapshot,
@@ -56,6 +58,15 @@ export function workspaceEventEpoch(): Promise<number> {
  */
 export function readWorkspaceDelta(ids: readonly string[]): Promise<WorkspaceDelta> {
   return invoke<WorkspaceDelta>("read_workspace_delta", { ids: [...ids] });
+}
+
+/** The occurrences that touch the days `from` to `to` (exclusive) in `zone`. */
+export function readCalendarRange(from: string, to: string, zone: string): Promise<CalendarRange> {
+  return invoke<CalendarRange>("read_calendar_range", { from, to, zone });
+}
+
+export function readCalendarEvent(eventId: string): Promise<CalendarEventDetail | null> {
+  return invoke<CalendarEventDetail | null>("read_calendar_event", { eventId });
 }
 
 export function loadSidebarExpansion(): Promise<string[] | null> {

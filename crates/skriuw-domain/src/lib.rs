@@ -137,12 +137,12 @@ pub use annotation::{
 };
 pub use calendar::{
     CALENDAR_COLORS, CALENDAR_TOMBSTONE_KINDS, CalendarArchive, CalendarChange, CalendarEvent,
-    CalendarEventChange, CalendarEventDetails, CalendarEventLink, CalendarEventStatus,
-    CalendarEventTime, CalendarMention, CalendarRecord, CalendarReference, CalendarTombstone,
-    CreateCalendar, CreateCalendarEvent, DeleteCalendar, DeleteCalendarEvent, EventStatus,
-    ImportCalendarEvents, MAX_IMPORTED_EVENTS, MAX_SPLIT_MOVED, SplitCalendarSeries, SplitFrom,
-    Transparency, UpdateCalendar, UpdateCalendarEvent, WorkspaceCalendar, calendar_mentions,
-    rule_has_utc_until,
+    CalendarEventChange, CalendarEventDetail, CalendarEventDetails, CalendarEventLink,
+    CalendarEventStatus, CalendarEventTime, CalendarMention, CalendarProblem, CalendarRange,
+    CalendarRecord, CalendarReference, CalendarTombstone, CreateCalendar, CreateCalendarEvent,
+    DeleteCalendar, DeleteCalendarEvent, EventOccurrence, EventStatus, ImportCalendarEvents,
+    MAX_IMPORTED_EVENTS, MAX_SPLIT_MOVED, SplitCalendarSeries, SplitFrom, Transparency,
+    UpdateCalendar, UpdateCalendarEvent, WorkspaceCalendar, calendar_mentions, rule_has_utc_until,
 };
 pub use operation::{
     NodePlacement, NodePosition, WorkspaceOperation, WorkspaceOperationEnvelope,

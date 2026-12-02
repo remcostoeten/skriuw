@@ -33,7 +33,13 @@ test("desktop sync events deliver the change payload and tear down", async () =>
     payload: { noteIds: ["n1", "n2"], structureChanged: false, full: false },
   });
   assert.deepEqual(received, [
-    { noteIds: ["n1", "n2"], structureChanged: false, full: false, capabilityChanged: false },
+    {
+      noteIds: ["n1", "n2"],
+      structureChanged: false,
+      full: false,
+      capabilityChanged: false,
+      calendarChanged: false,
+    },
   ]);
   unlisten();
   assert.equal(handler, null);
@@ -62,7 +68,13 @@ test("a malformed or missing payload reconciles everything rather than nothing",
   });
   assert.deepEqual(received, [
     { noteIds: [], structureChanged: true, full: true },
-    { noteIds: ["ok"], structureChanged: false, full: false, capabilityChanged: false },
+    {
+      noteIds: ["ok"],
+      structureChanged: false,
+      full: false,
+      capabilityChanged: false,
+      calendarChanged: false,
+    },
   ]);
 });
 
@@ -86,7 +98,13 @@ test("browser sync changes use the in-process worker subscription", async () => 
   assert.ok(handler);
   handler({ noteIds: ["n1"], structureChanged: true, full: false });
   assert.deepEqual(received, [
-    { noteIds: ["n1"], structureChanged: true, full: false, capabilityChanged: false },
+    {
+      noteIds: ["n1"],
+      structureChanged: true,
+      full: false,
+      capabilityChanged: false,
+      calendarChanged: false,
+    },
   ]);
   unlisten();
   assert.equal(handler, null);

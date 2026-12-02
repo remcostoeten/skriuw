@@ -9,7 +9,7 @@ import {
   planJournalTemplate,
   rememberedJournalTemplate,
 } from "@/features/journal/templates/fill-entry";
-import { selectJournalEntries } from "@/features/journal/model";
+import { selectJournalEntries } from "@skriuw/renderer-core/journal/entries";
 import { noteTemplate } from "@/features/templates/built-in";
 import { createInitialState, createRendererStore } from "@skriuw/renderer-core/store/store";
 import { setupTauriInvokeStub } from "../../../shared/tauri-stub";

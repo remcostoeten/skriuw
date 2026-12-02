@@ -1,7 +1,7 @@
 import type { WorkspaceSettings } from "@skriuw/renderer-core/contracts/workspace";
 import { isDateKey, shiftDay, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
-import type { JournalEntry } from "./model";
+import type { JournalEntry } from "./entries";
 
 export const JOURNAL_WORD_GOAL_SETTING = "journalWordGoals";
 

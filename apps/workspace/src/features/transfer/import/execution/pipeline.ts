@@ -20,7 +20,8 @@ import {
 import { applyImportGrouping } from "@/features/transfer/import/planning/grouping";
 import { buildImportPreviewCandidate } from "@/features/transfer/import/planning/preview";
 import type { DateKey } from "@skriuw/renderer-core/journal/dates";
-import { JOURNAL_ROOT_ID, journalEntryDateKey } from "@/features/journal/model";
+import { JOURNAL_ROOT_ID } from "@skriuw/renderer-core/journal/constants";
+import { journalEntryDateKey } from "@skriuw/renderer-core/journal/days";
 import {
   requestImportPreview,
   type ImportPreviewSelection,

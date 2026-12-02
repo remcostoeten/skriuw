@@ -307,6 +307,8 @@ pub fn run() {
             commands::workspace::search_index_status,
             commands::workspace::rebuild_search_index,
             commands::workspace::read_workspace_delta,
+            commands::workspace::read_calendar_range,
+            commands::workspace::read_calendar_event,
             commands::lock::note_lock_state,
             commands::lock::configure_note_lock,
             commands::lock::unlock_note_lock,

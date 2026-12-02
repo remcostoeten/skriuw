@@ -207,6 +207,14 @@ where
                 .read_workspace_delta(&ids)
                 .map(|delta| BrowserWorkerValue::WorkspaceDelta(Box::new(delta)))
                 .map_err(map_storage_error),
+            BrowserWorkerCommand::ReadCalendarRange { from, to, zone } => backend
+                .read_calendar_range(&from, &to, &zone)
+                .map(|range| BrowserWorkerValue::CalendarRange(Box::new(range)))
+                .map_err(map_storage_error),
+            BrowserWorkerCommand::ReadCalendarEvent { event_id } => backend
+                .read_calendar_event(&event_id)
+                .map(|detail| BrowserWorkerValue::CalendarEvent(detail.map(Box::new)))
+                .map_err(map_storage_error),
             BrowserWorkerCommand::NoteLockState { now_ms } => backend
                 .note_lock_state(now_ms)
                 .map(BrowserWorkerValue::NoteLockState)
@@ -614,6 +622,22 @@ fn validate_command(command: &BrowserWorkerCommand) -> Result<(), BrowserStorage
             } else {
                 Ok(())
             }
+        }
+        BrowserWorkerCommand::ReadCalendarRange { from, to, zone } => {
+            if from.len() > 10 || to.len() > 10 || zone.is_empty() || zone.len() > 64 {
+                return Err(BrowserStorageError::invalid(
+                    "Calendar ranges take two dates and a time zone name.",
+                ));
+            }
+            Ok(())
+        }
+        BrowserWorkerCommand::ReadCalendarEvent { event_id } => {
+            if event_id.is_empty() || event_id.len() > 256 {
+                return Err(BrowserStorageError::invalid(
+                    "Calendar event ids are 1 to 256 bytes.",
+                ));
+            }
+            Ok(())
         }
         BrowserWorkerCommand::ReadWorkspaceDelta { ids } => {
             if ids.len() > MAX_DELTA_IDS_PER_REQUEST

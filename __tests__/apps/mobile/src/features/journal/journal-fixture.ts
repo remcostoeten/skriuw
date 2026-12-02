@@ -12,7 +12,7 @@ import {
   JOURNAL_ROOT_ID,
   JOURNAL_ROOT_TITLE,
 } from "@skriuw/renderer-core/journal/constants";
-import { MOOD_PROPERTY_OPTIONS, type MoodLevel } from "@/features/journal/model";
+import { MOOD_PROPERTY_OPTIONS, type MoodLevel } from "@skriuw/renderer-core/journal/moods";
 
 /**
  * The fixture the calendar, the mood trend and "On this day" are held to. It

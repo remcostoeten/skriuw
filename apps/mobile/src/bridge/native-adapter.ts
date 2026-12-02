@@ -200,6 +200,10 @@ export function createNativeBridge(
     bootstrapWorkspace: () =>
       whenOpen(async () => parsePayload<WorkspaceSnapshot>(await core.bootstrap(), "bootstrap")),
 
+    readCalendarRange: () => Promise.reject(new Error("Calendar events are not on the phone yet.")),
+
+    readCalendarEvent: () => Promise.resolve(null),
+
     readWorkspaceDelta: (ids) =>
       whenOpen(async () => {
         const loaded = await Promise.all(ids.map((id) => loadDocument(id)));

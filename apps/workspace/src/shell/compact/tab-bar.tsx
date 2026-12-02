@@ -1,12 +1,14 @@
 import type { MouseEvent, ReactNode } from "react";
 import { replaceRouteHash } from "@/shared/routing/app-route";
 import { type AppRoute } from "@skriuw/renderer-core/route/app-route";
-import { RAIL_ITEMS } from "@/commands/rail-items";
+import { RAIL_ITEMS, railItemActive, railItemFor } from "@/commands/rail-items";
 import { AppIcon } from "@/shared/icons/app-icon";
 import { RAIL_ICONS } from "../rail";
 
 type Props = {
   route: AppRoute;
+  /** Whether the calendar preview turns the Journal tab into Calendar. */
+  calendar: boolean;
   /** The account trigger, rendered as the last tab so settings stay one tap away on every route. */
   account: ReactNode;
 };
@@ -32,14 +34,15 @@ function onTabClick(event: MouseEvent<HTMLAnchorElement>, hash: string): void {
  * replaces the current history entry instead of pushing one, so the back
  * gesture leaves the app instead of walking through every tab visited.
  */
-export function TabBar({ route, account }: Props) {
+export function TabBar({ route, calendar, account }: Props) {
   return (
     <nav
       aria-label="Primary"
       className="shell-tab-bar flex min-h-14 items-stretch border-t border-sidebar-border bg-sidebar pb-(--safe-bottom) text-sidebar-foreground keyboard-open:hidden"
     >
-      {RAIL_ITEMS.map((item) => {
-        const active = route === item.route;
+      {RAIL_ITEMS.map((railItem) => {
+        const item = railItemFor(railItem, calendar);
+        const active = railItemActive(item, route);
         const hash = `#/${item.route}`;
         return (
           <a

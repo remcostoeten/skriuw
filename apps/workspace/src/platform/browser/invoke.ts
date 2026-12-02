@@ -203,6 +203,10 @@ function browserCommand(command: string, args: unknown): BrowserCommand {
       return { kind: "rebuild_search_index", expected: "search_index" };
     case "read_workspace_delta":
       return { kind: "read_workspace_delta", payload: args, expected: "workspace_delta" };
+    case "read_calendar_range":
+      return { kind: "read_calendar_range", payload: args, expected: "calendar_range" };
+    case "read_calendar_event":
+      return { kind: "read_calendar_event", payload: args, expected: "calendar_event" };
     case "note_lock_state":
       return {
         kind: "note_lock_state",

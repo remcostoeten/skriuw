@@ -9,6 +9,8 @@ export type WorkspaceChange = {
   full: boolean;
   /** What peers can read or what this device defers changed. */
   capabilityChanged?: boolean;
+  /** A calendar or event changed; loaded calendar ranges are read again. */
+  calendarChanged?: boolean;
 };
 
 /** Folds two change reports into one, so coalesced reconciles never under-read. */
@@ -22,5 +24,6 @@ export function mergeWorkspaceChanges(
     structureChanged: left.structureChanged || right.structureChanged,
     full: left.full || right.full,
     capabilityChanged: left.capabilityChanged === true || right.capabilityChanged === true,
+    calendarChanged: left.calendarChanged === true || right.calendarChanged === true,
   };
 }

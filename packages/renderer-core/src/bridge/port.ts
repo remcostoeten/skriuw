@@ -6,6 +6,8 @@ import type {
   SearchIndexStatus,
   SyncCapabilityView,
   WorkspaceDelta,
+  CalendarEventDetail,
+  CalendarRange,
   WorkspaceDocument,
   WorkspaceOperationEnvelope,
   WorkspaceSnapshot,
@@ -75,6 +77,8 @@ export type NoteLockSecretInput = {
 export type BridgePort = {
   bootstrapWorkspace: () => Promise<WorkspaceSnapshot>;
   readWorkspaceDelta: (ids: readonly string[]) => Promise<WorkspaceDelta>;
+  readCalendarRange: (from: string, to: string, zone: string) => Promise<CalendarRange>;
+  readCalendarEvent: (eventId: string) => Promise<CalendarEventDetail | null>;
   applyWorkspaceOperations: (operations: WorkspaceOperationEnvelope[]) => Promise<OperationAck>;
   loadSidebarExpansion: () => Promise<string[] | null>;
   saveSidebarExpansion: (folderIds: readonly string[]) => Promise<void>;

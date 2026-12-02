@@ -430,7 +430,13 @@ test("the change payload reaches listeners and empty reports stay silent", async
   unsubscribe();
 
   assert.deepEqual(seen, [
-    { noteIds: ["n-1", "n-2"], structureChanged: true, full: false, capabilityChanged: false },
+    {
+      noteIds: ["n-1", "n-2"],
+      structureChanged: true,
+      full: false,
+      capabilityChanged: false,
+      calendarChanged: false,
+    },
   ]);
 });
 

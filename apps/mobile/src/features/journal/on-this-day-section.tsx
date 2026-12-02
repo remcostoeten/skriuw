@@ -3,7 +3,7 @@ import { MINIMUM_TOUCH_TARGET } from "../../shell/metrics";
 import { useTheme } from "../../shell/theme";
 import { formatListDate, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import { MOOD_OPTIONS } from "./model";
-import type { Anniversary } from "./on-this-day";
+import type { Anniversary } from "@skriuw/renderer-core/journal/on-this-day";
 import { PressableDim } from "../../shell/pressable-dim";
 
 type Props = {

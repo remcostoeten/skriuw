@@ -1,6 +1,6 @@
 import { monthOfKey, type DateKey, type MonthKey } from "@skriuw/renderer-core/journal/dates";
-import type { JournalEntry } from "../model";
-import type { WordGoalStats } from "../word-goal";
+import type { JournalEntry } from "./entries";
+import type { WordGoalStats } from "./word-goal";
 import { currentStreak } from "./streak";
 
 export type JournalTotals = {

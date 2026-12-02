@@ -1,10 +1,10 @@
 use std::{collections::BTreeSet, fmt, sync::Arc};
 
 use skriuw_domain::{
-    HistoryHeader, NoteLockKind, NoteLockState, OperationAck, ReplicatedWorkspaceOperation,
-    SearchHit, SearchIndexStatus, SyncAcceptedOperation, SyncConflictReason, SyncPushRequest,
-    WorkspaceArchive, WorkspaceDelta, WorkspaceDocument, WorkspaceOperation,
-    WorkspaceOperationEnvelope, WorkspaceSnapshot,
+    CalendarEventDetail, CalendarRange, HistoryHeader, NoteLockKind, NoteLockState, OperationAck,
+    ReplicatedWorkspaceOperation, SearchHit, SearchIndexStatus, SyncAcceptedOperation,
+    SyncConflictReason, SyncPushRequest, WorkspaceArchive, WorkspaceDelta, WorkspaceDocument,
+    WorkspaceOperation, WorkspaceOperationEnvelope, WorkspaceSnapshot,
 };
 use thiserror::Error;
 
@@ -282,6 +282,39 @@ pub trait WorkspaceStorage: Send + Sync {
     /// renderer can reconcile exactly the notes a sync cycle changed. Unknown
     /// identifiers are skipped.
     fn read_workspace_delta(&self, ids: &[String]) -> Result<WorkspaceDelta, StorageError>;
+
+    /// The occurrences that touch the days `from` to `to` (exclusive) in a
+    /// viewer's zone.
+    fn read_calendar_range(
+        &self,
+        _from: &str,
+        _to: &str,
+        _zone: &str,
+    ) -> Result<CalendarRange, StorageError> {
+        Err(StorageError::InvalidOperation(
+            "calendar reads are unavailable in this adapter".into(),
+        ))
+    }
+
+    /// The same range, encoded as JSON for a renderer boundary.
+    fn read_calendar_range_json(
+        &self,
+        from: &str,
+        to: &str,
+        zone: &str,
+    ) -> Result<String, StorageError> {
+        serde_json::to_string(&self.read_calendar_range(from, to, zone)?)
+            .map_err(|error| StorageError::Backend(format!("range encoding failed: {error}")))
+    }
+
+    fn read_calendar_event(
+        &self,
+        _event_id: &str,
+    ) -> Result<Option<CalendarEventDetail>, StorageError> {
+        Err(StorageError::InvalidOperation(
+            "calendar reads are unavailable in this adapter".into(),
+        ))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

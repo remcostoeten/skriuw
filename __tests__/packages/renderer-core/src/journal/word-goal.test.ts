@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { WorkspaceSettings } from "@skriuw/renderer-core/contracts/workspace";
-import { DEFAULT_WORKSPACE_SETTINGS } from "@/features/settings/settings-model";
-import type { JournalEntry } from "@/features/journal/model";
+import type { JournalEntry } from "../../../../../packages/renderer-core/src/journal/entries";
 import {
   JOURNAL_WORD_GOAL_SETTING,
   changeWordGoal,
@@ -12,8 +11,20 @@ import {
   wordGoalHistory,
   wordGoalOn,
   wordGoalStats,
-} from "@/features/journal/word-goal";
+} from "../../../../../packages/renderer-core/src/journal/word-goal";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
+
+const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
+  settingsVersion: 1,
+  theme: "system",
+  compactSidebar: false,
+  showPageIcons: true,
+  rememberLastNote: true,
+  editorFont: "sans",
+  editorLineHeight: "1.6",
+  showLineNumbers: false,
+  editorPlaceholder: "",
+};
 
 function settingsWith(goals: WorkspaceSettings[string]): WorkspaceSettings {
   return { ...DEFAULT_WORKSPACE_SETTINGS, [JOURNAL_WORD_GOAL_SETTING]: goals };
