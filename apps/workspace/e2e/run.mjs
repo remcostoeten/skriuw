@@ -534,6 +534,13 @@ async function checkTaskKeyboard(cdp, sessionId, checks) {
   await waitFor(
     cdp,
     sessionId,
+    "document.getElementById('tasks-tab-today')?.getAttribute('aria-selected') === 'true'",
+    "G shows Today",
+  );
+  await dispatchKey(cdp, sessionId, "g", "KeyG", 71, "g");
+  await waitFor(
+    cdp,
+    sessionId,
     "document.getElementById('tasks-tab-due')?.getAttribute('aria-selected') === 'true'",
     "G groups by due date again",
   );

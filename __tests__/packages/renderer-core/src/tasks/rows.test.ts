@@ -3,6 +3,7 @@ import { test } from "vitest";
 import {
   applyTaskOverlay,
   filterTaskRows,
+  groupForToday,
   groupTasks,
   oldestLateness,
   projectTaskRows,
@@ -361,4 +362,33 @@ test("visible ids skip the folded completed rows until the group is expanded", (
 test("an empty task map projects to no groups", () => {
   assert.deepEqual(groupTasks(rows(stateWith([])), "due", TODAY), []);
   assert.deepEqual(groupTasks(rows(stateWith([])), "note", TODAY), []);
+});
+
+test("Today shows open overdue work, everything due today, then the picked day", () => {
+  const state = stateWith([
+    task("late", { dueDate: "2026-09-28" }),
+    task("late-done", { dueDate: "2026-09-28", status: "done" }),
+    task("now", { dueDate: TODAY }),
+    task("now-done", { dueDate: TODAY, status: "done" }),
+    task("tomorrow", { dueDate: "2026-10-01" }),
+    task("friday", { dueDate: "2026-10-02" }),
+    task("undated"),
+  ]);
+
+  const tomorrow = groupForToday(rows(state), TODAY, "2026-10-01");
+  assert.deepEqual(titles(tomorrow), ["Overdue", "Today", "Upcoming"]);
+  assert.deepEqual(
+    tomorrow.map((group) => group.rows.map((row) => row.id)),
+    [["late"], ["now", "now-done"], ["tomorrow"]],
+  );
+  assert.deepEqual(ids(groupForToday(rows(state), TODAY, "none"), 2), ["undated"]);
+});
+
+test("Today keeps a just-completed overdue task in place while it settles", () => {
+  const state = stateWith([task("late", { dueDate: "2026-09-28", status: "done" })]);
+
+  assert.deepEqual(titles(groupForToday(rows(state), TODAY, "none", new Set(["late"]))), [
+    "Overdue",
+  ]);
+  assert.deepEqual(groupForToday(rows(state), TODAY, "none"), []);
 });

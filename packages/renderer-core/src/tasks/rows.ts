@@ -387,6 +387,42 @@ export function groupTasks(
 }
 
 /**
+ * @name groupForToday
+ * @description The Today view's groups: open work past its date, everything
+ * due today (done work keeps its place), then the open work of one picked
+ * day, or of tasks without a date when `peek` is `"none"`. Empty groups are
+ * left out. A row in `settling` was just completed and keeps its place until
+ * it folds away.
+ *
+ * @example
+ * groupForToday(rows, "2026-11-08", "2026-11-09", new Set());
+ */
+export function groupForToday(
+  rows: readonly TaskRow[],
+  today: DateKey,
+  peek: DateKey | "none",
+  settling: ReadonlySet<string> = NO_SETTLING,
+): TaskGroup[] {
+  const overdue: TaskRow[] = [];
+  const dueToday: TaskRow[] = [];
+  const picked: TaskRow[] = [];
+  for (const row of rows) {
+    if (row.dueDate === today) {
+      dueToday.push(row);
+      continue;
+    }
+    if (row.done && !settling.has(row.id)) continue;
+    if (row.dueDate !== null && row.dueDate < today) overdue.push(row);
+    else if (peek === "none" ? row.dueDate === null : row.dueDate === peek) picked.push(row);
+  }
+  const groups: TaskGroup[] = [];
+  if (overdue.length > 0) groups.push(group("overdue", overdue));
+  if (dueToday.length > 0) groups.push(group("today", dueToday));
+  if (picked.length > 0) groups.push(group(peek === "none" ? "none" : "upcoming", picked));
+  return groups;
+}
+
+/**
  * @name summarizeTasks
  * @description The header's counts: open tasks, open tasks past their date,
  * and tasks completed today, read from when a completed task last changed.
