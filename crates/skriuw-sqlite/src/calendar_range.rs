@@ -653,3 +653,27 @@ pub(crate) fn read_calendar_event(
         editable,
     }))
 }
+
+/// Every event row of one calendar, local or mirrored, masters first.
+pub(crate) fn calendar_events(
+    connection: &Connection,
+    calendar_id: &str,
+) -> Result<Vec<CalendarEvent>, StorageError> {
+    let mut rows = Rows {
+        tables: LOCAL,
+        events: HashMap::new(),
+        problems: Vec::new(),
+    };
+    for tables in [LOCAL, MIRROR] {
+        rows.tables = tables;
+        rows.load(connection, "e.calendar_id = ?1", &[&calendar_id])?;
+    }
+    let mut events: Vec<CalendarEvent> = rows.events.into_values().collect();
+    events.sort_by(|left, right| {
+        left.series_id
+            .is_some()
+            .cmp(&right.series_id.is_some())
+            .then(left.id.cmp(&right.id))
+    });
+    Ok(events)
+}

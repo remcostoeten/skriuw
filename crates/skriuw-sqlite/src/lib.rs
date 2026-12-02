@@ -11,10 +11,11 @@ use rusqlite::{
     params,
 };
 use skriuw_domain::{
-    CalendarConnection, CalendarEventDetail, CalendarRange, HistoryHeader, MirrorCalendar,
-    MirrorEventRef, MirrorPage, NodeKind, NoteLockState, OperationAck, SEARCH_INDEX_VERSION,
-    SearchHit, SearchIndexStatus, WorkspaceArchive, WorkspaceDelta, WorkspaceDocument,
-    WorkspaceImage, WorkspaceOperation, WorkspaceOperationEnvelope, WorkspaceSnapshot,
+    CalendarConnection, CalendarEvent, CalendarEventDetail, CalendarRange, HistoryHeader,
+    MirrorCalendar, MirrorEventRef, MirrorPage, NodeKind, NoteLockState, OperationAck,
+    SEARCH_INDEX_VERSION, SearchHit, SearchIndexStatus, WorkspaceArchive, WorkspaceDelta,
+    WorkspaceDocument, WorkspaceImage, WorkspaceOperation, WorkspaceOperationEnvelope,
+    WorkspaceSnapshot,
 };
 use skriuw_storage::{
     ConfigureNoteLockRequest, Diagnostic, HistoryCache, HistoryMaterialization, HistoryProvenance,
@@ -536,6 +537,11 @@ impl WorkspaceStorage for SqliteWorkspace {
     fn mirror_event_ref(&self, event_id: &str) -> Result<Option<MirrorEventRef>, StorageError> {
         let connection = self.lock()?;
         calendar_mirror::mirror_event_ref(&connection, event_id)
+    }
+
+    fn calendar_events(&self, calendar_id: &str) -> Result<Vec<CalendarEvent>, StorageError> {
+        let connection = self.lock()?;
+        calendar_range::calendar_events(&connection, calendar_id)
     }
 }
 

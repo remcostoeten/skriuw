@@ -4456,6 +4456,7 @@ dependencies = [
  "skriuw-domain",
  "skriuw-history",
  "skriuw-history-git",
+ "skriuw-ical",
  "skriuw-images",
  "skriuw-lifecycle",
  "skriuw-recurrence",
@@ -4524,6 +4525,14 @@ dependencies = [
  "skriuw-domain",
  "skriuw-history",
  "skriuw-storage",
+ "thiserror 2.0.19",
+]
+
+[[package]]
+name = "skriuw-ical"
+version = "0.1.0"
+dependencies = [
+ "skriuw-recurrence",
  "thiserror 2.0.19",
 ]
 

@@ -1,8 +1,8 @@
 use std::{collections::BTreeSet, fmt, sync::Arc};
 
 use skriuw_domain::{
-    CalendarConnection, CalendarEventDetail, CalendarRange, HistoryHeader, MirrorCalendar,
-    MirrorEventRef, MirrorPage, NoteLockKind, NoteLockState, OperationAck,
+    CalendarConnection, CalendarEvent, CalendarEventDetail, CalendarRange, HistoryHeader,
+    MirrorCalendar, MirrorEventRef, MirrorPage, NoteLockKind, NoteLockState, OperationAck,
     ReplicatedWorkspaceOperation, SearchHit, SearchIndexStatus, SyncAcceptedOperation,
     SyncConflictReason, SyncPushRequest, WorkspaceArchive, WorkspaceDelta, WorkspaceDocument,
     WorkspaceOperation, WorkspaceOperationEnvelope, WorkspaceSnapshot,
@@ -355,6 +355,11 @@ pub trait WorkspaceStorage: Send + Sync {
 
     fn mirror_event_ref(&self, _event_id: &str) -> Result<Option<MirrorEventRef>, StorageError> {
         Ok(None)
+    }
+
+    /// Every event row of one calendar, masters and overrides, for export.
+    fn calendar_events(&self, _calendar_id: &str) -> Result<Vec<CalendarEvent>, StorageError> {
+        Ok(Vec::new())
     }
 }
 

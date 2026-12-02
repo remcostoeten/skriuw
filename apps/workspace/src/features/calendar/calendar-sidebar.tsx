@@ -43,7 +43,7 @@ export function CalendarSidebar({ store }: Props) {
           onMonthChange={setMonth}
         />
       </section>
-      <CalendarList />
+      <CalendarList store={store} />
     </aside>
   );
 }

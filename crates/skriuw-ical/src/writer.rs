@@ -194,3 +194,59 @@ pub fn new_event(event: &NewEvent, stamp: &Stamp) -> Vec<u8> {
     out.extend(fold("END:VCALENDAR"));
     out
 }
+
+/// One event of an exported calendar: a master, a single event, or with
+/// `recurrence_id` one date of a series under the master's UID.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExportEvent {
+    pub event: NewEvent,
+    pub recurrence_id: Option<EventTime>,
+}
+
+/// A whole calendar as one `.ics` file, with a VTIMEZONE for every zone used.
+pub fn calendar_file(name: &str, events: &[ExportEvent], stamp: &Stamp) -> Vec<u8> {
+    let mut out = fold("BEGIN:VCALENDAR");
+    out.extend(fold("VERSION:2.0"));
+    out.extend(fold(&format!("PRODID:{}", stamp.product)));
+    out.extend(text_line("X-WR-CALNAME", name));
+    let mut zones: Vec<(&str, i64)> = Vec::new();
+    for export in events {
+        for time in [&export.event.start, &export.event.end] {
+            if let EventTime::Zoned { tz, .. } = time
+                && !zones.iter().any(|(known, _)| *known == &**tz)
+            {
+                zones.push((tz, instant_of(&export.event.start)));
+            }
+        }
+    }
+    for (zone, around) in zones {
+        out.extend(vtimezone(zone, around));
+    }
+    for export in events {
+        let event = &export.event;
+        out.extend(fold("BEGIN:VEVENT"));
+        out.extend(fold(&format!("UID:{}", event.uid)));
+        out.extend(fold(&format!("DTSTAMP:{}", stamp.utc_text())));
+        if let Some(original) = &export.recurrence_id {
+            out.extend(time_line("RECURRENCE-ID", original));
+        }
+        out.extend(time_line("DTSTART", &event.start));
+        out.extend(time_line("DTEND", &event.end));
+        if let Some(rule) = &event.rrule {
+            out.extend(fold(&format!("RRULE:{rule}")));
+        }
+        out.extend(text_line("SUMMARY", &event.title));
+        if !event.location.is_empty() {
+            out.extend(text_line("LOCATION", &event.location));
+        }
+        if !event.description.is_empty() {
+            out.extend(text_line("DESCRIPTION", &event.description));
+        }
+        out.extend(status_line(event.status));
+        out.extend(transparency_line(event.transparency));
+        out.extend(alarms(&event.reminders, &event.title));
+        out.extend(fold("END:VEVENT"));
+    }
+    out.extend(fold("END:VCALENDAR"));
+    out
+}

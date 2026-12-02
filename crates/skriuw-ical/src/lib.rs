@@ -18,4 +18,4 @@ pub use projection::{
     EventRef, Projection, Status, Transparency, Unsupported, ZoneResolution, project, resolve_zone,
 };
 pub use text::{decode_param, escape_text, fold, unescape_text};
-pub use writer::{NewEvent, Stamp, new_event, vtimezone};
+pub use writer::{ExportEvent, NewEvent, Stamp, calendar_file, new_event, vtimezone};

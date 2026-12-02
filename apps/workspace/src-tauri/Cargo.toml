@@ -33,6 +33,7 @@ skriuw-history = { path = "../../../crates/skriuw-history" }
 skriuw-history-git = { path = "../../../crates/skriuw-history-git" }
 skriuw-images = { path = "../../../crates/skriuw-images" }
 skriuw-lifecycle = { path = "../../../crates/skriuw-lifecycle" }
+skriuw-ical = { path = "../../../crates/skriuw-ical" }
 skriuw-recurrence = { path = "../../../crates/skriuw-recurrence" }
 skriuw-runtime = { path = "../../../crates/skriuw-runtime" }
 skriuw-sqlite = { path = "../../../crates/skriuw-sqlite" }

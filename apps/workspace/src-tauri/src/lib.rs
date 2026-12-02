@@ -4,6 +4,7 @@ mod ai_credentials;
 mod ai_history;
 mod ai_models;
 mod auth;
+mod calendar_files;
 mod commands;
 mod google_calendar;
 mod maintenance;
@@ -325,6 +326,8 @@ pub fn run() {
             commands::calendar::google_calendar_disconnect,
             commands::calendar::google_calendar_sync,
             commands::calendar::google_calendar_write,
+            commands::calendar::read_calendar_file,
+            commands::calendar::write_calendar_file,
             commands::lock::note_lock_state,
             commands::lock::configure_note_lock,
             commands::lock::unlock_note_lock,

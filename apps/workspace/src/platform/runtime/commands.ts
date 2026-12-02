@@ -9,6 +9,7 @@ import type {
   SyncCapabilityView,
   WorkspaceDelta,
   CalendarConnection,
+  CalendarEvent,
   CalendarEventDetail,
   CalendarRange,
   WorkspaceDocument,
@@ -69,6 +70,16 @@ export function readCalendarRange(from: string, to: string, zone: string): Promi
 
 export function readCalendarEvent(eventId: string): Promise<CalendarEventDetail | null> {
   return invoke<CalendarEventDetail | null>("read_calendar_event", { eventId });
+}
+
+/** The events of an `.ics` file, ready to import into a calendar. Desktop only. */
+export function readCalendarFile(contents: string): Promise<CalendarEvent[]> {
+  return invoke<CalendarEvent[]>("read_calendar_file", { contents });
+}
+
+/** One calendar as `.ics` text. Desktop only. */
+export function writeCalendarFile(calendarId: string, name: string): Promise<string> {
+  return invoke<string>("write_calendar_file", { calendarId, name });
 }
 
 export function googleCalendarConnections(): Promise<CalendarConnection[]> {

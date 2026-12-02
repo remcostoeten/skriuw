@@ -1,16 +1,26 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import type { CalendarConnection, CalendarRecord } from "@skriuw/renderer-core/contracts/workspace";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { importOperations } from "@skriuw/renderer-core/calendar/import";
+import type { RendererStore } from "@skriuw/renderer-core/store/types";
+import { commitOperations } from "@/store/commit";
+import type {
+  CalendarColor,
+  CalendarConnection,
+  CalendarRecord,
+} from "@skriuw/renderer-core/contracts/workspace";
 import {
   googleCalendarConnect,
   googleCalendarConnections,
   googleCalendarDisconnect,
   googleCalendarSync,
+  readCalendarFile,
+  saveTextFile,
+  writeCalendarFile,
 } from "@/platform/runtime/commands";
 import { isBrowserRuntime } from "@/platform/runtime/runtime";
 import { cn } from "@/shared/styling/class-names";
 import { showToast } from "@/shared/ui/toast";
 import { dotClass } from "./colors";
-import { calendarRanges, useRangeCalendars } from "./ranges";
+import { calendarRanges, deviceZone, useRangeCalendars } from "./ranges";
 
 const FOCUS_SYNC_MS = 60_000;
 
@@ -26,20 +36,55 @@ function syncedText(connection: CalendarConnection): string {
   return `Synced at ${new Date(connection.lastSyncedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
 }
 
-function CalendarRows({ calendars }: { calendars: readonly CalendarRecord[] }) {
+function CalendarRows({
+  calendars,
+  onExport,
+}: {
+  calendars: readonly CalendarRecord[];
+  onExport?: (calendar: CalendarRecord) => void;
+}) {
   return (
     <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
       {calendars.map((calendar) => (
-        <li key={calendar.id} className="flex min-w-0 items-center gap-2 px-1 py-0.5 text-[12.5px]">
+        <li
+          key={calendar.id}
+          className="group flex min-w-0 items-center gap-2 px-1 py-0.5 text-[12.5px]"
+        >
           <span className={cn("size-2 shrink-0 rounded-full", dotClass(calendar.color))} />
-          <span className="truncate">{calendar.name}</span>
+          <span className="min-w-0 flex-1 truncate">{calendar.name}</span>
           {calendar.access === "reader" ? (
             <span className="shrink-0 text-[11px] text-theme-secondary">read-only</span>
+          ) : null}
+          {onExport ? (
+            <button
+              type="button"
+              aria-label={`Export ${calendar.name} as .ics`}
+              onClick={() => onExport(calendar)}
+              className={cn(
+                textButton,
+                "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
+              )}
+            >
+              Export
+            </button>
           ) : null}
         </li>
       ))}
     </ul>
   );
+}
+
+const IMPORT_COLORS: readonly CalendarColor[] = [
+  "teal",
+  "purple",
+  "orange",
+  "green",
+  "pink",
+  "amber",
+];
+
+function newId(): string {
+  return crypto.randomUUID().replaceAll("-", "");
 }
 
 function useConnections(): [readonly CalendarConnection[], () => void] {
@@ -59,9 +104,9 @@ function useConnections(): [readonly CalendarConnection[], () => void] {
  * @name CalendarList
  * @description The calendars of this workspace and the connected Google
  * accounts, with connect, sync and disconnect.
- * @example <CalendarList />
+ * @example <CalendarList store={store} />
  */
-export function CalendarList() {
+export function CalendarList({ store }: { store: RendererStore }) {
   const calendars = useRangeCalendars();
   const [connections, reload] = useConnections();
   const [busy, setBusy] = useState<string | null>(null);
@@ -95,13 +140,51 @@ export function CalendarList() {
   }
 
   const local = calendars.filter((calendar) => calendar.kind === "local");
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  function importFile(file: File): void {
+    void act(
+      "import",
+      async () => {
+        const events = await readCalendarFile(await file.text());
+        if (events.length === 0) throw new Error("the file has no events");
+        const color = IMPORT_COLORS[calendars.length % IMPORT_COLORS.length] ?? "teal";
+        await commitOperations(
+          store,
+          importOperations(
+            newId(),
+            file.name.replace(/\.ics$/i, ""),
+            events,
+            deviceZone(),
+            color,
+            Date.now(),
+          ),
+        );
+        showToast({ message: `Imported ${events.length} events from ${file.name}.` });
+      },
+      "The file was not imported",
+    );
+  }
+
+  function exportCalendar(calendar: CalendarRecord): void {
+    void act(
+      calendar.id,
+      async () => {
+        const text = await writeCalendarFile(calendar.id, calendar.name);
+        await saveTextFile("Export calendar", `${calendar.name}.ics`, "ics", text);
+      },
+      "The calendar was not exported",
+    );
+  }
   return (
     <section
       aria-label="Calendars"
       className="flex flex-col gap-2 border-t border-sidebar-border p-3"
     >
       <h2 className="m-0 text-[11.5px] font-[560] text-theme-secondary">Calendars</h2>
-      {local.length > 0 ? <CalendarRows calendars={local} /> : null}
+      {local.length > 0 ? (
+        <CalendarRows calendars={local} onExport={desktop ? exportCalendar : undefined} />
+      ) : null}
       {connections.map((connection) => (
         <div key={connection.id} className="flex flex-col gap-1">
           <div className="flex min-w-0 items-center justify-between gap-1">
@@ -150,6 +233,29 @@ export function CalendarList() {
           </div>
         </div>
       ))}
+      {desktop ? (
+        <>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".ics,text/calendar"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) importFile(file);
+            }}
+          />
+          <button
+            type="button"
+            className={cn(textButton, "self-start")}
+            disabled={busy !== null}
+            onClick={() => fileInput.current?.click()}
+          >
+            {busy === "import" ? "Importing…" : "Import .ics file"}
+          </button>
+        </>
+      ) : null}
       {desktop ? (
         <button
           type="button"

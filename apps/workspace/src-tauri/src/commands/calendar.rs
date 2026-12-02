@@ -102,3 +102,41 @@ pub async fn google_calendar_write(
     publish_calendar_change(&app);
     Ok(())
 }
+
+/// The events of an `.ics` file, ready to import into a calendar.
+#[tauri::command]
+pub async fn read_calendar_file(
+    contents: String,
+) -> Result<Vec<skriuw_domain::CalendarEvent>, String> {
+    blocking(move || {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |elapsed| i64::try_from(elapsed.as_millis()).unwrap_or(0));
+        crate::calendar_files::events_from_file(contents.as_bytes(), now, || {
+            uuid::Uuid::new_v4().simple().to_string()
+        })
+    })
+    .await
+}
+
+/// One calendar as `.ics` text.
+#[tauri::command]
+pub async fn write_calendar_file(
+    calendar_id: String,
+    name: String,
+    state: State<'_, AppState>,
+) -> Result<String, String> {
+    let runtime = workspace_runtime(&state)?;
+    blocking(move || {
+        let events = runtime
+            .storage(move |storage| storage.calendar_events(&calendar_id))
+            .map_err(|error| error.to_string())?
+            .wait()
+            .map_err(|error| error.to_string())?;
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |elapsed| i64::try_from(elapsed.as_millis()).unwrap_or(0));
+        Ok(crate::calendar_files::file_from_events(&name, &events, now))
+    })
+    .await
+}
