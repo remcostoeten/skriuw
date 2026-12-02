@@ -14,6 +14,10 @@ type InvokeArguments = {
 const calls: BridgeCall[] = [];
 let searchHits: ReadonlyMap<string, readonly SearchHit[]> = new Map();
 
+export function addPluginListener(): Promise<{ unregister: () => Promise<void> }> {
+  return Promise.resolve({ unregister: () => Promise.resolve() });
+}
+
 export function resetBridgeCalls(): void {
   calls.length = 0;
 }

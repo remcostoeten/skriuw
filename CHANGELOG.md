@@ -36,6 +36,9 @@ repository root, tagged `v2-v*`), which continues the version line the v1 deskto
   add an event, or use the plus button. Events can repeat every day, week,
   month or year, and one date of a series can be moved or deleted on its own.
   The first event creates a calendar named Calendar. Events sync like notes.
+- **Calendar reminders:** an event can remind you at its start or 5 minutes
+  to a day before, with a system notification while Skriuw runs. New timed
+  events use the calendar's default of 10 minutes.
 - **Calendar files:** import an `.ics` file from the calendar sidebar into a
   new calendar, and export any of your calendars as `.ics`. Desktop only.
 - **Calendar on the phone:** the journal day shows its schedule. Tap Add

@@ -569,6 +569,8 @@ export type EventOccurrence = {
   editable: boolean;
   noteId: string | null;
   taskId: string | null;
+  /** Minutes before the start to remind. */
+  reminders: number[];
 };
 
 export type CalendarProblem = {

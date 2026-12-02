@@ -42,6 +42,7 @@ const third: EventOccurrence = {
   editable: true,
   noteId: null,
   taskId: null,
+  reminders: [],
 };
 
 test("one date of a Google series is changed and deleted by its date", () => {

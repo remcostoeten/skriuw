@@ -286,6 +286,7 @@ impl Reader<'_> {
             editable: true,
             note_id: row.link.note_id.clone(),
             task_id: row.link.task_id.clone(),
+            reminders: row.details.reminders.clone(),
         });
         Ok(())
     }
@@ -308,6 +309,7 @@ impl Reader<'_> {
             editable: true,
             note_id: master.link.note_id.clone(),
             task_id: master.link.task_id.clone(),
+            reminders: master.details.reminders.clone(),
         });
     }
 }

@@ -21,6 +21,7 @@ function occurrence(key: string, start: string, end: string): EventOccurrence {
     editable: true,
     noteId: null,
     taskId: null,
+    reminders: [],
   };
 }
 

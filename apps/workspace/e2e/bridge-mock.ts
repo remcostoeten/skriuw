@@ -75,6 +75,7 @@ function calendarRange(from: string, to: string, zone: string): CalendarRange {
       editable: true,
       noteId: null,
       taskId: null,
+      reminders: event.details.reminders,
     }))
     .filter((occurrence) => occurrence.startUtc < end && occurrence.endUtc > start);
   return { from, to, zone, calendars: [...calendars], occurrences, problems: [] };
@@ -87,6 +88,10 @@ export function configureBridge(nextSnapshot: WorkspaceSnapshot): void {
   backupCreated = false;
   calendars.length = 0;
   events.length = 0;
+}
+
+export function addPluginListener(): Promise<{ unregister: () => Promise<void> }> {
+  return Promise.resolve({ unregister: () => Promise.resolve() });
 }
 
 export function convertFileSrc(filePath: string, protocol = "asset"): string {

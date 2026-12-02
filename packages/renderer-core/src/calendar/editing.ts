@@ -22,6 +22,8 @@ export type EventDraft = {
   repeat: EventRepeat;
   rrule: string | null;
   zone: string;
+  /** Minutes before the start; null keeps the row's or the calendar's. */
+  reminders: number[] | null;
 };
 
 const FREQUENCIES: Record<Exclude<EventRepeat, "none" | "custom">, string> = {
@@ -153,6 +155,7 @@ export function newEventDraft(
     repeat: "none",
     rrule: null,
     zone,
+    reminders: null,
   };
 }
 
@@ -189,6 +192,7 @@ export function draftFromOccurrence(
     repeat: repeatOf(rrule),
     rrule,
     zone,
+    reminders: [...occurrence.reminders],
   };
 }
 
@@ -215,6 +219,7 @@ function calendarOperation(
 }
 
 function reminders(draft: EventDraft, calendars: readonly CalendarRecord[]): number[] {
+  if (draft.reminders !== null) return draft.reminders;
   if (draft.allDay) return [];
   const calendar = calendars.find((item) => item.id === draft.calendarId);
   return (calendar?.defaultReminders ?? [10]).filter((minutes) => minutes >= 0);
@@ -283,6 +288,7 @@ export function updateEventOperations(
     title: draft.title.trim(),
     location: draft.location.trim(),
     description: draft.description,
+    reminders: draft.reminders ?? event.details.reminders,
   };
   if (JSON.stringify(details) !== JSON.stringify(event.details)) {
     operations.push({
@@ -418,6 +424,7 @@ export function updateOneDateOperations(
     title: draft.title.trim(),
     location: draft.location.trim(),
     description: draft.description,
+    reminders: draft.reminders ?? master.details.reminders,
   };
   return [{ type: "create_calendar_event", event: created }];
 }

@@ -56,6 +56,7 @@ const third: EventOccurrence = {
   editable: true,
   noteId: null,
   taskId: null,
+  reminders: [],
 };
 
 test("a first event also creates a calendar", () => {

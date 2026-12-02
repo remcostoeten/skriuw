@@ -32,7 +32,7 @@ export type GoogleTarget = {
 
 function detailsOf(base: CalendarEventDetails | null, draft: EventDraft): CalendarEventDetails {
   return {
-    reminders: base?.reminders ?? [],
+    reminders: draft.reminders ?? base?.reminders ?? [],
     transparency: base?.transparency ?? "busy",
     title: draft.title.trim(),
     location: draft.location.trim(),

@@ -1143,6 +1143,8 @@ pub struct EventOccurrence {
     pub editable: bool,
     pub note_id: Option<String>,
     pub task_id: Option<String>,
+    /// Minutes before the start to remind, from the row shown.
+    pub reminders: Vec<i32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

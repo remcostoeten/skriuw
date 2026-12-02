@@ -58,6 +58,29 @@ const REPEATS: { value: EventRepeat; label: string }[] = [
   { value: "yearly", label: "Every year" },
 ];
 
+const REMINDERS: { value: string; label: string }[] = [
+  { value: "default", label: "Calendar default" },
+  { value: "none", label: "No reminder" },
+  { value: "0", label: "At the start" },
+  { value: "5", label: "5 minutes before" },
+  { value: "10", label: "10 minutes before" },
+  { value: "30", label: "30 minutes before" },
+  { value: "60", label: "1 hour before" },
+  { value: "1440", label: "1 day before" },
+];
+
+function reminderValue(reminders: number[] | null): string {
+  if (reminders === null) return "default";
+  const first = reminders[0];
+  return first === undefined ? "none" : String(first);
+}
+
+function remindersOf(value: string): number[] | null {
+  if (value === "default") return null;
+  if (value === "none") return [];
+  return [Number(value)];
+}
+
 const field =
   "h-8 w-full min-w-0 rounded-md border border-border bg-transparent px-2 text-[13px] text-foreground outline-none focus-visible:border-foreground/50";
 
@@ -351,6 +374,25 @@ export function EventPanel({ store, target, onClose }: Props) {
               />
             </Row>
           )}
+          <Row label="Reminder">
+            <Select
+              label="Reminder"
+              value={reminderValue(draft.reminders)}
+              options={
+                REMINDERS.some((option) => option.value === reminderValue(draft.reminders))
+                  ? REMINDERS
+                  : [
+                      ...REMINDERS,
+                      {
+                        value: reminderValue(draft.reminders),
+                        label: `${reminderValue(draft.reminders)} minutes before`,
+                      },
+                    ]
+              }
+              onChange={(value) => update({ reminders: remindersOf(value) })}
+              triggerClassName="w-full"
+            />
+          </Row>
           <Row label="Location">
             <input
               value={draft.location}
