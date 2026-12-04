@@ -7,6 +7,7 @@ import {
   resolveDueExpression,
 } from "@skriuw/renderer-core/tasks/due-dates";
 import { cn } from "@/shared/styling/class-names";
+import { hasCoarsePointer } from "@/shared/viewport/queries";
 
 const WIDTH = 252;
 const HEIGHT = 286;
@@ -51,7 +52,8 @@ export function DueDatePopover({ anchor, title, current, today, onCommit, onClos
 
   useLayoutEffect(() => {
     setPlacement(place(anchor));
-    inputRef.current?.focus();
+    if (hasCoarsePointer()) rootRef.current?.focus({ preventScroll: true });
+    else inputRef.current?.focus();
     const frame = window.requestAnimationFrame(() => setOpen(true));
     return () => window.cancelAnimationFrame(frame);
   }, [anchor]);
@@ -132,9 +134,10 @@ export function DueDatePopover({ anchor, title, current, today, onCommit, onClos
     <div
       ref={rootRef}
       role="dialog"
+      tabIndex={-1}
       aria-label={`Due date for ${title}`}
       data-open={open}
-      className="task-popover fixed z-40 w-[252px] rounded-[10px] border border-border bg-popover p-1.5 text-popover-foreground shadow-[0_16px_44px_-8px_hsl(var(--scrim)/0.45)]"
+      className="task-popover fixed z-40 w-[252px] rounded-[10px] border border-border bg-popover p-1.5 text-popover-foreground outline-none shadow-[0_16px_44px_-8px_hsl(var(--scrim)/0.45)]"
       style={{ top: placement.top, left: placement.left, transformOrigin: placement.origin }}
     >
       <input
@@ -208,6 +211,7 @@ export function DueDatePopover({ anchor, title, current, today, onCommit, onClos
         )}
       </div>
       <div
+        data-keyboard-hint=""
         className="flex gap-2.5 px-1 pt-1.5 pb-0.5 text-[10.5px] text-theme-dim"
         aria-hidden="true"
       >

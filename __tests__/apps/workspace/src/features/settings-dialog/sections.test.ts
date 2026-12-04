@@ -56,6 +56,15 @@ test("AI and desktop-only sections are gated by setting and runtime", () => {
   }
 });
 
+test("the keyboard shortcuts section is hidden on a touch screen", () => {
+  function ids(coarsePointer: boolean) {
+    return availableSettingsSections(true, false, "", coarsePointer).map((section) => section.id);
+  }
+  assert.equal(ids(false).includes("shortcuts"), true);
+  assert.equal(ids(true).includes("shortcuts"), false);
+  assert.equal(ids(true).includes("editor"), true);
+});
+
 test("the stored empty-note prompt is searchable alongside the static terms", () => {
   const sections = availableSettingsSections(false, false, "Vandaag schrijf ik");
   assert.deepEqual(

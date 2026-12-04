@@ -198,7 +198,7 @@ export function DatabaseView({ store, folderId, windowControls, sidebarToggle }:
       )}
 
       {ready && shown > 0 && (
-        <p id="database-keyboard-help" className={keyHintClass}>
+        <p id="database-keyboard-help" data-keyboard-hint="" className={keyHintClass}>
           {model.view.layout === "board" ? (
             <>
               <span>

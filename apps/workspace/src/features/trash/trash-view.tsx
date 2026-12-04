@@ -306,7 +306,10 @@ export function TrashView({ store }: Props) {
             title={`Nothing in trash matches “${query.trim()}”`}
             description={
               <>
-                Titles, folders and note text are searched. <Kbd>Esc</Kbd> clears the search.
+                Titles, folders and note text are searched.{" "}
+                <span data-keyboard-hint="">
+                  <Kbd>Esc</Kbd> clears the search.
+                </span>
               </>
             }
           />
@@ -321,7 +324,10 @@ export function TrashView({ store }: Props) {
                 actions={actions}
               />
             ))}
-            <p className="m-0 flex flex-wrap gap-x-3 gap-y-[5px] border-t border-theme-divider/85 pt-3.5 pl-[196px] text-[10.5px] whitespace-nowrap text-theme-dim max-[860px]:pl-0">
+            <p
+              data-keyboard-hint=""
+              className="m-0 flex flex-wrap gap-x-3 gap-y-[5px] border-t border-theme-divider/85 pt-3.5 pl-[196px] text-[10.5px] whitespace-nowrap text-theme-dim max-[860px]:pl-0"
+            >
               <span>
                 <Kbd>/</Kbd> Search
               </span>

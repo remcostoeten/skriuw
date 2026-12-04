@@ -140,6 +140,13 @@ body {
     min-block-size: 2.75rem;
   }
 
+  :where(button, [role="button"], [role="menuitem"], [role="tab"], [role="option"], a[href]):active:not(
+      :disabled,
+      [aria-disabled="true"]
+    ) {
+    opacity: 0.6;
+  }
+
   :where([data-radix-scroll-area-viewport], [data-scrollable]) {
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;

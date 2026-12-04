@@ -265,8 +265,9 @@
     font-size: max(16px, 1em);
   }
 
-  kbd {
-    display: none;
+  kbd,
+  [data-keyboard-hint] {
+    display: none !important;
   }
 
   [data-radix-menu-content] {

@@ -53,6 +53,14 @@ repository root, tagged `v2-v*`), which continues the version line the v1 deskto
 
 ### Changed
 
+- **Phone and tablet:** on a touch screen, Vim mode is off while your choice
+  is kept for devices with a keyboard, and the Vim settings, the Shortcuts
+  section, the shortcut cheat sheet and keyboard hint lines are hidden. Split
+  and pane focus commands and Open beside are gone from the phone layout.
+  Controls that appeared only on hover are always shown, buttons dim while
+  pressed, the code block toolbar stays visible, the due date picker docks to
+  the bottom edge without raising the keyboard, and Settings opens without
+  raising the keyboard.
 - **Calendar in the browser and on phones:** Google Calendar, `.ics` import
   and export, and reminders also work in the web app. On a phone the calendar
   toolbar puts the views and the add button on their own row, and the event

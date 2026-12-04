@@ -150,7 +150,7 @@ function CalendarRows({
               onClick={() => onExport(calendar)}
               className={cn(
                 textButton,
-                "opacity-0 transition-opacity duration-75 group-hover:opacity-100 focus-visible:opacity-100",
+                "pointer-fine:opacity-0 transition-opacity duration-75 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100",
               )}
             >
               Export

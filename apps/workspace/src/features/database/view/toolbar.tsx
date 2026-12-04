@@ -669,7 +669,7 @@ function PropertiesMenu({ model }: MenuProps) {
                 <span className="truncate">{column.name}</span>
               </label>
               {column.key !== "title" && (
-                <span className="flex opacity-0 transition-opacity focus-within:opacity-100 group-hover/property:opacity-100">
+                <span className="flex pointer-fine:opacity-0 transition-opacity pointer-fine:focus-within:opacity-100 pointer-fine:group-hover/property:opacity-100">
                   <button
                     type="button"
                     aria-label={`Move ${column.name} left`}

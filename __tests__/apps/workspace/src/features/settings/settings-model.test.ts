@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import type { WorkspaceSettings } from "@skriuw/renderer-core/contracts/workspace";
 import {
   DEFAULT_WORKSPACE_SETTINGS,
@@ -77,6 +77,17 @@ test("Vim mode stays off unless the persisted preference is explicitly true", ()
   assert.equal(usesVimMode({ ...DEFAULT_WORKSPACE_SETTINGS, vimMode: "yes" }), false);
   const { vimMode: _absent, ...withoutField } = DEFAULT_WORKSPACE_SETTINGS;
   assert.equal(projectSettings(withoutField as WorkspaceSettings).vimMode, false);
+});
+
+test("Vim mode stays off on a touch screen while the stored choice is kept", () => {
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(pointer: coarse)" }));
+  try {
+    const settings = { ...DEFAULT_WORKSPACE_SETTINGS, vimMode: true };
+    assert.equal(usesVimMode(settings), false);
+    assert.equal(projectSettings(settings).vimMode, true);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 test("typewriter scrolling and focus dimming stay off unless explicitly true", () => {

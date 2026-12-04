@@ -759,6 +759,7 @@ export function TasksView({ store }: Props) {
         </div>
         <p
           id="tasks-keyboard-help"
+          data-keyboard-hint=""
           className="flex flex-wrap gap-x-2.5 gap-y-[5px] px-1 pt-3 text-[10.5px] whitespace-nowrap text-theme-dim"
         >
           <span>
@@ -878,7 +879,9 @@ export function TasksView({ store }: Props) {
                 title={`No tasks match “${query.trim()}”`}
                 description={
                   <>
-                    <kbd>Esc</kbd> clears the filter.
+                    <span data-keyboard-hint="">
+                      <kbd>Esc</kbd> clears the filter.
+                    </span>
                   </>
                 }
               />

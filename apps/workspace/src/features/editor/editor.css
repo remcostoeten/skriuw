@@ -1087,7 +1087,7 @@
 }
 
 @media (pointer: coarse) {
-  .prosemirror-host .ProseMirror pre.code-block[data-mermaid] .code-block-toolbar {
+  .prosemirror-host .ProseMirror pre.code-block .code-block-toolbar {
     opacity: 1;
     pointer-events: auto;
   }

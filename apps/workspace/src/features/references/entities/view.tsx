@@ -1072,7 +1072,7 @@ function EntityDetailPane({
               </span>
               <PencilIcon
                 size={13}
-                className="shrink-0 text-theme-dim opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                className="shrink-0 text-theme-dim pointer-fine:opacity-0 transition-opacity pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-visible:opacity-100"
                 aria-hidden="true"
               />
             </button>

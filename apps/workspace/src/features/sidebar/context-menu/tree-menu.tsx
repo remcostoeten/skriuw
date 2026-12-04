@@ -57,6 +57,8 @@ import {
   type FolderStructureFormat,
 } from "../tree/operations";
 import { itemMenuShortcuts, rootMenuShortcuts, runMenuShortcut } from "./shortcuts";
+import { COMPACT_VIEWPORT_QUERY } from "@/shared/viewport/queries";
+import { useMediaQuery } from "@/shared/viewport/use-media-query";
 
 type ContextTarget = { kind: "root" } | { kind: "item"; id: string };
 
@@ -256,6 +258,7 @@ function CopyStructureSubmenu({ store, id }: NodeProps) {
 }
 
 function ItemEntries({ store, id }: NodeProps) {
+  const compact = useMediaQuery(COMPACT_VIEWPORT_QUERY);
   const node = store.getState().nodes.get(id);
   if (!node) {
     return null;
@@ -323,11 +326,13 @@ function ItemEntries({ store, id }: NodeProps) {
                 Open in new tab
                 <ContextMenuShortcut keys="O" />
               </ContextMenuItem>
-              <ContextMenuItem onClick={() => openBeside(store, id)} className="gap-2">
-                <PanelRightIcon className="w-4 h-4" />
-                Open beside
-                <ContextMenuShortcut keys="B" />
-              </ContextMenuItem>
+              {compact ? null : (
+                <ContextMenuItem onClick={() => openBeside(store, id)} className="gap-2">
+                  <PanelRightIcon className="w-4 h-4" />
+                  Open beside
+                  <ContextMenuShortcut keys="B" />
+                </ContextMenuItem>
+              )}
               <ContextMenuItem
                 onClick={() => void exportNoteAsMarkdown(store, id)}
                 className="gap-2"

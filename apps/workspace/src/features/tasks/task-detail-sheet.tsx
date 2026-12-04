@@ -646,6 +646,7 @@ function SheetBody({ store, taskId, overlay, today, hasPrevious, hasNext, action
         </p>
       </div>
       <div
+        data-keyboard-hint=""
         className="flex flex-wrap gap-x-3 gap-y-1 border-t border-theme-divider/85 px-6 pt-2.5 pb-3 text-[10.5px] text-theme-dim"
         aria-hidden="true"
       >
