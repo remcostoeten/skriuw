@@ -68,8 +68,15 @@ function Heading({ group, count }: { group: TaskGroup; count: number }) {
   );
 }
 
-function Hint({ children }: { children: ReactNode }) {
-  return <p className="mt-1 mb-0 text-xs leading-[1.45] text-theme-secondary">{children}</p>;
+function Hint({ children, keyboard = false }: { children: ReactNode; keyboard?: boolean }) {
+  return (
+    <p
+      data-keyboard-hint={keyboard ? "" : undefined}
+      className="mt-1 mb-0 text-xs leading-[1.45] text-theme-secondary"
+    >
+      {children}
+    </p>
+  );
 }
 
 function Margin({
@@ -173,7 +180,7 @@ function Margin({
     return (
       <>
         <Heading group={group} count={count} />
-        <Hint>
+        <Hint keyboard>
           Press <kbd>D</kbd> on a task to give it one.
         </Hint>
       </>

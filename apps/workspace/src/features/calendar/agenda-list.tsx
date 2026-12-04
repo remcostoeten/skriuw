@@ -121,7 +121,7 @@ export const AgendaList = memo(function AgendaList({
                 onClick={() =>
                   onCreate({ day: group.day, hour: 9, startMinute: 9 * 60, endMinute: 10 * 60 })
                 }
-                className="flex size-5 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-theme-secondary opacity-0 transition-[opacity,background-color,color] duration-75 group-hover/section:opacity-100 hover:bg-theme-hover hover:text-foreground focus-visible:opacity-100"
+                className="flex size-5 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-theme-secondary pointer-fine:opacity-0 transition-[opacity,background-color,color] duration-75 pointer-fine:group-hover/section:opacity-100 hover:bg-theme-hover hover:text-foreground pointer-fine:focus-visible:opacity-100"
               >
                 <PlusIcon size={12} />
               </button>

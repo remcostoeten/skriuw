@@ -457,7 +457,7 @@ function PropertyRow({ property, people, onCommit, onReorder, idFactory }: RowPr
               onClick={arm}
               aria-label={`Delete ${property.name}`}
               title={`Delete ${property.name} (Alt+↑/↓ reorders)`}
-              className="mt-0.5 cursor-pointer rounded-md p-1.5 text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover/row:opacity-100"
+              className="mt-0.5 cursor-pointer rounded-md p-1.5 text-muted-foreground pointer-fine:opacity-0 transition-opacity hover:bg-accent hover:text-foreground pointer-fine:focus-visible:opacity-100 pointer-fine:group-hover/row:opacity-100"
             >
               <Trash2Icon size={13} />
             </button>
@@ -906,7 +906,7 @@ function OptionRow({
         }}
         className={inputClass}
       />
-      <span className="flex opacity-0 transition-opacity focus-within:opacity-100 group-hover/option:opacity-100">
+      <span className="flex pointer-fine:opacity-0 transition-opacity pointer-fine:focus-within:opacity-100 pointer-fine:group-hover/option:opacity-100">
         <button
           type="button"
           disabled={first}

@@ -369,6 +369,7 @@ export function VersionHistoryPanel({
         )}
         <p
           id="history-keyboard-help"
+          data-keyboard-hint=""
           className="m-0 flex flex-wrap gap-x-2.5 gap-y-[5px] border-t border-theme-divider/85 px-4 py-2.5 text-[10.5px] whitespace-nowrap text-theme-dim"
         >
           <span>
@@ -474,8 +475,10 @@ function ClosedPlaceholder({ count }: ClosedPlaceholderProps) {
         {count === 1 ? "One revision" : `${count} revisions`}
       </p>
       <p className="m-0 text-xs leading-[1.5] text-theme-secondary">
-        Pick a revision to compare it with the note now. <kbd>Enter</kbd> opens the highlighted one,{" "}
-        <kbd>Esc</kbd> goes back to the note.
+        Pick a revision to compare it with the note now.{" "}
+        <span data-keyboard-hint="">
+          <kbd>Enter</kbd> opens the highlighted one, <kbd>Esc</kbd> goes back to the note.
+        </span>
       </p>
     </div>
   );

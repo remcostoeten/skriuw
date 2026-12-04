@@ -4,6 +4,7 @@ import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { CloseIcon } from "@/shared/icons/static";
 import { haptic } from "@/shared/touch/haptics";
 import { cn } from "@/shared/styling/class-names";
+import { hasCoarsePointer } from "@/shared/viewport/queries";
 import { bindOverlayBack } from "./overlay-history";
 import { pullCloses, pullOffset } from "./dialog-pull";
 
@@ -29,6 +30,8 @@ type Props = {
   onCancel?: (event: Event) => void;
   /** Renders the title bar with its close button. */
   showHeader?: boolean;
+  /** On a touch screen, leaves the first text field unfocused so the keyboard stays down until the user taps it. */
+  keepKeyboardDown?: boolean;
   /** Extra class on the dialog element, e.g. for per-dialog sizing. */
   className?: string;
 };
@@ -67,6 +70,7 @@ export function Dialog({
   onKeyDown,
   onCancel,
   showHeader = true,
+  keepKeyboardDown = false,
 }: Props) {
   if (!open) {
     return null;
@@ -79,6 +83,7 @@ export function Dialog({
       onKeyDown={onKeyDown}
       onCancel={onCancel}
       showHeader={showHeader}
+      keepKeyboardDown={keepKeyboardDown}
     >
       {children}
     </DialogShell>
@@ -93,6 +98,7 @@ type ShellProps = {
   onKeyDown?: (event: KeyboardEvent) => void;
   onCancel?: (event: Event) => void;
   showHeader: boolean;
+  keepKeyboardDown: boolean;
 };
 
 const TABBABLE_SELECTOR =
@@ -135,12 +141,36 @@ const FIRST_CONTROL_SELECTOR =
 // React's `autoFocus` runs while the dialog is still hidden and leaves no
 // `autofocus` attribute for the platform to delegate to, so focus is placed
 // here once the dialog shows: the first control in its body.
-function focusFirstControl(dialog: HTMLElement, body: HTMLElement): void {
+function focusFirstControl(
+  dialog: HTMLElement,
+  body: HTMLElement,
+  keepKeyboardDown: boolean,
+): void {
   const active = document.activeElement;
-  if (active instanceof Node && dialog.contains(active) && active !== dialog && active !== body) {
+  const settled =
+    active instanceof HTMLElement &&
+    dialog.contains(active) &&
+    active !== dialog &&
+    active !== body;
+  const first = settled ? active : body.querySelector<HTMLElement>(FIRST_CONTROL_SELECTOR);
+  if (first && keepKeyboardDown && hasCoarsePointer() && opensKeyboard(first)) {
+    dialog.focus();
     return;
   }
-  (body.querySelector<HTMLElement>(FIRST_CONTROL_SELECTOR) ?? dialog).focus();
+  if (!settled) {
+    (first ?? dialog).focus();
+  }
+}
+
+function opensKeyboard(element: HTMLElement): boolean {
+  return (
+    element instanceof HTMLTextAreaElement ||
+    element.isContentEditable ||
+    (element instanceof HTMLInputElement &&
+      !["button", "checkbox", "radio", "range", "submit", "reset", "file", "color"].includes(
+        element.type,
+      ))
+  );
 }
 
 function supportsPopover(element: HTMLElement): boolean {
@@ -164,6 +194,7 @@ function DialogShell({
   onKeyDown,
   onCancel,
   showHeader,
+  keepKeyboardDown,
 }: ShellProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const blockerRef = useRef<HTMLDivElement>(null);
@@ -274,7 +305,7 @@ function DialogShell({
       dialog.showModal();
     }
     if (bodyRef.current) {
-      focusFirstControl(dialog, bodyRef.current);
+      focusFirstControl(dialog, bodyRef.current, keepKeyboardDown);
     }
     // On a phone the back gesture closes the dialog on top, through the
     // native close so the caller sees the same event as Escape.
@@ -357,8 +388,9 @@ function DialogShell({
         ref={ref}
         popover="manual"
         aria-modal="true"
+        tabIndex={-1}
         className={cn(
-          "dialog inset-0 m-auto flex h-fit max-h-[calc(var(--viewport-height)*0.72)] w-[min(680px,calc(100vw-24px))] flex-col rounded-[calc(var(--radius)+4px)] border border-border bg-popover p-0 text-popover-foreground shadow-[0_16px_48px_hsl(var(--scrim)/0.4)] backdrop:bg-scrim/55",
+          "dialog inset-0 outline-none m-auto flex h-fit max-h-[calc(var(--viewport-height)*0.72)] w-[min(680px,calc(100vw-24px))] flex-col rounded-[calc(var(--radius)+4px)] border border-border bg-popover p-0 text-popover-foreground shadow-[0_16px_48px_hsl(var(--scrim)/0.4)] backdrop:bg-scrim/55",
           className,
         )}
         aria-labelledby={titleId}

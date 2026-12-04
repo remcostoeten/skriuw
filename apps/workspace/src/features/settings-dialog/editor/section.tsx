@@ -34,6 +34,8 @@ import {
 } from "@/shared/ui/settings-controls";
 import { useEditableSettings } from "@/features/settings/use-editable-settings";
 import type { SectionProps } from "@/features/settings-dialog/sections";
+import { COARSE_POINTER_QUERY } from "@/shared/viewport/queries";
+import { useMediaQuery } from "@/shared/viewport/use-media-query";
 
 const BROWSER_RUNTIME = isBrowserRuntime();
 
@@ -47,6 +49,7 @@ const WORD_GOAL_OPTIONS: readonly SelectOption<string>[] = [
 
 export function EditorSection({ store }: SectionProps) {
   const { settings, change, changed } = useEditableSettings(store);
+  const coarsePointer = useMediaQuery(COARSE_POINTER_QUERY);
 
   function handleKeyDown(event: ReactKeyboardEvent<HTMLElement>): void {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
@@ -77,7 +80,7 @@ export function EditorSection({ store }: SectionProps) {
           <EditorTypePreview
             font={settings.editorFont}
             lineHeight={settings.editorLineHeight}
-            vimMode={settings.vimMode}
+            vimMode={settings.vimMode && !coarsePointer}
             vimCursorStyle={settings.vimCursorStyle}
             vimCursorBlink={settings.vimCursorBlink}
           />
@@ -132,28 +135,32 @@ export function EditorSection({ store }: SectionProps) {
           changed={changed("showLineNumbers")}
           onChange={(checked) => change("showLineNumbers", checked)}
         />
-        <SettingToggle
-          label="Vim keybindings"
-          detail={settingsCopy.editor.modalEditingInBothEditorsNormal}
-          checked={settings.vimMode}
-          changed={changed("vimMode")}
-          onChange={(checked) => change("vimMode", checked)}
-        />
-        <SettingSegmented
-          label="Vim cursor"
-          detail={settingsCopy.editor.theCursorShapeUsedInNormal}
-          value={settings.vimCursorStyle}
-          options={VIM_CURSOR_STYLE_OPTIONS}
-          changed={changed("vimCursorStyle")}
-          onChange={(value) => change("vimCursorStyle", value)}
-        />
-        <SettingToggle
-          label={settingsCopy.editor.blinkVimCursor}
-          detail={settingsCopy.editor.blinkTheNormalmodeCursorInBoth}
-          checked={settings.vimCursorBlink}
-          changed={changed("vimCursorBlink")}
-          onChange={(checked) => change("vimCursorBlink", checked)}
-        />
+        {coarsePointer ? null : (
+          <>
+            <SettingToggle
+              label="Vim keybindings"
+              detail={settingsCopy.editor.modalEditingInBothEditorsNormal}
+              checked={settings.vimMode}
+              changed={changed("vimMode")}
+              onChange={(checked) => change("vimMode", checked)}
+            />
+            <SettingSegmented
+              label="Vim cursor"
+              detail={settingsCopy.editor.theCursorShapeUsedInNormal}
+              value={settings.vimCursorStyle}
+              options={VIM_CURSOR_STYLE_OPTIONS}
+              changed={changed("vimCursorStyle")}
+              onChange={(value) => change("vimCursorStyle", value)}
+            />
+            <SettingToggle
+              label={settingsCopy.editor.blinkVimCursor}
+              detail={settingsCopy.editor.blinkTheNormalmodeCursorInBoth}
+              checked={settings.vimCursorBlink}
+              changed={changed("vimCursorBlink")}
+              onChange={(checked) => change("vimCursorBlink", checked)}
+            />
+          </>
+        )}
       </SettingsGroup>
       <SettingsGroup id="focus" title="Focus" keywords="typewriter dim paragraphs">
         <SettingToggle

@@ -50,6 +50,8 @@ import {
   selectStoredShortcutOverrides,
 } from "@/features/settings/selectors";
 import { ShortcutsSection } from "@/features/settings-dialog/shortcuts/section";
+import { COARSE_POINTER_QUERY } from "@/shared/viewport/queries";
+import { useMediaQuery } from "@/shared/viewport/use-media-query";
 import { AiOptInGate, selectAiEnabled } from "@/features/ai/opt-in-gate";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { sameShortcutOverrides } from "@/commands/bindings";
@@ -116,6 +118,7 @@ export function SettingsDialog({
   const barRef = useRef<HTMLElement>(null);
   const recordingCountRef = useRef(0);
   const aiEnabled = useRendererSelector(store, selectAiEnabled);
+  const coarsePointer = useMediaQuery(COARSE_POINTER_QUERY);
   const editorPlaceholder = useRendererSelector(store, selectEditorPlaceholder);
   const shortcutOverrides = useRendererSelector(
     store,
@@ -123,8 +126,8 @@ export function SettingsDialog({
     sameShortcutOverrides,
   );
   const availableSections = useMemo(
-    () => availableSettingsSections(aiEnabled, BROWSER_RUNTIME, editorPlaceholder),
-    [aiEnabled, editorPlaceholder],
+    () => availableSettingsSections(aiEnabled, BROWSER_RUNTIME, editorPlaceholder, coarsePointer),
+    [aiEnabled, editorPlaceholder, coarsePointer],
   );
   const searching = query.trim().length > 0;
   const hits = useMemo(
@@ -478,6 +481,7 @@ export function SettingsDialog({
       onKeyDown={handleDialogKeyDown}
       onCancel={handleDialogCancel}
       showHeader={false}
+      keepKeyboardDown
     >
       <div className="flex h-full min-h-0 max-[620px]:flex-col">
         <nav
@@ -558,6 +562,7 @@ export function SettingsDialog({
             )}
           </div>
           <p
+            data-keyboard-hint=""
             className="mt-auto flex flex-wrap gap-x-2.5 gap-y-1 px-1 pt-3 text-[10.5px] whitespace-nowrap text-theme-dim max-[620px]:hidden"
             aria-hidden="true"
           >

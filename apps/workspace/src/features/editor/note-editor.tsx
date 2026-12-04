@@ -2101,7 +2101,7 @@ export function NoteEditor({
     view.focus();
   }, []);
   jumpToDocumentEdgeRef.current = jumpToDocumentEdge;
-  const vimEnabled = editorSettings.vimMode;
+  const vimEnabled = usesVimMode(settingsDocument);
   useEffect(() => {
     const view = viewRef.current;
     if (view) setVimEnabled(view, vimEnabled);

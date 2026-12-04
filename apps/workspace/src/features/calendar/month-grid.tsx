@@ -336,7 +336,7 @@ export const MonthGrid = memo(function MonthGrid({
                   tabIndex={-1}
                   aria-label={`New event on ${cell.key}`}
                   onClick={() => onCreate({ day: cell.key, hour: null, allDay: true })}
-                  className="flex size-5 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-theme-secondary opacity-0 transition-[opacity,background-color,color] duration-75 ease-out group-hover/cell:opacity-100 hover:bg-theme-hover hover:text-foreground focus-visible:opacity-100"
+                  className="flex size-5 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-theme-secondary pointer-fine:opacity-0 transition-[opacity,background-color,color] duration-75 ease-out pointer-fine:group-hover/cell:opacity-100 hover:bg-theme-hover hover:text-foreground pointer-fine:focus-visible:opacity-100"
                 >
                   <PlusIcon size={12} />
                 </button>

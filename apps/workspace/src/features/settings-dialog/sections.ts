@@ -65,6 +65,7 @@ export const SECTIONS = [
     description: "Keyboard bindings",
     searchText: `keys hotkeys remap commands ${SHORTCUT_DEFINITIONS.map((definition) => `${definition.label} ${definition.group} ${definition.description ?? ""}`).join(" ")}`,
     icon: KeyboardIcon,
+    keyboardOnly: true,
   },
   {
     id: "media",
@@ -129,6 +130,7 @@ export type SettingsSection = {
   copy: readonly string[];
   icon: (typeof SECTIONS)[number]["icon"];
   desktopOnly?: boolean;
+  keyboardOnly?: boolean;
   placement?: SectionPlacement;
 };
 
@@ -166,6 +168,14 @@ function isDesktopOnly(section: (typeof SECTIONS)[number]): boolean {
 }
 
 /**
+ * A section that only configures a physical keyboard, so a touch screen has
+ * no use for it.
+ */
+function isKeyboardOnly(section: (typeof SECTIONS)[number]): boolean {
+  return "keyboardOnly" in section && section.keyboardOnly;
+}
+
+/**
  * Sections visible for the current workspace, each carrying its rendered copy,
  * generated from its source so row labels and descriptions stay searchable.
  * Editor also gets the stored empty-note prompt, which no static text holds.
@@ -174,9 +184,13 @@ export function availableSettingsSections(
   aiEnabled: boolean,
   browserRuntime: boolean,
   editorPlaceholder: string,
+  coarsePointer = false,
 ): SettingsSection[] {
   return SECTIONS.filter(
-    (section) => (section.id !== "ai" || aiEnabled) && !(browserRuntime && isDesktopOnly(section)),
+    (section) =>
+      (section.id !== "ai" || aiEnabled) &&
+      !(browserRuntime && isDesktopOnly(section)) &&
+      !(coarsePointer && isKeyboardOnly(section)),
   ).map((section) => ({
     ...section,
     copy: [

@@ -1,6 +1,7 @@
 import type { WorkspaceSettings } from "@skriuw/renderer-core/contracts/workspace";
 import { isCalendarView, type CalendarViewName } from "@skriuw/renderer-core/calendar/route";
 import { BUILTIN_THEMES, builtinThemeLabel, resolveTheme } from "@skriuw/theme";
+import { hasCoarsePointer } from "@/shared/viewport/queries";
 import type { ShortcutActionId } from "@/commands/definitions";
 import {
   PALETTE_DENSITY_OPTIONS,
@@ -143,7 +144,7 @@ export function projectSettings(settings: WorkspaceSettings): SettingsViewModel 
     editorLineNumbers: showsEditorLineNumbers(settings),
     calendarPreview: showsCalendar(settings),
     showLineNumbers: settings.showLineNumbers === true,
-    vimMode: usesVimMode(settings),
+    vimMode: settings.vimMode === true,
     vimCursorStyle: vimCursorStyle(settings),
     vimCursorBlink: vimCursorBlinks(settings),
     typewriterScrolling: usesTypewriterScrolling(settings),
@@ -198,9 +199,11 @@ export function changedPreferenceCount(settings: SettingsViewModel): number {
 /**
  * Whether both editors run modal Vim keybindings. Off unless explicitly turned
  * on, so a workspace written before the setting existed keeps ordinary typing.
+ * Off on a touch screen too, while the stored choice is kept for devices with
+ * a keyboard.
  */
 export function usesVimMode(settings: WorkspaceSettings): boolean {
-  return settings.vimMode === true;
+  return settings.vimMode === true && !hasCoarsePointer();
 }
 
 /**

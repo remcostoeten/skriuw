@@ -1,4 +1,5 @@
 import { KeyboardIcon } from "@/shared/icons/static";
+import { hasCoarsePointer } from "@/shared/viewport/queries";
 import type { AppCommand } from "./registry";
 
 export function commandPaletteCommand(togglePalette: () => void): AppCommand {
@@ -20,6 +21,7 @@ export function shortcutHelpCommand(showShortcutHelp: () => void): AppCommand {
     keywords: ["cheat sheet", "keybindings", "help"],
     icon: <KeyboardIcon size={15} />,
     shortcut: "showShortcutHelp",
+    visible: () => !hasCoarsePointer(),
     run: showShortcutHelp,
   };
 }

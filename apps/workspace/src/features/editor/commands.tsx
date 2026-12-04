@@ -3,6 +3,7 @@ import { onRoute, type AppCommand } from "@/commands/registry";
 import { toggleAnnotateMode } from "@/features/editor/annotate-mode";
 import { toggleEditorMode } from "@/features/editor/editor-mode";
 import { updateSetting } from "@/features/settings/update-settings";
+import { hasCoarsePointer } from "@/shared/viewport/queries";
 import {
   dimsFocusParagraphs,
   showsEditorLineNumbers,
@@ -48,6 +49,7 @@ export function editorCommands(store: RendererStore): AppCommand[] {
       keywords: ["vim", "modal", "keybindings", "normal", "insert", "motions"],
       icon: <KeyboardIcon size={15} />,
       shortcut: "toggleVimMode",
+      visible: () => !hasCoarsePointer(),
       run: () => {
         updateSetting(store, "vimMode", !usesVimMode(store.getState().settings));
       },
