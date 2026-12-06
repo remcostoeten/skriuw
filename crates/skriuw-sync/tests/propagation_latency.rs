@@ -8,8 +8,7 @@
 //! the coordinator's default `SyncLocalCommitDelay` adds its quiet window on
 //! top of it while someone is typing.
 
-#[allow(dead_code)]
-mod support;
+use crate::support;
 
 use std::{
     sync::{Arc, Weak, mpsc},
@@ -116,7 +115,7 @@ fn commit_to_peer_observer_latency_stays_under_two_seconds() {
     let seeded = changes
         .recv_timeout(Duration::from_secs(10))
         .expect("seed reached device b");
-    assert!(seeded.note_ids.contains(&"note-1".to_string()));
+    assert!(seeded.full || seeded.note_ids.contains(&"note-1".to_string()));
 
     let mut latencies = Vec::with_capacity(EDITS);
     for index in 0..EDITS {

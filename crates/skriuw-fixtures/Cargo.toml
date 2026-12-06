@@ -1,5 +1,6 @@
 [package]
 name = "skriuw-fixtures"
+autotests = false
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -17,3 +18,7 @@ skriuw-history-git = { path = "../skriuw-history-git" }
 skriuw-sqlite = { path = "../skriuw-sqlite" }
 skriuw-storage = { path = "../skriuw-storage" }
 tempfile.workspace = true
+
+[[test]]
+name = "integration"
+path = "tests/main.rs"

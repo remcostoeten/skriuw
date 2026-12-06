@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use common::{calendar, date, floating, lines, only, owner, read, stamp, text, utc, zoned};
 use skriuw_ical::{

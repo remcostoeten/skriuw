@@ -7,9 +7,7 @@
 //! observe identical replication behavior: same server log, same converged
 //! workspace, same ordering, idempotency, local-echo, and blocking rules.
 
-#[allow(dead_code)]
-#[path = "../../skriuw-sync/tests/support/mod.rs"]
-mod support;
+use crate::support;
 
 use std::sync::Arc;
 

@@ -1,5 +1,4 @@
-#[path = "shared/parity_hash.rs"]
-mod parity_hash;
+use crate::parity_hash;
 
 #[test]
 fn the_corpus_hash_is_the_same_on_every_target() {
