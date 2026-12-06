@@ -87,6 +87,9 @@ case "$mode" in
   ci:release) total_steps=3 ;;
   *) total_steps=20 ;;
 esac
+if [[ "$gate" == all || "$gate" == rust ]] && cargo nextest --version >/dev/null 2>&1; then
+  total_steps=$((total_steps + 1))
+fi
 
 step_index=0
 last_log=""
@@ -285,6 +288,12 @@ rust_test_summary() {
   ' "$log"
 }
 
+nextest_summary() {
+  local log="$1"
+  # matches "Summary [ 12.3s] 905 tests run: 905 passed, 18 skipped"
+  sed -n 's/.*tests run: \([0-9]*\) passed.*, \([0-9]*\) skipped.*/\1 passed · \2 ignored/p; s/.*tests run: \([0-9]*\) passed[^,]*$/\1 passed · 0 ignored/p' "$log" | tail -n 1
+}
+
 renderer_summary() {
   local log="$1"
   local tests coverage
@@ -386,8 +395,14 @@ if gate_includes renderer; then
   run_step "TypeScript lint" "ts-lint" bun --cwd="$repo_dir" run lint
 fi
 if gate_includes rust; then
-  run_step "Backend test suite" "backend-tests" cargo test --workspace --locked --no-fail-fast
-  print_metric "$(rust_test_summary "$last_log")"
+  if cargo nextest --version >/dev/null 2>&1; then
+    run_step "Backend test suite" "backend-tests" cargo nextest run --workspace --locked --no-fail-fast
+    print_metric "$(nextest_summary "$last_log")"
+    run_step "Backend doctests" "backend-doctests" cargo test --workspace --locked --doc --no-fail-fast
+  else
+    run_step "Backend test suite" "backend-tests" cargo test --workspace --locked --no-fail-fast
+    print_metric "$(rust_test_summary "$last_log")"
+  fi
 fi
 if gate_includes desktop; then
   run_step "Desktop bridge test suite" "desktop-tests" cargo test --manifest-path apps/workspace/src-tauri/Cargo.toml --locked --no-fail-fast
