@@ -1,3 +1,4 @@
+import { UpdatePill } from "@/features/updates/update-pill";
 import {
   Suspense,
   useCallback,
@@ -322,7 +323,6 @@ function WorkspaceShell({ store }: Props) {
     setSettingsOpen(true);
   }, []);
   const openAiSettings = useCallback(() => openSettingsAt("ai"), [openSettingsAt]);
-  const openAboutSettings = useCallback(() => openSettingsAt("about"), [openSettingsAt]);
   const { signInOpen, signInMounted, openSignIn, onSignInOpenChange } = useSignIn(
     store,
     setSettingsOpen,
@@ -334,7 +334,6 @@ function WorkspaceShell({ store }: Props) {
     aiEnabled,
     launcherOpen: settingsOpen || paletteOpen,
     openAiSettings,
-    openAboutSettings,
   });
   const registry = useMemo(
     () =>
@@ -655,7 +654,10 @@ function WorkspaceShell({ store }: Props) {
               <div data-tauri-drag-region className="flex min-w-0 justify-center px-2">
                 <NoteBreadcrumbs store={store} titleOnly={mode === "compact"} />
               </div>
-              <div data-tauri-drag-region className="flex min-w-0 items-center justify-end gap-1">
+              <div
+                data-tauri-drag-region
+                className="flex min-w-0 items-center justify-end gap-1 has-[[data-update-pill]]:min-w-max"
+              >
                 <Tooltip label="Find in note" side="bottom" shortcut={shortcutHints.findInNote}>
                   <button
                     type="button"
@@ -682,6 +684,7 @@ function WorkspaceShell({ store }: Props) {
                     <AppIcon name="toggle-metadata" size={16} />
                   </button>
                 </Tooltip>
+                <UpdatePill />
                 {!metadataOpen && <WindowControls className="-mr-3" />}
               </div>
             </div>

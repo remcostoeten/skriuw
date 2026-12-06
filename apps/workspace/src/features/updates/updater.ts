@@ -1,3 +1,5 @@
+import { updateState } from "@/features/updates/update-state";
+import { flushPendingWork } from "@/store/pending-work";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check, type DownloadEvent, type Update } from "@tauri-apps/plugin-updater";
 import { hasTauriRuntime } from "@/platform/runtime/runtime";
@@ -16,21 +18,18 @@ export type InstallProgress = {
 
 let pendingUpdate: Update | null = null;
 
-function replacePendingUpdate(next: Update | null): void {
-  const previous = pendingUpdate;
-  pendingUpdate = next;
-  if (previous && previous !== next) {
-    previous.close().catch((error) => {
-      console.error("closing a superseded update failed", error);
-    });
-  }
-}
+let checking: Promise<UpdateOutcome> | null = null;
+let downloading: Promise<void> | null = null;
+let installing: Promise<void> | null = null;
+let reportProgress: ((progress: InstallProgress) => void) | null = null;
+let installed = false;
 
 /**
  * @name checkForUpdate
  * @description Asks the release feed whether a newer signed build exists for
- * this platform and remembers it for `installPendingUpdate`. Resolves to
- * `unsupported` outside the desktop shell, where there is nothing to replace.
+ * this platform and remembers it for `installPendingUpdate`. A newer release
+ * replaces a staged one unless it is already installing. Resolves to
+ * `unsupported` outside the desktop shell.
  *
  * @example
  * const outcome = await checkForUpdate();
@@ -42,13 +41,82 @@ export async function checkForUpdate(): Promise<UpdateOutcome> {
   if (!hasTauriRuntime()) {
     return { status: "unsupported" };
   }
-  try {
-    const update = await check();
-    replacePendingUpdate(update);
-    return update ? { status: "available", version: update.version } : { status: "upToDate" };
-  } catch (error) {
-    return { status: "error", message: error instanceof Error ? error.message : String(error) };
+  checking ??= check()
+    .then((update): UpdateOutcome => {
+      if (!update) {
+        return pendingUpdate
+          ? { status: "available", version: pendingUpdate.version }
+          : { status: "upToDate" };
+      }
+      if (pendingUpdate && (installing || pendingUpdate.version === update.version)) {
+        update.close().catch((error) => console.error("closing a duplicate update failed", error));
+        return { status: "available", version: pendingUpdate.version };
+      }
+      replacePendingUpdate(update);
+      return { status: "available", version: update.version };
+    })
+    .catch((error): UpdateOutcome => ({
+      status: "error",
+      message: error instanceof Error ? error.message : String(error),
+    }))
+    .finally(() => {
+      checking = null;
+    });
+  return checking;
+}
+
+function replacePendingUpdate(next: Update): void {
+  const previous = pendingUpdate;
+  pendingUpdate = next;
+  downloading = null;
+  updateState.withdraw();
+  previous?.close().catch((error) => console.error("closing a superseded update failed", error));
+}
+
+/**
+ * @name preparePendingUpdate
+ * @description Downloads the checked desktop release and offers a restart when it is ready.
+ * @example
+ * await preparePendingUpdate();
+ */
+export async function preparePendingUpdate(): Promise<void> {
+  const update = pendingUpdate;
+  if (!update) {
+    throw new Error(settingsCopy.about.checkAgainBeforeInstalling);
   }
+  const progress: InstallProgress = { downloadedBytes: 0, totalBytes: null };
+  downloading ??= update
+    .download((event: DownloadEvent) => {
+      if (event.event === "Started") {
+        progress.totalBytes = event.data.contentLength ?? null;
+      } else if (event.event === "Progress") {
+        progress.downloadedBytes += event.data.chunkLength;
+      }
+      reportProgress?.({ ...progress });
+    })
+    .catch((error) => {
+      downloading = null;
+      throw error;
+    });
+  await downloading;
+  if (!installing && pendingUpdate === update) {
+    updateState.offer({
+      platform: "desktop",
+      version: update.version,
+      apply: () => installUpdate(update),
+    });
+  }
+}
+
+async function installUpdate(update: Update): Promise<void> {
+  await preparePendingUpdate();
+  await flushPendingWork();
+  if (!installed) {
+    await update.install();
+    installed = true;
+  }
+  await flushPendingWork();
+  await relaunch();
 }
 
 /**
@@ -68,16 +136,19 @@ export async function installPendingUpdate(
   if (!update) {
     throw new Error(settingsCopy.about.checkAgainBeforeInstalling);
   }
-  const progress: InstallProgress = { downloadedBytes: 0, totalBytes: null };
-  await update.downloadAndInstall((event: DownloadEvent) => {
-    if (event.event === "Started") {
-      progress.totalBytes = event.data.contentLength ?? null;
-    } else if (event.event === "Progress") {
-      progress.downloadedBytes += event.data.chunkLength;
-    }
-    onProgress({ ...progress });
-  });
-  await relaunch();
+  if (updateState.getSnapshot()) {
+    onProgress({ downloadedBytes: 1, totalBytes: 1 });
+    await updateState.apply();
+    return;
+  }
+  if (!installing) {
+    reportProgress = onProgress;
+    installing = installUpdate(update).finally(() => {
+      reportProgress = null;
+      installing = null;
+    });
+  }
+  await installing;
 }
 
 /**
