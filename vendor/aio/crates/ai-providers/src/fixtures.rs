@@ -116,9 +116,32 @@ pub(crate) fn serve_unvisited(window: Duration) -> (String, JoinHandle<Option<Ca
 }
 
 fn read_request(stream: &mut TcpStream) -> String {
+    let mut received = Vec::new();
     let mut buffer = [0u8; 16 * 1024];
-    let read = stream.read(&mut buffer).unwrap_or_default();
-    String::from_utf8_lossy(&buffer[..read]).into_owned()
+    loop {
+        let read = stream.read(&mut buffer).unwrap_or_default();
+        if read == 0 {
+            break;
+        }
+        received.extend_from_slice(&buffer[..read]);
+        if request_is_complete(&received) {
+            break;
+        }
+    }
+    String::from_utf8_lossy(&received).into_owned()
+}
+
+fn request_is_complete(received: &[u8]) -> bool {
+    let Some(header_end) = received.windows(4).position(|window| window == b"\r\n\r\n") else {
+        return false;
+    };
+    let headers = String::from_utf8_lossy(&received[..header_end]).to_ascii_lowercase();
+    let body_length = headers
+        .lines()
+        .find_map(|line| line.strip_prefix("content-length:"))
+        .and_then(|value| value.trim().parse::<usize>().ok())
+        .unwrap_or(0);
+    received.len() >= header_end + 4 + body_length
 }
 
 /// A 200 response carrying `body`.
