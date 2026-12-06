@@ -3,6 +3,9 @@ import { test } from "vitest";
 import { parseProductMarkdown } from "@/features/editor/schema";
 import {
   allLines,
+  countLinesInRange,
+  firstLine,
+  lastLine,
   lineAbove,
   lineAt,
   lineBelow,
@@ -44,6 +47,19 @@ test("line stepping walks through nested list items and back", () => {
   assert.equal(lineAbove(doc, fourth!)?.text, "three");
   assert.equal(lineAbove(doc, third!)?.text, "two");
   assert.equal(lineAbove(doc, first), null);
+});
+
+test("line stepping skips non-textblock leaf nodes and counts line ranges without full scan", () => {
+  const doc = parseProductMarkdown("alpha\n\n---\n\nbeta\n\ngamma");
+  const first = firstLine(doc);
+  const last = lastLine(doc);
+  assert.equal(first?.text, "alpha");
+  assert.equal(last?.text, "gamma");
+  const middle = lineBelow(doc, first!);
+  assert.equal(middle?.text, "beta");
+  assert.equal(lineAbove(doc, middle!)?.text, "alpha");
+  assert.equal(countLinesInRange(doc, first!.start, middle!.end), 2);
+  assert.equal(countLinesInRange(doc, first!.start, last!.end), 3);
 });
 
 test("positions outside textblocks resolve to no line", () => {

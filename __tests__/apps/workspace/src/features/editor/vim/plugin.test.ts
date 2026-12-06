@@ -494,3 +494,104 @@ test("when Vim is off every key passes through untouched", () => {
   editor.type("x");
   assert.equal(editor.markdown(), "xplain");
 });
+
+test("Ctrl-[ and insert-mode Ctrl-w, Ctrl-u, Ctrl-h, Ctrl-o, and gi work smoothly", () => {
+  const editor = createHarness("hello world");
+  editor.press("A");
+  editor.type(" again");
+  editor.press("<C-w>");
+  assert.equal(editor.markdown(), "hello world ");
+  editor.press("<C-h>");
+  assert.equal(editor.markdown(), "hello world");
+  editor.press("<C-[>");
+  assert.equal(editor.mode(), "normal");
+  assert.equal(editor.textAtCursor(), "d");
+  editor.press("0");
+  editor.press("gi");
+  assert.equal(editor.mode(), "insert");
+  editor.type("!");
+  editor.press("<C-o>0");
+  assert.equal(editor.mode(), "insert");
+  editor.type("pre: ");
+  editor.press("<C-c>");
+  assert.equal(editor.mode(), "normal");
+  assert.equal(editor.markdown(), "pre: hello world!");
+  editor.press("A");
+  editor.press("<C-u>");
+  editor.press("<Esc>");
+  assert.equal(editor.markdown(), "");
+});
+
+test("Replace mode (R) overwrites text, Backspace restores previous chars, and dot repeats", () => {
+  const editor = createHarness("abcdef\\\n123456");
+  editor.press("R");
+  assert.equal(editor.mode(), "replace");
+  editor.type("XY");
+  assert.equal(editor.markdown(), md("XYcdef\\\n123456"));
+  editor.press("<BS>");
+  assert.equal(editor.markdown(), md("Xbcdef\\\n123456"));
+  editor.type("Z");
+  editor.press("<Esc>");
+  assert.equal(editor.mode(), "normal");
+  assert.equal(editor.markdown(), md("XZcdef\\\n123456"));
+  editor.press("j0.");
+  assert.equal(editor.markdown(), md("XZcdef\\\nXZ3456"));
+});
+
+test("marks, jump list (<C-o>/<C-i>), and counted dNG operators work", () => {
+  const editor = createHarness("one\n\ntwo\n\nthree\n\nfour");
+  editor.press("ma");
+  editor.press("G");
+  assert.equal(editor.textAtCursor(), "f");
+  editor.press("<C-o>");
+  assert.equal(editor.textAtCursor(), "o");
+  editor.press("<C-i>");
+  assert.equal(editor.textAtCursor(), "f");
+  editor.press("'a");
+  assert.equal(editor.textAtCursor(), "o");
+  editor.press("''");
+  assert.equal(editor.textAtCursor(), "f");
+  editor.press("d2G");
+  assert.equal(editor.markdown(), "one");
+});
+
+test("ZQ, extended Ex commands, &, multi-line %, and sentence/tag text objects work", () => {
+  const editor = createHarness("cat dog\\\ncat fox");
+  editor.press(":s/cat/bat/<CR>");
+  assert.equal(editor.markdown(), md("bat dog\\\ncat fox"));
+  editor.press("j&");
+  assert.equal(editor.markdown(), md("bat dog\\\nbat fox"));
+  editor.press("ZQ");
+  editor.press(":wq!<CR>");
+  assert.deepEqual(editor.calls, ["quit", "write", "quit"]);
+
+  const code = createHarness(BRACED_CODE, "{");
+  code.press("%");
+  assert.equal(code.textAtCursor(), "}");
+
+  const sentence = createHarness("First sentence. Second one! Third.");
+  sentence.press("2wdis");
+  assert.equal(sentence.markdown(), " Second one! Third.");
+
+  const tag = createHarness("hello <span>world</span>!");
+  tag.press("f>ldit");
+  assert.equal(tag.markdown(), "hello <span></span>!");
+});
+
+test("g0, g^, and g$ move within the wrapped display row", () => {
+  const editor = createHarness("abcdefghij   nopqrstuvwxyz", "q");
+  const measure = wrappedLayout(editor.view.state.doc, 10);
+  Object.assign(editor.view, {
+    coordsAtPos: (pos: number) => {
+      const rect = measure(pos);
+      assert.ok(rect);
+      return { ...rect, right: rect.left + 10 };
+    },
+  });
+  editor.press("g0");
+  assert.equal(editor.textAtCursor(), " ");
+  editor.press("g^");
+  assert.equal(editor.textAtCursor(), "n");
+  editor.press("g$");
+  assert.equal(editor.textAtCursor(), "t");
+});

@@ -43,14 +43,29 @@ function rectAt(measure: RowMeasure, line: VimLine, index: number): RowRect | nu
   return measure(positionAt(line, index));
 }
 
+function cachedMeasure(measure: RowMeasure): RowMeasure {
+  const cache = new Map<number, RowRect | null>();
+  return (pos) => {
+    if (cache.has(pos)) return cache.get(pos) ?? null;
+    const rect = measure(pos);
+    cache.set(pos, rect);
+    return rect;
+  };
+}
+
 function rowEndFrom(
   measure: RowMeasure,
   line: VimLine,
   index: number,
   reference: RowRect,
 ): number | null {
+  const last = lastCursorIndex(line);
+  if (index >= last) return last;
+  const endRect = rectAt(measure, line, last);
+  if (!endRect) return null;
+  if (overlaps(endRect, reference)) return last;
   let low = index;
-  let high = lastCursorIndex(line);
+  let high = last - 1;
   while (low < high) {
     const mid = Math.ceil((low + high) / 2);
     const rect = rectAt(measure, line, mid);
@@ -67,7 +82,11 @@ function rowStartFrom(
   index: number,
   reference: RowRect,
 ): number | null {
-  let low = 0;
+  if (index <= 0) return 0;
+  const startRect = rectAt(measure, line, 0);
+  if (!startRect) return null;
+  if (overlaps(startRect, reference)) return 0;
+  let low = 1;
   let high = index;
   while (low < high) {
     const mid = Math.floor((low + high) / 2);
@@ -93,34 +112,29 @@ function rowEndingAt(measure: RowMeasure, line: VimLine, end: number): Row | nul
   return start === null ? null : { line, start, end };
 }
 
-function rowBelow(
-  doc: ProseMirrorNode,
-  measure: RowMeasure,
-  line: VimLine,
-  index: number,
-): Row | null {
-  const reference = rectAt(measure, line, index);
-  if (!reference) return null;
-  const end = rowEndFrom(measure, line, index, reference);
-  if (end === null) return null;
-  if (end < lastCursorIndex(line)) return rowStartingAt(measure, line, end + 1);
-  const below = lineBelow(doc, line);
+function nextRowAfter(doc: ProseMirrorNode, measure: RowMeasure, row: Row): Row | null {
+  if (row.end < lastCursorIndex(row.line)) return rowStartingAt(measure, row.line, row.end + 1);
+  const below = lineBelow(doc, row.line);
   return below ? rowStartingAt(measure, below, 0) : null;
 }
 
-function rowAbove(
-  doc: ProseMirrorNode,
+function prevRowBefore(doc: ProseMirrorNode, measure: RowMeasure, row: Row): Row | null {
+  if (row.start > 0) return rowEndingAt(measure, row.line, row.start - 1);
+  const above = lineAbove(doc, row.line);
+  return above ? rowEndingAt(measure, above, lastCursorIndex(above)) : null;
+}
+
+function rowAtIndex(
   measure: RowMeasure,
   line: VimLine,
   index: number,
+  reference: RowRect,
 ): Row | null {
-  const reference = rectAt(measure, line, index);
-  if (!reference) return null;
   const start = rowStartFrom(measure, line, index, reference);
   if (start === null) return null;
-  if (start > 0) return rowEndingAt(measure, line, start - 1);
-  const above = lineAbove(doc, line);
-  return above ? rowEndingAt(measure, above, lastCursorIndex(above)) : null;
+  const end = rowEndFrom(measure, line, index, reference);
+  if (end === null) return null;
+  return { line, start, end };
 }
 
 /** The last character on the row whose box starts at or before `goalX`; `Infinity` picks the row end. */
@@ -140,21 +154,37 @@ function indexNearX(measure: RowMeasure, row: Row, goalX: number): number | null
   return rect.left > goalX ? Math.max(row.start, low - 1) : low;
 }
 
+/** Returns the wrapped display row containing `pos`, or null when the view has no layout. */
+export function displayRowBounds(
+  doc: ProseMirrorNode,
+  measure: RowMeasure,
+  pos: number,
+): { line: VimLine; start: number; end: number } | null {
+  const line = lineAt(doc, pos);
+  if (!line) return null;
+  const cached = cachedMeasure(measure);
+  const index = Math.min(lineOffset(line, pos), lastCursorIndex(line));
+  const reference = rectAt(cached, line, index);
+  if (!reference || !(reference.bottom > reference.top)) return null;
+  return rowAtIndex(cached, line, index, reference);
+}
+
 /**
  * The rows the view wrapped `line` into, in order, read from the boxes of the
  * characters themselves so inline content taller than the line box does not
  * count as extra rows. Null when the view has no layout for the line.
  */
 export function rowSpansOfLine(measure: RowMeasure, line: VimLine): RowSpan[] | null {
+  const cached = cachedMeasure(measure);
   const last = lastCursorIndex(line);
-  const first = rectAt(measure, line, 0);
-  const end = rectAt(measure, line, last);
+  const first = rectAt(cached, line, 0);
+  const end = rectAt(cached, line, last);
   if (!first || !end) return null;
   if (overlaps(first, end)) return [{ start: 0, end: last }];
   const spans: RowSpan[] = [];
   let start = 0;
   while (start <= last) {
-    const row = rowStartingAt(measure, line, start);
+    const row = rowStartingAt(cached, line, start);
     if (!row) return null;
     spans.push({ start: row.start, end: row.end });
     if (row.end >= last) break;
@@ -179,22 +209,34 @@ export function stepDisplayRow(
 ): RowStep | null {
   const line = lineAt(doc, pos);
   if (!line) return null;
-  const origin = rectAt(measure, line, Math.min(lineOffset(line, pos), lastCursorIndex(line)));
+  const cached = cachedMeasure(measure);
+  const startIndex = Math.min(lineOffset(line, pos), lastCursorIndex(line));
+  const origin = rectAt(cached, line, startIndex);
   if (!origin || !(origin.bottom > origin.top)) return null;
   const x = goalX ?? origin.left;
-  let current = { line, index: Math.min(lineOffset(line, pos), lastCursorIndex(line)) };
+  let row: Row | null = null;
   let moved = 0;
   for (let remaining = count; remaining > 0; remaining -= 1) {
-    const row =
-      direction === 1
-        ? rowBelow(doc, measure, current.line, current.index)
-        : rowAbove(doc, measure, current.line, current.index);
-    if (!row) break;
-    const index = indexNearX(measure, row, x);
-    if (index === null) break;
-    current = { line: row.line, index };
+    let next: Row | null;
+    if (row === null) {
+      if (direction === 1) {
+        const end = rowEndFrom(cached, line, startIndex, origin);
+        if (end === null) break;
+        next = nextRowAfter(doc, cached, { line, start: startIndex, end });
+      } else {
+        const start = rowStartFrom(cached, line, startIndex, origin);
+        if (start === null) break;
+        next = prevRowBefore(doc, cached, { line, start, end: startIndex });
+      }
+    } else {
+      next = direction === 1 ? nextRowAfter(doc, cached, row) : prevRowBefore(doc, cached, row);
+    }
+    if (!next) break;
+    row = next;
     moved += 1;
   }
-  if (moved === 0) return null;
-  return { pos: positionAt(current.line, current.index), x };
+  if (moved === 0 || !row) return null;
+  const index = indexNearX(cached, row, x);
+  if (index === null) return null;
+  return { pos: positionAt(row.line, index), x };
 }

@@ -13,7 +13,8 @@ export type VimMotion =
   | { kind: "simple"; key: string }
   | { kind: "find"; find: FindKind; character: string }
   | { kind: "search"; pattern: string; backward: boolean }
-  | { kind: "textobject"; around: boolean; object: string };
+  | { kind: "textobject"; around: boolean; object: string }
+  | { kind: "mark"; mark: string; linewise: boolean };
 
 export type VimCommand =
   | { type: "motion"; motion: VimMotion; count: number | null }
@@ -65,6 +66,9 @@ const SIMPLE_MOTIONS = new Set([
   "^",
   "$",
   "G",
+  "H",
+  "M",
+  "L",
   "{",
   "}",
   "%",
@@ -95,14 +99,16 @@ const SIMPLE_MOTIONS = new Set([
   "<PageDown>",
 ]);
 
-const G_MOTIONS = new Set(["g", "e", "E", "j", "k", "_", "0", "$"]);
+const G_MOTIONS = new Set(["g", "e", "E", "j", "k", "_", "0", "^", "$"]);
 
 const FIND_KEYS = new Set(["f", "F", "t", "T"]);
 
 const TEXT_OBJECTS = new Set([
   "w",
   "W",
+  "s",
   "p",
+  "t",
   '"',
   "'",
   "`",
@@ -125,6 +131,7 @@ const NORMAL_ACTIONS = new Set([
   "A",
   "o",
   "O",
+  "R",
   "x",
   "X",
   "s",
@@ -137,6 +144,11 @@ const NORMAL_ACTIONS = new Set([
   "J",
   "u",
   "<C-r>",
+  "<C-e>",
+  "<C-y>",
+  "<C-o>",
+  "<C-i>",
+  "<C-c>",
   "~",
   ".",
   "v",
@@ -174,11 +186,15 @@ const VISUAL_ACTIONS = new Set([
   "v",
   "V",
   "<Esc>",
+  "<C-c>",
+  "<C-e>",
+  "<C-y>",
   "I",
   "A",
 ]);
 
 const REGISTER_NAMES = /^[a-zA-Z0-9"+*_-]$/;
+const MARK_NAMES = /^[a-z'`]$/;
 
 function isCountDigit(key: string, first: boolean): boolean {
   return /^[0-9]$/.test(key) && !(first && key === "0");
@@ -204,6 +220,16 @@ function parseMotion(keys: readonly string[], at: number, allowTextObjects: bool
   if (key === undefined) return { result: "pending" };
   if (SIMPLE_MOTIONS.has(key)) {
     return { result: "complete", motion: { kind: "simple", key }, next: at + 1 };
+  }
+  if (key === "'" || key === "`") {
+    const mark = keys[at + 1];
+    if (mark === undefined) return { result: "pending" };
+    if (!MARK_NAMES.test(mark)) return { result: "invalid" };
+    return {
+      result: "complete",
+      motion: { kind: "mark", mark, linewise: key === "'" },
+      next: at + 2,
+    };
   }
   if (key === "g") {
     const second = keys[at + 1];
@@ -345,6 +371,12 @@ function parseNormal(
       character: character === "<Space>" ? " " : character === "<CR>" ? "\n" : character,
     });
   }
+  if (key === "m") {
+    const name = keys[at + 1];
+    if (name === undefined) return { status: "pending" };
+    if (!/^[a-z]$/.test(name) || at + 2 !== keys.length) return { status: "invalid" };
+    return complete({ type: "action", action: "setMark", count, register, character: name });
+  }
   if (key === "q") {
     if (context.recording) {
       return at + 1 === keys.length
@@ -388,8 +420,8 @@ function parseNormal(
       }
       return { status: "invalid" };
     }
-    if (second === "Z")
-      return complete({ type: "action", action: "ZZ", count, register, character: null });
+    if (second === "Z" || second === "Q")
+      return complete({ type: "action", action: `Z${second}`, count, register, character: null });
     return { status: "invalid" };
   }
   if (NORMAL_ACTIONS.has(key)) {

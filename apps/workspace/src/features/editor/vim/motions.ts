@@ -23,6 +23,8 @@ import {
   previousWordEnd,
   previousWordStart,
   quoteObject,
+  sentenceObject,
+  tagObject,
   wordEnd,
   wordObject,
   wordUnderCursor,
@@ -55,6 +57,10 @@ export type MotionContext = {
   /** Resolves `/`, `?`, `n`, `N`, `*`, and `#` to a document position. */
   search: (request: SearchRequest) => number | null;
   lastSearch: { pattern: string; backward: boolean; wholeWord: boolean } | null;
+  /** Resolves local marks (`'a`, `` `a ``, `''`, `` `` ``) to a document position. */
+  resolveMark?: (mark: string) => number | null;
+  /** Resolves `H`, `M`, `L` to a line in the visible viewport. */
+  viewportTarget?: (which: "H" | "M" | "L", count: number) => number | null;
 };
 
 export type MotionTarget = {
@@ -304,6 +310,16 @@ export function resolveMotion(context: MotionContext, motion: VimMotion): Motion
       wholeWord: false,
     });
   }
+  if (motion.kind === "mark") {
+    const pos = context.resolveMark?.(motion.mark) ?? null;
+    if (pos === null) return null;
+    const markedLine = lineAt(context.doc, pos);
+    if (!markedLine) return null;
+    if (motion.linewise) {
+      return linewiseTarget(markedLine, firstNonBlank(markedLine.text));
+    }
+    return target(markedLine, Math.min(lineOffset(markedLine, pos), lastCursorIndex(markedLine)));
+  }
   if (motion.kind === "textobject") return null;
   switch (motion.key) {
     case "h":
@@ -353,6 +369,7 @@ export function resolveMotion(context: MotionContext, motion: VimMotion): Motion
     case "<Home>":
       return target(line, 0);
     case "^":
+    case "g^":
       return target(line, firstNonBlank(line.text));
     case "$":
     case "g$":
@@ -405,11 +422,56 @@ export function resolveMotion(context: MotionContext, motion: VimMotion): Motion
       if (!first) return null;
       return { ...linewiseTarget(first, firstNonBlank(first.text)), edge: "start" };
     }
+    case "H":
+    case "M":
+    case "L": {
+      const viewportPos = context.viewportTarget?.(motion.key, count) ?? null;
+      if (viewportPos !== null) {
+        const dest = lineAt(context.doc, viewportPos);
+        if (dest) return linewiseTarget(dest, firstNonBlank(dest.text));
+      }
+      if (motion.key === "H") {
+        const first = firstLine(context.doc);
+        if (!first) return null;
+        const dest = count > 1 ? lineStep(context.doc, first, 1, count - 1).line : first;
+        return linewiseTarget(dest, firstNonBlank(dest.text));
+      }
+      if (motion.key === "L") {
+        const last = lastLine(context.doc);
+        if (!last) return null;
+        const dest = count > 1 ? lineStep(context.doc, last, -1, count - 1).line : last;
+        return linewiseTarget(dest, firstNonBlank(dest.text));
+      }
+      const first = firstLine(context.doc);
+      if (!first) return null;
+      const dest = lineStep(context.doc, first, 1, Math.floor(context.pageLines / 2)).line;
+      return linewiseTarget(dest, firstNonBlank(dest.text));
+    }
     case "{":
       return paragraphMotion(context, line, -1, count);
     case "}":
       return paragraphMotion(context, line, 1, count);
     case "%": {
+      if (line.segmentCount > 1) {
+        const positions: number[] = [];
+        let text = "";
+        let offset = column;
+        const lines = linesOfBlock(line.block, line.blockPos);
+        lines.forEach((entry, index) => {
+          if (index === line.segmentIndex) offset = text.length + column;
+          for (let at = 0; at < entry.text.length; at += 1) positions.push(positionAt(entry, at));
+          positions.push(entry.end);
+          text += index < lines.length - 1 ? `${entry.text}\n` : entry.text;
+        });
+        const match = matchingBracket(text, offset);
+        if (match === null) return null;
+        const matchPos = positions[match];
+        if (matchPos === undefined) return null;
+        const matchLine = lineAt(context.doc, matchPos);
+        return matchLine
+          ? target(matchLine, lineOffset(matchLine, matchPos), { inclusive: true })
+          : null;
+      }
       const match = matchingBracket(line.text, column);
       return match === null ? null : target(line, match, { inclusive: true });
     }
@@ -490,6 +552,28 @@ function bracketObjectInBlock(
   return { from: positions[range.from + 1]!, to: positions[lastBreak]!, linewise: true };
 }
 
+function tagObjectInBlock(line: VimLine, column: number, around: boolean): ObjectRange | null {
+  if (line.segmentCount === 1) {
+    const range = tagObject(line.text, column, around);
+    return range
+      ? { from: positionAt(line, range.from), to: positionAt(line, range.to), linewise: false }
+      : null;
+  }
+  const positions: number[] = [];
+  let text = "";
+  let cursor = column;
+  const lines = linesOfBlock(line.block, line.blockPos);
+  lines.forEach((entry, index) => {
+    if (index === line.segmentIndex) cursor = text.length + column;
+    for (let at = 0; at < entry.text.length; at += 1) positions.push(positionAt(entry, at));
+    positions.push(entry.end);
+    text += index < lines.length - 1 ? `${entry.text}\n` : entry.text;
+  });
+  const range = tagObject(text, cursor, around);
+  if (!range) return null;
+  return { from: positions[range.from]!, to: positions[range.to]!, linewise: false };
+}
+
 /**
  * Resolves `iw`, `a"`, `ip` and friends to a document range. Bracket objects
  * search the whole textblock, so `da{` works on braces that span the lines of
@@ -520,6 +604,11 @@ export function resolveTextObject(
         range = { from: range.from, to: more.to };
       }
       break;
+    case "s":
+      range = sentenceObject(line.text, column, motion.around);
+      break;
+    case "t":
+      return tagObjectInBlock(line, column, motion.around);
     case '"':
     case "'":
     case "`":

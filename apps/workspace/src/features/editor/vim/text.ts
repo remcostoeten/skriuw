@@ -256,6 +256,102 @@ export function bracketObject(
   return around ? { from: start, to: end + 1 } : { from: start + 1, to: end };
 }
 
+const SENTENCE_END = /[.!?]/u;
+const SENTENCE_TRAIL = /[)"'\]\u201d\u2019]/u;
+
+function isSentenceEndAt(text: string, index: number): boolean {
+  if (!SENTENCE_END.test(text[index] ?? "")) return false;
+  let next = index + 1;
+  while (next < text.length && SENTENCE_TRAIL.test(text[next]!)) next += 1;
+  return next === text.length || /\s/u.test(text[next]!);
+}
+
+/** `is`, `as`: sentence text object on a single line. */
+export function sentenceObject(text: string, offset: number, around: boolean): TextRange | null {
+  if (text.trim().length === 0) return null;
+  const at = Math.max(0, Math.min(offset, text.length - 1));
+  let start = 0;
+  for (let index = at - 1; index >= 0; index -= 1) {
+    if (isSentenceEndAt(text, index)) {
+      let after = index + 1;
+      while (after < text.length && SENTENCE_TRAIL.test(text[after]!)) after += 1;
+      while (after < text.length && /\s/u.test(text[after]!)) after += 1;
+      if (after <= at) {
+        start = after;
+        break;
+      }
+    }
+  }
+  while (start < text.length && /\s/u.test(text[start]!)) start += 1;
+  let end = text.length;
+  for (let index = Math.max(start, at); index < text.length; index += 1) {
+    if (isSentenceEndAt(text, index)) {
+      let after = index + 1;
+      while (after < text.length && SENTENCE_TRAIL.test(text[after]!)) after += 1;
+      end = after;
+      break;
+    }
+  }
+  if (!around) {
+    while (end > start && /\s/u.test(text[end - 1]!)) end -= 1;
+    return end > start ? { from: start, to: end } : null;
+  }
+  let trailing = end;
+  while (trailing < text.length && /\s/u.test(text[trailing]!)) trailing += 1;
+  if (trailing > end) return { from: start, to: trailing };
+  let leading = start;
+  while (leading > 0 && /\s/u.test(text[leading - 1]!)) leading -= 1;
+  return { from: leading, to: end };
+}
+
+/** `it`, `at`: enclosing HTML/XML tag text object. */
+export function tagObject(text: string, offset: number, around: boolean): TextRange | null {
+  const tagPattern = /<(\/?)([a-zA-Z][\w:-]*)(?:\s[^<>]*?)?(\/?)>/gu;
+  type TagToken = {
+    name: string;
+    closing: boolean;
+    selfClosing: boolean;
+    from: number;
+    to: number;
+  };
+  const tokens: TagToken[] = [];
+  let match: RegExpExecArray | null;
+  while ((match = tagPattern.exec(text)) !== null) {
+    tokens.push({
+      name: match[2]!.toLowerCase(),
+      closing: match[1] === "/",
+      selfClosing: match[3] === "/",
+      from: match.index,
+      to: match.index + match[0].length,
+    });
+  }
+  const stack: TagToken[] = [];
+  let best: { open: TagToken; close: TagToken } | null = null;
+  for (const token of tokens) {
+    if (token.selfClosing) continue;
+    if (!token.closing) {
+      stack.push(token);
+      continue;
+    }
+    for (let index = stack.length - 1; index >= 0; index -= 1) {
+      if (stack[index]!.name === token.name) {
+        const open = stack[index]!;
+        stack.length = index;
+        if (open.from <= offset && offset < token.to) {
+          if (!best || token.to - open.from < best.close.to - best.open.from) {
+            best = { open, close: token };
+          }
+        }
+        break;
+      }
+    }
+  }
+  if (!best) return null;
+  return around
+    ? { from: best.open.from, to: best.close.to }
+    : { from: best.open.to, to: best.close.from };
+}
+
 export function swapCase(text: string): string {
   let result = "";
   for (const character of text) {

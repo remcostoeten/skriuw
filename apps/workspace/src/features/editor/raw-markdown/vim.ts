@@ -225,24 +225,102 @@ export function observeRawMarkdownVimFeedback(
   return observeVimAdapterFeedback(view, cm, onChange);
 }
 
+function couldProduceFeedback(keys: readonly string[]): boolean {
+  if (keys.length === 0) return false;
+  const { command } = keyCommand(keys);
+  return /^(?:[dDcCyYxXsSRpP<>J~]|r.|g[pPJ~uU]|<C-[ax]>)/u.test(command);
+}
+
+function changedDocText(
+  beforeDoc: EditorView["state"]["doc"],
+  afterDoc: EditorView["state"]["doc"],
+  hintPos: number,
+): { removed: string; inserted: string } {
+  if (beforeDoc === afterDoc) return { removed: "", inserted: "" };
+  if (beforeDoc.lines === afterDoc.lines) {
+    const safePos = Math.max(0, Math.min(hintPos, beforeDoc.length));
+    const beforeLine = beforeDoc.lineAt(safePos);
+    const afterLine = afterDoc.line(beforeLine.number);
+    if (afterDoc.length - beforeDoc.length === afterLine.text.length - beforeLine.text.length) {
+      return changedText(beforeLine.text, afterLine.text);
+    }
+  }
+  return changedText(beforeDoc.toString(), afterDoc.toString());
+}
+
+function describeRawMarkdownVimDocFeedback(
+  keys: readonly string[],
+  beforeDoc: EditorView["state"]["doc"],
+  afterDoc: EditorView["state"]["doc"],
+  selectionFrom: number,
+  selectionTo: number,
+  visualLine: boolean,
+): string | null {
+  if (!couldProduceFeedback(keys)) return null;
+  const { command, count } = keyCommand(keys);
+  const hasSelection = selectionFrom !== selectionTo;
+  if (hasSelection && /^(?:y|Y|d|x|D|X|c|s|C|S|R)$/u.test(command)) {
+    const selected = beforeDoc.sliceString(selectionFrom, selectionTo);
+    const visualCount = visualLine ? lineCount(selected) : Math.max(1, Array.from(selected).length);
+    const visualUnit = visualLine ? "line" : "character";
+    if (/^(?:y|Y)$/u.test(command)) return `${pluralized(visualCount, visualUnit)} yanked`;
+    if (/^(?:d|x|D|X)$/u.test(command)) return `${pluralized(visualCount, visualUnit)} deleted`;
+    return `${pluralized(visualCount, visualUnit)} changed`;
+  }
+  if (/^(?:yy|Y)$/u.test(command)) return `${pluralized(count, "line")} yanked`;
+  if (/^dd$/u.test(command)) return `${pluralized(count, "line")} deleted`;
+  if (/^(?:cc|S)$/u.test(command)) return `${pluralized(count, "line")} changed`;
+  if (/^(?:>>|<<)$/u.test(command)) {
+    return `${pluralized(count, "line")} ${command === ">>" ? "indented" : "outdented"}`;
+  }
+  if (/^(?:J|gJ)$/u.test(command)) return `${pluralized(Math.max(2, count), "line")} joined`;
+  if (/^(?:~|g~|gu|gU|r.)$/u.test(command)) return "Text changed";
+  if (command === "<C-a>") return `Number increased by ${count}`;
+  if (command === "<C-x>") return `Number decreased by ${count}`;
+  if (/^[yY]/u.test(command)) return "Yanked";
+  const change = changedDocText(beforeDoc, afterDoc, selectionFrom);
+  if (/^(?:x|X)$/u.test(command) && change.removed.length > 0) {
+    return `${pluralized(Array.from(change.removed).length, "character")} deleted`;
+  }
+  if (/^[dD]/u.test(command) && change.removed.length > 0) {
+    return `${pluralized(Array.from(change.removed).length, "character")} deleted`;
+  }
+  if (/^[cCsS]/u.test(command) && change.removed.length > 0) {
+    return `${pluralized(Array.from(change.removed).length, "character")} changed`;
+  }
+  if (/^(?:p|P|gp|gP)$/u.test(command) && change.inserted.length > 0) {
+    const lines = change.inserted.match(/\n/gu)?.length ?? 0;
+    return lines > 0
+      ? `${pluralized(lines, "line")} put`
+      : `${pluralized(Array.from(change.inserted).length, "character")} put`;
+  }
+  return null;
+}
+
 function observeVimAdapterFeedback(
   view: EditorView,
   cm: VimAdapter,
   onChange: (message: string | null) => void,
 ): () => void {
   let keys: string[] = [];
-  let before = view.state.doc.toString();
+  let beforeDoc = view.state.doc;
   let selectionFrom = view.state.selection.main.from;
   let selectionTo = view.state.selection.main.to;
   let visualLine = cm.state.vim?.visualLine === true;
+  let lastEmitted: string | null = null;
+  function emit(message: string | null) {
+    if (message === lastEmitted) return;
+    lastEmitted = message;
+    onChange(message);
+  }
   function inputListener(event: { type?: string; key?: string }) {
     if (event.type !== "handleKey" || !event.key) return;
     if (keys.length === 0) {
-      before = view.state.doc.toString();
+      beforeDoc = view.state.doc;
       selectionFrom = view.state.selection.main.from;
       selectionTo = view.state.selection.main.to;
       visualLine = cm.state.vim?.visualLine === true;
-      onChange(null);
+      emit(null);
     }
     keys.push(event.key);
   }
@@ -258,16 +336,16 @@ function observeVimAdapterFeedback(
       input?.motionRepeat.length,
     );
     if (pending) return;
-    const message = describeRawMarkdownVimFeedback({
+    const message = describeRawMarkdownVimDocFeedback(
       keys,
-      before,
-      after: view.state.doc.toString(),
+      beforeDoc,
+      view.state.doc,
       selectionFrom,
       selectionTo,
       visualLine,
-    });
+    );
     keys = [];
-    if (message) onChange(message);
+    if (message) emit(message);
   }
   cm.on("inputEvent", inputListener);
   cm.on("vim-keypress", commandListener);

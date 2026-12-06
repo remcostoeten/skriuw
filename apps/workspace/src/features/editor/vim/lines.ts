@@ -89,10 +89,16 @@ export function lineAt(doc: ProseMirrorNode, pos: number): VimLine | null {
 
 /** Character index of a document position on its line. */
 export function lineOffset(line: VimLine, pos: number): number {
-  for (let index = 0; index < line.offsets.length; index += 1) {
-    if (line.offsets[index]! >= pos) return Math.min(index, line.text.length);
+  const { offsets } = line;
+  const maxIndex = line.text.length;
+  let low = 0;
+  let high = offsets.length - 1;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    if (offsets[mid]! < pos) low = mid + 1;
+    else high = mid;
   }
-  return line.text.length;
+  return offsets[low]! >= pos ? Math.min(low, maxIndex) : maxIndex;
 }
 
 /** Document position of a character index, clamped to the line. */
@@ -113,29 +119,78 @@ export function lastCursorIndex(line: VimLine): number {
 
 type Found = { node: ProseMirrorNode; pos: number };
 
+function firstTextblockIn(node: ProseMirrorNode, pos: number): Found | null {
+  if (node.isTextblock) return { node, pos };
+  if (node.isLeaf) return null;
+  let childPos = pos + 1;
+  for (let index = 0; index < node.childCount; index += 1) {
+    const child = node.child(index);
+    const found = firstTextblockIn(child, childPos);
+    if (found) return found;
+    childPos += child.nodeSize;
+  }
+  return null;
+}
+
+function lastTextblockIn(node: ProseMirrorNode, pos: number): Found | null {
+  if (node.isTextblock) return { node, pos };
+  if (node.isLeaf) return null;
+  let childEnd = pos + node.nodeSize - 1;
+  for (let index = node.childCount - 1; index >= 0; index -= 1) {
+    const child = node.child(index);
+    childEnd -= child.nodeSize;
+    const found = lastTextblockIn(child, childEnd);
+    if (found) return found;
+  }
+  return null;
+}
+
 function nextTextblock(doc: ProseMirrorNode, afterPos: number): Found | null {
-  let found: Found | null = null;
-  doc.nodesBetween(afterPos, doc.content.size, (node, pos) => {
-    if (found) return false;
-    if (node.isTextblock) {
-      found = { node, pos };
-      return false;
+  const clamped = Math.max(0, Math.min(afterPos, doc.content.size));
+  if (clamped >= doc.content.size) return null;
+  const $pos = doc.resolve(clamped);
+  for (let depth = $pos.depth; depth >= 0; depth -= 1) {
+    const parent = $pos.node(depth);
+    let startIndex: number;
+    let childPos: number;
+    if (depth === $pos.depth) {
+      startIndex = $pos.index(depth);
+      if ($pos.textOffset > 0 && startIndex < parent.childCount) {
+        childPos = $pos.pos - $pos.textOffset + parent.child(startIndex).nodeSize;
+        startIndex += 1;
+      } else {
+        childPos = $pos.pos;
+      }
+    } else {
+      startIndex = $pos.index(depth) + 1;
+      childPos = $pos.after(depth + 1);
     }
-    return true;
-  });
-  return found;
+    for (let index = startIndex; index < parent.childCount; index += 1) {
+      const child = parent.child(index);
+      const found = firstTextblockIn(child, childPos);
+      if (found) return found;
+      childPos += child.nodeSize;
+    }
+  }
+  return null;
 }
 
 function previousTextblock(doc: ProseMirrorNode, beforePos: number): Found | null {
-  let found: Found | null = null;
-  doc.nodesBetween(0, beforePos, (node, pos) => {
-    if (node.isTextblock) {
-      if (pos < beforePos) found = { node, pos };
-      return false;
+  const clamped = Math.max(0, Math.min(beforePos, doc.content.size));
+  if (clamped <= 0) return null;
+  const $pos = doc.resolve(clamped);
+  for (let depth = $pos.depth; depth >= 0; depth -= 1) {
+    const parent = $pos.node(depth);
+    const startIndex = $pos.index(depth) - 1;
+    let childEnd = depth === $pos.depth ? $pos.pos - $pos.textOffset : $pos.before(depth + 1);
+    for (let index = startIndex; index >= 0; index -= 1) {
+      const child = parent.child(index);
+      childEnd -= child.nodeSize;
+      const found = lastTextblockIn(child, childEnd);
+      if (found) return found;
     }
-    return true;
-  });
-  return found;
+  }
+  return null;
 }
 
 export function lineBelow(doc: ProseMirrorNode, line: VimLine): VimLine | null {
@@ -184,6 +239,23 @@ export function lineStep(
     moved += 1;
   }
   return { line: current, moved };
+}
+
+/** Counts Vim lines overlapping `[from, to]` without scanning the whole document. */
+export function countLinesInRange(doc: ProseMirrorNode, from: number, to: number): number {
+  let current = lineAt(doc, from);
+  if (!current) {
+    const next = nextTextblock(doc, from);
+    if (!next) return 1;
+    current = segmentsOf(next.node, next.pos)[0] ?? null;
+  }
+  let count = 0;
+  while (current && current.start <= to) {
+    if (current.end >= from) count += 1;
+    if (current.end >= to) break;
+    current = lineBelow(doc, current);
+  }
+  return Math.max(1, count);
 }
 
 /** Every line of the document in order, for whole-document commands such as `:%s`. */

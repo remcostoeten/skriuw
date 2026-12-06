@@ -20,8 +20,11 @@ import {
 import { productSchema } from "../schema";
 import { vimKeyFromEvent, keyToCharacter, type VimKeyEvent } from "./keys";
 import {
+  countLinesInRange,
+  firstLine,
   hasCharacterAt,
   lastCursorIndex,
+  lastLine,
   lineAbove,
   lineAt,
   lineOffset,
@@ -58,7 +61,7 @@ import {
   type VimMotion,
   type VimOperator,
 } from "./parser";
-import { stepDisplayRow, viewRowMeasure } from "./rows";
+import { displayRowBounds, stepDisplayRow, viewRowMeasure } from "./rows";
 import {
   isClipboardRegister,
   readRegister,
@@ -66,9 +69,9 @@ import {
   writeRegister,
   type ClipboardBridge,
 } from "./registers";
-import { firstNonBlank, numberAtOrAfter } from "./text";
+import { firstNonBlank, numberAtOrAfter, previousWordStart } from "./text";
 
-export type VimMode = "normal" | "insert" | "visual" | "visual-line";
+export type VimMode = "normal" | "insert" | "replace" | "visual" | "visual-line";
 
 /**
  * What the editor host lends the plugin. Everything that touches the bounded
@@ -111,6 +114,8 @@ type ReplayToken = { kind: "key"; key: string } | { kind: "text"; text: string }
 
 type Prompt = { prefix: ":" | "/" | "?"; text: string; pendingKeys: string[] };
 
+type ReplaceEntry = { pos: number; previous: string | null; length: number };
+
 type VimSession = {
   keys: string[];
   prompt: Prompt | null;
@@ -124,6 +129,13 @@ type VimSession = {
   /** Screen x that display-row `j`/`k` return to; cleared with `desiredColumn`. */
   desiredX: number | null;
   lastVisual: { anchor: number; head: number; linewise: boolean } | null;
+  marks: Map<string, number>;
+  lastJumpPos: number | null;
+  jumpList: number[];
+  jumpIndex: number;
+  lastInsertPos: number | null;
+  insertOneShot: boolean;
+  replaceHistory: ReplaceEntry[];
 };
 
 type LastChange = { keys: string[]; insertTokens: ReplayToken[] | null };
@@ -136,12 +148,18 @@ const VIM_CONTROL_KEYS = new Set([
   "<C-u>",
   "<C-f>",
   "<C-b>",
+  "<C-e>",
+  "<C-y>",
+  "<C-o>",
+  "<C-i>",
   "<C-a>",
   "<C-x>",
+  "<C-c>",
   "<Esc>",
 ]);
 const ROW_DOWN_KEYS = new Set(["j", "gj", "<Down>"]);
 const ROW_UP_KEYS = new Set(["k", "gk", "<Up>"]);
+const JUMP_MOTION_KEYS = new Set(["gg", "G", "H", "M", "L", "{", "}", "%", "*", "#", "n", "N"]);
 const INSERT_RECORDED_KEYS = new Set([
   "<CR>",
   "<BS>",
@@ -167,6 +185,7 @@ const shared = {
   lastFind: null as LastFind | null,
   lastSearch: null as { pattern: string; backward: boolean; wholeWord: boolean } | null,
   lastChange: null as LastChange | null,
+  lastSubstitute: null as string | null,
   macros: new Map<string, ReplayToken[]>(),
   lastMacro: null as string | null,
 };
@@ -224,10 +243,7 @@ function rangeUnitCount(
   range: OperatorRange,
 ): { count: number; unit: "line" | "character" } {
   if (range.linewise) {
-    const count = allLines(state.doc).filter(
-      (line) => line.end >= range.from && line.start <= range.to,
-    ).length;
-    return { count: Math.max(1, count), unit: "line" };
+    return { count: countLinesInRange(state.doc, range.from, range.to), unit: "line" };
   }
   const text = state.doc.textBetween(range.from, range.to, "\n", "\uFFFC");
   return { count: Math.max(1, Array.from(text).length), unit: "character" };
@@ -337,8 +353,17 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
     desiredColumn: null,
     desiredX: null,
     lastVisual: null,
+    marks: new Map(),
+    lastJumpPos: null,
+    jumpList: [],
+    jumpIndex: 0,
+    lastInsertPos: null,
+    insertOneShot: false,
+    replaceHistory: [],
   };
   let statusElement: HTMLElement | null = null;
+  let badgeElement: HTMLElement | null = null;
+  let detailElement: HTMLElement | null = null;
   let render: () => void = () => undefined;
 
   function meta(tr: Transaction, change: VimMeta = {}): Transaction {
@@ -364,7 +389,56 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
     );
   }
 
+  function recordJump(pos: number): void {
+    session.lastJumpPos = pos;
+    if (session.jumpIndex < session.jumpList.length) {
+      session.jumpList.length = session.jumpIndex;
+    }
+    if (session.jumpList[session.jumpList.length - 1] !== pos) {
+      session.jumpList.push(pos);
+      if (session.jumpList.length > 50) session.jumpList.shift();
+    }
+    session.jumpIndex = session.jumpList.length;
+  }
+
+  function jumpListStep(view: EditorView, direction: -1 | 1, count: number): void {
+    if (session.jumpList.length === 0) return;
+    const cursor = view.state.selection.head;
+    if (direction === -1) {
+      if (session.jumpIndex === session.jumpList.length) {
+        if (session.jumpList[session.jumpList.length - 1] !== cursor) {
+          session.jumpList.push(cursor);
+          if (session.jumpList.length > 50) session.jumpList.shift();
+          session.jumpIndex = session.jumpList.length - 1;
+        }
+      }
+      const nextIndex = Math.max(0, session.jumpIndex - count);
+      if (nextIndex === session.jumpIndex) return;
+      session.jumpIndex = nextIndex;
+      const targetPos = session.jumpList[nextIndex];
+      if (targetPos !== undefined) {
+        session.lastJumpPos = cursor;
+        dispatchCursor(view, targetPos);
+      }
+      return;
+    }
+    const nextIndex = Math.min(session.jumpList.length - 1, session.jumpIndex + count);
+    if (nextIndex === session.jumpIndex) return;
+    session.jumpIndex = nextIndex;
+    const targetPos = session.jumpList[nextIndex];
+    if (targetPos !== undefined) {
+      session.lastJumpPos = cursor;
+      dispatchCursor(view, targetPos);
+    }
+  }
+
+  function resolveMark(mark: string): number | null {
+    if (mark === "'" || mark === "`") return session.lastJumpPos;
+    return session.marks.get(mark) ?? null;
+  }
+
   function enterInsert(view: EditorView, pos: number, keys: readonly string[]): void {
+    session.insertOneShot = false;
     dispatchCursor(view, pos, { mode: "insert" });
     if (!session.replaying) {
       const tokens: ReplayToken[] = [];
@@ -374,15 +448,152 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
   }
 
   function exitInsert(view: EditorView): void {
-    const line = lineAt(view.state.doc, view.state.selection.head);
-    const column = line ? lineOffset(line, view.state.selection.head) : 0;
-    const pos = line && column > 0 ? positionAt(line, column - 1) : view.state.selection.head;
+    const head = view.state.selection.head;
+    session.lastInsertPos = head;
+    session.insertOneShot = false;
+    const line = lineAt(view.state.doc, head);
+    const column = line ? lineOffset(line, head) : 0;
+    const pos = line && column > 0 ? positionAt(line, column - 1) : head;
     session.insertCapture = null;
     forgetColumn();
     dispatchCursor(view, pos, { mode: "normal" });
   }
 
+  function enterReplace(view: EditorView, pos: number, keys: readonly string[]): void {
+    session.replaceHistory = [];
+    session.insertOneShot = false;
+    dispatchCursor(view, pos, { mode: "replace" });
+    if (!session.replaying) {
+      const tokens: ReplayToken[] = [];
+      shared.lastChange = { keys: [...keys], insertTokens: tokens };
+      session.insertCapture = tokens;
+    }
+  }
+
+  function exitReplace(view: EditorView): void {
+    const head = view.state.selection.head;
+    session.replaceHistory = [];
+    session.insertCapture = null;
+    const line = lineAt(view.state.doc, head);
+    const column = line ? lineOffset(line, head) : 0;
+    const pos = line && column > 0 ? positionAt(line, column - 1) : head;
+    forgetColumn();
+    dispatchCursor(view, pos, { mode: "normal" });
+  }
+
+  function handleReplaceText(view: EditorView, text: string): void {
+    const { state } = view;
+    const cursor = state.selection.head;
+    const line = lineAt(state.doc, cursor);
+    if (!line) {
+      view.dispatch(state.tr.insertText(text, cursor, state.selection.to));
+      return;
+    }
+    const column = lineOffset(line, cursor);
+    const tr = state.tr;
+    let pos = cursor;
+    let col = column;
+    for (const character of text) {
+      if (col < line.text.length && contiguousText(line, col, col + 1)) {
+        const previous = line.text[col] ?? null;
+        session.replaceHistory.push({ pos, previous, length: character.length });
+        tr.insertText(character, pos, pos + 1);
+      } else {
+        session.replaceHistory.push({ pos, previous: null, length: character.length });
+        tr.insertText(character, pos, pos);
+      }
+      pos += character.length;
+      col += 1;
+    }
+    view.dispatch(meta(tr.setSelection(TextSelection.create(tr.doc, pos)), { mode: "replace" }));
+  }
+
+  function handleReplaceBackspace(view: EditorView): void {
+    const entry = session.replaceHistory.pop();
+    const { state } = view;
+    const cursor = state.selection.head;
+    if (entry && entry.pos >= 0 && entry.pos <= state.doc.content.size) {
+      const tr = state.tr;
+      const end = Math.min(entry.pos + entry.length, state.doc.content.size);
+      if (entry.previous !== null) {
+        tr.insertText(entry.previous, entry.pos, end);
+      } else if (end > entry.pos) {
+        tr.delete(entry.pos, end);
+      }
+      view.dispatch(
+        meta(
+          tr.setSelection(TextSelection.create(tr.doc, Math.min(entry.pos, tr.doc.content.size))),
+          {
+            mode: "replace",
+          },
+        ),
+      );
+      return;
+    }
+    const line = lineAt(state.doc, cursor);
+    if (!line) return;
+    const col = lineOffset(line, cursor);
+    if (col > 0) dispatchCursor(view, positionAt(line, col - 1), { mode: "replace" });
+  }
+
+  function handleInsertControlKey(view: EditorView, key: string): boolean {
+    const { state } = view;
+    if (key === "<C-c>") {
+      if (!state.selection.empty) return false;
+      if (session.macro && !session.replaying)
+        session.macro.tokens.push({ kind: "key", key: "<Esc>" });
+      exitInsert(view);
+      return true;
+    }
+    if (key === "<C-h>") {
+      const head = state.selection.head;
+      const line = lineAt(state.doc, head);
+      if (line && lineOffset(line, head) > 0) {
+        const col = lineOffset(line, head);
+        const from = positionAt(line, col - 1);
+        view.dispatch(state.tr.delete(from, head).scrollIntoView());
+        return true;
+      }
+      return runEditorKey(view, "<BS>");
+    }
+    if (key === "<C-w>") {
+      const head = state.selection.head;
+      const line = lineAt(state.doc, head);
+      if (!line) return false;
+      const col = lineOffset(line, head);
+      if (col === 0) return runEditorKey(view, "<BS>");
+      const start = previousWordStart(line.text, col) ?? 0;
+      const from = positionAt(line, start);
+      if (from < head) {
+        view.dispatch(state.tr.delete(from, head).scrollIntoView());
+        return true;
+      }
+      return false;
+    }
+    if (key === "<C-u>") {
+      const head = state.selection.head;
+      const line = lineAt(state.doc, head);
+      if (!line) return false;
+      const col = lineOffset(line, head);
+      if (col === 0) return true;
+      const nonBlank = firstNonBlank(line.text);
+      const fromCol = col > nonBlank ? nonBlank : 0;
+      const from = positionAt(line, fromCol);
+      if (from < head) {
+        view.dispatch(state.tr.delete(from, head).scrollIntoView());
+      }
+      return true;
+    }
+    if (key === "<C-o>") {
+      session.insertOneShot = true;
+      view.dispatch(meta(state.tr, { mode: "normal" }));
+      return true;
+    }
+    return false;
+  }
+
   function enterVisual(view: EditorView, anchor: number, head: number, linewise: boolean): void {
+    session.insertOneShot = false;
     const selection = visualSelection(view.state.doc, anchor, head, linewise);
     view.dispatch(
       meta(view.state.tr.setSelection(selection), {
@@ -438,6 +649,50 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
     return state.matches[index]?.from ?? null;
   }
 
+  function viewportTarget(view: EditorView, which: "H" | "M" | "L", count: number): number | null {
+    if (typeof view.posAtCoords !== "function") return null;
+    const container = host.scrollContainer(view) ?? (view.dom ? scrollParent(view.dom) : null);
+    if (!container) return null;
+    const rect = container.getBoundingClientRect();
+    if (rect.height <= 0) return null;
+    const domRect = view.dom.getBoundingClientRect();
+    const x = Math.max(rect.left + 8, Math.min(domRect.left + 16, rect.right - 8));
+    const lineHeight = 24;
+    const offset = Math.max(0, count - 1) * lineHeight;
+    const y =
+      which === "H"
+        ? Math.min(rect.bottom - 12, rect.top + 12 + offset)
+        : which === "L"
+          ? Math.max(rect.top + 12, rect.bottom - 12 - offset)
+          : rect.top + rect.height / 2;
+    const hit = view.posAtCoords({ left: x, top: y });
+    return hit ? hit.pos : null;
+  }
+
+  function scrollLines(view: EditorView, direction: 1 | -1, count: number): void {
+    const container = host.scrollContainer(view) ?? (view.dom ? scrollParent(view.dom) : null);
+    if (!container) return;
+    const step = 28 * count * direction;
+    container.scrollTo({ top: Math.max(0, container.scrollTop + step) });
+    if (typeof view.coordsAtPos !== "function" || typeof view.posAtCoords !== "function") return;
+    const vim = pluginState(view.state);
+    const current = mode(view.state);
+    const cursor = cursorOf(view.state, vim, current);
+    const coords = view.coordsAtPos(cursor);
+    const rect = container.getBoundingClientRect();
+    if (coords.top < rect.top + 8 || coords.bottom > rect.bottom - 8) {
+      const targetY = direction === 1 ? rect.top + 14 : rect.bottom - 14;
+      const hit = view.posAtCoords({ left: Math.max(rect.left + 12, coords.left), top: targetY });
+      if (hit) {
+        if (current === "visual" || current === "visual-line") {
+          enterVisual(view, vim.visualAnchor, hit.pos, current === "visual-line");
+        } else {
+          dispatchCursor(view, hit.pos);
+        }
+      }
+    }
+  }
+
   function motionContext(
     view: EditorView,
     cursor: number,
@@ -458,6 +713,8 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
       pageLines,
       search: (request) => searchPosition(view, request),
       lastSearch: shared.lastSearch,
+      resolveMark,
+      viewportTarget: (which, n) => viewportTarget(view, which, n),
     };
   }
 
@@ -502,6 +759,39 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
     return stepped.pos;
   }
 
+  /** `g0`, `g^`, and `g$` move to edges of the wrapped display row when layout is available. */
+  function displayRowEdgeTarget(
+    view: EditorView,
+    cursor: number,
+    motion: VimMotion,
+  ): number | null {
+    if (motion.kind !== "simple") return null;
+    if (motion.key !== "g0" && motion.key !== "g^" && motion.key !== "g$") return null;
+    if (typeof view.coordsAtPos !== "function") return null;
+    const bounds = displayRowBounds(view.state.doc, viewRowMeasure(view), cursor);
+    if (!bounds) return null;
+    if (motion.key === "g0") {
+      session.desiredColumn = bounds.start;
+      session.desiredX = null;
+      return positionAt(bounds.line, bounds.start);
+    }
+    if (motion.key === "g$") {
+      session.desiredColumn = Number.POSITIVE_INFINITY;
+      session.desiredX = null;
+      return positionAt(bounds.line, bounds.end);
+    }
+    const slice = bounds.line.text.slice(bounds.start, bounds.end + 1);
+    const col = bounds.start + firstNonBlank(slice);
+    session.desiredColumn = col;
+    session.desiredX = null;
+    return positionAt(bounds.line, Math.min(col, bounds.end));
+  }
+
+  function isJumpMotion(motion: VimMotion): boolean {
+    if (motion.kind === "search" || motion.kind === "mark") return true;
+    return motion.kind === "simple" && JUMP_MOTION_KEYS.has(motion.key);
+  }
+
   function moveToFirstNonBlank(view: EditorView, change: VimMeta): void {
     const line = lineAt(view.state.doc, view.state.selection.head);
     if (!line) return;
@@ -522,6 +812,7 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
       return;
     }
     if (motion.kind === "simple" && (motion.key === "G" || motion.key === "gg") && count !== null) {
+      recordJump(cursor);
       host.jumpToLine(count);
       return;
     }
@@ -534,6 +825,12 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
       if (nearest.head !== cursor) dispatchCursor(view, nearest.head);
       return;
     }
+    const edgeTarget = displayRowEdgeTarget(view, cursor, motion);
+    if (edgeTarget !== null) {
+      if (inVisual) enterVisual(view, vim.visualAnchor, edgeTarget, current === "visual-line");
+      else dispatchCursor(view, edgeTarget);
+      return;
+    }
     const rowTarget = displayRowTarget(view, cursor, motion, count);
     if (rowTarget !== null) {
       if (inVisual) enterVisual(view, vim.visualAnchor, rowTarget, current === "visual-line");
@@ -542,6 +839,9 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
     }
     const target = resolveMotion(motionContext(view, cursor, count, false, false), motion);
     if (!target) return;
+    if (isJumpMotion(motion) && target.pos !== cursor) {
+      recordJump(cursor);
+    }
     rememberMotion(target);
     if (target.edge && target.pos === cursor) {
       if (motion.kind === "simple" && (motion.key === "G" || motion.key === "gg")) {
@@ -586,7 +886,14 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
       (command.motion.key === "G" || command.motion.key === "gg") &&
       count !== null
     ) {
-      return null;
+      const first = firstLine(view.state.doc);
+      if (!first) return null;
+      const dest = lineStep(view.state.doc, first, 1, Math.max(0, count - 1)).line;
+      return {
+        from: Math.min(cursor, dest.start),
+        to: Math.max(cursor, dest.end),
+        linewise: true,
+      };
     }
     const target = resolveMotion(
       motionContext(view, cursor, count, true, command.operator === "c"),
@@ -844,12 +1151,20 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
 
   function replayTokens(view: EditorView, tokens: readonly ReplayToken[]): void {
     for (const token of tokens) {
+      const current = mode(view.state);
       if (token.kind === "text") {
-        if (mode(view.state) === "insert") insertTypedText(view, token.text);
+        if (current === "insert") insertTypedText(view, token.text);
+        else if (current === "replace") handleReplaceText(view, token.text);
         continue;
       }
-      if (mode(view.state) === "insert") {
+      if (current === "insert") {
         if (token.key === "<Esc>") exitInsert(view);
+        else runEditorKey(view, token.key);
+        continue;
+      }
+      if (current === "replace") {
+        if (token.key === "<Esc>") exitReplace(view);
+        else if (token.key === "<BS>") handleReplaceBackspace(view);
         else runEditorKey(view, token.key);
         continue;
       }
@@ -869,7 +1184,9 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
       session.countOverride = null;
       if (change.insertTokens) {
         replayTokens(view, change.insertTokens);
-        if (mode(view.state) === "insert") exitInsert(view);
+        const afterMode = mode(view.state);
+        if (afterMode === "insert") exitInsert(view);
+        else if (afterMode === "replace") exitReplace(view);
       }
       session.keys = saved;
     } finally {
@@ -931,9 +1248,17 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
       case "O":
         openLineAbove(view, keys);
         return;
-      case "gi":
-        enterInsert(view, cursor, keys);
+      case "R":
+        enterReplace(view, cursor, keys);
         return;
+      case "gi": {
+        const targetPos =
+          session.lastInsertPos !== null
+            ? Math.max(0, Math.min(session.lastInsertPos, state.doc.content.size))
+            : cursor;
+        enterInsert(view, targetPos, keys);
+        return;
+      }
       case "x":
       case "<Del>":
       case "X":
@@ -1009,6 +1334,23 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
         return;
       case "<C-r>":
         if (!host.redo(view)) redo(state, (tr) => view.dispatch(meta(tr, { mode: "normal" })));
+        return;
+      case "<C-e>":
+        scrollLines(view, 1, n);
+        return;
+      case "<C-y>":
+        scrollLines(view, -1, n);
+        return;
+      case "<C-o>":
+        jumpListStep(view, -1, n);
+        return;
+      case "<C-i>":
+        jumpListStep(view, 1, n);
+        return;
+      case "setMark":
+        if (command.character) {
+          session.marks.set(command.character, cursor);
+        }
         return;
       case "replace": {
         if (!line || !command.character || column + n > line.text.length) return;
@@ -1089,6 +1431,9 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
       case "ZZ":
         host.write();
         return;
+      case "ZQ":
+        host.quit();
+        return;
       case "startRecording":
         if (command.character) {
           session.macro = { register: command.character, tokens: [] };
@@ -1105,8 +1450,11 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
       case "playMacro":
         if (command.character) playMacro(view, command.character, count);
         return;
-      case "<Esc>":
       case "&":
+        if (shared.lastSubstitute) substitute(view, shared.lastSubstitute, "line");
+        return;
+      case "<Esc>":
+      case "<C-c>":
       default:
         return;
     }
@@ -1127,6 +1475,7 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
     }
     switch (command.action) {
       case "<Esc>":
+      case "<C-c>":
       case "v":
         if (command.action === "v" && !linewise) leaveVisual(view, vim.visualHead);
         else if (command.action === "v") enterVisual(view, vim.visualAnchor, vim.visualHead, false);
@@ -1262,6 +1611,12 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
         return;
       case "gv":
         return;
+      case "<C-e>":
+        scrollLines(view, 1, count ?? 1);
+        return;
+      case "<C-y>":
+        scrollLines(view, -1, count ?? 1);
+        return;
       case "zz":
         scrollCursor(view, "center");
         return;
@@ -1279,21 +1634,21 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
   function runCommand(view: EditorView, command: VimCommand, keys: readonly string[]): void {
     const current = mode(view.state);
     const count = session.countOverride ?? command.count;
+    const wasOneShot = session.insertOneShot;
+    session.insertOneShot = false;
     if (command.type === "motion") {
       runMotion(view, command.motion, count);
-      return;
-    }
-    if (command.type === "operator") {
+    } else if (command.type === "operator") {
       const range = operatorRange(view, command, count);
-      if (!range) return;
-      applyOperator(view, command.operator, range, command.register, keys, false);
-      return;
-    }
-    if (current === "visual" || current === "visual-line") {
+      if (range) applyOperator(view, command.operator, range, command.register, keys, false);
+    } else if (current === "visual" || current === "visual-line") {
       runVisualAction(view, command, count, keys);
-      return;
+    } else {
+      runNormalAction(view, command, count, keys);
     }
-    runNormalAction(view, command, count, keys);
+    if (wasOneShot && mode(view.state) === "normal") {
+      dispatchCursor(view, view.state.selection.head, { mode: "insert" });
+    }
   }
 
   function substitute(view: EditorView, spec: string, scope: "line" | "all" | "visual"): void {
@@ -1327,6 +1682,7 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
       session.message = `Invalid pattern: ${pattern}`;
       return;
     }
+    shared.lastSubstitute = spec;
     const { state } = view;
     let lines: VimLine[];
     if (scope === "all") lines = allLines(state.doc);
@@ -1384,24 +1740,84 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
     const command = text.trim();
     if (command.length === 0) return;
     if (/^\d+$/.test(command)) {
+      recordJump(view.state.selection.head);
       host.jumpToLine(Number(command));
       return;
     }
-    if (command === "w" || command === "write" || command === "ZZ") {
+    if (command === "$") {
+      recordJump(view.state.selection.head);
+      const last = lastLine(view.state.doc);
+      if (last) dispatchCursor(view, positionAt(last, firstNonBlank(last.text)));
+      return;
+    }
+    if (
+      command === "w" ||
+      command === "w!" ||
+      command === "write" ||
+      command === "write!" ||
+      command === "ZZ"
+    ) {
       host.write();
       return;
     }
-    if (command === "q" || command === "quit" || command === "q!") {
+    if (command === "q" || command === "quit" || command === "q!" || command === "quit!") {
       host.quit();
       return;
     }
-    if (command === "wq" || command === "x" || command === "xit") {
+    if (
+      command === "wq" ||
+      command === "wq!" ||
+      command === "x" ||
+      command === "x!" ||
+      command === "xit" ||
+      command === "xit!"
+    ) {
       host.write();
       host.quit();
       return;
     }
     if (command === "noh" || command === "nohlsearch") {
       clearSearch(view);
+      return;
+    }
+    if (command === "d" || command === "delete") {
+      const range = currentLineRange(view, 1);
+      if (range) applyOperator(view, "d", range, null, ["d", "d"], false);
+      return;
+    }
+    if (command === "%d" || command === "%delete") {
+      const first = firstLine(view.state.doc);
+      const last = lastLine(view.state.doc);
+      if (first && last) {
+        applyOperator(
+          view,
+          "d",
+          { from: first.start, to: last.end, linewise: true },
+          null,
+          ["<ex:%d>"],
+          false,
+        );
+      }
+      return;
+    }
+    if (command === "y" || command === "yank") {
+      const range = currentLineRange(view, 1);
+      if (range) applyOperator(view, "y", range, null, ["y", "y"], false);
+      return;
+    }
+    if (command === "%y" || command === "%yank") {
+      const first = firstLine(view.state.doc);
+      const last = lastLine(view.state.doc);
+      if (first && last) {
+        applyOperator(
+          view,
+          "y",
+          { from: first.start, to: last.end, linewise: true },
+          null,
+          ["<ex:%y>"],
+          false,
+        );
+      }
       return;
     }
     const substitution = /^(%|'<,'>)?s(.+)$/su.exec(command);
@@ -1416,7 +1832,7 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
   function handlePromptKey(view: EditorView, key: string): void {
     const prompt = session.prompt;
     if (!prompt) return;
-    if (key === "<Esc>") {
+    if (key === "<Esc>" || key === "<C-c>") {
       session.prompt = null;
       return;
     }
@@ -1427,6 +1843,10 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
     }
     if (key === "<C-u>") {
       prompt.text = "";
+      return;
+    }
+    if (key === "<C-w>") {
+      prompt.text = prompt.text.replace(/\S+\s*$/u, "");
       return;
     }
     if (key === "<CR>") {
@@ -1468,7 +1888,13 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
     if (result.status === "pending") return;
     const keys = session.keys;
     session.keys = [];
-    if (result.status === "invalid") return;
+    if (result.status === "invalid") {
+      if (session.insertOneShot && current === "normal") {
+        session.insertOneShot = false;
+        dispatchCursor(view, view.state.selection.head, { mode: "insert" });
+      }
+      return;
+    }
     if (result.status === "prompt") {
       const pendingKeys = keys.slice(0, -1);
       let text = "";
@@ -1488,29 +1914,56 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
     session.insertCapture = null;
     session.macro = null;
     session.message = null;
+    session.marks.clear();
+    session.lastJumpPos = null;
+    session.jumpList = [];
+    session.jumpIndex = 0;
+    session.lastInsertPos = null;
+    session.insertOneShot = false;
+    session.replaceHistory = [];
     forgetColumn();
   }
+
+  let lastEnabled: boolean | null = null;
+  let lastMode: VimMode | null = null;
+  let lastDetail: string | null = null;
+  let lastPromptFlag: string | null = null;
+  let lastDomNormal: boolean | null = null;
+  let lastDomMode: string | null = null;
 
   function renderStatus(view: EditorView): void {
     if (!statusElement) return;
     const enabled = host.enabled();
-    statusElement.hidden = !enabled;
+    if (enabled !== lastEnabled) {
+      statusElement.hidden = !enabled;
+      lastEnabled = enabled;
+    }
     if (!enabled) return;
     const current = mode(view.state);
-    statusElement.dataset.mode = current;
-    const parts: string[] = [];
-    const badge = statusElement.querySelector<HTMLElement>(".vim-mode-badge");
-    if (badge) {
-      badge.dataset.mode = modeLabel(current);
-      badge.textContent = modeLabel(current);
+    if (current !== lastMode) {
+      statusElement.dataset.mode = current;
+      const label = modeLabel(current);
+      if (badgeElement) {
+        badgeElement.dataset.mode = label;
+        badgeElement.textContent = label;
+      }
+      lastMode = current;
     }
-    const detail = statusElement.querySelector<HTMLElement>(".vim-status-detail");
+    const parts: string[] = [];
     if (session.prompt) parts.push(`${session.prompt.prefix}${session.prompt.text}`);
     else if (session.message) parts.push(session.message);
     else if (session.keys.length > 0) parts.push(describePendingKeys(session.keys));
     if (session.macro) parts.push(`recording @${session.macro.register}`);
-    if (detail) detail.textContent = parts.join("  ");
-    statusElement.dataset.prompt = session.prompt ? "true" : "false";
+    const detailText = parts.join("  ");
+    if (detailText !== lastDetail) {
+      if (detailElement) detailElement.textContent = detailText;
+      lastDetail = detailText;
+    }
+    const promptFlag = session.prompt ? "true" : "false";
+    if (promptFlag !== lastPromptFlag) {
+      statusElement.dataset.prompt = promptFlag;
+      lastPromptFlag = promptFlag;
+    }
   }
 
   const plugin: Plugin<VimPluginState> = new Plugin<VimPluginState>({
@@ -1519,16 +1972,34 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
       init: () => ({ ...INITIAL_STATE }),
       apply(tr, previous) {
         const change = tr.getMeta(vimPluginKey) as VimMeta | undefined;
+        if (tr.docChanged) {
+          if (session.marks.size > 0) {
+            for (const [name, pos] of session.marks) {
+              session.marks.set(name, tr.mapping.map(pos));
+            }
+          }
+          if (session.lastInsertPos !== null) {
+            session.lastInsertPos = tr.mapping.map(session.lastInsertPos);
+          }
+          if (session.lastJumpPos !== null) {
+            session.lastJumpPos = tr.mapping.map(session.lastJumpPos);
+          }
+          if (session.jumpList.length > 0) {
+            for (let index = 0; index < session.jumpList.length; index += 1) {
+              session.jumpList[index] = tr.mapping.map(session.jumpList[index]!);
+            }
+          }
+        }
         if (change) {
           return { ...previous, ...change, initialized: true };
         }
         let next = previous;
-        if (tr.docChanged) {
-          next = {
-            ...next,
-            visualAnchor: tr.mapping.map(next.visualAnchor),
-            visualHead: tr.mapping.map(next.visualHead),
-          };
+        if (tr.docChanged && (next.mode === "visual" || next.mode === "visual-line")) {
+          const anchor = tr.mapping.map(next.visualAnchor);
+          const head = tr.mapping.map(next.visualHead);
+          if (anchor !== next.visualAnchor || head !== next.visualHead) {
+            next = { ...next, visualAnchor: anchor, visualHead: head };
+          }
         }
         if (tr.selectionSet && host.enabled()) {
           const { selection } = tr;
@@ -1575,10 +2046,47 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
             render();
             return true;
           }
+          if (key && handleInsertControlKey(view, key)) {
+            render();
+            return true;
+          }
           if (key && INSERT_RECORDED_KEYS.has(key) && !session.replaying) {
             session.insertCapture?.push({ kind: "key", key });
             session.macro?.tokens.push({ kind: "key", key });
           }
+          return false;
+        }
+        if (current === "replace") {
+          if (key === "<Esc>" || key === "<C-c>") {
+            if (session.macro && !session.replaying)
+              session.macro.tokens.push({ kind: "key", key: "<Esc>" });
+            exitReplace(view);
+            render();
+            return true;
+          }
+          if (key === "<BS>" || key === "<C-h>") {
+            if (!session.replaying) {
+              session.insertCapture?.push({ kind: "key", key: "<BS>" });
+              session.macro?.tokens.push({ kind: "key", key: "<BS>" });
+            }
+            handleReplaceBackspace(view);
+            render();
+            return true;
+          }
+          if (key === "<CR>") {
+            if (!session.replaying) {
+              session.insertCapture?.push({ kind: "key", key });
+              session.macro?.tokens.push({ kind: "key", key });
+            }
+            return false;
+          }
+          if (
+            key &&
+            (key === "<Left>" || key === "<Right>" || key === "<Up>" || key === "<Down>")
+          ) {
+            return false;
+          }
+          if (key && key.startsWith("<C-")) return false;
           return false;
         }
         if (key === null) return false;
@@ -1595,7 +2103,17 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
       },
       handleTextInput(view, _from, _to, text) {
         if (!host.enabled()) return false;
-        if (mode(view.state) !== "insert") return true;
+        const current = mode(view.state);
+        if (current === "replace") {
+          if (!session.replaying) {
+            session.insertCapture?.push({ kind: "text", text });
+            session.macro?.tokens.push({ kind: "text", text });
+          }
+          handleReplaceText(view, text);
+          render();
+          return true;
+        }
+        if (current !== "insert") return true;
         if (!session.replaying) {
           session.insertCapture?.push({ kind: "text", text });
           session.macro?.tokens.push({ kind: "text", text });
@@ -1639,16 +2157,31 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
       statusElement.className = "vim-status";
       statusElement.setAttribute("role", "status");
       statusElement.setAttribute("aria-live", "polite");
-      const badge = document.createElement("span");
-      badge.className = "vim-mode-badge";
-      const detail = document.createElement("span");
-      detail.className = "vim-status-detail";
-      statusElement.append(badge, detail);
+      badgeElement = document.createElement("span");
+      badgeElement.className = "vim-mode-badge";
+      detailElement = document.createElement("span");
+      detailElement.className = "vim-status-detail";
+      statusElement.append(badgeElement, detailElement);
       view.dom.parentElement?.appendChild(statusElement);
+      lastEnabled = null;
+      lastMode = null;
+      lastDetail = null;
+      lastPromptFlag = null;
+      lastDomNormal = null;
+      lastDomMode = null;
       function syncDom() {
+        const enabled = host.enabled();
         const current = mode(view.state);
-        view.dom.classList.toggle("vim-normal", current !== "insert");
-        view.dom.dataset.vimMode = host.enabled() ? current : "off";
+        const isNormal = current !== "insert";
+        if (isNormal !== lastDomNormal) {
+          view.dom.classList.toggle("vim-normal", isNormal);
+          lastDomNormal = isNormal;
+        }
+        const domMode = enabled ? current : "off";
+        if (domMode !== lastDomMode) {
+          view.dom.dataset.vimMode = domMode;
+          lastDomMode = domMode;
+        }
       }
       render = () => {
         syncDom();
@@ -1668,6 +2201,8 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
         destroy() {
           statusElement?.remove();
           statusElement = null;
+          badgeElement = null;
+          detailElement = null;
           render = () => undefined;
         },
       };
@@ -1682,6 +2217,7 @@ export function resetVimSharedState(): void {
   shared.lastFind = null;
   shared.lastSearch = null;
   shared.lastChange = null;
+  shared.lastSubstitute = null;
   shared.macros.clear();
   shared.lastMacro = null;
 }

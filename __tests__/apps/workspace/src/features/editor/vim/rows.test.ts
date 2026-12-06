@@ -79,3 +79,19 @@ test("a view without layout yields null so logical lines take over", () => {
     null,
   );
 });
+
+test("displayRowBounds returns the wrapped row slice and counted stepping caches layout reads", () => {
+  const doc = parseProductMarkdown(
+    "line one\n\nline two\n\nline three\n\nline four\n\nline five\n\nline six",
+  );
+  const base = wrappedLayout(doc, 40);
+  let calls = 0;
+  const counted: RowMeasure = (pos) => {
+    calls += 1;
+    return base(pos);
+  };
+  const step = stepDisplayRow(doc, counted, 1 + 3, 1, 5, null);
+  assert.ok(step);
+  assert.equal(charAt(doc, step.pos), "e");
+  assert.ok(calls < 25, `expected cached fast-path layout calls < 25, got ${calls}`);
+});

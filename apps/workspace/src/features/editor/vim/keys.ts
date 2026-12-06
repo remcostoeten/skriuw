@@ -52,8 +52,8 @@ export function vimKeyFromEvent(event: VimKeyEvent): string | null {
   }
   if (event.metaKey || event.altKey) return null;
   if (event.ctrlKey) {
-    if (event.key.length === 1) return `<C-${event.key.toLowerCase()}>`;
     if (event.key === "[") return "<Esc>";
+    if (event.key.length === 1) return `<C-${event.key.toLowerCase()}>`;
     return null;
   }
   const named = NAMED_KEYS[event.key];
