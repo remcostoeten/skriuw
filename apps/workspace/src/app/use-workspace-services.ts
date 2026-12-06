@@ -16,7 +16,6 @@ type Options = {
   /** True while a surface that can open sign-in or the AI playground is showing. */
   launcherOpen: boolean;
   openAiSettings(): void;
-  openAboutSettings(): void;
 };
 
 /**
@@ -31,7 +30,6 @@ export function useWorkspaceServices({
   aiEnabled,
   launcherOpen,
   openAiSettings,
-  openAboutSettings,
 }: Options): void {
   useEffect(() => installBackNavigation(store), [store]);
   useEffect(() => scheduleSearchIndexReconciliation(), []);
@@ -55,5 +53,5 @@ export function useWorkspaceServices({
     }
   }, [aiEnabled, route]);
   useEffect(() => registerAiSettings(openAiSettings), [openAiSettings]);
-  useEffect(() => scheduleStartupUpdateCheck(openAboutSettings), [openAboutSettings]);
+  useEffect(() => scheduleStartupUpdateCheck(), []);
 }

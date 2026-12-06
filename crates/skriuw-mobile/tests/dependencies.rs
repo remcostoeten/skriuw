@@ -3,7 +3,7 @@
 //! links may drag in libgit2, Tauri, Ollama, an HTTP client or a TLS stack.
 //!
 //! The check walks `Cargo.lock`, not the manifests, because the manifests do
-//! not show the whole graph: `skriuw-domain` takes `ai-core` from a git tag,
+//! not show the whole graph: `skriuw-domain` takes `ai-core` from `vendor/aio`,
 //! dependencies can be spelled as `[dependencies.name]` tables, and targets
 //! can add their own. The lockfile is the resolved truth and it is committed.
 

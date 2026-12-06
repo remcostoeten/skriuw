@@ -48,7 +48,7 @@ client cannot drift from desktop.
   graph contains a workspace crate outside domain, runtime, storage, sqlite,
   sync and crypto, or any of `git2`, `libgit2-sys`, `reqwest`, Tauri or the
   Ollama and remote AI adapters. It walks the lockfile rather than the
-  manifests because `skriuw-domain` takes `ai-core` from a git tag, so a
+  manifests because `skriuw-domain` takes `ai-core` from `vendor/aio`, so a
   transitive HTTP client would never show up in a manifest scan.
 - **One owner thread.** Durable writes are serialized inside
   `skriuw-runtime`. The facade holds its own lock only long enough to clone the

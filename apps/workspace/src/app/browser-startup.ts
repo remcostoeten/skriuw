@@ -1,3 +1,5 @@
+import { updateState } from "@/features/updates/update-state";
+import { flushPendingWork } from "@/store/pending-work";
 import { startBrowserGoogleSync } from "@/platform/browser/google-calendar";
 import { bindInstallPrompt } from "@/platform/browser/install-prompt";
 import { applyShellUpdate, registerShellWorker } from "@/platform/browser/service-worker";
@@ -37,10 +39,12 @@ export async function announcePersistenceRisk(): Promise<void> {
  * a shell from one build must never drive a database another build migrated.
  */
 function offerShellUpdate(): void {
-  showToast({
-    message: "A new version of Skriuw is ready.",
-    action: { label: "Reload", run: () => void applyShellUpdate() },
-    durationMs: 60_000,
+  updateState.offer({
+    platform: "web",
+    apply: async () => {
+      await flushPendingWork();
+      await applyShellUpdate();
+    },
   });
 }
 
