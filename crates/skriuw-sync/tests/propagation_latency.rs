@@ -8,8 +8,7 @@
 //! the coordinator's default `SyncLocalCommitDelay` adds its quiet window on
 //! top of it while someone is typing.
 
-#[allow(dead_code)]
-mod support;
+use crate::support;
 
 use std::{
     sync::{Arc, Weak, mpsc},

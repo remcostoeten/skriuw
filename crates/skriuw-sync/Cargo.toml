@@ -1,5 +1,6 @@
 [package]
 name = "skriuw-sync"
+autotests = false
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -20,3 +21,7 @@ uuid.workspace = true
 serde_json.workspace = true
 skriuw-sqlite = { path = "../skriuw-sqlite" }
 tempfile.workspace = true
+
+[[test]]
+name = "integration"
+path = "tests/main.rs"

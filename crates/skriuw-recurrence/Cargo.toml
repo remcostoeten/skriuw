@@ -1,5 +1,6 @@
 [package]
 name = "skriuw-recurrence"
+autotests = false
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -19,3 +20,7 @@ sha2.workspace = true
 [[example]]
 name = "parity"
 crate-type = ["cdylib"]
+
+[[test]]
+name = "integration"
+path = "tests/main.rs"

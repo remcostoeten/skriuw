@@ -5,8 +5,7 @@
 //! asserts two things at once: the devices converge on identical plaintext,
 //! and nothing the service can read ever contains it.
 
-#[allow(dead_code)]
-mod support;
+use crate::support;
 
 use std::sync::Arc;
 

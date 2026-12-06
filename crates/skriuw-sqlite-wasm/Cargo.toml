@@ -1,5 +1,6 @@
 [package]
 name = "skriuw-sqlite-wasm"
+autotests = false
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -30,3 +31,7 @@ wasm-bindgen-futures = "0.4.76"
 [dev-dependencies]
 skriuw-fixtures = { path = "../skriuw-fixtures" }
 skriuw-sqlite = { path = "../skriuw-sqlite" }
+
+[[test]]
+name = "integration"
+path = "tests/main.rs"

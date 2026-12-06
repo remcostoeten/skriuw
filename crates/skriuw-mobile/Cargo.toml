@@ -1,5 +1,6 @@
 [package]
 name = "skriuw-mobile"
+autotests = false
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -34,3 +35,7 @@ zeroize = "1"
 
 [dev-dependencies]
 tempfile.workspace = true
+
+[[test]]
+name = "integration"
+path = "tests/main.rs"
