@@ -112,16 +112,10 @@ fn commit_to_peer_observer_latency_stays_under_two_seconds() {
         .apply_operations(&[create_note("note-1", "Measured", 1)])
         .expect("create note");
     coordinator_a.notify_local_commit();
-    let seed_deadline = Instant::now() + Duration::from_secs(10);
-    loop {
-        let remaining = seed_deadline.saturating_duration_since(Instant::now());
-        let seeded = changes
-            .recv_timeout(remaining)
-            .expect("seed reached device b");
-        if seeded.note_ids.contains(&"note-1".to_string()) {
-            break;
-        }
-    }
+    let seeded = changes
+        .recv_timeout(Duration::from_secs(10))
+        .expect("seed reached device b");
+    assert!(seeded.full || seeded.note_ids.contains(&"note-1".to_string()));
 
     let mut latencies = Vec::with_capacity(EDITS);
     for index in 0..EDITS {
