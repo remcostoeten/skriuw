@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { KeyboardEvent } from "react";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { DropIndicator } from "../drag/drop-indicator";
@@ -22,7 +23,7 @@ type Props = {
   onKeyDown: (event: KeyboardEvent) => void;
 };
 
-export function TreeList({
+export const TreeList = memo(function TreeList({
   store,
   treeRef,
   visibleIds,
@@ -87,4 +88,4 @@ export function TreeList({
       </div>
     </div>
   );
-}
+});

@@ -2,7 +2,7 @@ import type { NoteProperty } from "../contracts/workspace";
 import type { RendererState } from "../store/types";
 import { JOURNAL_MOOD_PROPERTY_ID } from "./constants";
 import type { DateKey } from "./dates";
-import { selectJournalDays } from "./days";
+import { selectJournalDays, type JournalDay } from "./days";
 import { isMoodLevel, type MoodLevel } from "./moods";
 
 export type JournalEntry = {
@@ -69,30 +69,63 @@ const PROJECTION_INPUTS = [
   "tags",
 ] as const satisfies readonly (keyof RendererState)[];
 
-let projected: { state: RendererState; entries: JournalEntry[] } | null = null;
+const ENTRY_INPUTS = [
+  "propertiesByNoteId",
+  "metadata",
+  "outgoingReferences",
+] as const satisfies readonly (keyof RendererState)[];
+
+type JournalDays = ReadonlyMap<DateKey, JournalDay>;
+
+let projected: { state: RendererState; days: JournalDays; entries: JournalEntry[] } | null = null;
 
 /**
  * Every available journal entry, newest day first. The last projection is
  * reused while the maps it reads keep their identity, so several subscribers
- * share one pass and unrelated store updates cost a handful of comparisons. Days opened but never
- * written to (no words, no mood) stay out, so browsing the calendar never
- * fabricates visible entries.
+ * share one pass and unrelated store updates cost a handful of comparisons.
+ * When only per-note maps were replaced, it is also reused as long as the
+ * records of the journal days themselves are unchanged, so saving another
+ * note never rebuilds the list. Days opened but never written to (no words,
+ * no mood) stay out, so browsing the calendar never fabricates visible
+ * entries.
  */
 export function selectJournalEntries(state: RendererState): JournalEntry[] {
+  const previous = projected;
   if (
-    projected !== null &&
-    PROJECTION_INPUTS.every((input) => projected!.state[input] === state[input])
+    previous !== null &&
+    PROJECTION_INPUTS.every((input) => previous.state[input] === state[input])
   ) {
-    return projected.entries;
+    return previous.entries;
   }
-  const entries = projectJournalEntries(state);
-  projected = { state, entries };
+  const days = selectJournalDays(state);
+  if (
+    previous !== null &&
+    previous.days === days &&
+    previous.state.tags === state.tags &&
+    sameEntryInputs(previous.state, state, days)
+  ) {
+    projected = { state, days, entries: previous.entries };
+    return previous.entries;
+  }
+  const entries = projectJournalEntries(state, days);
+  projected = { state, days, entries };
   return entries;
 }
 
-function projectJournalEntries(state: RendererState): JournalEntry[] {
+function sameEntryInputs(previous: RendererState, next: RendererState, days: JournalDays): boolean {
+  for (const { primaryId } of days.values()) {
+    for (const input of ENTRY_INPUTS) {
+      if (previous[input].get(primaryId) !== next[input].get(primaryId)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+function projectJournalEntries(state: RendererState, days: JournalDays): JournalEntry[] {
   const entries: JournalEntry[] = [];
-  for (const { dateKey, primaryId: noteId } of selectJournalDays(state).values()) {
+  for (const { dateKey, primaryId: noteId } of days.values()) {
     const metadata = state.metadata.get(noteId);
     const entry: JournalEntry = {
       noteId,

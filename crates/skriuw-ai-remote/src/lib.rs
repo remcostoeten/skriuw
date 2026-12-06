@@ -8,7 +8,7 @@
 
 mod transcribe;
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use skriuw_domain::{
     RemoteAiCatalog, RemoteAiCatalogError, RemoteAiModelListing, RemoteAiModelSource,
@@ -29,13 +29,20 @@ const CATALOG_SOURCE: &str = include_str!("../models.json");
 /// own, so this preserves the requests the extraction replaced byte for byte.
 pub const USER_AGENT: &str = "Skriuw";
 
+static CATALOG: OnceLock<Result<RemoteAiCatalog, RemoteAiCatalogError>> = OnceLock::new();
+
 /// Parses and validates the repository-owned remote model catalog. There is no
-/// discovery request: refreshing the catalog re-reads this embedded document.
+/// discovery request: the embedded document is parsed once per process and
+/// every later call returns a copy of that result.
 pub fn remote_ai_catalog() -> Result<RemoteAiCatalog, RemoteAiCatalogError> {
-    let catalog: RemoteAiCatalog = serde_json::from_str(CATALOG_SOURCE)
-        .map_err(|_| RemoteAiCatalogError::UnversionedCatalog)?;
-    catalog.validate()?;
-    Ok(catalog)
+    CATALOG
+        .get_or_init(|| {
+            let catalog: RemoteAiCatalog = serde_json::from_str(CATALOG_SOURCE)
+                .map_err(|_| RemoteAiCatalogError::UnversionedCatalog)?;
+            catalog.validate()?;
+            Ok(catalog)
+        })
+        .clone()
 }
 
 /// The models the shipped catalogue alone permits. Surfaces that have not

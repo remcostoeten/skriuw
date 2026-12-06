@@ -85,7 +85,8 @@ export function projectMediaLibrary(
     const node = nodes.get(image.noteId);
     const surface = node?.parentId === JOURNAL_ROOT_ID ? "journal" : "note";
     const perHash = usageByHash.get(image.contentHash) ?? new Map<string, MediaUsage>();
-    const inlineCount = countImageReferences(documents.get(image.noteId)?.documentJson, image.id);
+    const inlineCount =
+      imageReferenceCounts(documents.get(image.noteId)?.documentJson).get(image.id) ?? 0;
     if (inlineCount > 0) {
       addUsage(perHash, {
         noteId: image.noteId,
@@ -175,22 +176,32 @@ function addUsage(usages: Map<string, MediaUsage>, usage: MediaUsage): void {
   usages.set(key, current ? { ...current, count: current.count + usage.count } : usage);
 }
 
-function countImageReferences(value: unknown, imageId: string): number {
-  if (!value || typeof value !== "object") return 0;
+const NO_IMAGE_REFERENCES: ReadonlyMap<string, number> = new Map();
+const imageReferenceCountsByDocument = new WeakMap<object, ReadonlyMap<string, number>>();
+
+function imageReferenceCounts(documentJson: unknown): ReadonlyMap<string, number> {
+  if (!documentJson || typeof documentJson !== "object") return NO_IMAGE_REFERENCES;
+  const cached = imageReferenceCountsByDocument.get(documentJson);
+  if (cached) return cached;
+  const counts = new Map<string, number>();
+  collectImageReferences(documentJson, counts);
+  imageReferenceCountsByDocument.set(documentJson, counts);
+  return counts;
+}
+
+function collectImageReferences(value: unknown, counts: Map<string, number>): void {
+  if (!value || typeof value !== "object") return;
   const record = value as { type?: unknown; attrs?: unknown; content?: unknown };
   const attrs =
     record.attrs !== null && typeof record.attrs === "object"
       ? (record.attrs as { id?: unknown; refId?: unknown })
       : null;
-  let count =
-    (record.type === "image_ref" && attrs?.id === imageId) ||
-    (record.type === "media" && attrs?.refId === imageId)
-      ? 1
-      : 0;
+  const imageId =
+    record.type === "image_ref" ? attrs?.id : record.type === "media" ? attrs?.refId : undefined;
+  if (typeof imageId === "string") counts.set(imageId, (counts.get(imageId) ?? 0) + 1);
   if (Array.isArray(record.content)) {
-    for (const child of record.content) count += countImageReferences(child, imageId);
+    for (const child of record.content) collectImageReferences(child, counts);
   }
-  return count;
 }
 
 export function isUnusedMedia(entry: MediaLibraryEntry): boolean {

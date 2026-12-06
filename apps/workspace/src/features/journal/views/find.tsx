@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { resolveJournalDateExpression } from "@skriuw/renderer-core/journal/date-expressions";
 import { todayKey, type DateKey } from "@skriuw/renderer-core/journal/dates";
@@ -12,7 +12,7 @@ import { useEntries } from "./hooks";
 export function useFind(store: RendererStore, context: DateKey) {
   const { entries, tags } = useEntries(store);
   const [query, setQuery] = useState("");
-  const text = query.trim().toLowerCase();
+  const text = useDeferredValue(query).trim().toLowerCase();
   const matches = useMemo(() => {
     if (text.length === 0) return entries;
     const { documents } = store.getState();
@@ -24,8 +24,9 @@ export function useFind(store: RendererStore, context: DateKey) {
         entry.tagIds.some((id) => tagIds.has(id)),
     );
   }, [entries, store, tags, text]);
+  const typed = query.trim().toLowerCase();
   const resolution =
-    text.length === 0 ? null : resolveJournalDateExpression(text, context, todayKey());
+    typed.length === 0 ? null : resolveJournalDateExpression(typed, context, todayKey());
   const day = resolution?.ok ? resolution.key : null;
   return { query, setQuery, text, matches, day };
 }

@@ -1,3 +1,4 @@
+import type { WorkspaceImage } from "@skriuw/renderer-core/contracts/workspace";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { journalEntryDateKey } from "@skriuw/renderer-core/journal/days";
 import { openJournalDay } from "@/features/journal/navigation";
@@ -16,14 +17,18 @@ export function mediaEntryForContentHash(
   state: Pick<RendererState, "images" | "nodes" | "documents" | "mediaMetadata">,
   contentHash: string,
 ): MediaLibraryEntry | null {
+  const images = new Map<string, WorkspaceImage>();
+  for (const [id, image] of state.images) {
+    if (image.contentHash === contentHash) images.set(id, image);
+  }
   const entries = projectMediaLibrary(
     [],
-    state.images,
+    images,
     state.nodes,
     state.documents,
     state.mediaMetadata,
   );
-  return entries.find((entry) => entry.contentHash === contentHash) ?? null;
+  return entries[0] ?? null;
 }
 
 /** Short label for where a usage sits, e.g. `Journal cover ×2`. */

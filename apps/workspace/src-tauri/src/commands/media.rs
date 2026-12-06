@@ -43,19 +43,23 @@ pub async fn store_note_image(
 /// Absolute path of one stored blob, for streaming playback through the
 /// asset protocol instead of copying the bytes over IPC.
 #[tauri::command]
-pub fn note_media_path(
+pub async fn note_media_path(
     content_hash: String,
     mime_type: String,
     state: State<'_, AppState>,
 ) -> Result<String, String> {
-    let path = state
-        .image_store
-        .blob_path(&content_hash, &mime_type)
-        .map_err(|error| error.to_string())?;
-    if !path.exists() {
-        return Err("blob is missing".into());
-    }
-    Ok(path.to_string_lossy().into_owned())
+    let image_store = Arc::clone(&state.image_store);
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = image_store
+            .blob_path(&content_hash, &mime_type)
+            .map_err(|error| error.to_string())?;
+        if !path.exists() {
+            return Err("blob is missing".into());
+        }
+        Ok(path.to_string_lossy().into_owned())
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -182,19 +186,23 @@ pub async fn delete_media_blob(
 }
 
 #[tauri::command]
-pub fn reveal_media_blob(
+pub async fn reveal_media_blob(
     content_hash: String,
     mime_type: String,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
-    let path = state
-        .image_store
-        .blob_path(&content_hash, &mime_type)
-        .map_err(|error| error.to_string())?;
-    if !path.exists() {
-        return Err("the file is no longer in the workspace store".into());
-    }
-    crate::commands::maintenance::select_in_file_manager(&path)
+    let image_store = Arc::clone(&state.image_store);
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = image_store
+            .blob_path(&content_hash, &mime_type)
+            .map_err(|error| error.to_string())?;
+        if !path.exists() {
+            return Err("the file is no longer in the workspace store".into());
+        }
+        crate::commands::maintenance::select_in_file_manager(&path)
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]

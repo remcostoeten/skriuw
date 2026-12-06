@@ -23,11 +23,11 @@ use crate::state::AppState;
 /// today, an editor action id later. It is validated here so renderer text
 /// cannot become a synthetic origin in the local history.
 #[tauri::command]
-pub fn start_ai_completion(
+pub async fn start_ai_completion(
     request: AiCompletionRequest,
     origin: Option<String>,
     on_event: Channel<AiCompletionEvent>,
-    state: State<'_, AppState>,
+    app: AppHandle,
 ) -> Result<(), String> {
     let origin = origin.unwrap_or_else(|| AI_RUN_ORIGIN_PLAYGROUND.to_owned());
     if origin.is_empty()
@@ -38,7 +38,11 @@ pub fn start_ai_completion(
     {
         return Err("AI request origin is not a usable identifier".to_owned());
     }
-    state.ai.start(origin, request, on_event)
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<AppState>().ai.start(origin, request, on_event)
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -271,24 +275,32 @@ pub async fn credential_vault_state(app: AppHandle) -> CredentialVaultDetection 
 /// The catalog is a repository-owned document, so refreshing it re-reads the
 /// embedded copy instead of asking a provider what it offers.
 #[tauri::command]
-pub fn remote_ai_catalogue() -> Result<RemoteAiCatalog, AiProviderError> {
-    remote_ai_catalog().map_err(|error| {
-        AiProviderError::new(
-            "remote",
-            AiProviderErrorCategory::InternalFailure,
-            &error.to_string(),
-            AiRecoveryAction::None,
-        )
-    })
+pub async fn remote_ai_catalogue() -> Result<RemoteAiCatalog, AiProviderError> {
+    tauri::async_runtime::spawn_blocking(remote_ai_catalog)
+        .await
+        .map_err(|error| catalogue_failure(&error.to_string()))?
+        .map_err(|error| catalogue_failure(&error.to_string()))
+}
+
+fn catalogue_failure(message: &str) -> AiProviderError {
+    AiProviderError::new(
+        "remote",
+        AiProviderErrorCategory::InternalFailure,
+        message,
+        AiRecoveryAction::None,
+    )
 }
 
 /// The shipped catalog merged with every model the user has fetched from a
 /// provider. Reading it never reaches the network.
 #[tauri::command]
-pub fn remote_ai_models(
+pub async fn remote_ai_models(
     state: State<'_, AppState>,
 ) -> Result<RemoteAiModelDirectory, AiProviderError> {
-    state.ai_models.directory()
+    let models = Arc::clone(&state.ai_models);
+    tauri::async_runtime::spawn_blocking(move || models.directory())
+        .await
+        .map_err(|error| catalogue_failure(&error.to_string()))?
 }
 
 /// Asks one provider which models the stored key can reach and records the

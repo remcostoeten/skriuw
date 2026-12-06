@@ -429,26 +429,30 @@ impl WorkspaceStorage for SqliteWorkspace {
         let connection = self.lock()?;
         let mut statement = connection
             .prepare_cached(
-                "SELECT documents_fts.note_id, documents_fts.title, \
-                 snippet(documents_fts, 2, '<mark>', '</mark>', '…', 24), \
-                 bm25(documents_fts, 0.0, 8.0, 1.0) \
-                 FROM documents_fts \
-                 JOIN workspace_nodes ON workspace_nodes.id = documents_fts.note_id \
-                 WHERE documents_fts MATCH ?1 \
-                 AND (?3 IS NULL OR documents_fts.note_id IN (SELECT value FROM json_each(?3))) \
-                 AND NOT EXISTS (\
-                     WITH RECURSIVE ancestors(id, parent_id, deleted_at) AS (\
-                         SELECT id, parent_id, deleted_at FROM workspace_nodes \
-                         WHERE id = documents_fts.note_id \
-                         UNION ALL \
-                         SELECT parent.id, parent.parent_id, parent.deleted_at \
-                         FROM workspace_nodes parent \
-                         JOIN ancestors ON parent.id = ancestors.parent_id\
-                     ) \
-                     SELECT 1 FROM ancestors WHERE deleted_at IS NOT NULL\
+                "WITH RECURSIVE trashed(id) AS (\
+                     SELECT id FROM workspace_nodes WHERE deleted_at IS NOT NULL \
+                     UNION \
+                     SELECT child.id FROM workspace_nodes child \
+                     JOIN trashed ON child.parent_id = trashed.id\
+                 ), \
+                 ranked AS (\
+                     SELECT documents_fts.rowid AS doc_rowid, \
+                            bm25(documents_fts, 0.0, 8.0, 1.0) AS score \
+                     FROM documents_fts \
+                     JOIN workspace_nodes ON workspace_nodes.id = documents_fts.note_id \
+                     WHERE documents_fts MATCH ?1 \
+                     AND (?3 IS NULL OR documents_fts.note_id IN (SELECT value FROM json_each(?3))) \
+                     AND documents_fts.note_id NOT IN (SELECT id FROM trashed) \
+                     ORDER BY score, doc_rowid \
+                     LIMIT ?2\
                  ) \
-                 ORDER BY bm25(documents_fts, 0.0, 8.0, 1.0) \
-                 LIMIT ?2",
+                 SELECT documents_fts.note_id, documents_fts.title, \
+                 snippet(documents_fts, 2, '<mark>', '</mark>', '…', 24), \
+                 ranked.score \
+                 FROM ranked \
+                 JOIN documents_fts ON documents_fts.rowid = ranked.doc_rowid \
+                 WHERE documents_fts MATCH ?1 \
+                 ORDER BY ranked.score, ranked.doc_rowid",
             )
             .map_err(backend)?;
         let rows = statement

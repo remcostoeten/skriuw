@@ -22,7 +22,6 @@ use std::{sync::Arc, time::Duration};
 use maintenance::{MaintenanceCoordinator, spawn_backup_rotation};
 use skriuw_ai_ollama::OllamaRuntime;
 use skriuw_domain::HistoryHeader;
-use skriuw_history_git::GitHistoryMaterializer;
 use skriuw_images::ImageStore;
 use state::{
     AppState, WorkspaceEventEpoch, database_path, history_repository_path, image_blob_path,
@@ -116,10 +115,6 @@ pub fn run() {
             let ai_models = Arc::new(ai_models::FetchedModelStore::new(&app_data_dir));
             let workspace_events = Arc::new(WorkspaceEventEpoch::default());
             let repository_path = history_repository_path(&path);
-            let history_reader = Arc::new(
-                GitHistoryMaterializer::open(&repository_path)
-                    .map_err(|error| format!("open {}: {error}", repository_path.display()))?,
-            );
             let maintenance = Arc::new(MaintenanceCoordinator::start(
                 path.clone(),
                 repository_path,
@@ -136,6 +131,7 @@ pub fn run() {
                     })
                 },
             )?);
+            let history_reader = maintenance.history_materializer();
             let rotation = spawn_backup_rotation(
                 Arc::clone(&maintenance),
                 ROTATION_START_DELAY,

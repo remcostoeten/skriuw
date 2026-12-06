@@ -1,6 +1,5 @@
 use crate::state::AppState;
 use serde::Serialize;
-use skriuw_history::HistoryReader;
 use std::sync::Arc;
 use tauri::State;
 
@@ -24,7 +23,7 @@ pub async fn read_history_version(
     let reader = Arc::clone(&state.history_reader);
     tauri::async_runtime::spawn_blocking(move || {
         reader
-            .read_version(&note_id, &version_id)
+            .read_history_version_content(&note_id, &version_id)
             .map(|version| HistoryVersionPayload {
                 note_id: version.header.note_id,
                 version_id: version.header.version_id,

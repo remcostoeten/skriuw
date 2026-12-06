@@ -8,7 +8,7 @@ import {
   type DateKey,
   type MonthKey,
 } from "@skriuw/renderer-core/journal/dates";
-import type { RendererStore } from "@skriuw/renderer-core/store/types";
+import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { productSchema } from "@/features/editor/schema";
 import { isNoteSealed } from "@/features/lock/lock";
@@ -36,6 +36,24 @@ import { STREAM_STEP, rangeShowing, streamItems, type StreamRange } from "./stre
 import { TrendStrip } from "./trend-strip";
 
 const serializer = DOMSerializer.fromSchema(productSchema);
+const readingFragments = new WeakMap<object, DocumentFragment>();
+
+function readingFragment(documentJson: unknown): Node {
+  if (!documentJson || typeof documentJson !== "object") {
+    return document.createDocumentFragment();
+  }
+  let fragment = readingFragments.get(documentJson);
+  if (!fragment) {
+    fragment = document.createDocumentFragment();
+    serializer.serializeFragment(
+      productSchema.nodeFromJSON(documentJson).content,
+      undefined,
+      fragment,
+    );
+    readingFragments.set(documentJson, fragment);
+  }
+  return fragment.cloneNode(true);
+}
 const TOP_GAP = 32;
 
 type Point = { top: number; caret: { x: number; y: number } | null };
@@ -555,14 +573,15 @@ type ReadingProps = {
 
 const Reading = memo(function Reading({ store, noteId }: ReadingProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const document = useRendererSelector(store, (state) => state.documents.get(noteId));
-  const sealed = useRendererSelector(store, (state) => isNoteSealed(state, noteId));
-  const empty = (document?.wordCount ?? 0) === 0;
+  const selectRecord = useCallback((state: RendererState) => state.documents.get(noteId), [noteId]);
+  const selectSealed = useCallback((state: RendererState) => isNoteSealed(state, noteId), [noteId]);
+  const record = useRendererSelector(store, selectRecord);
+  const sealed = useRendererSelector(store, selectSealed);
+  const empty = (record?.wordCount ?? 0) === 0;
   useLayoutEffect(() => {
-    if (!ref.current || !document || sealed) return;
-    const node = productSchema.nodeFromJSON(document.documentJson);
-    ref.current.replaceChildren(serializer.serializeFragment(node.content));
-  }, [document, sealed, empty]);
+    if (!ref.current || !record || sealed) return;
+    ref.current.replaceChildren(readingFragment(record.documentJson));
+  }, [record, sealed, empty]);
   if (sealed) return <p className="m-0 text-theme-dim">This entry is locked</p>;
   if (empty) return <p className="m-0 text-theme-dim">Write about this day</p>;
   return (

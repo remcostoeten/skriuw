@@ -169,14 +169,24 @@ pub(crate) fn select_in_file_manager(target: &Path) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn reveal_workspace_storage(state: State<'_, AppState>) -> Result<(), String> {
-    open_in_file_manager(state.storage_path.parent().unwrap_or(&state.storage_path))
+pub async fn reveal_workspace_storage(state: State<'_, AppState>) -> Result<(), String> {
+    let storage_path = state.storage_path.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        open_in_file_manager(storage_path.parent().unwrap_or(&storage_path))
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-pub fn reveal_workspace_images(state: State<'_, AppState>) -> Result<(), String> {
-    fs::create_dir_all(state.image_store.root()).map_err(|error| error.to_string())?;
-    open_in_file_manager(state.image_store.root())
+pub async fn reveal_workspace_images(state: State<'_, AppState>) -> Result<(), String> {
+    let image_store = Arc::clone(&state.image_store);
+    tauri::async_runtime::spawn_blocking(move || {
+        fs::create_dir_all(image_store.root()).map_err(|error| error.to_string())?;
+        open_in_file_manager(image_store.root())
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]

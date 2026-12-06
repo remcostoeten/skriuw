@@ -31,12 +31,13 @@ export function WallView({
   headerSlot,
 }: MediaViewProps) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [picking, setPicking] = useState(false);
   const [openHash, setOpenHash] = useState<string | null>(null);
   const entries = useMemo(() => filterMedia(library.entries, filter), [library.entries, filter]);
   const { shown, more } = usePaged(entries);
   const deletable = entries.filter(isDeletableMedia);
   const chosen = deletable.filter((entry) => selected.has(entry.contentHash));
-  const selecting = chosen.length > 0;
+  const selecting = picking || chosen.length > 0;
 
   function toggle(hash: string): void {
     setSelected((current) => {
@@ -47,6 +48,7 @@ export function WallView({
   }
 
   function clear(): void {
+    setPicking(false);
     setSelected(new Set());
   }
 
@@ -94,28 +96,33 @@ export function WallView({
           }}
         />
         <button type="button" className={quietButton} onClick={clear}>
-          Cancel
+          Done
         </button>
       </span>
     </>
   ) : (
     <>
       <MediaFilters filter={filter} onChange={onFilterChange} />
-      {filter === "unused" && deletable.length > 0 && (
-        <span className="ml-auto shrink-0">
+      <span className="ml-auto flex shrink-0 items-center gap-1">
+        {filter === "unused" && deletable.length > 0 && (
           <DeleteButton
             count={deletable.length}
             label={`Delete all ${deletable.length}`}
             onConfirm={library.sweep}
           />
-        </span>
-      )}
+        )}
+        {deletable.length > 0 && (
+          <button type="button" className={quietButton} onClick={() => setPicking(true)}>
+            Select
+          </button>
+        )}
+      </span>
     </>
   );
 
   return (
     <div
-      className="min-h-0 flex-1 overflow-y-auto"
+      className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
       onKeyDown={(event) => {
         if (event.key === "Escape" && !event.defaultPrevented) clear();
       }}

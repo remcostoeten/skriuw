@@ -921,20 +921,16 @@ pub(crate) fn read_history_headers(
 ) -> Result<Vec<HistoryHeader>, StorageError> {
     let mut statement = connection
         .prepare_cached(
-            "SELECT history_cache.note_id, version_id, created_at, summary, additions, deletions, \
+            "WITH RECURSIVE trashed(id) AS (\
+                 SELECT id FROM workspace_nodes WHERE deleted_at IS NOT NULL \
+                 UNION \
+                 SELECT child.id FROM workspace_nodes child \
+                 JOIN trashed ON child.parent_id = trashed.id\
+             ) \
+             SELECT history_cache.note_id, version_id, created_at, summary, additions, deletions, \
              word_count \
              FROM history_cache \
-             WHERE NOT EXISTS (\
-                 WITH RECURSIVE ancestors(id, parent_id, deleted_at) AS (\
-                     SELECT id, parent_id, deleted_at FROM workspace_nodes \
-                     WHERE id = history_cache.note_id \
-                     UNION ALL \
-                     SELECT parent.id, parent.parent_id, parent.deleted_at \
-                     FROM workspace_nodes parent \
-                     JOIN ancestors ON parent.id = ancestors.parent_id\
-                 ) \
-                 SELECT 1 FROM ancestors WHERE deleted_at IS NOT NULL\
-             ) \
+             WHERE history_cache.note_id NOT IN (SELECT id FROM trashed) \
              ORDER BY history_cache.note_id, created_at DESC",
         )
         .map_err(backend)?;

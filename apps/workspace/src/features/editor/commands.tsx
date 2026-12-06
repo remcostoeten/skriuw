@@ -2,6 +2,7 @@ import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { onRoute, type AppCommand } from "@/commands/registry";
 import { toggleAnnotateMode } from "@/features/editor/annotate-mode";
 import { toggleEditorMode } from "@/features/editor/editor-mode";
+import { flushPendingWork } from "@/store/pending-work";
 import { updateSetting } from "@/features/settings/update-settings";
 import { hasCoarsePointer } from "@/shared/viewport/queries";
 import {
@@ -39,7 +40,9 @@ export function editorCommands(store: RendererStore): AppCommand[] {
         if (!noteId) {
           return;
         }
-        toggleEditorMode(store, noteId);
+        void flushPendingWork().finally(() => {
+          toggleEditorMode(store, noteId);
+        });
       },
     },
     {

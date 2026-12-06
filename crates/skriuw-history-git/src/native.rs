@@ -295,11 +295,25 @@ impl GitHistoryMaterializer {
         note_id: &str,
         version_id: &str,
     ) -> Result<HistoryVersion, HistoryReadError> {
-        let _guard = self
+        let repository = self
             .repository
             .lock()
             .map_err(|_| HistoryReadError::backend("history materializer lock is poisoned"))?;
-        read_history_version(&self.root, note_id, version_id)
+        read_history_version(&repository, note_id, version_id, true)
+    }
+
+    /// Reads one version without diffing it against its parent, so the
+    /// header carries no `additions` or `deletions`.
+    pub fn read_history_version_content(
+        &self,
+        note_id: &str,
+        version_id: &str,
+    ) -> Result<HistoryVersion, HistoryReadError> {
+        let repository = self
+            .repository
+            .lock()
+            .map_err(|_| HistoryReadError::backend("history materializer lock is poisoned"))?;
+        read_history_version(&repository, note_id, version_id, false)
     }
 }
 
@@ -337,7 +351,11 @@ impl HistoryReader for GitHistoryReader {
         note_id: &str,
         version_id: &str,
     ) -> Result<HistoryVersion, HistoryReadError> {
-        read_history_version(&self.root, note_id, version_id)
+        if !valid_identifier(note_id) || Oid::from_str(version_id).is_err() {
+            return Err(HistoryReadError::NotFound(version_id.into()));
+        }
+        let repository = Repository::open(&self.root).map_err(read_backend)?;
+        read_history_version(&repository, note_id, version_id, true)
     }
 }
 
@@ -354,6 +372,7 @@ struct CommitMetadata {
 fn commit_metadata(
     repository: &Repository,
     commit: &Commit<'_>,
+    diff_stats: bool,
 ) -> Result<CommitMetadata, HistoryReadError> {
     let message = commit
         .message()
@@ -383,15 +402,21 @@ fn commit_metadata(
     let word_count = trailer(message, "Skriuw-Word-Count")
         .and_then(|value| value.parse::<i64>().ok())
         .filter(|count| *count >= 0);
-    let (additions, deletions) = revision_diff_stats(repository, commit).map_err(read_backend)?;
+    let (additions, deletions) = if diff_stats {
+        let (additions, deletions) =
+            revision_diff_stats(repository, commit).map_err(read_backend)?;
+        (Some(additions), Some(deletions))
+    } else {
+        (None, None)
+    };
     Ok(CommitMetadata {
         header: HistoryHeader {
             note_id: note_id.into(),
             version_id: commit.id().to_string(),
             created_at,
             summary,
-            additions: Some(additions),
-            deletions: Some(deletions),
+            additions,
+            deletions,
             word_count,
         },
         revision,
@@ -661,16 +686,16 @@ fn integrity_read_error(error: GitHistoryIntegrityError) -> HistoryReadError {
 }
 
 fn read_history_version(
-    root: &Path,
+    repository: &Repository,
     note_id: &str,
     version_id: &str,
+    diff_stats: bool,
 ) -> Result<HistoryVersion, HistoryReadError> {
     if !valid_identifier(note_id) {
         return Err(HistoryReadError::NotFound(version_id.into()));
     }
     let commit_id =
         Oid::from_str(version_id).map_err(|_| HistoryReadError::NotFound(version_id.into()))?;
-    let repository = Repository::open(root).map_err(read_backend)?;
     let commit = repository.find_commit(commit_id).map_err(|error| {
         if error.code() == git2::ErrorCode::NotFound {
             HistoryReadError::NotFound(version_id.into())
@@ -678,7 +703,7 @@ fn read_history_version(
             read_backend(error)
         }
     })?;
-    let metadata = commit_metadata(&repository, &commit)?;
+    let metadata = commit_metadata(repository, &commit, diff_stats)?;
     if metadata.header.note_id != note_id {
         return Err(HistoryReadError::NotFound(version_id.into()));
     }
@@ -687,7 +712,7 @@ fn read_history_version(
     let entry = tree
         .get_path(&path)
         .map_err(|_| HistoryReadError::NotFound(version_id.into()))?;
-    let object = entry.to_object(&repository).map_err(read_backend)?;
+    let object = entry.to_object(repository).map_err(read_backend)?;
     let blob = object
         .peel_to_blob()
         .map_err(|_| HistoryReadError::NotFound(version_id.into()))?;

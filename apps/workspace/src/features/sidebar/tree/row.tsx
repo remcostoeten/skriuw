@@ -113,7 +113,10 @@ export const SidebarRow = memo(function SidebarRow({
           ? "text-foreground/70 hover:bg-muted hover:text-foreground/88"
           : "text-foreground/60 hover:bg-muted hover:text-foreground/85";
   return (
-    <div className="absolute inset-x-0" style={{ top: `${top}px` }}>
+    <div
+      className="absolute inset-x-0 top-0"
+      style={{ transform: `translateY(${top}px)`, contain: "layout style" }}
+    >
       {isEditing ? (
         <div
           className={`sidebar-tree-row relative flex h-7 w-full items-center overflow-hidden rounded-md border border-border bg-muted text-left text-[12.5px] font-medium text-foreground${isFolder ? " justify-between" : ""}`}

@@ -77,13 +77,13 @@ export function MediaLibraryView({ store }: Props) {
     >
       <header
         data-tauri-drag-region
-        className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-3 max-[1099px]:pt-2 pl-4 max-[899px]:pl-3"
+        className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 border-b border-theme-divider/60 pl-4 max-[1099px]:pt-1.5 max-[899px]:pl-3"
       >
         <h1 className="m-0 text-[15px] font-semibold text-foreground">Media</h1>
         <div
           ref={setHeaderSlot}
           data-tauri-drag-region
-          className="flex h-14 min-w-0 flex-1 items-center gap-2 max-[1099px]:order-last max-[1099px]:h-11 max-[1099px]:basis-full max-[1099px]:pr-3"
+          className="flex h-14 min-w-0 flex-1 items-center gap-2 max-[1099px]:order-last max-[1099px]:mt-1 max-[1099px]:h-11 max-[1099px]:basis-full max-[1099px]:border-t max-[1099px]:border-theme-divider/60 max-[1099px]:pr-3"
         />
         <div
           role="group"
@@ -97,7 +97,11 @@ export function MediaLibraryView({ store }: Props) {
                 key={candidate}
                 type="button"
                 aria-pressed={candidate === mode}
-                className={cn(quietButton, candidate === mode && "bg-theme-hover text-foreground")}
+                className={cn(
+                  quietButton,
+                  "max-[520px]:px-2 max-[520px]:text-[12.5px]",
+                  candidate === mode && "bg-theme-hover text-foreground",
+                )}
                 onClick={() => setMediaViewMode(candidate)}
               >
                 {label}
@@ -106,7 +110,7 @@ export function MediaLibraryView({ store }: Props) {
             );
           })}
         </div>
-        <span className="flex shrink-0 items-center gap-1 pr-3">
+        <span className="flex shrink-0 items-center gap-1 pr-3 max-[520px]:pr-2">
           {!isBrowserRuntime() && (
             <button
               type="button"
@@ -129,7 +133,11 @@ export function MediaLibraryView({ store }: Props) {
               event.currentTarget.value = "";
             }}
           />
-          <button type="button" className={solidButton} onClick={requestMediaAdd}>
+          <button
+            type="button"
+            className={cn(solidButton, "max-[520px]:px-2.5 max-[520px]:text-[12.5px]")}
+            onClick={requestMediaAdd}
+          >
             <AppIcon name="plus" size={16} className="max-[899px]:hidden" />
             Add
             <ShortcutCaps hint={hints.mediaAdd} />

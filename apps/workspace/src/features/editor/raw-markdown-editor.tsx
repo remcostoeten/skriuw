@@ -44,11 +44,7 @@ import {
   rawMarkdownSelectionStatus,
   rawMarkdownLineCount,
 } from "./raw-markdown/model";
-import {
-  reconcileRawMarkdown,
-  updateRawMarkdown,
-  type RawMarkdownState,
-} from "./raw-markdown/reconciliation";
+import { reconcileRawMarkdown, type RawMarkdownState } from "./raw-markdown/reconciliation";
 import { rawMarkdownSyntax } from "./raw-markdown/syntax";
 import {
   bindRawMarkdownVimHandlers,
@@ -70,6 +66,7 @@ import { SaveSequencer } from "./persistence/save-sequencer";
 import { toastActionIsAvailable } from "@/shared/ui/toast";
 
 const SAVE_DEBOUNCE_MS = 500;
+const WORD_COUNT_DEBOUNCE_MS = 250;
 const MARKDOWN_SCOPES = ["markdown"];
 
 type Props = {
@@ -136,14 +133,18 @@ export function RawMarkdownEditor({ store, selectNoteId }: Props) {
     [selectNoteId],
   );
   const record = useRendererSelector(store, selectRecord);
-  const [source, setSource] = useState<RawMarkdownState>({
+  const [initialSource] = useState<RawMarkdownState>(() => ({
     noteId: activeNoteId,
     text: record?.markdown ?? "",
     dirty: false,
-  });
-  const sourceRef = useRef(source);
-  sourceRef.current = source;
-  const deferredText = useDeferredValue(source.text);
+  }));
+  const sourceRef = useRef(initialSource);
+  const textStaleRef = useRef(false);
+  const [countedText, setCountedText] = useState(initialSource.text);
+  const deferredText = useDeferredValue(countedText);
+  const wordCountTimerRef = useRef<number | null>(null);
+  const statusFrameRef = useRef<number | null>(null);
+  const statusPendingRef = useRef({ cursor: false, rows: false });
   const saveTimerRef = useRef<number | null>(null);
   const savingNoteIdsRef = useRef(new Set<string>());
   const draftsByNoteIdRef = useRef(new Map<string, string>());
@@ -168,14 +169,24 @@ export function RawMarkdownEditor({ store, selectNoteId }: Props) {
   jumpOpenRef.current = jumpOpen;
   const jumpFieldId = useId();
   const [cursorStatus, setCursorStatus] = useState(() =>
-    rawMarkdownCursorStatus(source.text, 0, 0),
+    rawMarkdownCursorStatus(initialSource.text, 0, 0),
   );
+  const [lineCount, setLineCount] = useState(() => rawMarkdownLineCount(initialSource.text));
   const [vimMode, setVimMode] = useState<RawMarkdownVimMode | null>(null);
   const [vimFeedback, setVimFeedback] = useState<string | null>(null);
   const [rowStatus, setRowStatus] = useState<RawMarkdownRowStatus | null>(null);
   const wordCount = useMemo(() => countRawMarkdownWords(deferredText), [deferredText]);
-  const rowCount = rowStatus?.rowCount ?? rawMarkdownLineCount(source.text);
+  const rowCount = rowStatus?.rowCount ?? lineCount;
   const cursorRow = rowStatus?.row ?? cursorStatus.line;
+
+  function currentSource(): RawMarkdownState {
+    const view = viewRef.current;
+    if (textStaleRef.current && view !== null) {
+      textStaleRef.current = false;
+      sourceRef.current = { ...sourceRef.current, text: view.state.doc.toString() };
+    }
+    return sourceRef.current;
+  }
 
   function persistMarkdown(noteId: string, markdown: string): Promise<void> {
     const current = store.getState().documents.get(noteId);
@@ -200,11 +211,11 @@ export function RawMarkdownEditor({ store, selectNoteId }: Props) {
       },
     ])
       .then(() => {
-        const latest = sourceRef.current;
-        if (latest.noteId === noteId && latest.text === markdown && latest.dirty) {
-          const clean = { ...latest, dirty: false };
-          sourceRef.current = clean;
-          setSource(clean);
+        const pending = sourceRef.current;
+        if (pending.noteId !== noteId || !pending.dirty) return;
+        const latest = currentSource();
+        if (latest.text === markdown) {
+          sourceRef.current = { ...latest, dirty: false };
         }
       })
       .finally(() => {
@@ -231,7 +242,7 @@ export function RawMarkdownEditor({ store, selectNoteId }: Props) {
     if (saveTimerRef.current !== null && noteId !== null) {
       window.clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
-      await saveNow(noteId, sourceRef.current.text).catch(() => undefined);
+      await saveNow(noteId, currentSource().text).catch(() => undefined);
     }
     await saveSequencerRef.current!.flush();
   }
@@ -239,6 +250,7 @@ export function RawMarkdownEditor({ store, selectNoteId }: Props) {
   useEffect(() => {
     const unregister = registerPendingWork(() => flushPendingSave(sourceRef.current.noteId));
     return () => {
+      cancelWordCount();
       // The final save must stay registered until it settles so that a
       // flushPendingWork() issued right after unmount (restore, window close)
       // still waits for it instead of reading a pre-save revision.
@@ -266,11 +278,25 @@ export function RawMarkdownEditor({ store, selectNoteId }: Props) {
     [store],
   );
 
-  function handleChange(value: string): void {
-    const next = updateRawMarkdown(sourceRef.current, value);
-    sourceRef.current = next;
-    setSource(next);
-    const noteId = next.noteId;
+  function cancelWordCount(): void {
+    if (wordCountTimerRef.current !== null) {
+      window.clearTimeout(wordCountTimerRef.current);
+      wordCountTimerRef.current = null;
+    }
+  }
+
+  function handleChange(): void {
+    textStaleRef.current = true;
+    const current = sourceRef.current;
+    if (!current.dirty) {
+      sourceRef.current = { ...current, dirty: true };
+    }
+    cancelWordCount();
+    wordCountTimerRef.current = window.setTimeout(() => {
+      wordCountTimerRef.current = null;
+      setCountedText(currentSource().text);
+    }, WORD_COUNT_DEBOUNCE_MS);
+    const noteId = current.noteId;
     if (noteId === null) {
       return;
     }
@@ -279,12 +305,44 @@ export function RawMarkdownEditor({ store, selectNoteId }: Props) {
     }
     saveTimerRef.current = window.setTimeout(() => {
       saveTimerRef.current = null;
-      void saveNow(noteId, sourceRef.current.text).catch(reportBackgroundSaveFailure);
+      void saveNow(noteId, currentSource().text).catch(reportBackgroundSaveFailure);
     }, SAVE_DEBOUNCE_MS);
+  }
+
+  function flushStatus(): void {
+    statusFrameRef.current = null;
+    const pending = statusPendingRef.current;
+    statusPendingRef.current = { cursor: false, rows: false };
+    const view = viewRef.current;
+    if (view === null) {
+      return;
+    }
+    if (pending.cursor) {
+      const { doc, selection } = view.state;
+      const { from, to } = selection.main;
+      const line = doc.lineAt(from);
+      const status = rawMarkdownSelectionStatus(
+        line.number,
+        from - line.from + 1,
+        doc.sliceString(from, to),
+      );
+      setCursorStatus((previous) =>
+        rawMarkdownCursorStatusEqual(previous, status) ? previous : status,
+      );
+      setLineCount(doc.lines);
+    }
+    if (pending.rows) {
+      const rows = rawMarkdownRowStatus(view);
+      setRowStatus((previous) =>
+        previous?.row === rows.row && previous.rowCount === rows.rowCount ? previous : rows,
+      );
+    }
   }
 
   const handleChangeRef = useRef(handleChange);
   handleChangeRef.current = handleChange;
+  const flushStatusRef = useRef(flushStatus);
+  flushStatusRef.current = flushStatus;
 
   useEffect(() => {
     if (editorHost === null) {
@@ -330,32 +388,22 @@ export function RawMarkdownEditor({ store, selectNoteId }: Props) {
               (transaction) => transaction.annotation(externalChange) === true,
             );
             if (update.docChanged && !external) {
-              handleChangeRef.current(update.state.doc.toString());
+              handleChangeRef.current();
             }
+            const pending = statusPendingRef.current;
             if (update.docChanged || update.selectionSet) {
-              const { doc, selection } = update.state;
-              const { from, to } = selection.main;
-              const line = doc.lineAt(from);
-              const status = rawMarkdownSelectionStatus(
-                line.number,
-                from - line.from + 1,
-                doc.sliceString(from, to),
-              );
-              setCursorStatus((previous) =>
-                rawMarkdownCursorStatusEqual(previous, status) ? previous : status,
-              );
+              pending.cursor = true;
             }
             if (
-              update.transactions.length === 0 &&
-              !update.geometryChanged &&
-              !update.viewportChanged
+              update.transactions.length > 0 ||
+              update.geometryChanged ||
+              update.viewportChanged
             ) {
-              return;
+              pending.rows = true;
             }
-            const rows = rawMarkdownRowStatus(update.view);
-            setRowStatus((previous) =>
-              previous?.row === rows.row && previous.rowCount === rows.rowCount ? previous : rows,
-            );
+            if ((pending.cursor || pending.rows) && statusFrameRef.current === null) {
+              statusFrameRef.current = requestAnimationFrame(() => flushStatusRef.current());
+            }
           }),
         ],
       }),
@@ -364,6 +412,11 @@ export function RawMarkdownEditor({ store, selectNoteId }: Props) {
     setContentHost(view.contentDOM);
     return () => {
       setContentHost(null);
+      currentSource();
+      if (statusFrameRef.current !== null) {
+        cancelAnimationFrame(statusFrameRef.current);
+        statusFrameRef.current = null;
+      }
       viewRef.current = null;
       view.destroy();
     };
@@ -400,7 +453,7 @@ export function RawMarkdownEditor({ store, selectNoteId }: Props) {
           window.clearTimeout(saveTimerRef.current);
           saveTimerRef.current = null;
         }
-        void saveNow(noteId, sourceRef.current.text).catch(reportBackgroundSaveFailure);
+        void saveNow(noteId, currentSource().text).catch(reportBackgroundSaveFailure);
       },
       quit: () => {
         const noteId = sourceRef.current.noteId;
@@ -418,7 +471,7 @@ export function RawMarkdownEditor({ store, selectNoteId }: Props) {
   }, [vimEnabled, contentHost, store]);
 
   useEffect(() => {
-    const previous = sourceRef.current;
+    const previous = currentSource();
     const noteChanged = previous.noteId !== activeNoteId;
     if (noteChanged) {
       void flushPendingSave(previous.noteId).catch(reportBackgroundSaveFailure);
@@ -432,14 +485,17 @@ export function RawMarkdownEditor({ store, selectNoteId }: Props) {
         : reconcileRawMarkdown(previous, activeNoteId, record?.markdown ?? "");
     if (next !== previous) {
       sourceRef.current = next;
-      setSource(next);
     }
+    cancelWordCount();
+    setCountedText(next.text);
     const view = viewRef.current;
     if (view) {
       replaceDocument(view, next.text, noteChanged);
     }
     if (noteChanged) {
       setCursorStatus(rawMarkdownCursorStatus(next.text, 0, 0));
+      setRowStatus(null);
+      setLineCount(rawMarkdownLineCount(next.text));
     }
   }, [activeNoteId, record?.markdown, record?.revision, contentHost]);
 

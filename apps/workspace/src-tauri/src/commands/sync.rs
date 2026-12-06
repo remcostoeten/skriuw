@@ -221,7 +221,7 @@ async fn shut_down_for_restart(state: &AppState) -> Result<(), String> {
 /// Cloud workspace that owns the running local store, or `null` while it is
 /// still unclaimed. Surfaces read it to explain which account's notes are open.
 #[tauri::command]
-pub fn active_workspace_slot(app: tauri::AppHandle) -> Result<Option<String>, String> {
+pub async fn active_workspace_slot(app: tauri::AppHandle) -> Result<Option<String>, String> {
     if env::var_os("SKRIUW_DB").is_some() {
         return Ok(None);
     }
@@ -229,5 +229,7 @@ pub fn active_workspace_slot(app: tauri::AppHandle) -> Result<Option<String>, St
         .path()
         .app_data_dir()
         .map_err(|error| error.to_string())?;
-    Ok(workspace_slots::active_workspace_id(&data_dir))
+    tauri::async_runtime::spawn_blocking(move || workspace_slots::active_workspace_id(&data_dir))
+        .await
+        .map_err(|error| error.to_string())
 }

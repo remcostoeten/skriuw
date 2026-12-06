@@ -62,6 +62,13 @@ export const EditorHost = memo(function EditorHost({
     },
     [selectNoteId],
   );
+  const selectRichNoteId = useMemo(
+    () => (state: RendererState) => {
+      const selected = selectEditableNoteId(state);
+      return selected !== null && rendersRawEditor(state, selected) ? null : selected;
+    },
+    [selectEditableNoteId],
+  );
   const selectHasCover = useMemo(
     () => (state: RendererState) => {
       const selected = selectNoteId(state);
@@ -92,11 +99,10 @@ export const EditorHost = memo(function EditorHost({
           className={`editor-column mx-auto w-[calc(100%_-_6rem)] max-w-[72ch]${hasCover ? "" : " pt-8"}`}
         >
           {showsEditor && <NotePropertiesShelf store={store} selectNoteId={selectEditableNoteId} />}
-          {isRawMode ? (
-            <LazyRawMarkdownEditor store={store} selectNoteId={selectEditableNoteId} />
-          ) : (
-            <NoteEditor store={store} selectNoteId={selectEditableNoteId} />
-          )}
+          <div className={isRawMode ? "hidden" : undefined}>
+            <NoteEditor store={store} selectNoteId={selectRichNoteId} />
+          </div>
+          {isRawMode && <LazyRawMarkdownEditor store={store} selectNoteId={selectEditableNoteId} />}
         </div>
       </div>
       {compact && showsEditor && !isRawMode && <InsertMediaAccessory hostRef={hostRef} />}

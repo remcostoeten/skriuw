@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import type { MouseEvent, PointerEvent } from "react";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { useDragSession } from "../drag/session";
@@ -30,12 +30,12 @@ export function useTreePointer(
   const drag = useDragSession(store, treeRef, rowPitch, suppressClickRef);
   const touch = useRowGestures(treeRef, suppressClickRef, onSwipeDelete);
 
-  return {
-    dropTarget: drag.dropTarget,
-    touch,
-    handlers: {
+  const latestRef = useRef({ drag, touch });
+  latestRef.current = { drag, touch };
+  const handlers = useMemo<TreePointerHandlers>(
+    () => ({
       onPointerDown: (event) => {
-        drag.cancelPending();
+        latestRef.current.drag.cancelPending();
         if (event.button !== 0) {
           return;
         }
@@ -46,31 +46,31 @@ export function useTreePointer(
         }
         // Touch reserves hold for the menu and pull for delete, so drag reordering stays pointer-only.
         if (event.pointerType === "touch") {
-          touch.begin(id, rowEl, event.clientX, event.clientY);
+          latestRef.current.touch.begin(id, rowEl, event.clientX, event.clientY);
           return;
         }
-        drag.arm(event.pointerId, event.clientX, event.clientY, id);
+        latestRef.current.drag.arm(event.pointerId, event.clientX, event.clientY, id);
       },
       onPointerMove: (event) => {
         if (event.pointerType === "touch") {
-          touch.move(event.clientX, event.clientY);
+          latestRef.current.touch.move(event.clientX, event.clientY);
           return;
         }
-        drag.onPointerMove(event);
+        latestRef.current.drag.onPointerMove(event);
       },
       onPointerUp: (event) => {
         if (event.pointerType === "touch") {
-          touch.end(true);
+          latestRef.current.touch.end(true);
           return;
         }
-        drag.onPointerUp(event);
+        latestRef.current.drag.onPointerUp(event);
       },
       onPointerCancel: (event) => {
         if (event.pointerType === "touch") {
-          touch.end(false);
+          latestRef.current.touch.end(false);
           return;
         }
-        drag.onPointerCancel(event);
+        latestRef.current.drag.onPointerCancel(event);
       },
       onClickCapture: (event) => {
         if (suppressClickRef.current) {
@@ -79,6 +79,9 @@ export function useTreePointer(
           event.stopPropagation();
         }
       },
-    },
-  };
+    }),
+    [],
+  );
+
+  return { dropTarget: drag.dropTarget, touch, handlers };
 }

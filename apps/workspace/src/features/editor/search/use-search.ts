@@ -33,12 +33,13 @@ const SEARCH_OPTION_BY_SHORTCUT: Record<EditorSearchShortcutId, keyof SearchOpti
 
 type EditorSearchOptions = {
   onBeforeOpen?: () => void;
+  enabled?: boolean;
 };
 
 export function useEditorSearch(
   store: RendererStore,
   getView: () => EditorSearchTarget | null,
-  { onBeforeOpen }: EditorSearchOptions = {},
+  { onBeforeOpen, enabled = true }: EditorSearchOptions = {},
 ) {
   const $ = useShortcut({ ignoreInputs: false });
   const [searchOpen, setSearchOpen] = useState(false);
@@ -190,14 +191,15 @@ export function useEditorSearch(
     syncMatchInfo();
   }, [getView, replaceValue, syncMatchInfo]);
 
-  useEffect(
-    () =>
-      registerEditorSearchController({
-        open: toggleSearch,
-        openReplace: showSearchAndReplace,
-      }),
-    [toggleSearch, showSearchAndReplace],
-  );
+  useEffect(() => {
+    if (!enabled) {
+      return;
+    }
+    return registerEditorSearchController({
+      open: toggleSearch,
+      openReplace: showSearchAndReplace,
+    });
+  }, [enabled, toggleSearch, showSearchAndReplace]);
 
   const overrides = useRendererSelector(store, selectShortcutOverrides, sameShortcutOverrides);
   const optionHints = useShortcutHints(store, EDITOR_SEARCH_SHORTCUT_IDS);

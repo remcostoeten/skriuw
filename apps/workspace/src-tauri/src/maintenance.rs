@@ -144,7 +144,7 @@ pub(crate) fn spawn_history_drain_observed(
 ) -> Result<HistoryDrainHandle, String> {
     spawn_scheduled_history_drain(
         database_path,
-        repository_path,
+        open_history_materializer(repository_path)?,
         now_millis,
         publish,
         observe_failure,
@@ -153,13 +153,21 @@ pub(crate) fn spawn_history_drain_observed(
     )
 }
 
+fn open_history_materializer(
+    repository_path: &Path,
+) -> Result<Arc<GitHistoryMaterializer>, String> {
+    GitHistoryMaterializer::open(repository_path)
+        .map(Arc::new)
+        .map_err(|error| format!("open {}: {error}", repository_path.display()))
+}
+
 /// The drain claims only after a plain read finds a due row, then sleeps
 /// until the earliest row becomes claimable, bounded so remote revisions
 /// that arrive without a wake still land. Loose Git objects are packed when
 /// the drain is idle.
 fn spawn_scheduled_history_drain(
     database_path: &Path,
-    repository_path: &Path,
+    materializer: Arc<GitHistoryMaterializer>,
     now_millis: fn() -> i64,
     publish: HistoryPublisher,
     observe_failure: HistoryFailureObserver,
@@ -169,10 +177,6 @@ fn spawn_scheduled_history_drain(
     let storage = Arc::new(
         SqliteWorkspace::open(database_path)
             .map_err(|error| format!("open {}: {error}", database_path.display()))?,
-    );
-    let materializer = Arc::new(
-        GitHistoryMaterializer::open(repository_path)
-            .map_err(|error| format!("open {}: {error}", repository_path.display()))?,
     );
     let worker = HistoryWorker::new(
         HISTORY_DRAIN_WORKER_ID,
@@ -390,7 +394,7 @@ pub struct DatabaseSwapReport {
 
 pub struct MaintenanceCoordinator {
     database_path: PathBuf,
-    history_repository_path: PathBuf,
+    history_materializer: Arc<GitHistoryMaterializer>,
     history_publisher: HistoryPublisher,
     history_wake: Arc<HistoryWake>,
     recovery_directory: PathBuf,
@@ -428,9 +432,10 @@ impl MaintenanceCoordinator {
         let storage = SqliteWorkspace::open(&database_path)
             .map_err(|error| format!("open {}: {error}", database_path.display()))?;
         let history_wake = Arc::new(HistoryWake::default());
+        let history_materializer = open_history_materializer(&history_repository_path)?;
         let history_drain = spawn_scheduled_history_drain(
             &database_path,
-            &history_repository_path,
+            Arc::clone(&history_materializer),
             now_millis,
             Arc::clone(&history_publisher),
             Arc::new(|| {}),
@@ -443,7 +448,7 @@ impl MaintenanceCoordinator {
             .join("recovery");
         Ok(Self {
             database_path,
-            history_repository_path,
+            history_materializer,
             history_publisher,
             history_wake,
             recovery_directory,
@@ -455,6 +460,12 @@ impl MaintenanceCoordinator {
             operation: Mutex::new(None),
             cancel: Arc::new(AtomicBool::new(false)),
         })
+    }
+
+    /// The one repository handle the drain commits and packs through, so
+    /// foreground reads serialize with it instead of racing a second handle.
+    pub fn history_materializer(&self) -> Arc<GitHistoryMaterializer> {
+        Arc::clone(&self.history_materializer)
     }
 
     pub fn runtime(&self) -> Result<WorkspaceRuntime, Diagnostic> {
@@ -1159,7 +1170,7 @@ impl MaintenanceCoordinator {
     fn publish_workspace(&self, runtime: WorkspaceRuntime) -> Result<(), Diagnostic> {
         let history_drain = spawn_scheduled_history_drain(
             &self.database_path,
-            &self.history_repository_path,
+            Arc::clone(&self.history_materializer),
             self.now_millis,
             Arc::clone(&self.history_publisher),
             Arc::new(|| {}),
@@ -2238,7 +2249,8 @@ mod tests {
         let wake = Arc::new(super::HistoryWake::default());
         let drain = super::spawn_scheduled_history_drain(
             &database_path,
-            &directory.path().join("history"),
+            super::open_history_materializer(&directory.path().join("history"))
+                .expect("open history"),
             test_now,
             Arc::new(move |header| {
                 let _ = published.send(header);
@@ -2273,7 +2285,8 @@ mod tests {
         let directory = tempdir().expect("temporary directory");
         let drain = super::spawn_scheduled_history_drain(
             &directory.path().join("workspace.db"),
-            &directory.path().join("history"),
+            super::open_history_materializer(&directory.path().join("history"))
+                .expect("open history"),
             test_now,
             Arc::new(|_| {}),
             Arc::new(|| {}),

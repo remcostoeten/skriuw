@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import type { DateKey } from "@skriuw/renderer-core/journal/dates";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
@@ -39,13 +39,21 @@ export function useEntry(store: RendererStore, dateKey: DateKey) {
     [dateKey],
   );
   const noteId = useRendererSelector(store, selectNoteId);
-  const mood = useRendererSelector(store, (state) =>
-    noteId === null ? null : journalEntryMood(state, noteId),
+  const selectMood = useCallback(
+    (state: RendererState) => (noteId === null ? null : journalEntryMood(state, noteId)),
+    [noteId],
   );
-  const wordCount = useRendererSelector(store, (state) =>
-    noteId === null ? 0 : (state.metadata.get(noteId)?.wordCount ?? 0),
+  const selectWordCount = useCallback(
+    (state: RendererState) => (noteId === null ? 0 : (state.metadata.get(noteId)?.wordCount ?? 0)),
+    [noteId],
   );
-  const dayState = useRendererSelector(store, (state) => journalDayState(state, dateKey));
+  const selectDayState = useCallback(
+    (state: RendererState) => journalDayState(state, dateKey),
+    [dateKey],
+  );
+  const mood = useRendererSelector(store, selectMood);
+  const wordCount = useRendererSelector(store, selectWordCount);
+  const dayState = useRendererSelector(store, selectDayState);
   return { selectNoteId, noteId, mood, wordCount, dayState };
 }
 

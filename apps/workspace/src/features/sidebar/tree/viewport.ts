@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { UIEvent } from "react";
 import { virtualTreeWindow } from "@skriuw/renderer-core/store/tree";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
@@ -37,6 +37,31 @@ export function useTreeViewport(
   const [treeScrollRow, setTreeScrollRow] = useState(0);
   const [treeViewportHeight, setTreeViewportHeight] = useState(0);
   const rowPitch = treeRowPitch(rowHeight);
+  const scrollTopRef = useRef(0);
+  const scrollFrameRef = useRef<number | null>(null);
+  const rowPitchRef = useRef(rowPitch);
+  rowPitchRef.current = rowPitch;
+
+  const onScroll = useCallback((event: UIEvent<HTMLDivElement>) => {
+    scrollTopRef.current = event.currentTarget.scrollTop;
+    if (scrollFrameRef.current !== null) {
+      return;
+    }
+    scrollFrameRef.current = requestAnimationFrame(() => {
+      scrollFrameRef.current = null;
+      setTreeScrollRow(Math.floor(scrollTopRef.current / rowPitchRef.current));
+    });
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (scrollFrameRef.current !== null) {
+        cancelAnimationFrame(scrollFrameRef.current);
+        scrollFrameRef.current = null;
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     function revealFocusedNode() {
@@ -94,9 +119,5 @@ export function useTreeViewport(
     [rowPitch, treeScrollRow, treeViewportHeight, visibleCount],
   );
 
-  return {
-    rowPitch,
-    treeWindow,
-    onScroll: (event) => setTreeScrollRow(Math.floor(event.currentTarget.scrollTop / rowPitch)),
-  };
+  return { rowPitch, treeWindow, onScroll };
 }

@@ -1,4 +1,5 @@
-import { memo, useRef } from "react";
+import { memo, useCallback, useRef } from "react";
+import type { KeyboardEvent } from "react";
 import { useMediaQuery } from "@/shared/viewport/use-media-query";
 import { SidebarCalendar } from "@/features/journal/calendar";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
@@ -63,6 +64,13 @@ export const Sidebar = memo(function Sidebar({ store, onOpenCommandPalette }: Pr
   const moveMode = useMoveMode(store, visibleIds);
   const pointer = useTreePointer(store, treeRef, treeRowPitch(rowHeight), (id) =>
     trashSelectedNodes(store, id),
+  );
+
+  const keyboardRef = useRef({ moveMode, openSearch: search.open });
+  keyboardRef.current = { moveMode, openSearch: search.open };
+  const onTreeKeyDown = useCallback(
+    (event: KeyboardEvent) => handleTreeKeyDown(event, { store, treeRef, ...keyboardRef.current }),
+    [store],
   );
 
   function onPinnedSelect(id: string): void {
@@ -140,14 +148,7 @@ export const Sidebar = memo(function Sidebar({ store, onOpenCommandPalette }: Pr
               movingSet={moveMode.movingSet}
               dropTarget={pointer.dropTarget}
               pointer={pointer.handlers}
-              onKeyDown={(event) =>
-                handleTreeKeyDown(event, {
-                  store,
-                  treeRef,
-                  moveMode,
-                  openSearch: search.open,
-                })
-              }
+              onKeyDown={onTreeKeyDown}
             />
             <SidebarCalendar store={store} />
           </TreeContextMenu>

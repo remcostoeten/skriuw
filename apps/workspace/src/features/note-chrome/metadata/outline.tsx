@@ -59,7 +59,10 @@ function locateEditorHost(paneIndex: number): EditorHostRefs | null {
     return null;
   }
   const scrollHost = pane.querySelector<HTMLElement>(".editor-scroll");
-  const proseHost = pane.querySelector<HTMLElement>(".prosemirror-host");
+  const proseHost =
+    Array.from(pane.querySelectorAll<HTMLElement>(".prosemirror-host")).find(
+      (element) => element.closest(".hidden") === null,
+    ) ?? null;
   if (!scrollHost || !proseHost) {
     return null;
   }

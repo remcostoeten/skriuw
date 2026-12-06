@@ -1847,6 +1847,7 @@ export function NoteEditor({
   const getNoteTarget = useCallback(() => noteTarget(), []);
   const search = useEditorSearch(store, getEditorSearchTarget, {
     onBeforeOpen: dismissJumpToLine,
+    enabled: activeNoteId !== null,
   });
   const searchRef = useRef(search);
   searchRef.current = search;
@@ -2651,8 +2652,13 @@ export function NoteEditor({
     const view = viewRef.current;
     if (!view) return;
     searchRef.current.resetSearch();
+    dismissJumpToLine();
     windowGrowth.cancel();
-    deferPendingSave();
+    if (activeNoteId === null) {
+      void flushPendingSave().catch(reportBackgroundSaveFailure);
+    } else {
+      deferPendingSave();
+    }
     const previous = activeEntry();
     const scrollHost = scrollHostRef.current;
     if (scrollFrameRef.current !== null && previous?.bounded && scrollHost) {
@@ -2858,7 +2864,7 @@ export function NoteEditor({
             editorPane,
           )
         : null}
-      {utilityMode && editorPane
+      {activeNoteId !== null && utilityMode && editorPane
         ? createPortal(
             <motion.div
               ref={setUtilityOverlayHost}
