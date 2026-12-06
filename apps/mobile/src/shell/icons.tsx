@@ -198,7 +198,8 @@ export function ShellIcon({ name, color, size = 20, playKey }: ShellIconProps) {
     <View
       accessible={false}
       importantForAccessibility="no-hide-descendants"
-      style={{ width: size, height: size }}
+      pointerEvents="none"
+      style={{ width: size, height: size, flexShrink: 0 }}
     >
       <Svg
         width={size}

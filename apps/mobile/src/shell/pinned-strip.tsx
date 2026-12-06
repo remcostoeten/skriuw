@@ -85,7 +85,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    height: 28,
+    minHeight: 28,
     paddingHorizontal: 10,
     borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
