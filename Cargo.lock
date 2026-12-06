@@ -33,17 +33,16 @@ dependencies = [
 [[package]]
 name = "ai-core"
 version = "0.4.0"
-source = "git+https://github.com/remcostoeten/remcostoeten-aIo?tag=ai-v0.4.0#2a540d913aecd57aa838f0a143a70cc7070cd2dc"
 dependencies = [
  "schemars",
  "serde",
+ "serde_json",
  "thiserror",
 ]
 
 [[package]]
 name = "ai-providers"
 version = "0.4.0"
-source = "git+https://github.com/remcostoeten/remcostoeten-aIo?tag=ai-v0.4.0#2a540d913aecd57aa838f0a143a70cc7070cd2dc"
 dependencies = [
  "ai-core",
  "base64",
