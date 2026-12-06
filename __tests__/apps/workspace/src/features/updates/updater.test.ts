@@ -1,10 +1,12 @@
+import { updateState } from "@/features/updates/update-state";
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import {
   checkForUpdate,
   describeUpdateOutcome,
   downloadPercentage,
   installPendingUpdate,
+  preparePendingUpdate,
 } from "@/features/updates/updater";
 
 test("update check is unsupported outside the desktop shell", async () => {
@@ -31,4 +33,42 @@ test("download percentage is unknown until the size is known", () => {
   assert.equal(downloadPercentage({ downloadedBytes: 0, totalBytes: 0 }), null);
   assert.equal(downloadPercentage({ downloadedBytes: 512, totalBytes: 1024 }), 50);
   assert.equal(downloadPercentage({ downloadedBytes: 2048, totalBytes: 1024 }), 100);
+});
+
+test("the desktop update becomes ready only after download and installs on restart", async () => {
+  const download = Promise.withResolvers<number>();
+  const commands: string[] = [];
+  vi.stubGlobal("window", {
+    __TAURI_INTERNALS__: {
+      transformCallback: () => 1,
+      invoke: async (command: string) => {
+        commands.push(command);
+        if (command === "plugin:updater|check") return { rid: 1, version: "0.57.0" };
+        if (command === "plugin:updater|download") return download.promise;
+      },
+    },
+  });
+  try {
+    const outcomes = await Promise.all([checkForUpdate(), checkForUpdate()]);
+    assert.deepEqual(outcomes, [
+      { status: "available", version: "0.57.0" },
+      { status: "available", version: "0.57.0" },
+    ]);
+    const preparing = preparePendingUpdate();
+    assert.equal(updateState.getSnapshot(), null);
+    download.resolve(2);
+    await preparing;
+    assert.equal(updateState.getSnapshot()?.update.version, "0.57.0");
+    assert.deepEqual(commands, ["plugin:updater|check", "plugin:updater|download"]);
+
+    await updateState.apply();
+    assert.deepEqual(commands, [
+      "plugin:updater|check",
+      "plugin:updater|download",
+      "plugin:updater|install",
+      "plugin:process|restart",
+    ]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

@@ -2,6 +2,7 @@ const SCRIPT_URL = "./sw.js";
 const ACTIVATE_UPDATE = "skriuw:activate-update";
 /** iOS resumes installed PWAs instead of relaunching them, so the browser rarely checks for a new shell on its own. */
 const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+const ACTIVATION_TIMEOUT_MS = 10_000;
 
 type UpdateHandler = () => void;
 
@@ -79,9 +80,24 @@ export function registerShellWorker(onUpdate: UpdateHandler): () => void {
   };
 }
 
+function waitForControllerChange(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      navigator.serviceWorker.removeEventListener("controllerchange", done);
+      reject(new Error("The new version did not take over. Try again."));
+    }, ACTIVATION_TIMEOUT_MS);
+    function done(): void {
+      window.clearTimeout(timer);
+      resolve();
+    }
+    navigator.serviceWorker.addEventListener("controllerchange", done, { once: true });
+  });
+}
+
 /**
  * Hands the page over to the build that is already installed and waiting. The
  * worker takes control, which reloads this tab through `controllerchange`.
+ * Rejects when the worker does not take over, so the update can be retried.
  */
 export async function applyShellUpdate(): Promise<void> {
   if (!("serviceWorker" in navigator)) {
@@ -90,7 +106,9 @@ export async function applyShellUpdate(): Promise<void> {
   const registration = await navigator.serviceWorker.getRegistration();
   const waiting = registration?.waiting;
   if (waiting) {
+    const takeover = waitForControllerChange();
     activate(waiting);
+    await takeover;
     return;
   }
   window.location.reload();
