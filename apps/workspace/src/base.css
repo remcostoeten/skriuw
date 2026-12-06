@@ -136,15 +136,31 @@ body {
 }
 
 @media (pointer: coarse) {
-  :where(button, [role="button"], [role="menuitem"], [role="tab"], [role="option"], [role="treeitem"]) {
+  :where(button, [role="button"], [role="menuitem"], [role="tab"], [role="option"], [role="treeitem"]):not(
+      [data-compact-control]
+    ) {
     min-block-size: 2.75rem;
+  }
+
+  :where(
+    button,
+    [role="button"],
+    [role="menuitem"],
+    [role="tab"],
+    [role="option"],
+    [role="treeitem"],
+    nav a
+  ) {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
 
   :where(button, [role="button"], [role="menuitem"], [role="tab"], [role="option"], a[href]):active:not(
       :disabled,
       [aria-disabled="true"]
     ) {
-    opacity: 0.6;
+    opacity: 0.65;
   }
 
   :where([data-radix-scroll-area-viewport], [data-scrollable]) {

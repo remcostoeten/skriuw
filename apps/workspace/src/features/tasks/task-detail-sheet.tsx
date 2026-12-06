@@ -88,7 +88,7 @@ const REPEAT_RULES = [
 ] as const;
 
 const iconButton = cn(
-  "inline-grid size-7 cursor-pointer place-items-center rounded-[7px] border-0 bg-transparent text-theme-secondary hover:bg-theme-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-35",
+  "inline-grid size-7 cursor-pointer place-items-center rounded-[7px] border-0 bg-transparent text-theme-secondary hover:bg-theme-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-35 pointer-coarse:size-10",
   settingsTransition,
   settingsPress,
 );
@@ -111,7 +111,7 @@ function PropertyRow({
   children: ReactNode;
 }) {
   return (
-    <div className="grid min-h-10 grid-cols-[96px_minmax(0,1fr)] items-center gap-3 border-b border-theme-divider/85 py-[5px] text-[12.5px]">
+    <div className="grid min-h-10 grid-cols-[96px_minmax(0,1fr)] items-center gap-3 border-b border-theme-divider/85 py-[5px] text-[12.5px] max-[440px]:grid-cols-1 max-[440px]:gap-1.5 max-[440px]:py-2.5">
       <span className="flex items-center gap-2 text-theme-secondary">
         <span className="text-theme-dim">{icon}</span>
         {label}
@@ -157,6 +157,7 @@ function TagField({
           #{tags.get(tagId)?.name}
           <button
             type="button"
+            data-compact-control=""
             aria-label={`Remove tag ${tags.get(tagId)?.name}`}
             className="inline-grid size-[18px] cursor-pointer place-items-center rounded-full border-0 bg-transparent text-theme-dim hover:bg-theme-active hover:text-foreground"
             onClick={() => onChange(task.tagIds.filter((id) => id !== tagId))}
@@ -328,7 +329,7 @@ function SheetBody({ store, taskId, overlay, today, hasPrevious, hasNext, action
 
   return (
     <>
-      <div className="flex h-[52px] flex-none items-center gap-1 pr-3 pl-6">
+      <div className="flex h-[52px] flex-none items-center gap-1 pr-3 pl-6 max-[620px]:pl-4">
         <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-xs whitespace-nowrap text-theme-dim">
           {crumb !== null ? (
             <b className="font-[450] text-theme-secondary">{crumb}</b>
@@ -375,7 +376,7 @@ function SheetBody({ store, taskId, overlay, today, hasPrevious, hasNext, action
         <WindowControlsSlot className="-mr-3 ml-1" />
       </div>
       <div
-        className="min-h-0 flex-1 overflow-y-auto px-6 pt-0.5 pb-10 [scrollbar-width:thin]"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-0.5 pb-[max(2.5rem,var(--safe-bottom))] [scrollbar-width:thin] max-[620px]:px-4"
         onKeyDown={(event) => {
           if (isTypingTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey)
             return;

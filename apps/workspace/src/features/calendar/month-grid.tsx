@@ -214,7 +214,7 @@ export const MonthGrid = memo(function MonthGrid({
   }
 
   function handleCellPointerDown(event: ReactPointerEvent<HTMLDivElement>, day: DateKey): void {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || event.pointerType === "touch") return;
     if ((event.target as HTMLElement).closest("button")) return;
     startPointerTracking({
       kind: "range",
@@ -233,7 +233,7 @@ export const MonthGrid = memo(function MonthGrid({
     occurrence: EventOccurrence,
     day: DateKey,
   ): void {
-    if (event.button !== 0 || !occurrence.editable) return;
+    if (event.button !== 0 || event.pointerType === "touch" || !occurrence.editable) return;
     event.stopPropagation();
     startPointerTracking({
       kind: "move",
@@ -311,6 +311,7 @@ export const MonthGrid = memo(function MonthGrid({
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
+                    data-compact-control=""
                     onClick={() => onOpenDay(cell.key)}
                     aria-label={`Open ${cell.key}`}
                     className={cn(
@@ -333,10 +334,11 @@ export const MonthGrid = memo(function MonthGrid({
                 </div>
                 <button
                   type="button"
+                  data-compact-control=""
                   tabIndex={-1}
                   aria-label={`New event on ${cell.key}`}
                   onClick={() => onCreate({ day: cell.key, hour: null, allDay: true })}
-                  className="flex size-5 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-theme-secondary pointer-fine:opacity-0 transition-[opacity,background-color,color] duration-75 ease-out pointer-fine:group-hover/cell:opacity-100 hover:bg-theme-hover hover:text-foreground pointer-fine:focus-visible:opacity-100"
+                  className="flex size-5 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-theme-secondary pointer-fine:opacity-0 transition-[opacity,background-color,color] duration-75 ease-out pointer-fine:group-hover/cell:opacity-100 hover:bg-theme-hover hover:text-foreground pointer-fine:focus-visible:opacity-100 max-[720px]:hidden"
                 >
                   <PlusIcon size={12} />
                 </button>
@@ -347,6 +349,7 @@ export const MonthGrid = memo(function MonthGrid({
                   <button
                     key={occurrence.key}
                     type="button"
+                    data-compact-control=""
                     data-event-key={occurrence.key}
                     data-calendar-day={cell.key}
                     onPointerDown={(event) => handleEventPointerDown(event, occurrence, cell.key)}
@@ -402,6 +405,7 @@ export const MonthGrid = memo(function MonthGrid({
               {more > 0 ? (
                 <button
                   type="button"
+                  data-compact-control=""
                   onClick={() => onOpenDay(cell.key)}
                   className="cursor-pointer border-0 bg-transparent px-1 text-left text-[11px] text-theme-secondary transition-colors duration-75 hover:text-foreground"
                 >

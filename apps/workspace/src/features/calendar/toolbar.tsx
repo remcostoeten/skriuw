@@ -167,6 +167,7 @@ export const CalendarToolbar = memo(function CalendarToolbar({
           >
             <button
               type="button"
+              data-compact-control=""
               aria-pressed={candidate === view}
               className={viewButton}
               onClick={() => openCalendarView(store, candidate)}

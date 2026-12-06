@@ -131,100 +131,114 @@ export function DueDatePopover({ anchor, title, current, today, onCommit, onClos
   }
 
   return (
-    <div
-      ref={rootRef}
-      role="dialog"
-      tabIndex={-1}
-      aria-label={`Due date for ${title}`}
-      data-open={open}
-      className="task-popover fixed z-40 w-[252px] rounded-[10px] border border-border bg-popover p-1.5 text-popover-foreground outline-none shadow-[0_16px_44px_-8px_hsl(var(--scrim)/0.45)]"
-      style={{ top: placement.top, left: placement.left, transformOrigin: placement.origin }}
-    >
-      <input
-        ref={inputRef}
-        type="text"
-        value={text}
-        placeholder="Fri, next week, 20 Nov"
-        autoComplete="off"
-        spellCheck={false}
-        aria-label="Due date"
-        aria-describedby="task-due-preview"
-        className="h-[30px] w-full rounded-[7px] border border-border bg-background px-[9px] text-[12.5px] text-foreground outline-none transition-[border-color] duration-150 placeholder:text-theme-dim focus-visible:border-ring"
-        onChange={(event) => setText(event.currentTarget.value)}
-        onKeyDown={onInputKeyDown}
+    <>
+      <div
+        aria-hidden="true"
+        className={cn(
+          "fixed inset-0 z-39 hidden bg-scrim/45 transition-opacity duration-200 max-[620px]:block",
+          open ? "opacity-100" : "opacity-0",
+        )}
+        onClick={() => onClose(false)}
       />
       <div
-        id="task-due-preview"
-        aria-live="polite"
-        className={cn(
-          "min-h-[26px] px-1 pt-1.5 pb-1 text-[11.5px] text-theme-dim",
-          typed.length > 0 && parsed === null && "text-destructive",
-        )}
+        ref={rootRef}
+        role="dialog"
+        tabIndex={-1}
+        aria-label={`Due date for ${title}`}
+        data-open={open}
+        className="task-popover fixed z-40 w-[252px] rounded-[10px] border border-border bg-popover p-1.5 text-popover-foreground outline-none shadow-[0_16px_44px_-8px_hsl(var(--scrim)/0.45)]"
+        style={{ top: placement.top, left: placement.left, transformOrigin: placement.origin }}
       >
-        {typed.length === 0 ? (
-          current === null ? (
-            "No date yet"
+        <div
+          aria-hidden="true"
+          className="mx-auto mb-2 hidden h-1 w-9 rounded-full bg-foreground/25 max-[620px]:block"
+        />
+        <input
+          ref={inputRef}
+          type="text"
+          value={text}
+          placeholder="Fri, next week, 20 Nov"
+          autoComplete="off"
+          spellCheck={false}
+          aria-label="Due date"
+          aria-describedby="task-due-preview"
+          className="h-[30px] w-full rounded-[7px] border border-border bg-background px-[9px] text-[12.5px] text-foreground outline-none transition-[border-color] duration-150 placeholder:text-theme-dim focus-visible:border-ring"
+          onChange={(event) => setText(event.currentTarget.value)}
+          onKeyDown={onInputKeyDown}
+        />
+        <div
+          id="task-due-preview"
+          aria-live="polite"
+          className={cn(
+            "min-h-[26px] px-1 pt-1.5 pb-1 text-[11.5px] text-theme-dim",
+            typed.length > 0 && parsed === null && "text-destructive",
+          )}
+        >
+          {typed.length === 0 ? (
+            current === null ? (
+              "No date yet"
+            ) : (
+              <>
+                Due <b className="font-medium text-foreground">{formatLongDate(current)}</b>
+              </>
+            )
+          ) : parsed === null ? (
+            "Not a date I can read"
           ) : (
             <>
-              Due <b className="font-medium text-foreground">{formatLongDate(current)}</b>
+              <b className="font-medium text-foreground">{formatLongDate(parsed)}</b> ·{" "}
+              {formatDueLabel(parsed, today)}
             </>
-          )
-        ) : parsed === null ? (
-          "Not a date I can read"
-        ) : (
-          <>
-            <b className="font-medium text-foreground">{formatLongDate(parsed)}</b> ·{" "}
-            {formatDueLabel(parsed, today)}
-          </>
-        )}
+          )}
+        </div>
+        <div
+          className="flex flex-col gap-px border-t border-theme-divider/85 pt-1"
+          onKeyDown={onPicksKeyDown}
+        >
+          {picks.map((pick) => (
+            <button
+              key={pick.label}
+              type="button"
+              data-pick=""
+              className={pickClass}
+              onClick={() => onCommit(pick.dueDate)}
+            >
+              {pick.label}
+              <span className="tabular-nums text-theme-dim">
+                {formatDueLabel(pick.dueDate, today)}
+              </span>
+            </button>
+          ))}
+          {current === null ? null : (
+            <button
+              type="button"
+              data-pick=""
+              className={cn(pickClass, "text-destructive")}
+              onClick={() => onCommit(null)}
+            >
+              Clear date
+              <span>
+                <kbd>Del</kbd>
+              </span>
+            </button>
+          )}
+        </div>
+        <div
+          data-keyboard-hint=""
+          className="flex gap-2.5 px-1 pt-1.5 pb-0.5 text-[10.5px] text-theme-dim"
+          aria-hidden="true"
+        >
+          <span>
+            <kbd>Enter</kbd> Save
+          </span>
+          <span>
+            <kbd>Esc</kbd> Cancel
+          </span>
+          <span>
+            <kbd>↓</kbd> Picks
+          </span>
+        </div>
       </div>
-      <div
-        className="flex flex-col gap-px border-t border-theme-divider/85 pt-1"
-        onKeyDown={onPicksKeyDown}
-      >
-        {picks.map((pick) => (
-          <button
-            key={pick.label}
-            type="button"
-            data-pick=""
-            className={pickClass}
-            onClick={() => onCommit(pick.dueDate)}
-          >
-            {pick.label}
-            <span className="tabular-nums text-theme-dim">
-              {formatDueLabel(pick.dueDate, today)}
-            </span>
-          </button>
-        ))}
-        {current === null ? null : (
-          <button
-            type="button"
-            data-pick=""
-            className={cn(pickClass, "text-destructive")}
-            onClick={() => onCommit(null)}
-          >
-            Clear date
-            <span>
-              <kbd>Del</kbd>
-            </span>
-          </button>
-        )}
-      </div>
-      <div
-        data-keyboard-hint=""
-        className="flex gap-2.5 px-1 pt-1.5 pb-0.5 text-[10.5px] text-theme-dim"
-        aria-hidden="true"
-      >
-        <span>
-          <kbd>Enter</kbd> Save
-        </span>
-        <span>
-          <kbd>Esc</kbd> Cancel
-        </span>
-        <span>
-          <kbd>↓</kbd> Picks
-        </span>
-      </div>
-    </div>
+    </>
   );
 }

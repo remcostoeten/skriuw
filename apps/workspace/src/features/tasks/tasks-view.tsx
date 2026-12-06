@@ -60,6 +60,7 @@ const FOLD_MS = 180;
 const SHEET_CLOSE_MS = 150;
 const INITIAL_ROW_LIMIT = 80;
 const ROW_LIMIT_STEP = 60;
+const ROW_LIMIT_SCROLL_MARGIN = 600;
 
 type Props = {
   store: RendererStore;
@@ -95,6 +96,12 @@ const tabClass = cn(
   "flex min-h-8 w-full cursor-pointer items-center gap-[9px] rounded-[7px] border-0 bg-transparent px-[9px] py-[5px] text-left text-[13px] text-theme-secondary hover:bg-theme-hover/55 hover:text-foreground aria-selected:bg-theme-hover aria-selected:text-foreground",
   settingsTransition,
 );
+
+function nearListEnd(scroller: HTMLElement): boolean {
+  return (
+    scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < ROW_LIMIT_SCROLL_MARGIN
+  );
+}
 
 function checkboxFor(taskId: string): HTMLInputElement | null {
   return document.querySelector<HTMLInputElement>(
@@ -200,20 +207,32 @@ export function TasksView({ store }: Props) {
     today,
     groups,
     rowsBefore,
+    rowLimit,
   });
-  latest.current = { ids, rowById, detailId, popover, query, grouping, today, groups, rowsBefore };
+  latest.current = {
+    ids,
+    rowById,
+    detailId,
+    popover,
+    query,
+    grouping,
+    today,
+    groups,
+    rowsBefore,
+    rowLimit,
+  };
 
   useEffect(() => {
-    if (rowLimit >= rowsBefore.total) return;
-    let timeout = 0;
-    const frame = window.requestAnimationFrame(() => {
-      timeout = window.setTimeout(() => setRowLimit((limit) => limit + ROW_LIMIT_STEP), 0);
+    const scroller = scrollerRef.current;
+    if (scroller === null || rowLimit >= rowsBefore.total) return;
+    const observer = new ResizeObserver(() => {
+      if (nearListEnd(scroller)) {
+        setRowLimit((limit) => Math.max(limit, rowLimit + ROW_LIMIT_STEP));
+      }
     });
-    return () => {
-      window.cancelAnimationFrame(frame);
-      window.clearTimeout(timeout);
-    };
-  }, [rowLimit, rowsBefore.total]);
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [rowLimit, rowsBefore]);
 
   useEffect(() => {
     const timers = timersRef.current;
@@ -235,6 +254,11 @@ export function TasksView({ store }: Props) {
       revealedFocusId.current = focusId;
       target.scrollIntoView({ block: "center" });
       target.focus();
+      return;
+    }
+    const position = rowPosition(focusId);
+    if (position !== null && position > rowLimit) {
+      setRowLimit((limit) => Math.max(limit, position + ROW_LIMIT_STEP));
     }
   }, [focusId, ids, rowLimit]);
 
@@ -325,7 +349,7 @@ export function TasksView({ store }: Props) {
       const order = latest.current.ids;
       const index = order.indexOf(id);
       const neighbour = order[index + 1] ?? order[index - 1];
-      if (neighbour) checkboxFor(neighbour)?.focus({ preventScroll: true });
+      if (neighbour) renderedCheckbox(neighbour)?.focus({ preventScroll: true });
     }
     setSettling((current) => withoutEntry(current, id));
     setLeaving((current) => withoutEntry(current, id));
@@ -400,17 +424,29 @@ export function TasksView({ store }: Props) {
     activateReference(store, "note", row.noteId);
   }
 
-  function renderedCheckbox(id: string): HTMLInputElement | null {
-    const target = checkboxFor(id);
-    if (target !== null || !latest.current.ids.includes(id)) return target;
+  function rowPosition(id: string): number | null {
     const { groups: current, rowsBefore: before } = latest.current;
     const groupIndex = current.findIndex((group) => group.rows.some((row) => row.id === id));
     const group = current[groupIndex];
     if (group === undefined) return null;
-    const position =
-      (before.offsets[groupIndex] ?? 0) + group.rows.findIndex((row) => row.id === id) + 1;
+    return (before.offsets[groupIndex] ?? 0) + group.rows.findIndex((row) => row.id === id) + 1;
+  }
+
+  function renderedCheckbox(id: string): HTMLInputElement | null {
+    const target = checkboxFor(id);
+    if (target !== null || !latest.current.ids.includes(id)) return target;
+    const position = rowPosition(id);
+    if (position === null) return null;
     flushSync(() => setRowLimit((limit) => Math.max(limit, position + ROW_LIMIT_STEP)));
     return checkboxFor(id);
+  }
+
+  function handleListScroll(scroller: HTMLElement): void {
+    setScrolled(scroller.scrollTop > 0);
+    const { rowLimit: limit, rowsBefore: before } = latest.current;
+    if (limit < before.total && nearListEnd(scroller)) {
+      setRowLimit((current) => Math.max(current, limit + ROW_LIMIT_STEP));
+    }
   }
 
   function focusRow(id: string): void {
@@ -634,6 +670,14 @@ export function TasksView({ store }: Props) {
   }, []);
 
   function scrollToGroup(groupId: string): void {
+    const { groups: current, rowsBefore: before, rowLimit: limit } = latest.current;
+    const groupIndex = current.findIndex((group) => group.id === groupId);
+    if (groupIndex >= 0) {
+      const needed = (before.offsets[groupIndex] ?? 0) + 1;
+      if (needed > limit) {
+        flushSync(() => setRowLimit((value) => Math.max(value, needed + ROW_LIMIT_STEP)));
+      }
+    }
     const element = document.getElementById(groupDomId(groupId));
     if (!element) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -797,7 +841,7 @@ export function TasksView({ store }: Props) {
         <div className="flex min-h-0 min-w-0 flex-col">
           <header
             className={cn(
-              "relative flex h-[52px] flex-none items-center border-b px-10 transition-[border-color] duration-150 max-[860px]:px-5",
+              "relative flex h-[52px] flex-none items-center border-b px-10 transition-[border-color] duration-150 max-[860px]:px-4",
               scrolled ? "border-theme-divider" : "border-transparent",
             )}
           >
@@ -808,10 +852,10 @@ export function TasksView({ store }: Props) {
               >
                 Tasks
               </h1>
-              <p className="m-0 min-w-0 flex-1 truncate text-[12.5px] tabular-nums text-theme-secondary">
+              <p className="m-0 min-w-0 flex-1 truncate text-[12.5px] tabular-nums text-theme-secondary max-[520px]:hidden">
                 {summaryText}
               </p>
-              <div className="hidden max-[860px]:block">
+              <div className="hidden max-[860px]:ml-auto max-[860px]:block">
                 <SegmentedControl
                   label="Tasks view"
                   value={grouping}
@@ -824,14 +868,53 @@ export function TasksView({ store }: Props) {
               <WindowControlsSlot className="absolute top-0 right-0" />
             ) : null}
           </header>
+          {rows.length > 0 ? (
+            <div className="hidden flex-none px-4 pt-1 pb-2 max-[860px]:block">
+              <div className="group relative flex items-center">
+                <SearchIcon
+                  size={14}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3 text-theme-secondary transition-colors duration-150 group-focus-within:text-foreground"
+                />
+                <input
+                  type="search"
+                  value={query}
+                  placeholder="Filter tasks"
+                  aria-label="Filter tasks"
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="h-9 w-full rounded-lg border border-border bg-background py-0 pr-9 pl-9 text-[13px] text-foreground outline-0 transition-[border-color] duration-150 placeholder:text-theme-dim focus-visible:border-ring pointer-coarse:h-10 [&::-webkit-search-cancel-button]:hidden"
+                  onChange={(event) => setQuery(event.currentTarget.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") {
+                      event.preventDefault();
+                      setQuery("");
+                    }
+                  }}
+                />
+                {query.length > 0 ? (
+                  <button
+                    type="button"
+                    data-compact-control=""
+                    aria-label="Clear task filter"
+                    className="absolute right-1.5 inline-flex size-7 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-theme-secondary hover:bg-theme-hover hover:text-foreground"
+                    onClick={() => setQuery("")}
+                  >
+                    ✕
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
           {notice ? (
             <div
               role="alert"
-              className="mx-[max(40px,calc((100%-900px)/2))] mb-1.5 flex items-center gap-2.5 rounded-lg border border-destructive/25 bg-destructive/10 py-2 pr-2.5 pl-3 text-[12.5px] text-destructive max-[860px]:mx-5"
+              className="mx-[max(40px,calc((100%-900px)/2))] mb-1.5 flex items-center gap-2.5 rounded-lg border border-destructive/25 bg-destructive/10 py-2 pr-2.5 pl-3 text-[12.5px] text-destructive max-[860px]:mx-4"
             >
               <span className="flex-1">{notice}</span>
               <button
                 type="button"
+                data-compact-control=""
                 aria-label="Dismiss"
                 className="size-[22px] cursor-pointer rounded-md border-0 bg-transparent text-current opacity-80 hover:bg-destructive/15 hover:opacity-100"
                 onClick={() => setNotice(null)}
@@ -843,8 +926,8 @@ export function TasksView({ store }: Props) {
           <div
             ref={scrollerRef}
             id="tasks-list"
-            className="min-h-0 flex-1 overflow-y-auto px-10 pb-[72px] [scrollbar-width:thin] max-[860px]:px-5"
-            onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 0)}
+            className="min-h-0 flex-1 overflow-y-auto px-10 pb-[72px] [scrollbar-width:thin] max-[860px]:px-4"
+            onScroll={(event) => handleListScroll(event.currentTarget)}
             onFocus={(event) => {
               const target = event.target;
               focusedRowRef.current =
@@ -878,11 +961,18 @@ export function TasksView({ store }: Props) {
                 illustration={<SearchIllustration />}
                 title={`No tasks match “${query.trim()}”`}
                 description={
-                  <>
+                  <span className="inline-flex flex-col items-center gap-2.5">
                     <span data-keyboard-hint="">
                       <kbd>Esc</kbd> clears the filter.
                     </span>
-                  </>
+                    <button
+                      type="button"
+                      className="inline-flex h-8 cursor-pointer items-center rounded-md border border-border bg-background px-3 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-theme-hover"
+                      onClick={() => setQuery("")}
+                    >
+                      Clear filter
+                    </button>
+                  </span>
                 }
               />
             ) : grouping === "today" ? (
@@ -902,23 +992,27 @@ export function TasksView({ store }: Props) {
               />
             ) : (
               <div className="mx-auto max-w-[900px]">
-                {groups.map((group, index) => (
-                  <TaskGroupSection
-                    key={group.id}
-                    rowLimit={rowLimit - (rowsBefore.offsets[index] ?? 0)}
-                    group={group}
-                    grouping={grouping}
-                    today={today}
-                    allRows={shown}
-                    registry={registry}
-                    selectedId={detailId}
-                    selectedDay={selectedDay}
-                    completedOpen={completedOpen}
-                    leaving={leaving}
-                    rowActions={actions.row}
-                    groupActions={actions.group}
-                  />
-                ))}
+                {groups.map((group, index) => {
+                  const groupLimit = rowLimit - (rowsBefore.offsets[index] ?? 0);
+                  if (index > 0 && groupLimit <= 0) return null;
+                  return (
+                    <TaskGroupSection
+                      key={group.id}
+                      rowLimit={groupLimit}
+                      group={group}
+                      grouping={grouping}
+                      today={today}
+                      allRows={shown}
+                      registry={registry}
+                      selectedId={detailId}
+                      selectedDay={selectedDay}
+                      completedOpen={completedOpen}
+                      leaving={leaving}
+                      rowActions={actions.row}
+                      groupActions={actions.group}
+                    />
+                  );
+                })}
               </div>
             )}
           </div>

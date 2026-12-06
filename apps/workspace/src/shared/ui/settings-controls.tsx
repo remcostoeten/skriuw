@@ -60,7 +60,7 @@ export const settingsToggleInput = cn(
 export const settingsSegmentGroup =
   "inline-flex shrink-0 rounded-lg border border-border bg-theme-deep p-0.5";
 export const settingsSegmentButton = cn(
-  "cursor-pointer rounded-md border-0 bg-transparent px-2.5 py-1 text-xs text-theme-secondary hover:text-foreground aria-checked:bg-theme-active aria-checked:text-foreground",
+  "cursor-pointer rounded-md border-0 bg-transparent px-2.5 py-1 text-xs text-theme-secondary hover:text-foreground aria-checked:bg-theme-active aria-checked:text-foreground pointer-coarse:min-h-9 pointer-coarse:px-3",
   settingsTransition,
 );
 
@@ -286,6 +286,7 @@ export function SegmentedControl<TValue extends string>({
             role="radio"
             aria-checked={active}
             data-option-value={option.value}
+            data-compact-control=""
             data-directional-focus={active ? "" : undefined}
             tabIndex={active ? 0 : -1}
             className={settingsSegmentButton}

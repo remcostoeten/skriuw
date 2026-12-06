@@ -79,6 +79,7 @@ function TaskMeta({ row, showSource, actions }: Pick<Props, "row" | "showSource"
         type="button"
         tabIndex={-1}
         data-task-source=""
+        data-compact-control=""
         className="inline-flex max-w-[260px] cursor-pointer items-center gap-1 rounded border-0 bg-transparent p-0 text-theme-secondary transition-colors duration-150 hover:text-foreground"
         title={`Open ${row.noteTitle} at this task`}
         onClick={(event) => {

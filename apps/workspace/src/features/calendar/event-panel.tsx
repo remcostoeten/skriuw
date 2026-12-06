@@ -249,17 +249,17 @@ export function EventPanel({ store, target, onClose }: Props) {
           save(oneDateOnly ? "one" : "all");
         }
       }}
-      className="flex w-[19rem] shrink-0 flex-col border-l border-border bg-theme-editor max-[720px]:absolute max-[720px]:inset-0 max-[720px]:z-30 max-[720px]:w-auto"
+      className="flex w-[19rem] shrink-0 flex-col border-l border-border bg-theme-editor max-[899px]:absolute max-[899px]:inset-0 max-[899px]:z-30 max-[899px]:w-auto max-[899px]:border-l-0"
     >
-      <div className="flex h-10 items-center justify-between border-b border-border px-3">
-        <span className="text-[12.5px] font-[560] text-foreground">
+      <div className="flex h-11 shrink-0 items-center justify-between border-b border-border px-3">
+        <span className="text-[13px] font-[560] text-foreground">
           {target.kind === "new" ? "New event" : recurring ? "Repeating event" : "Event"}
         </span>
         <button
           type="button"
           aria-label="Close"
           onClick={onClose}
-          className="flex size-7 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-theme-secondary hover:bg-theme-hover hover:text-foreground"
+          className="flex size-7 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-theme-secondary hover:bg-theme-hover hover:text-foreground pointer-coarse:size-10"
         >
           <CloseIcon className="size-3.5" />
         </button>
@@ -269,7 +269,7 @@ export function EventPanel({ store, target, onClose }: Props) {
       ) : (
         <form
           id={formId}
-          className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3"
+          className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3.5"
           onSubmit={(event) => {
             event.preventDefault();
             save(oneDateOnly ? "one" : "all");
@@ -281,9 +281,9 @@ export function EventPanel({ store, target, onClose }: Props) {
             placeholder="Title"
             value={draft.title}
             onChange={(event) => update({ title: event.target.value })}
-            className={cn(field, "h-9 text-[15px] font-[560]")}
+            className={cn(field, "h-9 text-[15px] font-[560] pointer-coarse:h-11")}
           />
-          <label className="flex items-center gap-2 text-[12.5px] text-foreground">
+          <label className="flex min-h-8 items-center gap-2 text-[12.5px] text-foreground pointer-coarse:min-h-10">
             <Checkbox
               checked={draft.allDay}
               disabled={recurring && oneDateOnly}
@@ -291,7 +291,7 @@ export function EventPanel({ store, target, onClose }: Props) {
             />
             All day
           </label>
-          <div className="grid grid-cols-[1fr_auto] gap-2">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 max-[380px]:grid-cols-1">
             <Row label="Starts">
               <input
                 type="date"
@@ -303,7 +303,7 @@ export function EventPanel({ store, target, onClose }: Props) {
                   const endDay = new Date(Date.parse(startDay) + span).toISOString().slice(0, 10);
                   update({ startDay, endDay });
                 }}
-                className={field}
+                className={cn(field, "pointer-coarse:h-10")}
               />
             </Row>
             {draft.allDay ? null : (
@@ -312,7 +312,7 @@ export function EventPanel({ store, target, onClose }: Props) {
                   type="time"
                   value={draft.startTime}
                   onChange={(event) => update({ startTime: event.target.value })}
-                  className={cn(field, "w-[6.5rem]")}
+                  className={cn(field, "w-[7.5rem] max-[380px]:w-full pointer-coarse:h-10")}
                 />
               </Row>
             )}
@@ -321,7 +321,7 @@ export function EventPanel({ store, target, onClose }: Props) {
                 type="date"
                 value={draft.endDay}
                 onChange={(event) => update({ endDay: event.target.value || draft.endDay })}
-                className={field}
+                className={cn(field, "pointer-coarse:h-10")}
               />
             </Row>
             {draft.allDay ? null : (
@@ -330,7 +330,7 @@ export function EventPanel({ store, target, onClose }: Props) {
                   type="time"
                   value={draft.endTime}
                   onChange={(event) => update({ endTime: event.target.value })}
-                  className={cn(field, "w-[6.5rem]")}
+                  className={cn(field, "w-[7.5rem] max-[380px]:w-full pointer-coarse:h-10")}
                 />
               </Row>
             )}

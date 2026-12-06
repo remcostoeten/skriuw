@@ -125,16 +125,19 @@ function Day({ store, selected }: Props) {
           }}
           onTouchEnd={handleTouchEnd}
         >
-          <nav aria-label="Days" className="-mx-2.5 mt-6 flex items-center max-[899px]:mt-2">
+          <nav
+            aria-label="Days"
+            className="-mx-2.5 mt-6 flex items-center max-[899px]:mt-2 max-[480px]:-mx-2"
+          >
             <button
               type="button"
               aria-label="Previous day"
-              className={iconButton}
+              className={cn(iconButton, "max-[480px]:w-8 max-[480px]:min-w-8")}
               onClick={() => openJournalDayOffset(-1)}
             >
               <ChevronLeftIcon size={16} />
             </button>
-            <div className="grid min-w-0 flex-1 grid-cols-7">
+            <div className="grid min-w-0 flex-1 grid-cols-7 gap-0.5 max-[480px]:gap-0">
               {days.map((key) => {
                 const entry = byDate.get(key);
                 return (
@@ -145,7 +148,7 @@ function Day({ store, selected }: Props) {
                     aria-current={key === selected ? "date" : undefined}
                     onClick={() => openJournalDay(key)}
                     className={cn(
-                      "flex cursor-pointer flex-col items-center gap-1 rounded-lg border-0 bg-transparent py-2 text-[12px] text-theme-secondary transition-colors duration-150 hover:bg-theme-hover/60 hover:text-foreground focus-visible:bg-theme-hover focus-visible:outline-none",
+                      "flex min-w-0 cursor-pointer flex-col items-center gap-1 rounded-lg border-0 bg-transparent px-0.5 py-2 text-[12px] text-theme-secondary transition-colors duration-150 hover:bg-theme-hover/60 hover:text-foreground focus-visible:bg-theme-hover focus-visible:outline-none max-[480px]:text-[11px]",
                       key > today && "text-theme-dim",
                       key === selected && "bg-theme-hover text-foreground hover:bg-theme-hover",
                     )}
@@ -153,7 +156,7 @@ function Day({ store, selected }: Props) {
                     <span>{WEEKDAY.format(parseDateKey(key))}</span>
                     <span
                       className={cn(
-                        "text-[15px] tabular-nums",
+                        "text-[15px] tabular-nums max-[480px]:text-[14px]",
                         key === today && "font-semibold text-foreground",
                       )}
                     >
@@ -174,7 +177,7 @@ function Day({ store, selected }: Props) {
             <button
               type="button"
               aria-label="Next day"
-              className={iconButton}
+              className={cn(iconButton, "max-[480px]:w-8 max-[480px]:min-w-8")}
               onClick={() => openJournalDayOffset(1)}
             >
               <ChevronRightIcon size={16} />

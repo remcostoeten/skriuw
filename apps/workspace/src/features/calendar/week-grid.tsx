@@ -528,7 +528,7 @@ export const WeekGrid = memo(function WeekGrid({
   }
 
   function handleSlotPointerDown(event: ReactPointerEvent<HTMLDivElement>, day: DateKey): void {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || event.pointerType === "touch") return;
     const origin = event.target as HTMLElement | null;
     if (!origin?.closest("[data-calendar-slot]")) return;
     const gridEl = gridRef.current;
@@ -554,7 +554,7 @@ export const WeekGrid = memo(function WeekGrid({
     day: DateKey,
     mode: "move" | "resize-start" | "resize-end",
   ): void {
-    if (event.button !== 0 || !placed.occurrence.editable) return;
+    if (event.button !== 0 || event.pointerType === "touch" || !placed.occurrence.editable) return;
     event.stopPropagation();
     const gridEl = gridRef.current;
     if (!gridEl) return;
@@ -594,7 +594,7 @@ export const WeekGrid = memo(function WeekGrid({
   }
 
   function handleAllDayPointerDown(event: ReactPointerEvent<HTMLElement>, day: DateKey): void {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || event.pointerType === "touch") return;
     const origin = event.target as HTMLElement | null;
     if (origin?.closest("[data-event-key]")) return;
     startPointerTracking({
@@ -707,6 +707,7 @@ export const WeekGrid = memo(function WeekGrid({
                   <button
                     key={occurrence.key}
                     type="button"
+                    data-compact-control=""
                     data-event-key={occurrence.key}
                     data-calendar-day={column.day}
                     onClick={() => onOpen(occurrence)}
@@ -729,7 +730,7 @@ export const WeekGrid = memo(function WeekGrid({
           })}
         </div>
       ) : null}
-      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div ref={gridRef} className="relative grid" style={{ ...template, height: HOUR_PX * 24 }}>
           <div className="relative">
             {HOURS.slice(1).map((hour) => (
@@ -776,6 +777,7 @@ export const WeekGrid = memo(function WeekGrid({
                     <button
                       key={placed.occurrence.key}
                       type="button"
+                      data-compact-control=""
                       data-event-key={placed.occurrence.key}
                       data-calendar-day={column.day}
                       onPointerDown={(event) =>

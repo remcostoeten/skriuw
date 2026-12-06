@@ -166,7 +166,11 @@ export function TodayView(props: Props) {
         >
           Coming up
         </h3>
-        <div role="group" aria-label="Pick a day" className="grid grid-cols-8 gap-1">
+        <div
+          role="group"
+          aria-label="Pick a day"
+          className="grid grid-cols-8 gap-1 max-[540px]:-mx-1 max-[540px]:flex max-[540px]:snap-x max-[540px]:snap-mandatory max-[540px]:gap-1.5 max-[540px]:overflow-x-auto max-[540px]:px-1 max-[540px]:pb-1 max-[540px]:[overscroll-behavior-x:contain] max-[540px]:scrollbar-none"
+        >
           {days.map((day) => {
             const count = open.filter((row) => row.dueDate === day).length;
             const active = peek === day;
@@ -178,7 +182,7 @@ export function TodayView(props: Props) {
                 aria-pressed={active}
                 aria-label={`${formatLongDate(day)}, ${plural(count, "task")}`}
                 className={cn(
-                  "flex min-w-0 cursor-pointer flex-col items-center gap-1 rounded-lg border-0 bg-transparent py-2 text-theme-secondary hover:bg-theme-hover/55 aria-pressed:bg-theme-hover aria-pressed:text-foreground",
+                  "flex min-w-0 cursor-pointer flex-col items-center gap-1 rounded-lg border-0 bg-transparent py-2 text-theme-secondary hover:bg-theme-hover/55 aria-pressed:bg-theme-hover aria-pressed:text-foreground max-[540px]:min-w-[54px] max-[540px]:shrink-0 max-[540px]:snap-start",
                   settingsTransition,
                   settingsPress,
                 )}
@@ -205,7 +209,7 @@ export function TodayView(props: Props) {
             aria-pressed={peek === "none"}
             aria-label={`No date, ${plural(undated, "task")}`}
             className={cn(
-              "flex min-w-0 cursor-pointer flex-col items-center gap-1 rounded-lg border-0 bg-transparent py-2 text-theme-secondary hover:bg-theme-hover/55 aria-pressed:bg-theme-hover aria-pressed:text-foreground",
+              "flex min-w-0 cursor-pointer flex-col items-center gap-1 rounded-lg border-0 bg-transparent py-2 text-theme-secondary hover:bg-theme-hover/55 aria-pressed:bg-theme-hover aria-pressed:text-foreground max-[540px]:min-w-[60px] max-[540px]:shrink-0 max-[540px]:snap-start",
               settingsTransition,
               settingsPress,
             )}

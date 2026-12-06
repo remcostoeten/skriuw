@@ -157,6 +157,7 @@
 
 .bubble-menu[data-docked="true"] button {
   min-width: 40px;
+  min-block-size: 40px;
   height: 40px;
   font-size: 14px;
 }
@@ -386,6 +387,12 @@ dialog.command-palette-large {
 @keyframes dialog-sheet-in {
   from {
     transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.dialog:not(.dialog-fullscreen):not(.command-palette)[open] {
+    animation: none;
   }
 }
 
