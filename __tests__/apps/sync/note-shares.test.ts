@@ -119,7 +119,7 @@ function note(
 
 beforeAll(async () => {
   await applyD1Migrations(env.AUTH_DB, env.TEST_MIGRATIONS);
-});
+}, 15_000);
 
 beforeEach(async () => {
   issuedIds = [];

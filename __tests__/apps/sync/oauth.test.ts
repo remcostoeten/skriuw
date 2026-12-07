@@ -35,7 +35,7 @@ describe("OAuth providers", () => {
 describe("desktop OAuth hand-off", () => {
   beforeAll(async () => {
     await applyD1Migrations(env.AUTH_DB, env.TEST_MIGRATIONS);
-  });
+  }, 15_000);
 
   it("sends the system browser to the provider with the state cookie", async () => {
     const response = await handleDesktopSignInRequest(
