@@ -177,6 +177,7 @@ export function CalendarView({
       case "agenda":
         return wrapCalendarSurface(
           <AgendaList
+            store={store}
             date={location.date}
             today={today}
             selectedKey={selectedKey}
@@ -190,6 +191,7 @@ export function CalendarView({
             <div className="flex max-h-[40%] shrink-0 flex-col overflow-y-auto border-b border-border">
               {wrapCalendarSurface(
                 <AgendaList
+                  store={store}
                   date={location.date}
                   today={today}
                   days={1}
