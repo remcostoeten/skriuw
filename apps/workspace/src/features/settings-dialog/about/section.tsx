@@ -110,6 +110,10 @@ export function AboutSection() {
 
   const statusText = updateStatusText(update);
   const installable = availableVersion(update);
+  const releaseNotes =
+    update.phase === "checked" && update.outcome.status === "available"
+      ? (update.outcome.notes ?? [])
+      : [];
 
   return (
     <section aria-label="About" className={settingsSection}>
@@ -125,6 +129,13 @@ export function AboutSection() {
             statusText ? (
               <span className={settingsRowDetail} role="status">
                 {statusText}
+                {releaseNotes.length > 0 && (
+                  <span className="mt-1 flex flex-col">
+                    {releaseNotes.map((note, index) => (
+                      <span key={`${index}-${note}`}>{note}</span>
+                    ))}
+                  </span>
+                )}
               </span>
             ) : null
           }

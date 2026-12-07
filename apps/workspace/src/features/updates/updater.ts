@@ -8,7 +8,7 @@ import { settingsCopy } from "@/shared/ui/settings-copy";
 export type UpdateOutcome =
   | { status: "unsupported" }
   | { status: "upToDate" }
-  | { status: "available"; version: string }
+  | { status: "available"; version: string; notes?: string[] }
   | { status: "error"; message: string };
 
 export type InstallProgress = {
@@ -44,16 +44,14 @@ export async function checkForUpdate(): Promise<UpdateOutcome> {
   checking ??= check()
     .then((update): UpdateOutcome => {
       if (!update) {
-        return pendingUpdate
-          ? { status: "available", version: pendingUpdate.version }
-          : { status: "upToDate" };
+        return pendingUpdate ? availableOutcome(pendingUpdate) : { status: "upToDate" };
       }
       if (pendingUpdate && (installing || pendingUpdate.version === update.version)) {
         update.close().catch((error) => console.error("closing a duplicate update failed", error));
-        return { status: "available", version: pendingUpdate.version };
+        return availableOutcome(pendingUpdate);
       }
       replacePendingUpdate(update);
-      return { status: "available", version: update.version };
+      return availableOutcome(update);
     })
     .catch((error): UpdateOutcome => ({
       status: "error",
@@ -63,6 +61,35 @@ export async function checkForUpdate(): Promise<UpdateOutcome> {
       checking = null;
     });
   return checking;
+}
+
+function availableOutcome(update: Update): UpdateOutcome {
+  const notes = releaseHighlights(update.body);
+  return notes.length > 0
+    ? { status: "available", version: update.version, notes }
+    : { status: "available", version: update.version };
+}
+
+/**
+ * @name releaseHighlights
+ * @description Turns release notes into short change lines, dropping headings
+ * and conventional-commit prefixes.
+ * @example
+ * releaseHighlights("## Changes\n\n- feat(vim): add motions"); // ["Add motions"]
+ */
+export function releaseHighlights(notes: string | undefined, limit = 5): string[] {
+  if (!notes) return [];
+  return (
+    notes
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => /^[-*] /.test(line))
+      // strips the bullet and a `type(scope)!:` conventional-commit prefix
+      .map((line) => line.replace(/^[-*]\s+(?:\w+(?:\([^)]*\))?!?:\s*)?/, ""))
+      .filter((line) => line.length > 0)
+      .slice(0, limit)
+      .map((line) => line.charAt(0).toUpperCase() + line.slice(1))
+  );
 }
 
 function replacePendingUpdate(next: Update): void {
@@ -103,12 +130,21 @@ export async function preparePendingUpdate(): Promise<void> {
     updateState.offer({
       platform: "desktop",
       version: update.version,
+      notes: releaseHighlights(update.body),
       apply: () => installUpdate(update),
     });
   }
 }
 
-async function installUpdate(update: Update): Promise<void> {
+function installUpdate(update: Update): Promise<void> {
+  if (installing) return installing;
+  installing = finishUpdateInstall(update).finally(() => {
+    installing = null;
+  });
+  return installing;
+}
+
+async function finishUpdateInstall(update: Update): Promise<void> {
   await preparePendingUpdate();
   await flushPendingWork();
   if (!installed) {
@@ -141,14 +177,13 @@ export async function installPendingUpdate(
     await updateState.apply();
     return;
   }
-  if (!installing) {
-    reportProgress = onProgress;
-    installing = installUpdate(update).finally(() => {
-      reportProgress = null;
-      installing = null;
-    });
+  if (installing) return installing;
+  reportProgress = onProgress;
+  try {
+    await installUpdate(update);
+  } finally {
+    reportProgress = null;
   }
-  await installing;
 }
 
 /**

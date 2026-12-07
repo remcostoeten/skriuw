@@ -1,6 +1,7 @@
 export type ReadyUpdate = {
   platform: "desktop" | "web";
   version?: string;
+  notes?: string[];
   apply: () => Promise<void>;
 };
 

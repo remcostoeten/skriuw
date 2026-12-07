@@ -7,6 +7,7 @@ import {
   downloadPercentage,
   installPendingUpdate,
   preparePendingUpdate,
+  releaseHighlights,
 } from "@/features/updates/updater";
 
 test("update check is unsupported outside the desktop shell", async () => {
@@ -71,4 +72,22 @@ test("the desktop update becomes ready only after download and installs on resta
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+test("release highlights keep change lines without commit prefixes", () => {
+  const notes = [
+    "## Changes since v2-v0.56.3",
+    "",
+    "- feat(vim): eliminate keystroke lag",
+    "- fix: polish touch targets",
+    "- perf(workspace)!: reduce typing latency",
+    "- plain change",
+  ].join("\n");
+  assert.deepEqual(releaseHighlights(notes, 3), [
+    "Eliminate keystroke lag",
+    "Polish touch targets",
+    "Reduce typing latency",
+  ]);
+  assert.deepEqual(releaseHighlights(""), []);
+  assert.deepEqual(releaseHighlights(undefined), []);
 });

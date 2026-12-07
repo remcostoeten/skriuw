@@ -8,7 +8,8 @@ export const UpdatePill = memo(function UpdatePill() {
   const { update, applying } = snapshot;
   const desktop = update.platform === "desktop";
   const action = desktop ? "Restart to update" : "Reload to update";
-  const label = applying ? (desktop ? "Restarting…" : "Reloading…") : action;
+  const idleLabel = update.version ? `Update to ${update.version}` : action;
+  const label = applying ? (desktop ? "Restarting…" : "Reloading…") : idleLabel;
 
   return (
     <button

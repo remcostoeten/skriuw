@@ -73,6 +73,7 @@ jobs:
         runs-on: ubuntu-latest
         outputs:
             release_id: ${{ steps.create.outputs.result }}
+            notes: ${{ steps.notes.outputs.notes }}
         steps:
             - uses: actions/checkout@v5
               with:
@@ -89,10 +90,12 @@ jobs:
                       printf 'notes<<SKRIUW_NOTES\n'
                       if [[ -n "$previous" ]]; then
                           printf '## Changes since %s\n\n' "$previous"
-                          git log --no-merges --pretty='- %s' "$previous..$GITHUB_REF_NAME"
+                          git log --no-merges --invert-grep --grep='^chore(v2): release ' \
+                              --pretty='- %s' "$previous..$GITHUB_REF_NAME"
                       else
                           printf '## Changes\n\n'
-                          git log --no-merges --pretty='- %s' -20 "$GITHUB_REF_NAME"
+                          git log --no-merges --invert-grep --grep='^chore(v2): release ' \
+                              --pretty='- %s' -20 "$GITHUB_REF_NAME"
                       fi
                       printf '\nSKRIUW_NOTES\n'
                   } >> "$GITHUB_OUTPUT"
@@ -222,6 +225,7 @@ jobs:
                   # wrapper, which breaks on Windows and re-runs the suite CI already ran
                   tauriScript: "bun run tauri:cli"
                   releaseId: ${{ needs.create-release.outputs.release_id }}
+                  releaseBody: ${{ needs.create-release.outputs.notes }}
                   includeUpdaterJson: true
                   args: ${{ matrix.args }}
 

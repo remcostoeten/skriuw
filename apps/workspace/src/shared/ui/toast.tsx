@@ -10,6 +10,7 @@ export type ToastAction = {
   label: string;
   /** Called when the action is pressed; the toast then dismisses. */
   run: () => void;
+  undoShortcut?: boolean;
 };
 
 export type ToastRequest = {
@@ -73,7 +74,7 @@ export function showToast(request: ToastRequest): () => void {
       : {}),
     onDismiss: (id: string) => clearAction(id),
   };
-  const hint = Boolean(request.action && run);
+  const hint = Boolean(request.action && run && request.action.undoShortcut !== false);
   const message =
     hint || request.description ? (
       <span className="flex flex-col items-start gap-1">
@@ -90,7 +91,7 @@ export function showToast(request: ToastRequest): () => void {
     );
   const instance = notify(message, options);
 
-  if (request.action && run) {
+  if (request.action && run && request.action.undoShortcut !== false) {
     actionableToast = {
       id: instance.id,
       run,
