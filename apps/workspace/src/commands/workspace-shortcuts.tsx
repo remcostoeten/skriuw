@@ -9,8 +9,13 @@ import { trackSequencePresses } from "./sequence-pending";
 import { opensNotesInTabs } from "@skriuw/renderer-core/settings/open-notes-in-tabs";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
+import { armQuitHold, cancelQuitHold } from "./quit-hold";
 import {
+  QUIT_ACTION_ID,
   effectiveShortcutKeys,
+  holdWorksWhileTyping,
+  quitHoldKey,
+  shortcutDefinition,
   shortcutShadowedByQuit,
   sameShortcutOverrides,
   sequenceHandlerOptions,
@@ -27,6 +32,10 @@ type ShortcutActions = Record<ShortcutActionId, () => void>;
 
 function selectTabsEnabled(state: RendererState): boolean {
   return opensNotesInTabs(state.settings);
+}
+
+function selectQuitHoldKey(state: RendererState): string | null {
+  return quitHoldKey(state.settings);
 }
 
 function selectSplitActive(state: RendererState): boolean {
@@ -164,9 +173,21 @@ export function WorkspaceShortcuts({
   const actionsRef = useRef(actions);
   actionsRef.current = actions;
   const overrides = useRendererSelector(store, selectShortcutOverrides, sameShortcutOverrides);
+  const holdKey = useRendererSelector(store, selectQuitHoldKey);
 
   const shortcutMap = useMemo(() => {
     const map: ShortcutMap = {};
+    if (holdKey !== null) {
+      map["quitApp:hold"] = {
+        keys: holdKey,
+        handler: (event) => armQuitHold(event, () => actionsRef.current[QUIT_ACTION_ID]()),
+        options: {
+          description: "Hold to quit",
+          preventDefault: true,
+          except: shortcutExcept(shortcutDefinition(QUIT_ACTION_ID), holdWorksWhileTyping(holdKey)),
+        },
+      };
+    }
     for (const definition of SHORTCUT_DEFINITIONS) {
       if (definition.boundInEditor) {
         continue;
@@ -208,7 +229,9 @@ export function WorkspaceShortcuts({
       }
     }
     return map;
-  }, [overrides]);
+  }, [holdKey, overrides]);
+
+  useEffect(() => cancelQuitHold, [holdKey]);
 
   const noteFocused = useNoteFocusScope();
   const tabsEnabled = useRendererSelector(store, selectTabsEnabled);
@@ -275,7 +298,7 @@ export function WorkspaceShortcuts({
         .map((definition) => definition.id),
     );
     for (const [id, result] of Object.entries(results)) {
-      if (active.has(id.replace(/:secondary$/, ""))) {
+      if (active.has(id.replace(/:(secondary|hold)$/, ""))) {
         result.enable();
       } else {
         result.disable();

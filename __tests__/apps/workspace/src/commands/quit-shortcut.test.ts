@@ -2,11 +2,19 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { WorkspaceSettings } from "@skriuw/renderer-core/contracts/workspace";
 import {
+  QUIT_PRESETS,
+  changeQuitHold,
   changeQuitShortcutEnabled,
+  findQuitHoldConflict,
   findShortcutConflict,
+  holdWorksWhileTyping,
   quitCombo,
   quitComboError,
+  quitHoldEnabled,
+  quitHoldKey,
+  quitHoldKeyError,
   quitShortcutEnabled,
+  storedQuitHoldKey,
   shortcutBindsOnPlatform,
   shortcutDefinition,
   shortcutOverridesFromSettings,
@@ -84,4 +92,49 @@ test("no action can take the live quit combo, but a switched-off one is free", (
 
   const off = shortcutOverridesFromSettings(changeQuitShortcutEnabled(settingsWith({}), false));
   assert.equal(findShortcutConflict(off, "createNote", "mod+shift+q"), null);
+});
+
+test("every quit preset is a valid quit combo", () => {
+  for (const preset of QUIT_PRESETS) {
+    assert.equal(quitComboError(preset), null);
+  }
+});
+
+test("ctrl+w as quit takes close tab's keys", () => {
+  const overrides = shortcutOverridesFromSettings(settingsWith({}));
+  assert.equal(findShortcutConflict(overrides, "quitApp", "mod+w")?.actionId, "closeTab");
+  assert.equal(findShortcutConflict(overrides, "quitApp", "mod+q"), null);
+});
+
+test("hold to quit is off by default with q as its key", () => {
+  const settings = settingsWith({});
+  assert.equal(quitHoldEnabled(settings), false);
+  assert.equal(storedQuitHoldKey(settings), "q");
+  assert.equal(quitHoldKey(settings), null);
+  const on = changeQuitHold(settings, { enabled: true });
+  assert.equal(quitHoldKey(on), "q");
+  assert.equal(quitHoldKey(changeQuitHold(on, { key: "ctrl+k" })), "ctrl+k");
+});
+
+test("an invalid stored hold key falls back to q", () => {
+  const settings = changeQuitHold(settingsWith({}), { enabled: true, key: "g then q" });
+  assert.equal(quitHoldKey(settings), "q");
+  assert.notEqual(quitHoldKeyError("ctrl+c"), null);
+  assert.equal(quitHoldKeyError("q"), null);
+});
+
+test("a live hold key blocks other actions and a taken key blocks the hold", () => {
+  const overrides = shortcutOverridesFromSettings(settingsWith({}));
+  assert.equal(findShortcutConflict(overrides, "createNote", "q", "q")?.slot, "hold");
+  assert.equal(findShortcutConflict(overrides, "createNote", "q", null), null);
+  assert.equal(findQuitHoldConflict(overrides, "mod+w")?.actionId, "closeTab");
+  assert.equal(findQuitHoldConflict(overrides, "mod+shift+q")?.actionId, "quitApp");
+  assert.equal(findQuitHoldConflict(overrides, "q"), null);
+});
+
+test("only a hold key holding ctrl or cmd arms while typing", () => {
+  assert.equal(holdWorksWhileTyping("q"), false);
+  assert.equal(holdWorksWhileTyping("shift+q"), false);
+  assert.equal(holdWorksWhileTyping("ctrl+q"), true);
+  assert.equal(holdWorksWhileTyping("meta+q"), true);
 });

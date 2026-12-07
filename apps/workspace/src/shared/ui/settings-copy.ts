@@ -147,6 +147,11 @@ export const settingsCopy = {
     unboundWhileQuitUsesTheSame: "Unbound while Quit uses the same keys.",
     resetAllShortcutsToDefaults: "Reset all shortcuts to defaults",
     quitWithAKeyboardShortcut: "Quit with a keyboard shortcut",
+    quitKeys: "Quit keys",
+    reservedForHoldToQuit: "Reserved for “Hold to quit”",
+    holdToQuit: "Hold to quit",
+    holdToQuitKey: "Change the hold to quit key",
+    holdIgnoredWhileTyping: "Ignored while typing unless the key holds Ctrl or Cmd.",
   },
   account: {
     encryptThisWorkspace: "Encrypt this workspace",

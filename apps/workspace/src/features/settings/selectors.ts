@@ -4,7 +4,12 @@ import {
   usesBlockDragHandle,
   usesFacehashAvatar,
 } from "@/features/settings/settings-model";
-import { quitShortcutEnabled, storedShortcutOverrides } from "@/commands/bindings";
+import {
+  quitHoldEnabled,
+  quitShortcutEnabled,
+  storedQuitHoldKey,
+  storedShortcutOverrides,
+} from "@/commands/bindings";
 import type { ShortcutOverrides } from "@/commands/bindings";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
 
@@ -14,6 +19,14 @@ export function selectStoredShortcutOverrides(state: RendererState): ShortcutOve
 
 export function selectQuitShortcutEnabled(state: RendererState): boolean {
   return quitShortcutEnabled(state.settings);
+}
+
+export function selectQuitHoldEnabled(state: RendererState): boolean {
+  return quitHoldEnabled(state.settings);
+}
+
+export function selectStoredQuitHoldKey(state: RendererState): string {
+  return storedQuitHoldKey(state.settings);
 }
 
 export function selectSettings(state: RendererState) {

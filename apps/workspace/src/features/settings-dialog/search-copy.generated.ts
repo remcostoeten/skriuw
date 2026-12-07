@@ -145,6 +145,8 @@ export const SETTINGS_SEARCH_COPY = {
     "Replace token",
   ],
   shortcuts: [
+    "Quit",
+    "Change shortcut for Quit",
     "Keyboard shortcuts",
     "All shortcuts",
     "Filter shortcuts",
@@ -469,6 +471,16 @@ export const SETTINGS_SEARCH_GROUPS = {
       rows: [
         { label: "Filter shortcuts", detail: "" },
         { label: "Reset all shortcuts to defaults", detail: "" },
+      ],
+    },
+    {
+      id: "quit",
+      title: "Quit",
+      hint: "",
+      keywords: "quit exit close app hold long press",
+      rows: [
+        { label: "Quit keys", detail: "" },
+        { label: "Hold to quit", detail: "" },
       ],
     },
   ],

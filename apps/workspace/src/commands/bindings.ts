@@ -20,6 +20,16 @@ export const QUIT_ACTION_ID = "quitApp" satisfies ShortcutActionId;
 
 const QUIT_ENABLED_SETTING = "quitShortcutEnabled";
 
+const QUIT_HOLD_ENABLED_SETTING = "quitHoldEnabled";
+
+const QUIT_HOLD_KEY_SETTING = "quitHoldKey";
+
+export const DEFAULT_QUIT_HOLD_KEY = "q";
+
+export const QUIT_HOLD_MS = 2000;
+
+export const QUIT_PRESETS = ["mod+q", "mod+w", "mod+shift+q"] as const;
+
 /** Chords Quit may never take, because text fields and the editor need them. */
 const QUIT_RESERVED_COMBOS = ["mod+a", "mod+c", "mod+v", "mod+x", "mod+z", "mod+shift+z", "mod+y"];
 
@@ -261,6 +271,98 @@ export function quitComboError(combo: string): string | null {
 }
 
 /**
+ * @name quitHoldKeyError
+ * @description Validates a key for hold to quit. It must be one key or chord, not
+ * a sequence, and may not take a clipboard or undo chord. Returns the reason it
+ * is refused, or null.
+ *
+ * @example
+ * const error = quitHoldKeyError("q");
+ */
+export function quitHoldKeyError(combo: string): string | null {
+  const trimmed = combo.trim();
+  if (trimmed.length === 0 || isKeySequence(trimmed)) {
+    return "Hold to quit needs a single key";
+  }
+  if (QUIT_RESERVED_COMBOS.some((reserved) => sameCombo(reserved, trimmed))) {
+    return "Reserved for editing text";
+  }
+  return null;
+}
+
+/**
+ * @name quitHoldEnabled
+ * @description Whether holding a key quits the app. Off unless switched on.
+ *
+ * @example
+ * if (quitHoldEnabled(state.settings)) {
+ *   armQuitHold(event, quit);
+ * }
+ */
+export function quitHoldEnabled(settings: WorkspaceSettings): boolean {
+  return settings[QUIT_HOLD_ENABLED_SETTING] === true;
+}
+
+/**
+ * @name storedQuitHoldKey
+ * @description The recorded hold-to-quit key, also while hold to quit is off.
+ * Falls back to `q` when nothing valid is stored.
+ *
+ * @example
+ * const key = storedQuitHoldKey(state.settings);
+ */
+export function storedQuitHoldKey(settings: WorkspaceSettings): string {
+  const raw = settings[QUIT_HOLD_KEY_SETTING];
+  return typeof raw === "string" && quitHoldKeyError(raw) === null ? raw : DEFAULT_QUIT_HOLD_KEY;
+}
+
+/**
+ * @name quitHoldKey
+ * @description The live hold-to-quit key, or null while hold to quit is off.
+ *
+ * @example
+ * const holdKey = quitHoldKey(state.settings);
+ */
+export function quitHoldKey(settings: WorkspaceSettings): string | null {
+  return quitHoldEnabled(settings) ? storedQuitHoldKey(settings) : null;
+}
+
+/**
+ * @name holdWorksWhileTyping
+ * @description Whether a hold key may arm while the caret is in a text field or
+ * the editor. Only chords holding Ctrl or Cmd may; a plain key would type.
+ *
+ * @example
+ * holdWorksWhileTyping("q"); // false
+ */
+export function holdWorksWhileTyping(combo: string): boolean {
+  const parsed = parseShortcut(combo);
+  return parsed.modifiers.ctrl || parsed.modifiers.meta;
+}
+
+/**
+ * @name changeQuitHold
+ * @description Returns settings with hold to quit switched on or off, or with a
+ * new hold key.
+ *
+ * @example
+ * updateSettings(store, changeQuitHold(settings, { enabled: true }));
+ */
+export function changeQuitHold(
+  settings: WorkspaceSettings,
+  change: { enabled?: boolean; key?: string },
+): WorkspaceSettings {
+  const next = { ...settings };
+  if (change.enabled !== undefined) {
+    next[QUIT_HOLD_ENABLED_SETTING] = change.enabled;
+  }
+  if (change.key !== undefined) {
+    next[QUIT_HOLD_KEY_SETTING] = change.key;
+  }
+  return next;
+}
+
+/**
  * @name storedShortcutOverrides
  * @description The combos the user recorded, including a Quit combo that is
  * currently switched off. What the shortcuts settings display and edit; runtime
@@ -440,7 +542,7 @@ export type ShortcutConflict = {
   actionId: ShortcutActionId;
   label: string;
   /** Which of the action's combos the new binding collides with. */
-  slot: "primary" | "secondary";
+  slot: "primary" | "secondary" | "hold";
 };
 
 /**
@@ -557,9 +659,36 @@ export function findShortcutConflict(
   overrides: ShortcutOverrides,
   actionId: ShortcutActionId,
   combo: string,
+  holdKey: string | null = null,
+): ShortcutConflict | null {
+  if (holdKey !== null && sameCombo(holdKey, combo)) {
+    return { actionId: QUIT_ACTION_ID, label: "Hold to quit", slot: "hold" };
+  }
+  return comboOwner(overrides, combo, actionId);
+}
+
+/**
+ * @name findQuitHoldConflict
+ * @description The action, Quit included, whose binding already uses `combo`,
+ * so a hold key never doubles as a tap shortcut. Null means the key is free.
+ *
+ * @example
+ * const conflict = findQuitHoldConflict(overrides, "q");
+ */
+export function findQuitHoldConflict(
+  overrides: ShortcutOverrides,
+  combo: string,
+): ShortcutConflict | null {
+  return comboOwner(overrides, combo, null);
+}
+
+function comboOwner(
+  overrides: ShortcutOverrides,
+  combo: string,
+  skip: ShortcutActionId | null,
 ): ShortcutConflict | null {
   for (const definition of SHORTCUT_DEFINITIONS) {
-    if (definition.id === actionId) {
+    if (definition.id === skip) {
       continue;
     }
     for (const candidate of shortcutCombos(definition, overrides)) {

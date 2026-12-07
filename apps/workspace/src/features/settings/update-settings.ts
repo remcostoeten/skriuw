@@ -5,7 +5,7 @@ import {
   resetShortcutOverrides,
 } from "./settings-model";
 import type { EditableSettings } from "./settings-model";
-import { changeQuitShortcutEnabled } from "@/commands/bindings";
+import { changeQuitHold, changeQuitShortcutEnabled } from "@/commands/bindings";
 import { SHORTCUT_DEFINITIONS } from "@/commands/definitions";
 import type { ShortcutActionId } from "@/commands/definitions";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
@@ -21,6 +21,13 @@ export function updateSetting<K extends keyof EditableSettings>(
 
 export function setQuitShortcutEnabled(store: RendererStore, enabled: boolean): void {
   updateSettings(store, changeQuitShortcutEnabled(store.getState().settings, enabled));
+}
+
+export function setQuitHold(
+  store: RendererStore,
+  change: { enabled?: boolean; key?: string },
+): void {
+  updateSettings(store, changeQuitHold(store.getState().settings, change));
 }
 
 export function setShortcutOverride(

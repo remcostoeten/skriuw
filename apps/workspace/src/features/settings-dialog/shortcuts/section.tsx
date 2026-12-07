@@ -5,7 +5,6 @@ import { formatShortcut } from "@remcostoeten/use-shortcut/formatter";
 import {
   clearAllShortcutOverrides,
   clearShortcutOverride,
-  setQuitShortcutEnabled,
   setShortcutOverride,
 } from "@/features/settings/update-settings";
 import { SearchIcon } from "@/shared/icons/static";
@@ -17,7 +16,6 @@ import {
   effectiveShortcutKeys,
   findShortcutConflict,
   isDefaultBinding,
-  quitComboError,
   sameCombo,
   sameShortcutOverrides,
   selectShortcutOverrides,
@@ -31,7 +29,8 @@ import {
 } from "@/commands/settings-search";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import {
-  selectQuitShortcutEnabled,
+  selectQuitHoldEnabled,
+  selectStoredQuitHoldKey,
   selectStoredShortcutOverrides,
 } from "@/features/settings/selectors";
 import {
@@ -42,11 +41,11 @@ import {
   settingsFieldFocus,
   settingsRowDescription,
   settingsSection,
-  settingsToggleInput,
 } from "@/shared/ui/settings-controls";
 import { useSettingsLedger } from "@/shared/ui/settings-ledger";
 import type { SectionProps } from "@/features/settings-dialog/sections";
 import { shortcutGroupId } from "@/features/settings-dialog/navigation";
+import { QuitSettings } from "./quit-settings";
 
 const LISTBOX_ID = "shortcut-search-listbox";
 
@@ -64,7 +63,9 @@ export function ShortcutsSection({
     selectStoredShortcutOverrides,
     sameShortcutOverrides,
   );
-  const quitEnabled = useRendererSelector(store, selectQuitShortcutEnabled);
+  const holdEnabled = useRendererSelector(store, selectQuitHoldEnabled);
+  const storedHoldKey = useRendererSelector(store, selectStoredQuitHoldKey);
+  const holdKey = holdEnabled ? storedHoldKey : null;
   const ledger = useSettingsLedger();
   const [query, setQuery] = useState("");
   const [listboxOpen, setListboxOpen] = useState(false);
@@ -72,8 +73,20 @@ export function ShortcutsSection({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const recorderHandles = useRef(new Map<string, ShortcutRecorderHandle>());
   const searching = Boolean(ledger?.search);
-  const groups = filterShortcutSettings(storedOverrides, ledger?.search ? ledger.query : query);
-  const matchCount = shortcutSettingsCount(groups);
+  const matchedGroups = filterShortcutSettings(
+    storedOverrides,
+    ledger?.search ? ledger.query : query,
+  );
+  const quitMatches = matchedGroups.some((entry) =>
+    entry.definitions.some((definition) => definition.id === QUIT_ACTION_ID),
+  );
+  const groups = matchedGroups
+    .map((entry) => ({
+      group: entry.group,
+      definitions: entry.definitions.filter((definition) => definition.id !== QUIT_ACTION_ID),
+    }))
+    .filter((entry) => entry.definitions.length > 0);
+  const matchCount = shortcutSettingsCount(matchedGroups);
   const suggestions = shortcutSearchSuggestions(storedOverrides, query);
   const expanded = listboxOpen && suggestions.length > 0;
   const trimmedQuery = query.trim();
@@ -97,21 +110,17 @@ export function ShortcutsSection({
   }, [recordingCountRef, searching]);
 
   function recordShortcut(definition: ShortcutDefinition, combo: string): string | null {
-    if (definition.id === QUIT_ACTION_ID) {
-      const error = quitComboError(combo);
-      if (error) {
-        return error;
-      }
-    } else {
-      const conflict = findShortcutConflict(overrides, definition.id, combo);
-      if (conflict?.actionId === QUIT_ACTION_ID) {
-        return settingsCopy.shortcuts.reservedForQuit;
-      }
-      if (conflict) {
-        return conflict.slot === "secondary"
-          ? `Already an alternate for “${conflict.label}”`
-          : `Already used by “${conflict.label}”`;
-      }
+    const conflict = findShortcutConflict(overrides, definition.id, combo, holdKey);
+    if (conflict?.slot === "hold") {
+      return settingsCopy.shortcuts.reservedForHoldToQuit;
+    }
+    if (conflict?.actionId === QUIT_ACTION_ID) {
+      return settingsCopy.shortcuts.reservedForQuit;
+    }
+    if (conflict) {
+      return conflict.slot === "secondary"
+        ? `Already an alternate for “${conflict.label}”`
+        : `Already used by “${conflict.label}”`;
     }
     if (sameCombo(combo, effectiveShortcutKeys(definition, storedOverrides))) {
       return null;
@@ -121,9 +130,6 @@ export function ShortcutsSection({
   }
 
   function rowDescription(definition: ShortcutDefinition): string | null {
-    if (definition.id === QUIT_ACTION_ID) {
-      return settingsCopy.shortcuts.twoOrThreeKeysHoldingCtrl;
-    }
     const keys = effectiveShortcutKeys(definition, overrides);
     return shortcutShadowedByQuit(definition, keys, overrides)
       ? settingsCopy.shortcuts.unboundWhileQuitUsesTheSame
@@ -288,6 +294,14 @@ export function ShortcutsSection({
           </p>
         )}
       </SettingsGroup>
+      {quitMatches && (
+        <QuitSettings
+          store={store}
+          overrides={overrides}
+          storedOverrides={storedOverrides}
+          recordingCountRef={recordingCountRef}
+        />
+      )}
       {groups.map(({ group, definitions }) => (
         <SettingsGroup key={group} id={shortcutGroupId(group)} title={group}>
           {definitions.map((definition) => (
@@ -299,16 +313,6 @@ export function ShortcutsSection({
               className="min-h-10 py-[7px]"
             >
               <span className="flex items-center gap-2.5">
-                {definition.id === QUIT_ACTION_ID && (
-                  <input
-                    type="checkbox"
-                    data-directional-focus
-                    className={settingsToggleInput}
-                    checked={quitEnabled}
-                    aria-label={settingsCopy.shortcuts.quitWithAKeyboardShortcut}
-                    onChange={(event) => setQuitShortcutEnabled(store, event.currentTarget.checked)}
-                  />
-                )}
                 <ShortcutRecorder
                   value={effectiveShortcutKeys(definition, storedOverrides)}
                   isDefault={isDefaultBinding(definition, storedOverrides)}
