@@ -11,3 +11,8 @@ AUTH_TRUSTED_ORIGINS="http://localhost:5183,http://tauri.localhost,tauri://local
 # GITHUB_CLIENT_SECRET=""
 # GOOGLE_CLIENT_ID=""
 # GOOGLE_CLIENT_SECRET=""
+# Optional. Turns on calendar reminder push when both keys are set: the
+# uncompressed P-256 public key and its private scalar, both base64url.
+# VAPID_PUBLIC_KEY=""
+# VAPID_PRIVATE_KEY=""
+# VAPID_SUBJECT="https://skriuw.com"

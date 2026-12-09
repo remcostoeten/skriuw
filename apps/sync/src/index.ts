@@ -22,6 +22,12 @@ import { handleSyncProvisionRequest, handleSyncWorkspaceStateRequest } from "./p
 import { handleDesktopSignInRequest } from "./desktop-sign-in";
 import { handleAccountDeletionRequest } from "./account-deletion";
 import { handleNoteShareRequest, handlePublicShareRequest, newShareId } from "./note-shares";
+import {
+  type PushEnv,
+  deliverDueReminders,
+  handlePushReminderRequest,
+  vapidKeys,
+} from "./push-reminders";
 
 function jsonError(status: number, code: string): Response {
   return Response.json({ error: code }, { status });
@@ -49,6 +55,7 @@ function healthReport(env: Env) {
       ({ operationType }) => operationType,
     ).sort(),
     clientCapabilityReport: true,
+    pushPublicKey: vapidKeys(env as Env & PushEnv)?.publicKey ?? null,
   };
 }
 
@@ -56,7 +63,9 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
-      return Response.json(healthReport(env));
+      return Response.json(healthReport(env), {
+        headers: { "Access-Control-Allow-Origin": "*" },
+      });
     }
     if (url.pathname.startsWith("/shares/")) {
       return handlePublicShareRequest(request, env.AUTH_DB, env.SYNC_CONTENT);
@@ -121,18 +130,37 @@ export default {
                       await auth.api.deleteUser({ headers, body: {} });
                     },
                   })
-                : await handlePublicSyncRequest(request, {
-                    accessConfiguration,
-                    resolveWorkspace,
-                    contentStore: new WorkspaceContentStore(env.SYNC_CONTENT),
-                    log: logSyncSecurityEvent,
-                    nowEpochSeconds,
-                  });
+                : url.pathname === "/v1/push/reminders"
+                  ? await handlePushReminderRequest(request, {
+                      accessConfiguration,
+                      database: env.AUTH_DB,
+                      vapid: vapidKeys(env as Env & PushEnv),
+                      nowEpochSeconds,
+                    })
+                  : await handlePublicSyncRequest(request, {
+                      accessConfiguration,
+                      resolveWorkspace,
+                      contentStore: new WorkspaceContentStore(env.SYNC_CONTENT),
+                      log: logSyncSecurityEvent,
+                      nowEpochSeconds,
+                    });
       if (response.status === 101) {
         return response;
       }
       return withHeaders(response, headers);
     }
     return jsonError(404, "not_found");
+  },
+  async scheduled(_controller: ScheduledController, env: Env, context: ExecutionContext) {
+    const vapid = vapidKeys(env as Env & PushEnv);
+    if (!vapid) return;
+    context.waitUntil(
+      deliverDueReminders({
+        database: env.AUTH_DB,
+        vapid,
+        nowEpochSeconds: () => Math.floor(Date.now() / 1_000),
+        send: (endpoint, init) => fetch(endpoint, init),
+      }),
+    );
   },
 } satisfies ExportedHandler<Env>;
