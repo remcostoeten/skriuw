@@ -12,7 +12,6 @@ export const MAX_SUBSCRIPTIONS_PER_ACCOUNT = 20;
 const MAX_ENDPOINT_LENGTH = 1_024;
 const MAX_BODY_BYTES = 1_200 * 1_024;
 const DELIVERY_BATCH = 200;
-const MIN_TTL_SECONDS = 60;
 const MAX_TTL_SECONDS = 24 * 60 * 60;
 const JWT_LIFETIME_SECONDS = 12 * 60 * 60;
 const DEFAULT_SUBJECT = "https://skriuw.com";
@@ -59,10 +58,9 @@ type DeliveryDependencies = {
   send: PushSend;
 };
 
-type DueRow = {
-  id: number;
+type ClaimedRow = {
   subscription_id: string;
-  endpoint: string;
+  fire_at: number;
   expires_at: number;
   payload: string;
 };
@@ -109,7 +107,7 @@ export async function handlePushReminderRequest(
     now,
   );
   if (!authentication.ok) return accessError(authentication.code);
-  const { subject: userId, sessionId } = authentication.identity;
+  const { subject: userId, sessionId, expiresAtEpochSeconds } = authentication.identity;
 
   const body = await readScheduleBody(request, now);
   if (!body.ok) return errorResponse(body.status, body.code);
@@ -127,15 +125,17 @@ export async function handlePushReminderRequest(
   await database.batch([
     database
       .prepare(
-        `INSERT INTO push_subscription (id, user_id, session_id, endpoint, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5)
+        `INSERT INTO push_subscription
+           (id, user_id, session_id, session_expires_at, endpoint, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)
          ON CONFLICT(id) DO UPDATE SET
            user_id = excluded.user_id,
            session_id = excluded.session_id,
+           session_expires_at = excluded.session_expires_at,
            endpoint = excluded.endpoint,
            updated_at = excluded.updated_at`,
       )
-      .bind(subscriptionId, userId, sessionId, body.endpoint, now),
+      .bind(subscriptionId, userId, sessionId, expiresAtEpochSeconds, body.endpoint, now),
     database.prepare("DELETE FROM push_reminder WHERE subscription_id = ?1").bind(subscriptionId),
     ...body.reminders.map((reminder) =>
       database
@@ -147,12 +147,12 @@ export async function handlePushReminderRequest(
     ),
     database
       .prepare(
-        `DELETE FROM push_subscription WHERE user_id = ?1 AND id NOT IN (
-           SELECT id FROM push_subscription WHERE user_id = ?1
+        `DELETE FROM push_subscription WHERE user_id = ?1 AND id != ?3 AND id NOT IN (
+           SELECT id FROM push_subscription WHERE user_id = ?1 AND id != ?3
            ORDER BY updated_at DESC, id LIMIT ?2
          )`,
       )
-      .bind(userId, MAX_SUBSCRIPTIONS_PER_ACCOUNT),
+      .bind(userId, MAX_SUBSCRIPTIONS_PER_ACCOUNT - 1, subscriptionId),
   ]);
   return Response.json(
     { scheduled: body.reminders.length },
@@ -162,10 +162,12 @@ export async function handlePushReminderRequest(
 
 /**
  * @name deliverDueReminders
- * @description Sends every reminder whose moment has come. A reminder is
- * removed before it is sent, so a retried run never notifies twice, and one
- * whose event already started is dropped unsent. A subscription the push
- * service reports gone is removed with its schedule.
+ * @description Sends every reminder whose moment has come. Due reminders are
+ * claimed and removed in one statement, so overlapping runs never send one
+ * twice. A reminder whose event already started, or whose session expired, is
+ * dropped unsent; one the push service could not take right now is put back
+ * for the next run. A subscription the push service reports gone is removed
+ * with its schedule.
  *
  * @example
  * await deliverDueReminders({ database, vapid, nowEpochSeconds, send: fetch });
@@ -173,22 +175,31 @@ export async function handlePushReminderRequest(
 export async function deliverDueReminders(dependencies: DeliveryDependencies): Promise<number> {
   const { database, vapid, send } = dependencies;
   const now = dependencies.nowEpochSeconds();
-  const due = await database
+  const claimed = await database
     .prepare(
-      `SELECT r.id, r.subscription_id, r.expires_at, r.payload, s.endpoint
-       FROM push_reminder r JOIN push_subscription s ON s.id = r.subscription_id
-       WHERE r.fire_at <= ?1 ORDER BY r.fire_at LIMIT ?2`,
+      `DELETE FROM push_reminder WHERE id IN (
+         SELECT id FROM push_reminder WHERE fire_at <= ?1 ORDER BY fire_at LIMIT ?2
+       ) RETURNING subscription_id, fire_at, expires_at, payload`,
     )
     .bind(now, DELIVERY_BATCH)
-    .all<DueRow>();
-  if (due.results.length === 0) return 0;
-  await database.batch(
-    due.results.map((row) =>
-      database.prepare("DELETE FROM push_reminder WHERE id = ?1").bind(row.id),
-    ),
-  );
+    .all<ClaimedRow>();
+  const live = claimed.results.filter((row) => row.expires_at > now);
+  if (live.length === 0) return 0;
 
-  const live = due.results.filter((row) => row.expires_at > now);
+  const subscriptionIds = [...new Set(live.map((row) => row.subscription_id))];
+  const endpoints = new Map<string, string>();
+  for (let offset = 0; offset < subscriptionIds.length; offset += 50) {
+    const ids = subscriptionIds.slice(offset, offset + 50);
+    const found = await database
+      .prepare(
+        `SELECT id, endpoint FROM push_subscription
+         WHERE session_expires_at > ?1 AND id IN (${ids.map((_, index) => `?${index + 2}`).join(", ")})`,
+      )
+      .bind(now, ...ids)
+      .all<{ id: string; endpoint: string }>();
+    for (const row of found.results) endpoints.set(row.id, row.endpoint);
+  }
+
   const tokens = new Map<string, Promise<string>>();
   function tokenFor(audience: string): Promise<string> {
     let token = tokens.get(audience);
@@ -200,14 +211,16 @@ export async function deliverDueReminders(dependencies: DeliveryDependencies): P
   }
 
   const gone = new Set<string>();
+  const retry: ClaimedRow[] = [];
   let sent = 0;
   await Promise.all(
     live.map(async (row) => {
+      const endpoint = endpoints.get(row.subscription_id);
+      if (!endpoint) return;
       try {
-        const audience = new URL(row.endpoint).origin;
-        const token = await tokenFor(audience);
-        const ttl = Math.min(MAX_TTL_SECONDS, Math.max(MIN_TTL_SECONDS, row.expires_at - now));
-        const response = await send(row.endpoint, {
+        const token = await tokenFor(new URL(endpoint).origin);
+        const ttl = Math.min(MAX_TTL_SECONDS, row.expires_at - now);
+        const response = await send(endpoint, {
           method: "POST",
           headers: {
             Authorization: `vapid t=${token}, k=${vapid.publicKey}`,
@@ -222,23 +235,37 @@ export async function deliverDueReminders(dependencies: DeliveryDependencies): P
           gone.add(row.subscription_id);
           return;
         }
+        if (response.status === 429 || response.status >= 500) {
+          retry.push(row);
+          return;
+        }
         if (!response.ok) {
-          console.warn("push reminder rejected", response.status, new URL(row.endpoint).host);
+          console.warn("push reminder rejected", response.status, new URL(endpoint).host);
           return;
         }
         sent += 1;
       } catch (error) {
         console.error("push reminder failed", error);
+        retry.push(row);
       }
     }),
   );
-  if (gone.size > 0) {
-    await database.batch(
-      [...gone].map((id) =>
-        database.prepare("DELETE FROM push_subscription WHERE id = ?1").bind(id),
+  const cleanup = [
+    ...[...gone].map((id) =>
+      database.prepare("DELETE FROM push_subscription WHERE id = ?1").bind(id),
+    ),
+    ...retry
+      .filter((row) => !gone.has(row.subscription_id))
+      .map((row) =>
+        database
+          .prepare(
+            `INSERT INTO push_reminder (subscription_id, fire_at, expires_at, payload)
+             SELECT ?1, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM push_subscription WHERE id = ?1)`,
+          )
+          .bind(row.subscription_id, row.fire_at, row.expires_at, row.payload),
       ),
-    );
-  }
+  ];
+  if (cleanup.length > 0) await database.batch(cleanup);
   return sent;
 }
 

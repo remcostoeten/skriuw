@@ -22,13 +22,16 @@ cloud cannot compute reminders itself: events reach it end-to-end encrypted.
   event start (to drop a reminder once the event began) and ciphertext. It
   never sees a title.
 - **A schedule belongs to the session that uploaded it.** The subscription row
-  references the Better Auth session, so signing out, revoking that session or
-  deleting the account removes its schedule without help from the device.
+  references the Better Auth session and keeps its expiry, so signing out,
+  revoking or letting that session expire, or deleting the account, stops its
+  schedule without help from the device.
 - **The Worker sends only to known push services** (FCM, Mozilla, Apple, WNS)
   over HTTPS, and removes a subscription the service reports gone.
-- **A reminder is deleted before it is sent**, so a retried cron never
-  notifies twice. The open app and the push share the notification tag, so
-  the second one replaces the first without a second alert.
+- **A run claims due reminders with one `DELETE ... RETURNING`**, so
+  overlapping runs never send one twice. A reminder the push service refuses
+  with 429 or 5xx is put back until its event starts. The open app and the
+  push share the notification tag, so the second one replaces the first
+  without a second alert.
 - Push is off until the deployment has `VAPID_PUBLIC_KEY` and
   `VAPID_PRIVATE_KEY`. `/health` reports `pushPublicKey`, null when off.
 

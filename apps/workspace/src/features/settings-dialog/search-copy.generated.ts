@@ -31,6 +31,7 @@ export const SETTINGS_SEARCH_COPY = {
     "Checking macros…",
     "Event reminders",
     "Allow notifications",
+    "Set up push",
     "Off",
     "Custom",
     "Editor preferences",

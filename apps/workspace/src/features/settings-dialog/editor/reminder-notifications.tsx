@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { enableReminderNotifications } from "@/features/calendar/reminders";
-import { preparePushReminders, pushRemindersSupported } from "@/features/calendar/push-schedule";
+import {
+  hasPushSubscription,
+  preparePushReminders,
+  pushRemindersSupported,
+} from "@/features/calendar/push-schedule";
 import { Button } from "@/shared/ui/button";
 import { SettingsRow } from "@/shared/ui/settings-controls";
 
@@ -27,10 +31,16 @@ function detailFor(permission: Permission): string {
 export function ReminderNotificationsSetting() {
   const [permission, setPermission] = useState<Permission>(currentPermission);
   const [pending, setPending] = useState(false);
+  const [needsSetup, setNeedsSetup] = useState(false);
+
+  async function checkSetup(): Promise<void> {
+    const offered = await preparePushReminders();
+    setNeedsSetup(offered && !(await hasPushSubscription()));
+  }
 
   useEffect(() => {
-    preparePushReminders().catch((error: unknown) =>
-      console.warn("push reminder key could not be loaded", error),
+    checkSetup().catch((error: unknown) =>
+      console.warn("push reminder setup could not be checked", error),
     );
   }, []);
 
@@ -43,6 +53,7 @@ export function ReminderNotificationsSetting() {
       setPermission(currentPermission());
     } finally {
       setPending(false);
+      await checkSetup().catch(() => setNeedsSetup(true));
     }
   }
 
@@ -51,6 +62,10 @@ export function ReminderNotificationsSetting() {
       {permission === "default" ? (
         <Button onClick={() => void allow()} disabled={pending}>
           Allow notifications
+        </Button>
+      ) : permission === "granted" && needsSetup ? (
+        <Button onClick={() => void allow()} disabled={pending}>
+          Set up push
         </Button>
       ) : null}
     </SettingsRow>

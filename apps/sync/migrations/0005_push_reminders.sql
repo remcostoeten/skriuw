@@ -2,6 +2,7 @@ CREATE TABLE push_subscription (
   id TEXT PRIMARY KEY NOT NULL,
   user_id TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
   session_id TEXT NOT NULL REFERENCES "session"(id) ON DELETE CASCADE,
+  session_expires_at INTEGER NOT NULL,
   endpoint TEXT NOT NULL,
   updated_at INTEGER NOT NULL
 );

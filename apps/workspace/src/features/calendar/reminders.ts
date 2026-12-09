@@ -142,15 +142,15 @@ export async function enableReminderNotifications(): Promise<NotificationPermiss
     await subscribeForPushReminders();
     const { from, to } = pushHorizon();
     calendarRanges.ensure(from, to);
-    const now = Date.now();
-    const due = calendarRanges.loaded(from, to)
-      ? dueReminders(
-          calendarRanges.occurrences(from, to),
-          now,
-          now + PUSH_HORIZON_DAYS * 86_400_000,
-        )
-      : [];
-    await syncPushReminders(due, reminderMessage, true);
+    if (calendarRanges.loaded(from, to)) {
+      const now = Date.now();
+      const due = dueReminders(
+        calendarRanges.occurrences(from, to),
+        now,
+        now + PUSH_HORIZON_DAYS * 86_400_000,
+      );
+      await syncPushReminders(due, reminderMessage, true);
+    }
   }
   return permission;
 }

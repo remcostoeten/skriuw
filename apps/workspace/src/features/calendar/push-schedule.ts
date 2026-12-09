@@ -18,28 +18,11 @@ type ScheduleUpload = {
 const MAX_REMINDERS = 200;
 const REFRESH_MS = 6 * 60 * 60 * 1_000;
 const EXPIRES_AFTER_START_MS = 5 * 60 * 1_000;
-const UPLOADED_KEY = "skriuw.calendar.push.uploaded";
 
 let publicKeyRequest: Promise<string | null> | null = null;
 let lastUpload: { fingerprint: string; at: number } | null = null;
 let running: Promise<void> | null = null;
-
-function readUploadedEndpoint(): string | null {
-  try {
-    return localStorage.getItem(UPLOADED_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function writeUploadedEndpoint(endpoint: string | null): void {
-  try {
-    if (endpoint) localStorage.setItem(UPLOADED_KEY, endpoint);
-    else localStorage.removeItem(UPLOADED_KEY);
-  } catch {
-    return;
-  }
-}
+let queued: { reminders: readonly DueReminder[]; force: boolean } | null = null;
 
 async function requestPublicKey(baseUrl: string): Promise<string | null> {
   const response = await fetch(`${baseUrl}/health`);
@@ -108,12 +91,25 @@ export function pushRemindersSupported(): boolean {
  * @name preparePushReminders
  * @description Fetches the cloud's push key ahead of a click, so the
  * subscription that follows the permission prompt does not wait on the
- * network and keeps the user gesture Safari requires.
- * @example useEffect(() => void preparePushReminders(), []);
+ * network and keeps the user gesture Safari requires. Resolves true when
+ * the cloud offers push.
+ * @example const offered = await preparePushReminders();
  */
-export async function preparePushReminders(): Promise<void> {
-  if (!authConfiguration.available || !pushRemindersSupported()) return;
-  await pushPublicKey(authConfiguration.baseUrl);
+export async function preparePushReminders(): Promise<boolean> {
+  if (!authConfiguration.available || !pushRemindersSupported()) return false;
+  return (await pushPublicKey(authConfiguration.baseUrl)) !== null;
+}
+
+/**
+ * @name hasPushSubscription
+ * @description Whether this browser already holds a push subscription for
+ * reminders, so Settings can offer to set it up again when it does not.
+ * @example const subscribed = await hasPushSubscription();
+ */
+export async function hasPushSubscription(): Promise<boolean> {
+  if (!pushRemindersSupported()) return false;
+  const registration = await navigator.serviceWorker.getRegistration();
+  return (await registration?.pushManager.getSubscription()) != null;
 }
 
 /**
@@ -144,11 +140,11 @@ async function sync(
 
   if (Notification.permission !== "granted" || reminders.length === 0) {
     const subscription = await registration.pushManager.getSubscription();
-    const endpoint = subscription?.endpoint ?? readUploadedEndpoint();
-    if (!endpoint || readUploadedEndpoint() === null) return;
-    await upload(baseUrl, token, "DELETE", { endpoint });
-    writeUploadedEndpoint(null);
-    lastUpload = null;
+    if (!subscription) return;
+    const withdrawn = JSON.stringify([token, subscription.endpoint, null]);
+    if (lastUpload?.fingerprint === withdrawn) return;
+    await upload(baseUrl, token, "DELETE", { endpoint: subscription.endpoint });
+    lastUpload = { fingerprint: withdrawn, at: Date.now() };
     return;
   }
 
@@ -163,6 +159,7 @@ async function sync(
     message: message(reminder),
   }));
   const fingerprint = JSON.stringify([
+    token,
     subscription.endpoint,
     scheduled.map(({ reminder, message: shown }) => [reminder.at, shown]),
   ]);
@@ -180,7 +177,6 @@ async function sync(
     })),
   );
   await upload(baseUrl, token, "PUT", { endpoint: subscription.endpoint, reminders: payloads });
-  writeUploadedEndpoint(subscription.endpoint);
   lastUpload = { fingerprint, at: now };
 }
 
@@ -197,9 +193,19 @@ export function syncPushReminders(
   message: (reminder: DueReminder) => ReminderMessage,
   force = false,
 ): Promise<void> {
-  if (running) return running;
+  if (running) {
+    queued = { reminders, force: force || (queued?.force ?? false) };
+    return running;
+  }
   running = sync(reminders, message, force).finally(() => {
     running = null;
+    const next = queued;
+    queued = null;
+    if (next) {
+      syncPushReminders(next.reminders, message, next.force).catch((error: unknown) =>
+        console.warn("push reminder schedule failed", error),
+      );
+    }
   });
   return running;
 }

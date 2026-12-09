@@ -7,6 +7,7 @@ import type {
 } from "../../../apps/sync/src/access";
 import {
   MAX_SCHEDULED_REMINDERS,
+  MAX_SUBSCRIPTIONS_PER_ACCOUNT,
   type PushSend,
   type VapidKeys,
   deliverDueReminders,
@@ -217,6 +218,15 @@ describe("push reminder schedule", () => {
     expect(await scheduledCount()).toBe(1);
   });
 
+  it("keeps the newest subscription when an account reaches its limit", async () => {
+    for (let index = 0; index < MAX_SUBSCRIPTIONS_PER_ACCOUNT; index += 1) {
+      await route("PUT", { endpoint: `${ENDPOINT}-${index}`, reminders: [] });
+    }
+    await route("PUT", { endpoint: `${ENDPOINT}-z`, reminders: [reminder(NOW + 60)] });
+    expect(await subscriptionCount()).toBe(MAX_SUBSCRIPTIONS_PER_ACCOUNT);
+    expect(await scheduledCount()).toBe(1);
+  });
+
   it("stops when the session that scheduled it signs out", async () => {
     await route("PUT", { endpoint: ENDPOINT, reminders: [reminder(NOW + 60)] });
     await env.AUTH_DB.prepare(`DELETE FROM "session" WHERE id = 'session-user-owner'`).run();
@@ -267,6 +277,37 @@ describe("push reminder delivery", () => {
     expect(await deliver(NOW + 200, send)).toBe(0);
     expect(sent).toHaveLength(0);
     expect(await scheduledCount()).toBe(0);
+  });
+
+  it("puts a reminder back when the push service is briefly unavailable", async () => {
+    await route("PUT", { endpoint: ENDPOINT, reminders: [reminder(NOW + 60, NOW + 900)] });
+    const busy = recorder(503);
+    expect(await deliver(NOW + 61, busy.send)).toBe(0);
+    expect(await scheduledCount()).toBe(1);
+    const ready = recorder();
+    expect(await deliver(NOW + 121, ready.send)).toBe(1);
+    expect(await scheduledCount()).toBe(0);
+  });
+
+  it("never sends one reminder twice from overlapping runs", async () => {
+    await route("PUT", { endpoint: ENDPOINT, reminders: [reminder(NOW + 60)] });
+    const { sent, send } = recorder();
+    await Promise.all([deliver(NOW + 61, send), deliver(NOW + 61, send)]);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("drops reminders once the session that scheduled them expired", async () => {
+    await route("PUT", { endpoint: ENDPOINT, reminders: [reminder(NOW + 3_650, NOW + 4_000)] });
+    const { sent, send } = recorder();
+    expect(await deliver(NOW + 3_700, send)).toBe(0);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("never lets the push service hold a reminder past the event start", async () => {
+    await route("PUT", { endpoint: ENDPOINT, reminders: [reminder(NOW + 60, NOW + 80)] });
+    const { sent, send } = recorder();
+    await deliver(NOW + 61, send);
+    expect(new Headers(sent[0]?.init.headers).get("TTL")).toBe("19");
   });
 
   it("removes a subscription the push service reports gone", async () => {
