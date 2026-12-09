@@ -1,6 +1,7 @@
 export { highlightColors, type HighlightColor, type TextAlignment } from "./schema/attributes";
 export { toggleCheckItemAtSelection } from "./schema/check-items";
 export { wrapLineInCheckList } from "./schema/check-list";
+export { setLineBlockType } from "./schema/input-rules";
 export { linkPastedText } from "./schema/links";
 export {
   hasLosslessMarkdownDocument,

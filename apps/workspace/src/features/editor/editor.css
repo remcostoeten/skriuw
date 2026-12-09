@@ -901,7 +901,8 @@
   }
 
   .prosemirror-host .ProseMirror .code-block-language:hover,
-  .prosemirror-host .ProseMirror .code-block-copy:hover {
+  .prosemirror-host .ProseMirror .code-block-copy:hover,
+  .prosemirror-host .ProseMirror .code-block-format:hover {
     border-color: hsl(var(--border));
     background: hsl(var(--muted) / 0.6);
     color: hsl(var(--foreground));
@@ -921,7 +922,8 @@
   }
 
   .prosemirror-host .ProseMirror .code-block-language,
-  .prosemirror-host .ProseMirror .code-block-copy {
+  .prosemirror-host .ProseMirror .code-block-copy,
+  .prosemirror-host .ProseMirror .code-block-format {
     min-block-size: 32px;
     padding: 4px 10px;
     font-size: 12px;
@@ -951,7 +953,8 @@
   color: hsl(var(--foreground));
 }
 
-.prosemirror-host .ProseMirror .code-block-copy {
+.prosemirror-host .ProseMirror .code-block-copy,
+.prosemirror-host .ProseMirror .code-block-format {
   padding: 2px 8px;
   border: 1px solid transparent;
   border-radius: calc(var(--radius) - 2px);
@@ -963,7 +966,8 @@
   cursor: pointer;
 }
 
-.prosemirror-host .ProseMirror .code-block-copy:focus-visible {
+.prosemirror-host .ProseMirror .code-block-copy:focus-visible,
+.prosemirror-host .ProseMirror .code-block-format:focus-visible {
   border-color: hsl(var(--border));
   background: hsl(var(--muted) / 0.6);
   color: hsl(var(--foreground));

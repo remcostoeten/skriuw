@@ -138,3 +138,38 @@ test("an unsupported mermaid family stays an ordinary fence that is not renderab
   assert.equal(isRenderableMermaidFence("mermaid", doc.firstChild?.textContent ?? ""), false);
   assert.equal(serializeProductMarkdown(doc).trimEnd(), markdown);
 });
+
+test("Shift+Tab inside a code block is claimed so focus stays in the block", () => {
+  const doc = productSchema.node("doc", null, [
+    productSchema.node("bullet_list", null, [
+      productSchema.node("list_item", null, [
+        productSchema.node("paragraph", null, [productSchema.text("item")]),
+        productSchema.node("code_block", { params: "php" }, [productSchema.text("echo 1;")]),
+      ]),
+    ]),
+  ]);
+  const state = EditorState.create({ doc, plugins: createProductPlugins() });
+  const placed = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 12)));
+  let current = placed;
+  const view = {
+    get state() {
+      return current;
+    },
+    dispatch(transaction: Transaction) {
+      current = current.apply(transaction);
+    },
+  };
+  const event = {
+    key: "Tab",
+    keyCode: 9,
+    shiftKey: true,
+    ctrlKey: false,
+    altKey: false,
+    metaKey: false,
+  };
+  const handled = current.plugins.some((plugin) =>
+    plugin.props.handleKeyDown?.call(plugin, view as never, event as never),
+  );
+  assert.equal(handled, true);
+  assert.equal(current.doc.eq(placed.doc), true);
+});

@@ -289,7 +289,7 @@ function mountCodeBlock(params: string) {
   const nodeView = createCodeBlockNodeView(state.doc.firstChild!, view, () => 0);
   const dom = nodeView.dom as unknown as FakeElement;
   const toolbar = dom.children[0];
-  const [trigger, copy, menu] = toolbar.children;
+  const [trigger, format, copy, menu] = toolbar.children;
   function items(): FakeElement[] {
     return menu.children.flatMap((item) => item.children.slice(0, 1));
   }
@@ -297,6 +297,7 @@ function mountCodeBlock(params: string) {
     nodeView,
     toolbar,
     trigger,
+    format,
     copy,
     menu,
     items,
@@ -309,6 +310,12 @@ function keydown(target: FakeElement, key: string): FakeEvent {
   target.dispatchEvent(event);
   return event;
 }
+
+test("the format button shows only for languages the formatter knows", () => {
+  assert.equal(mountCodeBlock("php").format.hidden, false);
+  assert.equal(mountCodeBlock("rust").format.hidden, true);
+  assert.equal(mountCodeBlock("").format.hidden, true);
+});
 
 test("the language menu is built on first open", () => {
   const { trigger, items } = mountCodeBlock("ts");
@@ -474,7 +481,7 @@ function mountMermaid(
   const nodeView = createCodeBlockNodeView(state.doc.firstChild!, view, () => 0, deps);
   const dom = nodeView.dom as unknown as FakeElement;
   const [toolbar, preview, code, error, note] = dom.children;
-  const [, , , modeToggle, expand] = toolbar.children;
+  const [, , , , modeToggle, expand] = toolbar.children;
   function replaceSource(text: string): void {
     state = stateWithCodeBlock(params, text);
     nodeView.update!(state.doc.firstChild!, [], null as never);

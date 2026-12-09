@@ -23,6 +23,7 @@ export const NOTE_EDITOR_SHORTCUT_IDS = [
   "jumpToLine",
   "toggleDiagramSource",
   "changeCodeBlockLanguage",
+  "formatCodeBlock",
   "insertInlineMath",
   "insertMathBlock",
 ] as const satisfies readonly ShortcutActionId[];

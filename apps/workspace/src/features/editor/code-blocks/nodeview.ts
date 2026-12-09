@@ -7,6 +7,7 @@ import {
   type EditorState,
 } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
+import { canFormatCode, formatCode, mapOffsetAcrossFormat } from "./format";
 import { CODE_LANGUAGES, codeLanguageLabel } from "./highlight";
 import {
   MERMAID_FAMILY_LABELS,
@@ -98,6 +99,8 @@ export async function writeCodeBlockClipboard(
 }
 
 const LANGUAGE_MENU_EVENT = "skriuw:code-block-language-menu";
+const FORMAT_EVENT = "skriuw:code-block-format";
+const FORMAT_LABEL = "Format";
 
 /**
  * @name codeBlockAtSelection
@@ -134,6 +137,24 @@ export function openCodeBlockLanguageMenu(view: EditorView): boolean {
   const dom = view.nodeDOM(pos);
   if (!(dom instanceof HTMLElement)) return false;
   dom.dispatchEvent(new CustomEvent(LANGUAGE_MENU_EVENT));
+  return true;
+}
+
+/**
+ * @name formatCodeBlockAtSelection
+ * @description Formats the code block under the caret in its language. The
+ * caret stays in the block. Returns false when the caret is not in a code
+ * block.
+ *
+ * @example
+ * formatCodeBlockAtSelection(view);
+ */
+export function formatCodeBlockAtSelection(view: EditorView): boolean {
+  const pos = codeBlockAtSelection(view.state);
+  if (pos === null || !view.editable) return false;
+  const dom = view.nodeDOM(pos);
+  if (!(dom instanceof HTMLElement)) return false;
+  dom.dispatchEvent(new CustomEvent(FORMAT_EVENT));
   return true;
 }
 
@@ -295,6 +316,12 @@ export function createCodeBlockNodeView(
   copy.className = "code-block-copy";
   copy.textContent = "Copy";
   copy.setAttribute("aria-label", "Copy code");
+  const formatButton = document.createElement("button");
+  formatButton.type = "button";
+  formatButton.className = "code-block-format";
+  formatButton.textContent = FORMAT_LABEL;
+  formatButton.setAttribute("aria-label", "Format code");
+  formatButton.hidden = true;
   const menu = document.createElement("ul");
   menu.className = "code-block-language-menu";
   menu.id = `code-block-language-menu-${++menuSequence}`;
@@ -314,7 +341,7 @@ export function createCodeBlockNodeView(
   expand.textContent = "Expand";
   expand.setAttribute("aria-label", "Expand diagram");
   expand.hidden = true;
-  toolbar.append(trigger, copy, menu, modeToggle, expand);
+  toolbar.append(trigger, formatButton, copy, menu, modeToggle, expand);
   const preview = document.createElement("div");
   preview.className = "mermaid-preview";
   preview.contentEditable = "false";
@@ -332,6 +359,8 @@ export function createCodeBlockNodeView(
   note.hidden = true;
   dom.append(toolbar, preview, contentDOM, error, note);
   let copyReset: number | null = null;
+  let formatReset: number | null = null;
+  let formatting = false;
   let typeAhead = "";
   let typeAheadReset: number | null = null;
 
@@ -368,6 +397,7 @@ export function createCodeBlockNodeView(
     if (params !== paintedParams || open !== paintedOpen) {
       dom.dataset.language = params;
       trigger.textContent = codeLanguageLabel(params);
+      formatButton.hidden = !canFormatCode(params);
       trigger.setAttribute("aria-expanded", open ? "true" : "false");
       toolbar.dataset.open = open ? "true" : "false";
       for (const item of items) {
@@ -777,6 +807,58 @@ export function createCodeBlockNodeView(
     });
   });
 
+  function showFormatResult(label: string, detail: string | null): void {
+    formatButton.textContent = label;
+    if (detail) formatButton.title = detail;
+    else formatButton.removeAttribute("title");
+    if (formatReset !== null) window.clearTimeout(formatReset);
+    formatReset = window.setTimeout(() => {
+      formatReset = null;
+      formatButton.textContent = FORMAT_LABEL;
+      formatButton.removeAttribute("title");
+    }, 1_500);
+  }
+
+  function runFormat(): void {
+    const language = currentLanguage();
+    if (formatting || !view.editable || !canFormatCode(language)) return;
+    const source = node.textContent;
+    formatting = true;
+    void formatCode(language, source).then(
+      (formatted) => {
+        formatting = false;
+        if (destroyed) return;
+        const pos = getPos();
+        const current = pos === undefined ? null : view.state.doc.nodeAt(pos);
+        if (pos === undefined || !current || current.textContent !== source) return;
+        if (formatted !== source) {
+          const start = pos + 1;
+          const end = start + current.content.size;
+          const { from } = view.state.selection;
+          const caretInside = from >= start && from <= end;
+          const tr = formatted
+            ? view.state.tr.replaceWith(start, end, view.state.schema.text(formatted))
+            : view.state.tr.delete(start, end);
+          if (caretInside) {
+            const offset = mapOffsetAcrossFormat(source, formatted, from - start);
+            tr.setSelection(TextSelection.create(tr.doc, start + offset));
+          }
+          view.dispatch(tr);
+        }
+        showFormatResult("Formatted", null);
+      },
+      (error: unknown) => {
+        formatting = false;
+        if (destroyed) return;
+        showFormatResult("Can't format", error instanceof Error ? error.message : String(error));
+      },
+    );
+  }
+
+  formatButton.addEventListener("click", runFormat);
+
+  dom.addEventListener(FORMAT_EVENT, runFormat);
+
   modeToggle.addEventListener("click", () => {
     const next: MermaidViewMode = mode === "preview" ? "source" : "preview";
     setMode(next);
@@ -847,6 +929,7 @@ export function createCodeBlockNodeView(
       closeExpand();
       if (rerenderTimer !== null) clearTimeout(rerenderTimer);
       if (copyReset !== null) window.clearTimeout(copyReset);
+      if (formatReset !== null) window.clearTimeout(formatReset);
       if (typeAheadReset !== null) window.clearTimeout(typeAheadReset);
     },
   };

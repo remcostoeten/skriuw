@@ -106,6 +106,7 @@ export type ShortcutActionId =
   | "jumpToLine"
   | "toggleDiagramSource"
   | "changeCodeBlockLanguage"
+  | "formatCodeBlock"
   | "insertInlineMath"
   | "insertMathBlock"
   | "goToDocumentStart"
@@ -985,6 +986,16 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
     label: "Change code block language",
     description:
       "Open the language picker of the code block under the caret. Arrow keys or typing a name move through the list, Enter picks a language and Escape returns to the code.",
+    group: "Editor",
+    worksWhileTyping: true,
+    boundInEditor: true,
+  },
+  {
+    id: "formatCodeBlock",
+    keys: "shift+tab",
+    label: "Format code block",
+    description:
+      "Format the code block under the caret in its language. Works for JavaScript, TypeScript, JSON, CSS, HTML, Markdown, YAML and PHP. The caret stays in the block.",
     group: "Editor",
     worksWhileTyping: true,
     boundInEditor: true,

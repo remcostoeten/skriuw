@@ -11,14 +11,7 @@ import {
 import { dropCursor } from "prosemirror-dropcursor";
 import { gapCursor } from "prosemirror-gapcursor";
 import { history, redo, undo } from "prosemirror-history";
-import {
-  ellipsis,
-  emDash,
-  smartQuotes,
-  inputRules,
-  textblockTypeInputRule,
-  wrappingInputRule,
-} from "prosemirror-inputrules";
+import { ellipsis, emDash, smartQuotes, inputRules } from "prosemirror-inputrules";
 import { keymap } from "prosemirror-keymap";
 import type { Node as ProseMirrorNode } from "prosemirror-model";
 import { liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
@@ -28,6 +21,7 @@ import { Decoration, DecorationSet } from "prosemirror-view";
 import { createAnnotationDecorationPlugin } from "../annotations/decorations";
 import { moveSelectedBlock, selectBlockThenDocument } from "../blocks/commands";
 import { createCodeHighlightPlugin } from "../code-blocks/highlight";
+import { indentInCodeBlock } from "../code-blocks/indent";
 import {
   createMermaidPreviewSelectionPlugin,
   enterMermaidSource,
@@ -51,7 +45,14 @@ import {
   toggleCheckItemAtSelection,
 } from "./check-items";
 import { checkListInputRule } from "./check-list";
-import { diagramInputRule, horizontalRuleInputRule, markInputRule } from "./input-rules";
+import {
+  codeFenceOnEnter,
+  diagramInputRule,
+  horizontalRuleInputRule,
+  lineTextblockInputRule,
+  lineWrappingInputRule,
+  markInputRule,
+} from "./input-rules";
 import { autolinkInputRule, linkInputRule } from "./links";
 import { productSchema } from "./product-schema";
 import { createSlashMenuPlugin } from "./slash-menu";
@@ -129,6 +130,11 @@ function exitTerminalCodeBlockOnArrowDown(
   return exitCode(state, dispatch);
 }
 
+// Swallows Shift+Tab in code so focus never leaves the block; the editor-bound formatCodeBlock shortcut still sees the key.
+function stayInCodeBlock(state: EditorState): boolean {
+  return Boolean(state.selection.$from.parent.type.spec.code);
+}
+
 const TABLE_DEFAULT_CELL_MIN_WIDTH = 100;
 
 // columnResizing re-creates its table node view per state init, so every state swap redrew the editor.
@@ -197,19 +203,21 @@ export function createProductPlugins(): Plugin[] {
         toggleListInputRule(),
         dueDateInputRule(),
         recurrenceInputRule(),
-        textblockTypeInputRule(/^(#{1,6})\s$/, heading, (match) => ({
+        lineTextblockInputRule(/(#{1,6})\s$/, heading, (match) => ({
           level: match[1]?.length ?? 1,
         })),
-        wrappingInputRule(/^\s*([-+*])\s$/, bulletList),
-        wrappingInputRule(
-          /^(\d+)\.\s$/,
+        lineWrappingInputRule(/\s*([-+*])\s$/, bulletList),
+        lineWrappingInputRule(
+          /(\d+)\.\s$/,
           orderedList,
           (match) => ({ order: Number(match[1] ?? 1) }),
           (match, node) => node.childCount + Number(node.attrs.order) === Number(match[1]),
         ),
-        wrappingInputRule(/^\s*>\s$/, blockquote),
+        lineWrappingInputRule(/\s*>\s$/, blockquote),
         diagramInputRule(),
-        textblockTypeInputRule(/^```$/, codeBlock),
+        lineTextblockInputRule(/```([\w+#.-]*)\s$/, codeBlock, (match) => ({
+          params: match[1] ?? "",
+        })),
         horizontalRuleInputRule(),
         linkInputRule(),
         autolinkInputRule(),
@@ -245,6 +253,7 @@ export function createProductPlugins(): Plugin[] {
         newlineInCode,
         editSelectedInlineMath,
         mathBlockFromDollarFence,
+        codeFenceOnEnter,
         splitTaskItem(checkItem),
         splitListItem(toggleItem, { open: true }),
         splitListItem(listItem),
@@ -260,12 +269,14 @@ export function createProductPlugins(): Plugin[] {
         splitBlock,
       ),
       Tab: chainCommands(
+        indentInCodeBlock,
         sinkListItem(checkItem),
         sinkListItem(toggleItem),
         sinkListItem(listItem),
         goToNextCell(1),
       ),
       "Shift-Tab": chainCommands(
+        stayInCodeBlock,
         liftListItem(checkItem),
         liftListItem(toggleItem),
         liftListItem(listItem),

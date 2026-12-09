@@ -1,40 +1,9 @@
 import { InputRule } from "prosemirror-inputrules";
 import { wrapRangeInList } from "prosemirror-schema-list";
-import { type EditorState, TextSelection, type Transaction } from "prosemirror-state";
+import type { EditorState, Transaction } from "prosemirror-state";
 import { findWrapping } from "prosemirror-transform";
+import { isolateCursorLine } from "./input-rules";
 import { productSchema } from "./product-schema";
-
-function isolateCursorLine(transaction: Transaction): Transaction {
-  const hardBreak = productSchema.nodes.hard_break;
-  const { $from, $to } = transaction.selection;
-  if (!hardBreak || $from.parent.type !== productSchema.nodes.paragraph || !$from.sameParent($to)) {
-    return transaction;
-  }
-  const contentStart = $from.start();
-  let before: number | null = null;
-  let after: number | null = null;
-  let position = contentStart;
-  for (let index = 0; index < $from.parent.childCount; index += 1) {
-    const child = $from.parent.child(index);
-    if (child.type === hardBreak) {
-      if (position < $from.pos) before = position;
-      else if (after === null && position >= $to.pos) after = position;
-    }
-    position += child.nodeSize;
-  }
-  if (before === null && after === null) return transaction;
-  const lineStart = before === null ? contentStart : before + 1;
-  if (after !== null) transaction.delete(after, after + 1).split(after);
-  if (before !== null) transaction.delete(before, before + 1).split(before);
-  const isolatedStart = before === null ? contentStart : before + 2;
-  return transaction.setSelection(
-    TextSelection.create(
-      transaction.doc,
-      isolatedStart + ($from.pos - lineStart),
-      isolatedStart + ($to.pos - lineStart),
-    ),
-  );
-}
 
 /**
  * @name wrapLineInCheckList

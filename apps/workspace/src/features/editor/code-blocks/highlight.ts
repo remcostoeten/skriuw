@@ -6,6 +6,7 @@ import go from "highlight.js/lib/languages/go";
 import javascript from "highlight.js/lib/languages/javascript";
 import json from "highlight.js/lib/languages/json";
 import markdown from "highlight.js/lib/languages/markdown";
+import php from "highlight.js/lib/languages/php";
 import plaintext from "highlight.js/lib/languages/plaintext";
 import python from "highlight.js/lib/languages/python";
 import rust from "highlight.js/lib/languages/rust";
@@ -52,6 +53,7 @@ const lowlight = createLowlight({
   javascript,
   json,
   markdown,
+  php,
   plaintext,
   python,
   rust,
@@ -80,6 +82,7 @@ export const CODE_LANGUAGES: readonly CodeLanguageOption[] = [
   { value: "json", label: "JSON" },
   { value: "jsx", label: "JSX" },
   { value: "markdown", label: "Markdown" },
+  { value: "php", label: "PHP" },
   { value: "python", label: "Python" },
   { value: "rust", label: "Rust" },
   { value: "sql", label: "SQL" },

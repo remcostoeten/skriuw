@@ -180,9 +180,14 @@ test("typing > followed by space starts a blockquote", () => {
   assert.equal(state.doc.firstChild?.type.name, "blockquote");
 });
 
-test("typing ``` turns the block into a code block", () => {
-  const state = typeText(stateWithText("``"), "`");
+test("typing ``` followed by space turns the block into a code block", () => {
+  const state = typeText(stateWithText("```"), " ");
   assert.equal(state.doc.firstChild?.type.name, "code_block");
+});
+
+test("typing ``` alone keeps the text so a language can follow", () => {
+  const state = typeText(stateWithText("``"), "`");
+  assert.equal(state.doc.firstChild?.type.name, "paragraph");
 });
 
 test("typing the closing ) of [text](url) creates a link", () => {

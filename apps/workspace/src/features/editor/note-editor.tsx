@@ -25,6 +25,7 @@ import { EditorView } from "prosemirror-view";
 import {
   codeBlockAtSelection,
   createCodeBlockNodeView,
+  formatCodeBlockAtSelection,
   openCodeBlockLanguageMenu,
   toggleMermaidSource,
 } from "./code-blocks/nodeview";
@@ -2151,6 +2152,16 @@ export function NoteEditor({
         run: () => {
           const view = viewRef.current;
           if (view) openCodeBlockLanguageMenu(view);
+        },
+        claims: () => {
+          const view = viewRef.current;
+          return view !== null && codeBlockAtSelection(view.state) !== null;
+        },
+      },
+      formatCodeBlock: {
+        run: () => {
+          const view = viewRef.current;
+          if (view) formatCodeBlockAtSelection(view);
         },
         claims: () => {
           const view = viewRef.current;

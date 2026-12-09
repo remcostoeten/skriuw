@@ -34,7 +34,13 @@ import {
 import { createDefaultDiagram, diagramTemplates, type DiagramModel } from "../diagrams/model";
 import { mermaidTemplates, type MermaidTemplate } from "../diagrams/mermaid-render";
 import { emojiEntries } from "./emoji";
-import { productSchema, wrapLineInCheckList, type MediaKind, type SlashTrigger } from "../schema";
+import {
+  productSchema,
+  setLineBlockType,
+  wrapLineInCheckList,
+  type MediaKind,
+  type SlashTrigger,
+} from "../schema";
 import { insertTask } from "../tasks/promotion";
 import { insertInlineMath, insertMathBlock } from "../math/commands";
 
@@ -222,7 +228,7 @@ export const slashCommands: SlashCommand[] = [
     group: "Blocks",
     aliases: ["codeblock", "fence", "pre", "snippet"],
     icon: <SquareCodeIcon size={16} />,
-    command: setBlockType(requiredNode("code_block")),
+    command: setLineBlockType(requiredNode("code_block")),
   },
   {
     id: "diagram",
