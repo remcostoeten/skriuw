@@ -57,7 +57,7 @@ function loadedIdentity(): GoogleIdentity | null {
   return globalThis.google?.accounts?.oauth2 ? globalThis.google : null;
 }
 let syncing: Promise<boolean> | null = null;
-let interactive = false;
+let interactive = 0;
 
 function clientId(): string {
   const id = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
@@ -143,7 +143,7 @@ async function requestToken(
 async function accessToken(connection: CalendarConnection, fresh: boolean): Promise<string> {
   const cached = readTokens()[connection.id];
   if (!fresh && cached && cached.until > Date.now()) return cached.token;
-  if (!interactive) throw new Error("Sign in to Google again to keep this calendar in sync.");
+  if (interactive === 0) throw new Error("Sign in to Google again to keep this calendar in sync.");
   const granted = await requestToken("", connection.account);
   saveToken(connection.id, granted.token, granted.lifetime);
   return granted.token;
@@ -281,8 +281,8 @@ export async function browserGoogleConnections(): Promise<CalendarConnection[]> 
  * pull runs share it.
  * @example await browserGoogleSync()
  */
-export function browserGoogleSync(fromUser = true): Promise<boolean> {
-  interactive = fromUser;
+export async function browserGoogleSync(fromUser = true): Promise<boolean> {
+  if (fromUser) interactive += 1;
   syncing ??= (async () => {
     let changed = false;
     let failure: unknown = null;
@@ -298,9 +298,12 @@ export function browserGoogleSync(fromUser = true): Promise<boolean> {
     return changed;
   })().finally(() => {
     syncing = null;
-    interactive = false;
   });
-  return syncing;
+  try {
+    return await syncing;
+  } finally {
+    if (fromUser) interactive -= 1;
+  }
 }
 
 /**
@@ -349,7 +352,16 @@ export async function browserGoogleDisconnect(id: string): Promise<void> {
  * @example await browserGoogleWrite({ kind: "delete", eventId })
  */
 export async function browserGoogleWrite(change: GoogleCalendarWrite): Promise<void> {
-  interactive = true;
+  interactive += 1;
+  try {
+    await sendWrite(change);
+  } finally {
+    interactive -= 1;
+  }
+  publishBrowserWorkspaceChange({ calendarChanged: true });
+}
+
+async function sendWrite(change: GoogleCalendarWrite): Promise<void> {
   const plan = (await requestExpecting(
     "plan_google_write",
     { change },
@@ -368,10 +380,9 @@ export async function browserGoogleWrite(change: GoogleCalendarWrite): Promise<v
   try {
     await pullCalendar(connection, plan.calendar);
     if (plan.alsoPull) await pullCalendar(connection, plan.alsoPull);
-  } finally {
-    interactive = false;
+  } catch (error) {
+    console.warn("google calendar pull after a write failed", error);
   }
-  publishBrowserWorkspaceChange({ calendarChanged: true });
 }
 
 /**

@@ -266,7 +266,6 @@ export function EventPanel({ store, target, onClose }: Props) {
       const now = Date.now();
       const steps: CalendarWriteStep[] = google
         ? [
-            { kind: "update", eventId: master.id, time: split.head, details: master.details },
             {
               kind: "create",
               calendarId: occurrence.calendarId,
@@ -282,9 +281,10 @@ export function EventPanel({ store, target, onClose }: Props) {
                     },
                   }),
             },
+            { kind: "update", eventId: master.id, time: split.head, details: master.details },
           ]
         : [[{ type: "split_calendar_series", ...split, at: now }]];
-      await run(withSharing(steps), "The dates were not saved");
+      await run(steps, "The dates were not saved");
     } catch (failure) {
       setSaving(false);
       showToast({ message: `The dates were not saved: ${String(failure)}` });
@@ -355,6 +355,7 @@ export function EventPanel({ store, target, onClose }: Props) {
               change: { group: "time", time: split.head },
               at: Date.now(),
             },
+            ...split.moved.flatMap((id) => deleteEventOperations(id, Date.now())),
           ];
       await run([step], "The dates were not deleted");
     } catch (failure) {

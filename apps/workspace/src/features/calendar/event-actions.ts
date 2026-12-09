@@ -155,7 +155,9 @@ export function editedContent(
       location: draft.location.trim(),
       description: draft.description,
       reminders: draft.reminders ?? master.details.reminders,
+      transparency: draft.transparency ?? master.details.transparency,
     },
+    status: draft.status ?? (master.status.status === "tentative" ? "tentative" : "confirmed"),
   };
 }
 
@@ -180,7 +182,11 @@ export async function moveOccurrenceToCalendar(
   if (master === null) return false;
   const steps = calendarMoveSteps(
     master,
-    { time: master.time, details: master.details },
+    {
+      time: master.time,
+      details: master.details,
+      status: master.status.status === "tentative" ? "tentative" : "confirmed",
+    },
     from,
     to,
     newId(),

@@ -18,6 +18,7 @@ export type CalendarWriteStep = WorkspaceOperation[] | GoogleCalendarWrite;
 export type EventContent = {
   time: CalendarEventTime;
   details: CalendarEventDetails;
+  status: "confirmed" | "tentative";
 };
 
 /**
@@ -66,7 +67,13 @@ export function calendarMoveSteps(
   }
   const create: CalendarWriteStep =
     to.kind === "google"
-      ? { kind: "create", calendarId: to.id, time: content.time, details: content.details }
+      ? {
+          kind: "create",
+          calendarId: to.id,
+          time: content.time,
+          details: content.details,
+          status: content.status,
+        }
       : [
           {
             type: "create_calendar_event",
@@ -79,7 +86,7 @@ export function calendarMoveSteps(
               splitFrom: null,
               time: content.time,
               details: content.details,
-              status: { status: "confirmed" },
+              status: { status: content.status },
               link: master.link,
               createdAt: now,
               updatedAt: now,

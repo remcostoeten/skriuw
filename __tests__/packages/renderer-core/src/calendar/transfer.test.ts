@@ -45,7 +45,11 @@ const work = calendar("work", "local");
 const personal = calendar("gc1-personal", "google", "gc1");
 const family = calendar("gc1-family", "google", "gc1");
 const other = calendar("gc2-team", "google", "gc2");
-const content = { time: master.time, details: { ...master.details, title: "Daily" } };
+const content = {
+  time: master.time,
+  details: { ...master.details, title: "Daily" },
+  status: "tentative" as const,
+};
 
 test("a move between local calendars changes only the calendar group", () => {
   assert.deepEqual(calendarMoveSteps(master, content, home, work, "new", 5), [
@@ -69,7 +73,13 @@ test("a move inside one Google account uses the Google move", () => {
 
 test("a move to Google creates there before it deletes the local event", () => {
   assert.deepEqual(calendarMoveSteps(master, content, home, personal, "new", 5), [
-    { kind: "create", calendarId: "gc1-personal", time: content.time, details: content.details },
+    {
+      kind: "create",
+      calendarId: "gc1-personal",
+      time: content.time,
+      details: content.details,
+      status: "tentative",
+    },
     [{ type: "delete_calendar_event", id: "event1", at: 5 }],
   ]);
 });
@@ -84,6 +94,7 @@ test("a move from Google stores a new local event with the edited content", () =
   assert.equal(operation.event.id, "new");
   assert.equal(operation.event.details.title, "Daily");
   assert.equal(operation.event.time.rrule, "FREQ=WEEKLY");
+  assert.equal(operation.event.status.status, "tentative");
   assert.deepEqual(remove, { kind: "delete", eventId: "event1" });
 });
 
@@ -91,7 +102,13 @@ test("a move between two Google accounts copies and deletes", () => {
   assert.equal(movesInPlace(personal, other), false);
   const steps = calendarMoveSteps(master, content, personal, other, "new", 5);
   assert.deepEqual(steps, [
-    { kind: "create", calendarId: "gc2-team", time: content.time, details: content.details },
+    {
+      kind: "create",
+      calendarId: "gc2-team",
+      time: content.time,
+      details: content.details,
+      status: "tentative",
+    },
     { kind: "delete", eventId: "event1" },
   ]);
 });
