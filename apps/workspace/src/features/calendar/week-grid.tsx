@@ -49,6 +49,7 @@ type DragPreview =
   | {
       kind: "create-timed";
       day: DateKey;
+      endDay: DateKey;
       startMinute: number;
       endMinute: number;
     }
@@ -72,7 +73,9 @@ type ActivePointerDrag =
       startX: number;
       startY: number;
       active: boolean;
+      anchorDay: DateKey;
       day: DateKey;
+      endDay: DateKey;
       anchorMinute: number;
       startMinute: number;
       endMinute: number;
@@ -220,6 +223,13 @@ function sameDragPreview(left: DragPreview | null, right: DragPreview | null): b
   if (left === null || right === null || left.kind !== right.kind) return false;
   if (left.kind === "create-allday" && right.kind === "create-allday") {
     return left.startDay === right.startDay && left.endDay === right.endDay;
+  }
+  if (
+    left.kind === "create-timed" &&
+    right.kind === "create-timed" &&
+    left.endDay !== right.endDay
+  ) {
+    return false;
   }
   if (left.kind !== "create-allday" && right.kind !== "create-allday") {
     return (
@@ -396,9 +406,13 @@ export const WeekGrid = memo(function WeekGrid({
         );
         current.startMinute = Math.max(0, startMinute);
         current.endMinute = Math.min(1440, endMinute);
+        const hovered = dayFromPointerX(event.clientX, gridEl, days, current.anchorDay);
+        current.day = hovered < current.anchorDay ? hovered : current.anchorDay;
+        current.endDay = hovered > current.anchorDay ? hovered : current.anchorDay;
         updatePreview({
           kind: "create-timed",
           day: current.day,
+          endDay: current.endDay,
           startMinute: current.startMinute,
           endMinute: current.endMinute,
         });
@@ -464,11 +478,13 @@ export const WeekGrid = memo(function WeekGrid({
       markClickSuppressed();
 
       if (current.kind === "create-timed") {
+        const repeatDays = days.indexOf(current.endDay) - days.indexOf(current.day) + 1;
         onCreate({
           day: current.day,
           startMinute: current.startMinute,
           endMinute: current.endMinute,
           allDay: false,
+          ...(repeatDays > 1 ? { repeatDays } : {}),
         });
         return;
       }
@@ -541,7 +557,9 @@ export const WeekGrid = memo(function WeekGrid({
       startX: event.clientX,
       startY: event.clientY,
       active: false,
+      anchorDay: day,
       day,
+      endDay: day,
       anchorMinute: anchor,
       startMinute: anchor,
       endMinute: Math.min(1440, anchor + SNAP_MINUTES),
@@ -745,11 +763,15 @@ export const WeekGrid = memo(function WeekGrid({
           </div>
           {columns.map((column) => {
             const activeColumnDrag =
-              dragPreview !== null &&
-              dragPreview.kind !== "create-allday" &&
-              dragPreview.day === column.day
-                ? dragPreview
-                : null;
+              dragPreview === null || dragPreview.kind === "create-allday"
+                ? null
+                : dragPreview.kind === "create-timed"
+                  ? column.day >= dragPreview.day && column.day <= dragPreview.endDay
+                    ? dragPreview
+                    : null
+                  : dragPreview.day === column.day
+                    ? dragPreview
+                    : null;
             const activeColumnDraft =
               draftPreview !== null && !draftPreview.allDay && draftPreview.day === column.day
                 ? draftPreview

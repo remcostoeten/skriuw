@@ -8,6 +8,7 @@ export type NewEventRequest = {
   endMinute?: number | null;
   allDay?: boolean;
   calendarId?: string;
+  repeatDays?: number;
 };
 
 export type PanelTarget =

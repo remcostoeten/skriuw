@@ -17,6 +17,7 @@ import type {
   WorkspaceSnapshot,
 } from "@skriuw/renderer-core/contracts/workspace";
 import type { GoogleCalendarWrite } from "@skriuw/renderer-core/calendar/google-writes";
+import type { SplitCalendarSeries } from "@skriuw/renderer-core/calendar/transfer";
 import type {
   NoteLockSecretInput,
   SlotAdoption,
@@ -102,6 +103,29 @@ export function googleCalendarSync(background = false): Promise<void> {
 
 export function googleCalendarWrite(change: GoogleCalendarWrite): Promise<void> {
   return invoke<void>("google_calendar_write", { change });
+}
+
+/**
+ * @name planCalendarSplit
+ * @description The split that ends a series before the date `at` and starts
+ * `tail` there, with the rule and changed dates divided.
+ * @example await planCalendarSplit(master.id, "2026-12-15T09:00:00", tail)
+ */
+export function planCalendarSplit(
+  seriesId: string,
+  at: string,
+  tail: CalendarEvent,
+): Promise<SplitCalendarSeries> {
+  return invoke<SplitCalendarSeries>("plan_calendar_split", { seriesId, at, tail });
+}
+
+/**
+ * @name googleCalendarEvent
+ * @description One Google event as Google stores it, read live.
+ * @example await googleCalendarEvent(event.id)
+ */
+export function googleCalendarEvent(eventId: string): Promise<Record<string, unknown> | null> {
+  return invoke<Record<string, unknown> | null>("google_calendar_event", { eventId });
 }
 
 export function loadSidebarExpansion(): Promise<string[] | null> {

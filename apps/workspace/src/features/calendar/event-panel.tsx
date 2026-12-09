@@ -1,11 +1,13 @@
+import { calendarDefaultId } from "@/features/settings/settings-model";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import type { WorkspaceOperation } from "@skriuw/renderer-core/contracts/workspace";
 import {
   DEFAULT_CALENDAR_ID,
   createEventOperations,
   deleteEventOperations,
   deleteOneDateOperations,
   draftFromOccurrence,
+  followingTail,
+  isFirstDate,
   newEventRangeDraft,
   updateAllDatesOperations,
   updateEventOperations,
@@ -20,17 +22,25 @@ import {
   googleSave,
   type GoogleCalendarWrite,
 } from "@skriuw/renderer-core/calendar/google-writes";
-import { googleCalendarWrite } from "@/platform/runtime/commands";
+import {
+  calendarMoveSteps,
+  movesInPlace,
+  type CalendarWriteStep,
+  type SplitCalendarSeries,
+} from "@skriuw/renderer-core/calendar/transfer";
+import type { CalendarEvent, EventOccurrence } from "@skriuw/renderer-core/contracts/workspace";
+import { planCalendarSplit } from "@/platform/runtime/commands";
 import { CloseIcon } from "@/shared/icons/static";
+import { showToast } from "@/shared/ui/toast";
 import { cn } from "@/shared/styling/class-names";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
+import { DatePicker } from "@/shared/ui/date-picker";
 import { Select } from "@/shared/ui/select";
-import { showToast } from "@/shared/ui/toast";
-import { commitOperations } from "@/store/commit";
-import { loadEventDetail, type LoadedEventDetail } from "./event-actions";
+import { editedContent, loadEventDetail, runSteps, type LoadedEventDetail } from "./event-actions";
+import { GoogleSharingFields, LinkField, useGoogleSharing } from "./event-panel-fields";
 import type { PanelTarget } from "./panel-controller";
-import { calendarRanges, deviceZone, useRangeCalendars } from "./ranges";
+import { deviceZone, useRangeCalendars } from "./ranges";
 
 export type { PanelTarget } from "./panel-controller";
 
@@ -78,6 +88,27 @@ function newId(): string {
   return crypto.randomUUID().replaceAll("-", "");
 }
 
+type Scope = "one" | "following" | "all";
+
+const SHOW_AS = [
+  { value: "busy" as const, label: "Busy" },
+  { value: "free" as const, label: "Free" },
+];
+
+const STATUSES = [
+  { value: "confirmed" as const, label: "Confirmed" },
+  { value: "tentative" as const, label: "Tentative" },
+];
+
+async function splitAt(
+  master: CalendarEvent,
+  occurrence: EventOccurrence,
+  draft: EventDraft,
+): Promise<SplitCalendarSeries> {
+  const tail = followingTail(master, draft, newId(), Date.now());
+  return planCalendarSplit(master.id, occurrence.originalStart ?? "", tail);
+}
+
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="flex flex-col gap-1 text-[11.5px] text-theme-secondary">
@@ -95,12 +126,14 @@ export function EventPanel({ store, target, onClose }: Props) {
   const [loaded, setLoaded] = useState<LoadedEventDetail | null>(null);
   const [draft, setDraft] = useState<EventDraft | null>(() => {
     if (target.kind !== "new") return null;
-    const preferred =
-      target.calendarId &&
-      calendars.some(
-        (calendar) => calendar.id === target.calendarId && calendar.access !== "reader",
-      )
-        ? target.calendarId
+    function writable(id: string | null | undefined): id is string {
+      return calendars.some((calendar) => calendar.id === id && calendar.access !== "reader");
+    }
+    const chosen = calendarDefaultId(store.getState().settings);
+    const preferred = writable(target.calendarId)
+      ? target.calendarId
+      : writable(chosen)
+        ? chosen
         : (calendars.find((calendar) => calendar.access !== "reader")?.id ?? DEFAULT_CALENDAR_ID);
     return newEventRangeDraft(target, preferred, zone);
   });
@@ -116,14 +149,22 @@ export function EventPanel({ store, target, onClose }: Props) {
       (result) => {
         if (!live) return;
         setLoaded(result);
-        setDraft(
-          draftFromOccurrence(
+        const row = result.current ?? result.master;
+        setDraft({
+          ...draftFromOccurrence(
             occurrence,
             result.master,
             zone,
             result.current?.details.description ?? result.master?.details.description ?? "",
           ),
-        );
+          ...(row
+            ? {
+                transparency: row.details.transparency,
+                status: row.status.status === "tentative" ? "tentative" : "confirmed",
+                link: row.link,
+              }
+            : {}),
+        });
       },
       (failure: unknown) => {
         if (live) setError(String(failure));
@@ -144,56 +185,150 @@ export function EventPanel({ store, target, onClose }: Props) {
   }
 
   const shownCalendarId = occurrence?.calendarId ?? draft?.calendarId ?? "";
+  const moving =
+    occurrence !== null && draft !== null && draft.calendarId !== occurrence.calendarId;
+  const from = calendars.find((calendar) => calendar.id === occurrence?.calendarId);
+  const to = calendars.find((calendar) => calendar.id === draft?.calendarId);
+  const copying = moving && from !== undefined && to !== undefined && !movesInPlace(from, to);
   const google = calendars.find((calendar) => calendar.id === shownCalendarId)?.kind === "google";
   const readOnly = occurrence !== null && !occurrence.editable;
+  const sharingEventId =
+    google && occurrence !== null && loaded !== null
+      ? (loaded.current?.id ?? loaded.master?.id ?? null)
+      : null;
+  const sharing = useGoogleSharing(sharingEventId);
 
-  async function run(
-    operations: WorkspaceOperation[] | GoogleCalendarWrite,
-    message: string,
-  ): Promise<void> {
-    if (Array.isArray(operations) && operations.length === 0) {
-      onClose();
+  function withSharing(steps: CalendarWriteStep[]): CalendarWriteStep[] {
+    const shown = sharing.shown;
+    if (!sharing.changed || shown === null || sharingEventId === null) return steps;
+    const write: GoogleCalendarWrite = {
+      kind: "sharing",
+      eventId: sharingEventId,
+      visibility: shown.visibility,
+      attendees: shown.attendees,
+    };
+    return [...steps, write];
+  }
+
+  async function run(steps: CalendarWriteStep[], message: string) {
+    setSaving(true);
+    const ok = await runSteps(store, steps, message);
+    setSaving(false);
+    if (ok) onClose();
+  }
+
+  function moveOneDate(): void {
+    const { master, current } = loaded ?? { master: null, current: null };
+    if (master === null || occurrence === null || draft === null || !from || !to) return;
+    const now = Date.now();
+    const single = { ...draft, repeat: "none" as const, rrule: null, calendarId: to.id };
+    const create: CalendarWriteStep =
+      to.kind === "google"
+        ? googleSave(single, null, "all")
+        : createEventOperations(single, calendars, newId(), now);
+    const remove: CalendarWriteStep =
+      from.kind === "google"
+        ? googleDelete({ master, current, occurrence }, "one")
+        : deleteOneDateOperations(master, current, occurrence, newId(), now);
+    void run([create, remove], "The date was not moved");
+  }
+
+  function moveAndSave(): void {
+    const { master, current } = loaded ?? { master: null, current: null };
+    if (master === null || occurrence === null || draft === null || !from || !to) return;
+    const now = Date.now();
+    const move = calendarMoveSteps(
+      master,
+      editedContent(master, occurrence, draft),
+      from,
+      to,
+      newId(),
+      now,
+    );
+    if (copying) {
+      void run(move, "The event was not moved");
       return;
     }
+    const kept = { ...draft, calendarId: from.id };
+    const edit: CalendarWriteStep = google
+      ? googleSave(kept, { master, current, occurrence }, "all")
+      : recurring
+        ? updateAllDatesOperations(master, occurrence, kept, now)
+        : updateEventOperations(master, kept, now);
+    void run([edit, ...move], "The event was not moved");
+  }
+
+  async function saveFollowing(master: CalendarEvent) {
+    if (draft === null || occurrence === null) return;
     setSaving(true);
     try {
-      if (Array.isArray(operations)) await commitOperations(store, operations);
-      else await googleCalendarWrite(operations);
-      onClose();
+      const split = await splitAt(master, occurrence, draft);
+      const now = Date.now();
+      const steps: CalendarWriteStep[] = google
+        ? [
+            { kind: "update", eventId: master.id, time: split.head, details: master.details },
+            {
+              kind: "create",
+              calendarId: occurrence.calendarId,
+              time: split.tail.time,
+              details: split.tail.details,
+              status: draft.status ?? null,
+              ...(sharing.shown === null
+                ? {}
+                : {
+                    sharing: {
+                      visibility: sharing.shown.visibility,
+                      attendees: sharing.shown.attendees,
+                    },
+                  }),
+            },
+          ]
+        : [[{ type: "split_calendar_series", ...split, at: now }]];
+      await run(withSharing(steps), "The dates were not saved");
     } catch (failure) {
-      showToast({ message: `${message}: ${String(failure)}` });
-    } finally {
       setSaving(false);
-      calendarRanges.invalidate();
+      showToast({ message: `The dates were not saved: ${String(failure)}` });
     }
   }
 
-  function save(scope: "one" | "all"): void {
+  function save(scope: Scope): void {
     if (draft === null) return;
     const problem = validateDraft(draft);
     if (problem) {
       setError(problem);
       return;
     }
+    if (moving) {
+      if (recurring && scope === "one") moveOneDate();
+      else moveAndSave();
+      return;
+    }
     const now = Date.now();
     if (target.kind === "new") {
       void run(
-        google
-          ? googleSave(draft, null, scope)
-          : createEventOperations(draft, calendars, newId(), now),
+        [
+          google
+            ? googleSave(draft, null, "all")
+            : createEventOperations(draft, calendars, newId(), now),
+        ],
         "The event was not saved",
       );
       return;
     }
     const { master, current } = loaded ?? { master: null, current: null };
     if (master === null || occurrence === null) return;
-    if (google) {
-      void run(googleSave(draft, { master, current, occurrence }, scope), "Google did not save it");
+    if (scope === "following") {
+      void saveFollowing(master);
+    } else if (google) {
+      void run(
+        withSharing([googleSave(draft, { master, current, occurrence }, scope)]),
+        "Google did not save it",
+      );
     } else if (!recurring) {
-      void run(updateEventOperations(master, draft, now), "The event was not saved");
+      void run([updateEventOperations(master, draft, now)], "The event was not saved");
     } else if (scope === "one") {
       void run(
-        updateOneDateOperations(master, current, occurrence, draft, newId(), now),
+        [updateOneDateOperations(master, current, occurrence, draft, newId(), now)],
         "The date was not saved",
       );
     } else {
@@ -201,35 +336,71 @@ export function EventPanel({ store, target, onClose }: Props) {
       if (current !== null && current.id !== master.id) {
         operations.push(...updateEventOperations(current, draft, now, true));
       }
-      void run(operations, "The series was not saved");
+      void run([operations], "The series was not saved");
     }
   }
 
-  function remove(scope: "one" | "all"): void {
+  async function removeFollowing(master: CalendarEvent) {
+    if (draft === null || occurrence === null) return;
+    setSaving(true);
+    try {
+      const shown = draftFromOccurrence(occurrence, master, zone, master.details.description);
+      const split = await splitAt(master, occurrence, shown);
+      const step: CalendarWriteStep = google
+        ? { kind: "update", eventId: master.id, time: split.head, details: master.details }
+        : [
+            {
+              type: "update_calendar_event",
+              id: master.id,
+              change: { group: "time", time: split.head },
+              at: Date.now(),
+            },
+          ];
+      await run([step], "The dates were not deleted");
+    } catch (failure) {
+      setSaving(false);
+      showToast({ message: `The dates were not deleted: ${String(failure)}` });
+    }
+  }
+
+  function remove(scope: Scope): void {
     const { master, current } = loaded ?? { master: null, current: null };
     if (master === null || occurrence === null) return;
     const now = Date.now();
-    if (google) {
-      void run(googleDelete({ master, current, occurrence }, scope), "Google did not delete it");
+    if (scope === "following") {
+      void removeFollowing(master);
+    } else if (google) {
+      void run([googleDelete({ master, current, occurrence }, scope)], "Google did not delete it");
     } else if (recurring && scope === "one") {
       void run(
-        deleteOneDateOperations(master, current, occurrence, newId(), now),
+        [deleteOneDateOperations(master, current, occurrence, newId(), now)],
         "The date was not deleted",
       );
     } else {
-      void run(deleteEventOperations(master.id, now), "The event was not deleted");
+      void run([deleteEventOperations(master.id, now)], "The event was not deleted");
     }
   }
 
-  const writable = calendars.filter((calendar) => calendar.access !== "reader");
+  const writable = calendars
+    .filter((calendar) => calendar.access !== "reader")
+    .toSorted((left, right) => Number(left.kind === "google") - Number(right.kind === "google"));
+  const mixed = writable.some((calendar) => calendar.kind === "google");
   const calendarOptions =
     writable.length === 0
       ? [{ value: DEFAULT_CALENDAR_ID, label: "Calendar" }]
       : writable.map((calendar) => ({
           value: calendar.id,
-          label: calendar.kind === "google" ? `${calendar.name} (Google)` : calendar.name,
+          label: calendar.name,
+          group: mixed ? (calendar.kind === "google" ? "Google" : "Skriuw") : undefined,
         }));
   const oneDateOnly = recurring && loaded?.current?.seriesId != null;
+  const following =
+    recurring &&
+    !oneDateOnly &&
+    !moving &&
+    loaded?.master != null &&
+    occurrence !== null &&
+    !isFirstDate(loaded.master, occurrence);
 
   return (
     <aside
@@ -293,12 +464,10 @@ export function EventPanel({ store, target, onClose }: Props) {
           </label>
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 max-[380px]:grid-cols-1">
             <Row label="Starts">
-              <input
-                type="date"
+              <DatePicker
+                label="Starts"
                 value={draft.startDay}
-                onChange={(event) => {
-                  const startDay = event.target.value;
-                  if (!startDay) return;
+                onChange={(startDay) => {
                   const span = Date.parse(draft.endDay) - Date.parse(draft.startDay);
                   const endDay = new Date(Date.parse(startDay) + span).toISOString().slice(0, 10);
                   update({ startDay, endDay });
@@ -317,10 +486,10 @@ export function EventPanel({ store, target, onClose }: Props) {
               </Row>
             )}
             <Row label="Ends">
-              <input
-                type="date"
+              <DatePicker
+                label="Ends"
                 value={draft.endDay}
-                onChange={(event) => update({ endDay: event.target.value || draft.endDay })}
+                onChange={(endDay) => update({ endDay })}
                 className={cn(field, "pointer-coarse:h-10")}
               />
             </Row>
@@ -350,7 +519,7 @@ export function EventPanel({ store, target, onClose }: Props) {
               />
             </Row>
           )}
-          {target.kind === "occurrence" && (google || occurrence?.seriesId != null) ? null : (
+          {readOnly ? null : (
             <Row label="Calendar">
               <Select
                 label="Calendar"
@@ -359,6 +528,15 @@ export function EventPanel({ store, target, onClose }: Props) {
                 onChange={(calendarId) => update({ calendarId })}
                 triggerClassName="w-full"
               />
+              {moving && oneDateOnly ? (
+                <span>Moves this date out of the series.</span>
+              ) : copying ? (
+                <span>
+                  {recurring
+                    ? "Moving all dates copies them there and removes them here. Changes to single dates stay behind."
+                    : "Copies the event there and removes it here."}
+                </span>
+              ) : null}
             </Row>
           )}
           <Row label="Reminder">
@@ -395,6 +573,30 @@ export function EventPanel({ store, target, onClose }: Props) {
               className={cn(field, "h-auto resize-y py-1.5")}
             />
           </Row>
+          <div className="grid grid-cols-2 gap-2 max-[380px]:grid-cols-1">
+            <Row label="Show as">
+              <Select
+                label="Show as"
+                value={draft.transparency ?? "busy"}
+                options={SHOW_AS}
+                onChange={(transparency) => update({ transparency })}
+                triggerClassName="w-full"
+              />
+            </Row>
+            <Row label="Status">
+              <Select
+                label="Status"
+                value={draft.status ?? "confirmed"}
+                options={STATUSES}
+                onChange={(status) => update({ status })}
+                triggerClassName="w-full"
+              />
+            </Row>
+          </div>
+          {google || copying ? null : (
+            <LinkField store={store} link={draft.link} onChange={(link) => update({ link })} />
+          )}
+          {sharingEventId !== null && !moving ? <GoogleSharingFields sharing={sharing} /> : null}
           {error ? <p className="m-0 text-[12px] text-destructive">{error}</p> : null}
           {readOnly ? (
             <p className="m-0 text-[12px] text-theme-secondary">This calendar is read-only.</p>
@@ -407,10 +609,15 @@ export function EventPanel({ store, target, onClose }: Props) {
             {recurring && !oneDateOnly ? (
               <>
                 <Button variant="primary" disabled={saving} onClick={() => save("one")}>
-                  Save this date
+                  {moving ? "Move this date" : "Save this date"}
                 </Button>
+                {following ? (
+                  <Button disabled={saving} onClick={() => save("following")}>
+                    This and following
+                  </Button>
+                ) : null}
                 <Button disabled={saving} onClick={() => save("all")}>
-                  Save all dates
+                  {moving ? "Move all dates" : "Save all dates"}
                 </Button>
               </>
             ) : (
@@ -426,6 +633,11 @@ export function EventPanel({ store, target, onClose }: Props) {
                   <Button variant="danger" disabled={saving} onClick={() => remove("one")}>
                     Delete this date
                   </Button>
+                  {following ? (
+                    <Button variant="danger" disabled={saving} onClick={() => remove("following")}>
+                      Delete this and following
+                    </Button>
+                  ) : null}
                   <Button variant="danger" disabled={saving} onClick={() => remove("all")}>
                     Delete all dates
                   </Button>

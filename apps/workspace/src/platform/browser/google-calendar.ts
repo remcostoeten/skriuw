@@ -28,6 +28,7 @@ type WritePlan = {
   method: string;
   url: string;
   body: unknown;
+  alsoPull: MirrorCalendar | null;
 };
 
 declare global {
@@ -269,7 +270,7 @@ async function syncConnection(connection: CalendarConnection): Promise<boolean> 
 export async function browserGoogleConnections(): Promise<CalendarConnection[]> {
   return (await requestExpecting(
     "calendar_connections",
-    {},
+    undefined,
     "calendar_connections",
   )) as CalendarConnection[];
 }
@@ -366,6 +367,7 @@ export async function browserGoogleWrite(change: GoogleCalendarWrite): Promise<v
   }
   try {
     await pullCalendar(connection, plan.calendar);
+    if (plan.alsoPull) await pullCalendar(connection, plan.alsoPull);
   } finally {
     interactive = false;
   }
@@ -373,10 +375,30 @@ export async function browserGoogleWrite(change: GoogleCalendarWrite): Promise<v
 }
 
 /**
+ * @name browserGoogleEvent
+ * @description One event as Google stores it, read live for its organizer,
+ * guests and visibility.
+ * @example await browserGoogleEvent(eventId)
+ */
+export async function browserGoogleEvent(eventId: string): Promise<Record<string, unknown> | null> {
+  const plan = (await requestExpecting(
+    "plan_google_read",
+    { eventId },
+    "google_write_plan",
+  )) as WritePlan;
+  const connection = (await browserGoogleConnections()).find(
+    (item) => item.id === plan.calendar.connectionId,
+  );
+  if (!connection) throw new Error("That Google account is no longer connected.");
+  return call(connection, plan.method, plan.url);
+}
+
+/**
  * @name startBrowserGoogleSync
- * @description Pulls connected Google accounts every five minutes while the
- * tab is visible. A pull that needs a new sign-in records the error for the
- * sidebar instead of opening a window.
+ * @description Pulls connected Google accounts on start, whenever the tab
+ * becomes visible again, and every five minutes while it stays visible. A pull
+ * that needs a new sign-in records the error for the sidebar instead of
+ * opening a window.
  * @example const stop = startBrowserGoogleSync();
  */
 export function startBrowserGoogleSync(): () => void {
@@ -386,6 +408,11 @@ export function startBrowserGoogleSync(): () => void {
       console.warn("google calendar sync failed", error),
     );
   }
+  tick();
   const timer = setInterval(tick, POLL_MS);
-  return () => clearInterval(timer);
+  document.addEventListener("visibilitychange", tick);
+  return () => {
+    clearInterval(timer);
+    document.removeEventListener("visibilitychange", tick);
+  };
 }

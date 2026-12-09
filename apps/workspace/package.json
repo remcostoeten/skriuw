@@ -27,6 +27,7 @@
     "tauri:build:appimage": "NO_STRIP=1 tauri build --bundles appimage --config '{\"bundle\":{\"createUpdaterArtifacts\":false}}' && exec src-tauri/target/release/bundle/appimage/Skriuw_*.AppImage"
   },
   "dependencies": {
+    "@base-ui/react": "1.9.0",
     "@better-auth/infra": "0.4.1",
     "@codemirror/commands": "6.11.0",
     "@codemirror/lang-markdown": "6.5.2",

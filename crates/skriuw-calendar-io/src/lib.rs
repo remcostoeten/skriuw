@@ -2,11 +2,13 @@
 
 mod files;
 mod google_mapping;
+mod split;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use skriuw_domain::{
-    CalendarEventDetails, CalendarEventTime, EventStatus, MirrorCalendar, MirrorPage,
+    CalendarEvent, CalendarEventDetails, CalendarEventTime, EventStatus, MirrorCalendar,
+    MirrorPage, SplitCalendarSeries,
 };
 use skriuw_storage::WorkspaceStorage;
 
@@ -16,6 +18,7 @@ pub use google_mapping::{
     google_body, google_time, instance_id, mirror_calendar, nearest_color, parse_instant,
     pulled_event, time_from_google,
 };
+pub use split::split_series;
 
 pub const GOOGLE_API: &str = "https://www.googleapis.com/calendar/v3";
 
@@ -44,17 +47,30 @@ pub enum GoogleCalendarWrite {
         calendar_id: String,
         time: CalendarEventTime,
         details: CalendarEventDetails,
+        #[serde(default)]
+        status: Option<EventStatus>,
+        #[serde(default)]
+        sharing: Option<GoogleSharing>,
     },
     Update {
         event_id: String,
         time: Option<CalendarEventTime>,
         details: CalendarEventDetails,
+        #[serde(default)]
+        status: Option<EventStatus>,
     },
     UpdateDate {
         series_id: String,
         original_start: String,
         time: CalendarEventTime,
         details: CalendarEventDetails,
+        #[serde(default)]
+        status: Option<EventStatus>,
+    },
+    Sharing {
+        event_id: String,
+        visibility: String,
+        attendees: Vec<Value>,
     },
     Delete {
         event_id: String,
@@ -63,7 +79,14 @@ pub enum GoogleCalendarWrite {
         series_id: String,
         original_start: String,
     },
+    Move {
+        event_id: String,
+        calendar_id: String,
+    },
 }
+
+const VISIBILITIES: [&str; 4] = ["default", "public", "private", "confidential"];
+const MAX_ATTENDEES: usize = 500;
 
 /// The one request a write needs, and the calendar to pull after it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -73,6 +96,7 @@ pub struct WritePlan {
     pub method: String,
     pub url: String,
     pub body: Option<Value>,
+    pub also_pull: Option<MirrorCalendar>,
 }
 
 fn find_calendar(storage: &dyn WorkspaceStorage, id: &str) -> Result<MirrorCalendar, String> {
@@ -90,6 +114,31 @@ fn find_calendar(storage: &dyn WorkspaceStorage, id: &str) -> Result<MirrorCalen
         }
     }
     Err("That Google calendar is no longer connected.".into())
+}
+
+/// Who sees a Google event and who is invited to it.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct GoogleSharing {
+    pub visibility: String,
+    pub attendees: Vec<Value>,
+}
+
+fn check_sharing(visibility: &str, attendees: &[Value]) -> Result<(), String> {
+    if !VISIBILITIES.contains(&visibility) {
+        return Err("Choose who can see the event.".into());
+    }
+    if attendees.len() > MAX_ATTENDEES {
+        return Err(format!("An event has at most {MAX_ATTENDEES} guests."));
+    }
+    if attendees.iter().any(|attendee| {
+        attendee
+            .get("email")
+            .and_then(Value::as_str)
+            .is_none_or(|email| !email.contains('@'))
+    }) {
+        return Err("Every guest needs an email address.".into());
+    }
+    Ok(())
 }
 
 const GONE: &str = "That event is no longer in Google Calendar.";
@@ -122,26 +171,39 @@ pub fn plan_write(
     storage: &dyn WorkspaceStorage,
     change: GoogleCalendarWrite,
 ) -> Result<WritePlan, String> {
+    let mut also_pull = None;
     let (calendar, method, path, body) = match change {
         GoogleCalendarWrite::Create {
             calendar_id,
             time,
             details,
+            status,
+            sharing,
         } => {
             let calendar = find_calendar(storage, &calendar_id)?;
-            let body = google_body(
+            let mut body = google_body(
                 &time,
                 &details,
-                EventStatus::Confirmed,
+                status.unwrap_or(EventStatus::Confirmed),
                 &calendar.default_zone,
                 true,
             );
-            (calendar, "POST", String::new(), Some(body))
+            let mut path = String::new();
+            if let Some(sharing) = sharing {
+                check_sharing(&sharing.visibility, &sharing.attendees)?;
+                body["visibility"] = Value::from(sharing.visibility);
+                if !sharing.attendees.is_empty() {
+                    body["attendees"] = Value::from(sharing.attendees);
+                    path = "?sendUpdates=all".into();
+                }
+            }
+            (calendar, "POST", path, Some(body))
         }
         GoogleCalendarWrite::Update {
             event_id,
             time,
             details,
+            status,
         } => {
             let reference = storage
                 .mirror_event_ref(&event_id)
@@ -155,7 +217,7 @@ pub fn plan_write(
             let body = google_body(
                 &time.unwrap_or(detail.event.time),
                 &details,
-                detail.event.status.status,
+                status.unwrap_or(detail.event.status.status),
                 &calendar.default_zone,
                 reference.series_remote_id.is_none(),
             );
@@ -171,12 +233,13 @@ pub fn plan_write(
             original_start,
             time,
             details,
+            status,
         } => {
             let (calendar, id) = instance(storage, &series_id, &original_start)?;
             let body = google_body(
                 &time,
                 &details,
-                EventStatus::Confirmed,
+                status.unwrap_or(EventStatus::Confirmed),
                 &calendar.default_zone,
                 false,
             );
@@ -202,6 +265,48 @@ pub fn plan_write(
             let (calendar, id) = instance(storage, &series_id, &original_start)?;
             (calendar, "DELETE", format!("/{}", encode(&id)), None)
         }
+        GoogleCalendarWrite::Sharing {
+            event_id,
+            visibility,
+            attendees,
+        } => {
+            check_sharing(&visibility, &attendees)?;
+            let reference = storage
+                .mirror_event_ref(&event_id)
+                .map_err(|error| error.to_string())?
+                .ok_or(GONE)?;
+            let calendar = find_calendar(storage, &reference.calendar_id)?;
+            (
+                calendar,
+                "PATCH",
+                format!("/{}?sendUpdates=all", encode(&reference.remote_id)),
+                Some(serde_json::json!({ "visibility": visibility, "attendees": attendees })),
+            )
+        }
+        GoogleCalendarWrite::Move {
+            event_id,
+            calendar_id,
+        } => {
+            let reference = storage
+                .mirror_event_ref(&event_id)
+                .map_err(|error| error.to_string())?
+                .ok_or(GONE)?;
+            let calendar = find_calendar(storage, &reference.calendar_id)?;
+            let destination = find_calendar(storage, &calendar_id)?;
+            if destination.connection_id != calendar.connection_id {
+                return Err("Google moves events only between calendars of one account.".into());
+            }
+            if destination.access == "reader" {
+                return Err("That Google calendar is read-only.".into());
+            }
+            let path = format!(
+                "/{}/move?destination={}",
+                encode(&reference.remote_id),
+                encode(&destination.remote_id)
+            );
+            also_pull = Some(destination);
+            (calendar, "POST", path, None)
+        }
     };
     if calendar.access == "reader" {
         return Err("This Google calendar is read-only.".into());
@@ -215,7 +320,45 @@ pub fn plan_write(
         method: method.into(),
         url,
         body,
+        also_pull,
     })
+}
+
+/// The request that reads one event as Google stores it, with its organizer,
+/// guests and visibility.
+pub fn plan_read(storage: &dyn WorkspaceStorage, event_id: &str) -> Result<WritePlan, String> {
+    let reference = storage
+        .mirror_event_ref(event_id)
+        .map_err(|error| error.to_string())?
+        .ok_or(GONE)?;
+    let calendar = find_calendar(storage, &reference.calendar_id)?;
+    let url = format!(
+        "{GOOGLE_API}/calendars/{}/events/{}",
+        encode(&calendar.remote_id),
+        encode(&reference.remote_id)
+    );
+    Ok(WritePlan {
+        calendar,
+        method: "GET".into(),
+        url,
+        body: None,
+        also_pull: None,
+    })
+}
+
+/// The split of the series `series_id` at the date `at`, read from storage.
+pub fn plan_split(
+    storage: &dyn WorkspaceStorage,
+    series_id: &str,
+    at: &str,
+    tail: CalendarEvent,
+    now: i64,
+) -> Result<SplitCalendarSeries, String> {
+    let detail = storage
+        .read_calendar_event(series_id)
+        .map_err(|error| error.to_string())?
+        .ok_or("That event no longer exists.")?;
+    split_series(&detail, at, tail, now)
 }
 
 /// Stores the calendars an account lists and returns them with their sync

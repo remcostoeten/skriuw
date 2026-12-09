@@ -20,7 +20,7 @@ import type {
   CalendarRecord,
 } from "@skriuw/renderer-core/contracts/workspace";
 import { todayKey } from "@skriuw/renderer-core/journal/dates";
-import type { RendererStore } from "@skriuw/renderer-core/store/types";
+import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import {
   googleCalendarConnect,
   googleCalendarConnections,
@@ -55,6 +55,9 @@ import {
 } from "@/shared/ui/context-menu";
 import { showToast } from "@/shared/ui/toast";
 import { commitOperations } from "@/store/commit";
+import { updateSettings } from "@/store/settings";
+import { calendarDefaultId } from "@/features/settings/settings-model";
+import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { CALENDAR_COLORS, dotClass } from "./colors";
 import { requestCalendarPanel } from "./panel-controller";
 import { calendarRanges, deviceZone, useRangeCalendars } from "./ranges";
@@ -93,6 +96,10 @@ function sameConnections(
   return true;
 }
 
+function selectDefaultCalendar(state: RendererState): string | null {
+  return calendarDefaultId(state.settings);
+}
+
 function CalendarRows({
   calendars,
   renamingId,
@@ -101,8 +108,10 @@ function CalendarRows({
   onRenameCommit,
   onRenameCancel,
   onExport,
+  defaultId,
 }: {
   calendars: readonly CalendarRecord[];
+  defaultId: string | null;
   renamingId: string | null;
   renameValue: string;
   onRenameChange: (value: string) => void;
@@ -142,6 +151,8 @@ function CalendarRows({
           )}
           {calendar.access === "reader" ? (
             <span className="shrink-0 text-[11px] text-theme-secondary">read-only</span>
+          ) : calendar.id === defaultId ? (
+            <span className="shrink-0 text-[11px] text-theme-secondary">new events</span>
           ) : null}
           {onExport && renamingId !== calendar.id ? (
             <button
@@ -179,7 +190,6 @@ function useConnections(): [readonly CalendarConnection[], () => void] {
   const [connections, setConnections] = useState<readonly CalendarConnection[]>([]);
   const version = useSyncExternalStore(calendarRanges.subscribe, calendarRanges.version);
   const reload = useCallback(() => {
-    if (isBrowserRuntime()) return;
     googleCalendarConnections().then(
       (next) => setConnections((current) => (sameConnections(current, next) ? current : next)),
       (error: unknown) => console.error("calendar connections could not load", error),
@@ -199,6 +209,7 @@ function useConnections(): [readonly CalendarConnection[], () => void] {
 export const CalendarList = memo(function CalendarList({ store }: { store: RendererStore }) {
   const calendars = useRangeCalendars();
   const [connections, reload] = useConnections();
+  const defaultId = useRendererSelector(store, selectDefaultCalendar);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -224,7 +235,11 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
     try {
       await work();
     } catch (error) {
-      showToast({ message: `${failure}: ${String(error)}` });
+      const reason =
+        error !== null && typeof error === "object" && "message" in error
+          ? String(error.message)
+          : String(error);
+      showToast({ message: `${failure}: ${reason}` });
     } finally {
       setBusy(null);
       setConfirming(null);
@@ -366,6 +381,7 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
               onRenameCommit={commitRename}
               onRenameCancel={() => setRenamingId(null)}
               onExport={exportCalendar}
+              defaultId={defaultId}
             />
           ) : null}
           {creating ? (
@@ -401,6 +417,7 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
                 onRenameChange={setRenameValue}
                 onRenameCommit={commitRename}
                 onRenameCancel={() => setRenamingId(null)}
+                defaultId={defaultId}
               />
               <p
                 className={cn(
@@ -503,6 +520,22 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
               >
                 <PlusIcon className="h-4 w-4" />
                 New event in {menuCalendar.name}
+              </ContextMenuItem>
+            ) : null}
+            {menuCalendar.access !== "reader" ? (
+              <ContextMenuItem
+                onClick={() =>
+                  updateSettings(store, {
+                    ...store.getState().settings,
+                    calendarDefaultId: menuCalendar.id,
+                  })
+                }
+                className="gap-2"
+              >
+                <CheckIcon
+                  className={cn("h-4 w-4", menuCalendar.id !== defaultId && "invisible")}
+                />
+                Use for new events
               </ContextMenuItem>
             ) : null}
             {menuCalendar.kind === "local" ? (
