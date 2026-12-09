@@ -19,7 +19,7 @@ import type { OccurrenceMoveChange } from "@skriuw/renderer-core/calendar/editin
 import { shiftDay, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import { cn } from "@/shared/styling/class-names";
 import { CALENDAR_HOUR_PX } from "./calendar-context-menu";
-import { chipClass } from "./colors";
+import { chipClass, inkClass } from "./colors";
 import type { NewEventRequest } from "./panel-controller";
 import { deviceZone, useCalendarOccurrences, useRangeCalendars } from "./ranges";
 
@@ -712,7 +712,7 @@ export const WeekGrid = memo(function WeekGrid({
                     data-calendar-day={column.day}
                     onClick={() => onOpen(occurrence)}
                     className={cn(
-                      "cursor-pointer truncate rounded-[5px] border-0 border-l-[3px] px-1.5 py-0.5 text-left text-[11.5px] transition-[filter,box-shadow] duration-75 ease-out hover:brightness-110",
+                      "cursor-pointer truncate rounded-md px-1.5 py-0.5 text-left text-[11.5px] font-[560] transition-[background-color,box-shadow] duration-75 ease-out",
                       chipClass(colors.get(occurrence.calendarId)),
                       selectedKey === occurrence.key && "ring-1 ring-foreground/40",
                     )}
@@ -788,7 +788,7 @@ export const WeekGrid = memo(function WeekGrid({
                         if (!suppressClickRef.current) onOpen(placed.occurrence);
                       }}
                       className={cn(
-                        "group/event absolute z-10 flex flex-col overflow-hidden rounded-[5px] border-0 border-l-[3px] px-1.5 py-0.5 text-left text-[11.5px] leading-tight transition-[filter,opacity,box-shadow] duration-75 ease-out hover:brightness-110",
+                        "group/event absolute z-10 flex flex-col gap-px overflow-hidden rounded-md px-2 py-1 text-left text-[11.5px] leading-tight transition-[background-color,opacity,box-shadow] duration-75 ease-out",
                         editable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
                         chipClass(colors.get(placed.occurrence.calendarId)),
                         placed.occurrence.status === "tentative" && "opacity-70",
@@ -818,7 +818,12 @@ export const WeekGrid = memo(function WeekGrid({
                         {placed.occurrence.title || "Untitled event"}
                       </span>
                       {height >= 32 ? (
-                        <span className="truncate text-theme-secondary tabular-nums">
+                        <span
+                          className={cn(
+                            "truncate text-[11px] tabular-nums",
+                            inkClass(colors.get(placed.occurrence.calendarId)),
+                          )}
+                        >
                           {formatClock(placed.startMinute)}–{formatClock(placed.endMinute)}
                         </span>
                       ) : null}
@@ -861,11 +866,11 @@ export const WeekGrid = memo(function WeekGrid({
                   <div
                     aria-hidden
                     className={cn(
-                      "pointer-events-none absolute inset-x-[2px] z-25 flex flex-col overflow-hidden rounded-[5px] px-1.5 py-0.5 text-[11.5px] leading-tight shadow-md",
+                      "pointer-events-none absolute inset-x-[2px] z-25 flex flex-col overflow-hidden rounded-md px-2 py-1 text-[11.5px] leading-tight shadow-md",
                       activeColumnDrag.kind === "create-timed"
                         ? "border border-accent-ink bg-accent-ink/20 text-accent-ink"
                         : cn(
-                            "border-0 border-l-[3px] ring-1 ring-accent-ink/70",
+                            "ring-1 ring-accent-ink/70",
                             chipClass(colors.get(activeColumnDrag.occurrence.calendarId)),
                           ),
                     )}

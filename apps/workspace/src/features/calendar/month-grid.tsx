@@ -358,13 +358,10 @@ export const MonthGrid = memo(function MonthGrid({
                       if (!suppressClickRef.current) onOpen(occurrence);
                     }}
                     className={cn(
-                      "flex min-w-0 items-center gap-1 rounded-[4px] border-0 px-1 py-px text-left text-[11px] transition-[background-color,filter,opacity] duration-75 ease-out",
+                      "flex min-w-0 items-center gap-1 rounded-[5px] border-0 px-1 py-px text-left text-[11px] transition-[background-color,filter,opacity] duration-75 ease-out",
                       occurrence.editable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
                       minute === null
-                        ? cn(
-                            "border-l-[3px] hover:brightness-110",
-                            chipClass(colors.get(occurrence.calendarId)),
-                          )
+                        ? cn("font-[560]", chipClass(colors.get(occurrence.calendarId)))
                         : "bg-transparent text-foreground hover:bg-theme-hover",
                       isBeingDragged && "opacity-35",
                       selectedKey === occurrence.key && "ring-1 ring-foreground/40",
@@ -395,7 +392,7 @@ export const MonthGrid = memo(function MonthGrid({
               {isDropTarget && dragPreview?.kind === "move" ? (
                 <div
                   className={cn(
-                    "pointer-events-none truncate rounded-[4px] border-0 border-l-[3px] px-1 py-px text-[11px] opacity-90 shadow-xs",
+                    "pointer-events-none truncate rounded-[5px] px-1 py-px text-[11px] font-[560] opacity-90 shadow-xs",
                     chipClass(colors.get(dragPreview.occurrence.calendarId)),
                   )}
                 >
