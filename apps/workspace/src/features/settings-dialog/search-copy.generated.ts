@@ -29,6 +29,8 @@ export const SETTINGS_SEARCH_COPY = {
   editor: [
     "Workspace macros",
     "Checking macros…",
+    "Event reminders",
+    "Allow notifications",
     "Off",
     "Custom",
     "Editor preferences",
@@ -372,6 +374,7 @@ export const SETTINGS_SEARCH_GROUPS = {
       keywords: "daily word goal target count streak calendar preview events",
       rows: [
         { label: "Calendar preview", detail: "Replace the Journal with a calendar that holds your diary, your tasks and your own events." },
+        { label: "Event reminders", detail: "" },
         { label: "Daily word goal", detail: "Shows progress beside the journal entry and counts goal days in the stats. A change applies from today. Earlier days keep the goal they had." },
       ],
     },

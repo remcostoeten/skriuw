@@ -1,4 +1,5 @@
 import { MathMacrosSettings } from "@/features/settings-dialog/editor/math-macros";
+import { ReminderNotificationsSetting } from "@/features/settings-dialog/editor/reminder-notifications";
 import { settingsCopy } from "@/shared/ui/settings-copy";
 import { useEffect, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
@@ -219,6 +220,7 @@ export function EditorSection({ store }: SectionProps) {
           changed={changed("calendarPreview")}
           onChange={(checked) => change("calendarPreview", checked)}
         />
+        {BROWSER_RUNTIME && settings.calendarPreview ? <ReminderNotificationsSetting /> : null}
         <WordGoalSetting store={store} />
       </SettingsGroup>
       <MathMacrosSettings store={store} />

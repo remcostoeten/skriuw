@@ -41,6 +41,9 @@
       "new_sqlite_classes": ["WorkspaceSyncObject"]
     }
   ],
+  "triggers": {
+    "crons": ["* * * * *"]
+  },
   "observability": {
     "enabled": true,
     "logs": {

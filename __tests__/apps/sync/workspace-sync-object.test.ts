@@ -442,6 +442,7 @@ describe("public Worker boundary", () => {
       archiveVersions: [1, 2, 3, 4, 5, 6, 7],
       operationTypes: expect.arrayContaining(["create_note", "save_document"]),
       clientCapabilityReport: true,
+      pushPublicKey: null,
     });
 
     const sync = await exports.default.fetch(

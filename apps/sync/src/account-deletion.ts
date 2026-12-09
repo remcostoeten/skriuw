@@ -73,6 +73,7 @@ export async function handleAccountDeletionRequest(
       .prepare("DELETE FROM sync_workspace WHERE owner_user_id = ?1")
       .bind(userId),
     dependencies.database.prepare("DELETE FROM note_share WHERE owner_user_id = ?1").bind(userId),
+    dependencies.database.prepare("DELETE FROM push_subscription WHERE user_id = ?1").bind(userId),
   ]);
 
   try {
