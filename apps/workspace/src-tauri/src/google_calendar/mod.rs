@@ -15,7 +15,7 @@ use skriuw_storage::{StorageError, WorkspaceStorage};
 
 pub(crate) use skriuw_calendar_io::GoogleCalendarWrite;
 use skriuw_calendar_io::{
-    GOOGLE_API, apply_calendar_list, apply_events, encode, events_url, plan_write,
+    GOOGLE_API, apply_calendar_list, apply_events, encode, events_url, plan_read, plan_write,
 };
 
 use self::oauth::{TOKEN_URL, TokenResponse, client_config, form};
@@ -375,7 +375,24 @@ impl GoogleCalendar {
             .lock()
             .map_err(|_| "calendar sync lock poisoned".to_owned())?;
         self.pull_calendar(runtime, &plan.calendar)
-            .map(|_| ())
+            .map_err(|error| error.message())?;
+        if let Some(destination) = &plan.also_pull {
+            self.pull_calendar(runtime, destination)
+                .map_err(|error| error.message())?;
+        }
+        Ok(())
+    }
+
+    /// One event as Google stores it, read live for its guests and visibility.
+    pub(crate) fn event(
+        &self,
+        runtime: &WorkspaceRuntime,
+        event_id: String,
+    ) -> Result<Value, String> {
+        let plan = store(runtime, move |storage| {
+            plan_read(storage, &event_id).map_err(StorageError::InvalidOperation)
+        })?;
+        self.call(&plan.calendar.connection_id, Method::GET, &plan.url, None)
             .map_err(|error| error.message())
     }
 

@@ -25,6 +25,7 @@ import {
   browserGoogleDisconnect,
   browserGoogleSync,
   browserGoogleWrite,
+  browserGoogleEvent,
 } from "./google-calendar";
 import { activeWorkspaceSlot, adoptWorkspaceSlot, releaseWorkspaceSlot } from "./workspace-slot";
 
@@ -182,6 +183,8 @@ export async function invokeBrowser<T>(command: string, args: unknown): Promise<
       ) as Promise<T>;
     case "google_calendar_write":
       return browserGoogleWrite((args as { change: GoogleCalendarWrite }).change) as Promise<T>;
+    case "google_calendar_event":
+      return browserGoogleEvent((args as { eventId: string }).eventId) as Promise<T>;
   }
 
   const mapped = browserCommand(command, args);
@@ -242,6 +245,12 @@ function browserCommand(command: string, args: unknown): BrowserCommand {
       };
     case "read_calendar_event":
       return { kind: "read_calendar_event", payload: args, expected: "calendar_event" };
+    case "plan_calendar_split":
+      return {
+        kind: "plan_calendar_split",
+        payload: { ...(args as object), now: Date.now() },
+        expected: "calendar_split",
+      };
     case "note_lock_state":
       return {
         kind: "note_lock_state",

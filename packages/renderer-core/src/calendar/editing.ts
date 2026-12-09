@@ -1,6 +1,8 @@
 import type {
   CalendarColor,
   CalendarEvent,
+  CalendarEventDetails,
+  CalendarEventLink,
   CalendarEventTime,
   CalendarRecord,
   EventOccurrence,
@@ -25,7 +27,15 @@ export type EventDraft = {
   zone: string;
   /** Minutes before the start; null keeps the row's or the calendar's. */
   reminders: number[] | null;
+  /** Left out keeps the row's value; a new event is busy and confirmed. */
+  transparency?: CalendarEventDetails["transparency"];
+  status?: "confirmed" | "tentative";
+  link?: CalendarEventLink;
 };
+
+function sameLink(left: CalendarEventLink, right: CalendarEventLink): boolean {
+  return left.noteId === right.noteId && left.taskId === right.taskId;
+}
 
 export type NewEventRange = {
   day: string;
@@ -34,6 +44,8 @@ export type NewEventRange = {
   startMinute?: number | null;
   endMinute?: number | null;
   allDay?: boolean;
+  /** A timed range dragged across this many days repeats daily on each of them. */
+  repeatDays?: number;
 };
 
 export type OccurrenceMoveChange =
@@ -315,10 +327,10 @@ export function createEventOperations(
           location: draft.location.trim(),
           description: draft.description,
           reminders: reminders(draft, calendars),
-          transparency: "busy",
+          transparency: draft.transparency ?? "busy",
         },
-        status: { status: "confirmed" },
-        link: { noteId: null, taskId: null },
+        status: { status: draft.status ?? "confirmed" },
+        link: draft.link ?? { noteId: null, taskId: null },
         createdAt: now,
         updatedAt: now,
       },
@@ -349,6 +361,7 @@ export function updateEventOperations(
     location: draft.location.trim(),
     description: draft.description,
     reminders: draft.reminders ?? event.details.reminders,
+    transparency: draft.transparency ?? event.details.transparency,
   };
   if (JSON.stringify(details) !== JSON.stringify(event.details)) {
     operations.push({
@@ -367,6 +380,22 @@ export function updateEventOperations(
       type: "update_calendar_event",
       id: event.id,
       change: { group: "time", time },
+      at: now,
+    });
+  }
+  if (draft.status !== undefined && draft.status !== event.status.status) {
+    operations.push({
+      type: "update_calendar_event",
+      id: event.id,
+      change: { group: "status", status: { status: draft.status } },
+      at: now,
+    });
+  }
+  if (draft.link !== undefined && !sameLink(draft.link, event.link)) {
+    operations.push({
+      type: "update_calendar_event",
+      id: event.id,
+      change: { group: "link", link: draft.link },
       at: now,
     });
   }
@@ -485,8 +514,61 @@ export function updateOneDateOperations(
     location: draft.location.trim(),
     description: draft.description,
     reminders: draft.reminders ?? master.details.reminders,
+    transparency: draft.transparency ?? master.details.transparency,
   };
+  if (draft.status !== undefined) created.status = { status: draft.status };
+  if (draft.link !== undefined) created.link = draft.link;
   return [{ type: "create_calendar_event", event: created }];
+}
+
+/**
+ * @name followingTail
+ * @description The new series that takes over from the shown date when an
+ * edit applies to this and the following dates. Its rule and split mark are
+ * filled in by the split planner.
+ * @example followingTail(master, draft, "id", Date.now())
+ */
+export function followingTail(
+  master: CalendarEvent,
+  draft: EventDraft,
+  id: string,
+  now: number,
+): CalendarEvent {
+  return {
+    ...master,
+    id,
+    uid: `${id}@skriuw.com`,
+    seriesId: null,
+    originalStart: null,
+    splitFrom: null,
+    time: draftTime(draft),
+    details: {
+      ...master.details,
+      title: draft.title.trim(),
+      location: draft.location.trim(),
+      description: draft.description,
+      reminders: draft.reminders ?? master.details.reminders,
+      transparency: draft.transparency ?? master.details.transparency,
+    },
+    status: {
+      status: draft.status ?? (master.status.status === "tentative" ? "tentative" : "confirmed"),
+    },
+    link: draft.link ?? master.link,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+/**
+ * @name isFirstDate
+ * @description Whether an occurrence is the first date of its series, where
+ * this and the following dates are all of them.
+ * @example isFirstDate(master, occurrence)
+ */
+export function isFirstDate(master: CalendarEvent, occurrence: EventOccurrence): boolean {
+  const start =
+    master.time.start.kind === "date" ? master.time.start.date : master.time.start.local;
+  return occurrence.originalStart === start;
 }
 
 /**
@@ -574,11 +656,15 @@ export function newEventRangeDraft(
     endDay,
     startTime: clockOfMinute(rawStart),
     endTime: crossesMidnight ? "00:00" : clockOfMinute(rawEnd),
-    repeat: "none",
-    rrule: null,
+    ...dailyRepeat(range.repeatDays),
     zone,
     reminders: null,
   };
+}
+
+function dailyRepeat(days: number | undefined): Pick<EventDraft, "repeat" | "rrule"> {
+  if (days === undefined || days < 2) return { repeat: "none", rrule: null };
+  return { repeat: "custom", rrule: `FREQ=DAILY;COUNT=${Math.round(days)}` };
 }
 
 /**
@@ -630,6 +716,38 @@ export function duplicateEventDraft(
 ): EventDraft {
   const base = draftFromOccurrence(occurrence, master, zone, description);
   return { ...base, repeat: "none", rrule: null };
+}
+
+export type PasteTarget =
+  | { kind: "slot"; day: string; startMinute: number }
+  | { kind: "day"; day: string };
+
+/**
+ * @name pastedEventDraft
+ * @description A standalone non-repeating copy of an occurrence at another
+ * moment. On a time slot a timed event starts there and keeps its length; on
+ * a day, or for an all-day event, the copy keeps its time of day.
+ * @example pastedEventDraft(occurrence, master, { kind: "day", day: "2026-12-10" }, zone, "")
+ */
+export function pastedEventDraft(
+  source: EventOccurrence,
+  master: CalendarEvent | null,
+  target: PasteTarget,
+  zone: string,
+  description: string,
+): EventDraft {
+  const duration = Math.max(15, Math.round((source.endUtc - source.startUtc) / 60_000));
+  const change: OccurrenceMoveChange =
+    target.kind === "day" || source.start.kind === "date"
+      ? { kind: "moveToDay", day: target.day }
+      : {
+          kind: "timed",
+          day: target.day,
+          startMinute: target.startMinute,
+          endMinute: target.startMinute + duration,
+        };
+  const moved = movedOccurrenceDraft(source, master, change, zone, description);
+  return { ...moved, repeat: "none", rrule: null };
 }
 
 export function createCalendarOperation(

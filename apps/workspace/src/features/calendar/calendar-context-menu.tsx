@@ -1,6 +1,7 @@
 import { useState, type MouseEvent, type ReactNode } from "react";
 import type { EventOccurrence } from "@skriuw/renderer-core/contracts/workspace";
 import type { CalendarViewName } from "@skriuw/renderer-core/calendar/route";
+import type { EventRepeat, PasteTarget } from "@skriuw/renderer-core/calendar/editing";
 import { formatClock, snapMinute } from "@skriuw/renderer-core/calendar/layout";
 import { occurrenceDays } from "@skriuw/renderer-core/calendar/ranges";
 import { formatListDate, isDateKey, type DateKey } from "@skriuw/renderer-core/journal/dates";
@@ -14,6 +15,7 @@ import {
   CopyIcon,
   PencilIcon,
   PlusIcon,
+  RepeatIcon,
   Trash2Icon,
 } from "@/shared/icons/static";
 import { cn } from "@/shared/styling/class-names";
@@ -30,11 +32,15 @@ import {
 } from "@/shared/ui/context-menu";
 import { dotClass } from "./colors";
 import {
+  copiedOccurrence,
+  copyOccurrence,
   copyOccurrenceDetails,
   deleteOccurrence,
   duplicateOccurrence,
   moveOccurrence,
   moveOccurrenceToCalendar,
+  pasteOccurrence,
+  setOccurrenceRepeat,
 } from "./event-actions";
 import { openCalendarDay, openCalendarToday, openCalendarView } from "./navigation";
 import type { NewEventRequest } from "./panel-controller";
@@ -59,6 +65,14 @@ type Props = {
   onEventDeleted?: (occurrenceKey: string) => void;
   children: ReactNode;
 };
+
+const REPEAT_CHOICES: readonly { repeat: Exclude<EventRepeat, "custom">; label: string }[] = [
+  { repeat: "none", label: "Does not repeat" },
+  { repeat: "daily", label: "Daily" },
+  { repeat: "weekly", label: "Weekly" },
+  { repeat: "monthly", label: "Monthly" },
+  { repeat: "yearly", label: "Yearly" },
+];
 
 const VIEW_CHOICES: readonly { view: CalendarViewName; label: string }[] = [
   { view: "day", label: "Day" },
@@ -182,12 +196,8 @@ export function CalendarContextMenu({
     const zone = deviceZone();
     const [occurrenceDay] = occurrenceDays(occurrence, zone);
     const eventDay = isDateKey(occurrenceDay) ? occurrenceDay : (fallbackDay ?? date);
-    const isLocalStandalone =
-      occurrence.editable &&
-      !recurring &&
-      calendars.find((calendar) => calendar.id === occurrence.calendarId)?.kind !== "google";
-    const localTargets = isLocalStandalone
-      ? calendars.filter((calendar) => calendar.kind === "local" && calendar.access !== "reader")
+    const calendarTargets = occurrence.editable
+      ? calendars.filter((calendar) => calendar.access !== "reader")
       : [];
 
     async function remove(scope: "one" | "all"): Promise<void> {
@@ -211,6 +221,37 @@ export function CalendarContextMenu({
           <CopyIcon className="h-4 w-4" />
           Duplicate
         </ContextMenuItem>
+        <ContextMenuItem onClick={() => copyOccurrence(occurrence)} className="gap-2">
+          <CopyIcon className="h-4 w-4" />
+          Copy
+        </ContextMenuItem>
+        {occurrence.editable ? (
+          <ContextMenuSub>
+            <ContextMenuSubTrigger className="gap-2">
+              <RepeatIcon className="h-4 w-4" />
+              Repeat
+            </ContextMenuSubTrigger>
+            <ContextMenuSubContent className="min-w-44">
+              {REPEAT_CHOICES.map((choice) => (
+                <ContextMenuItem
+                  key={choice.repeat}
+                  onClick={() =>
+                    void setOccurrenceRepeat(store, calendars, occurrence, choice.repeat)
+                  }
+                  className="gap-2"
+                >
+                  <CheckIcon
+                    className={cn(
+                      "h-3.5 w-3.5",
+                      choice.repeat === "none" && !recurring ? "opacity-100" : "opacity-0",
+                    )}
+                  />
+                  {choice.label}
+                </ContextMenuItem>
+              ))}
+            </ContextMenuSubContent>
+          </ContextMenuSub>
+        ) : null}
         {occurrence.editable ? (
           <ContextMenuSub>
             <ContextMenuSubTrigger className="gap-2">
@@ -253,21 +294,25 @@ export function CalendarContextMenu({
             </ContextMenuSubContent>
           </ContextMenuSub>
         ) : null}
-        {localTargets.length > 1 ? (
+        {calendarTargets.length > 1 ? (
           <ContextMenuSub>
             <ContextMenuSubTrigger className="gap-2">
               <CalendarIcon className="h-4 w-4" />
               Calendar
             </ContextMenuSubTrigger>
             <ContextMenuSubContent className="min-w-44">
-              {localTargets.map((calendar) => (
+              {calendarTargets.map((calendar) => (
                 <ContextMenuItem
                   key={calendar.id}
-                  onClick={() => void moveOccurrenceToCalendar(store, occurrence, calendar.id)}
+                  onClick={() =>
+                    void moveOccurrenceToCalendar(store, calendars, occurrence, calendar.id)
+                  }
                   className="gap-2"
                 >
                   <span className={cn("size-2 shrink-0 rounded-full", dotClass(calendar.color))} />
-                  <span className="flex-1 truncate">{calendar.name}</span>
+                  <span className="flex-1 truncate">
+                    {calendar.kind === "google" ? `${calendar.name} (Google)` : calendar.name}
+                  </span>
                   {calendar.id === occurrence.calendarId ? (
                     <CheckIcon className="h-3.5 w-3.5 shrink-0" />
                   ) : null}
@@ -323,6 +368,22 @@ export function CalendarContextMenu({
     );
   }
 
+  function renderPasteItem(target: PasteTarget, label: string) {
+    const source = copiedOccurrence();
+    if (source === null) return null;
+    return (
+      <ContextMenuItem
+        onClick={() => void pasteOccurrence(store, calendars, target)}
+        className="gap-2"
+      >
+        <CopyIcon className="h-4 w-4" />
+        <span className="max-w-56 truncate">
+          Paste {source.title || "Untitled event"} {label}
+        </span>
+      </ContextMenuItem>
+    );
+  }
+
   function renderSlotMenu(day: DateKey, startMinute: number) {
     const endMinute = Math.min(1440, startMinute + 60);
     return (
@@ -351,6 +412,7 @@ export function CalendarContextMenu({
           <CalendarDaysIcon className="h-4 w-4" />
           New all-day event
         </ContextMenuItem>
+        {renderPasteItem({ kind: "slot", day, startMinute }, `at ${formatClock(startMinute)}`)}
         <ContextMenuSeparator />
         {view !== "day" ? (
           <ContextMenuItem onClick={() => openCalendarDay(store, day)} className="gap-2">
@@ -406,6 +468,7 @@ export function CalendarContextMenu({
             </ContextMenuItem>
           </>
         )}
+        {renderPasteItem({ kind: "day", day }, "here")}
         <ContextMenuSeparator />
         {view !== "day" ? (
           <ContextMenuItem onClick={() => openCalendarDay(store, day)} className="gap-2">

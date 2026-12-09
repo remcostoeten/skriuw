@@ -250,6 +250,19 @@ where
                     .map(|plan| BrowserWorkerValue::GoogleWritePlan(Box::new(plan)))
                     .map_err(BrowserStorageError::invalid)
             }
+            BrowserWorkerCommand::PlanGoogleRead { event_id } => {
+                skriuw_calendar_io::plan_read(backend, &event_id)
+                    .map(|plan| BrowserWorkerValue::GoogleWritePlan(Box::new(plan)))
+                    .map_err(BrowserStorageError::invalid)
+            }
+            BrowserWorkerCommand::PlanCalendarSplit {
+                series_id,
+                at,
+                tail,
+                now,
+            } => skriuw_calendar_io::plan_split(backend, &series_id, &at, *tail, now)
+                .map(|split| BrowserWorkerValue::CalendarSplit(Box::new(split)))
+                .map_err(BrowserStorageError::invalid),
             BrowserWorkerCommand::ReadCalendarFile { contents, now } => {
                 let mut next = 0_u64;
                 skriuw_calendar_io::events_from_file(contents.as_bytes(), now, || {

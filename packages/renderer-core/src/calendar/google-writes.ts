@@ -6,13 +6,34 @@ import type {
 } from "../contracts/workspace";
 import { allDatesDraft, draftTime, type EventDraft } from "./editing";
 
+type WrittenStatus = "confirmed" | "tentative" | null;
+
+export type GoogleAttendee = {
+  email: string;
+  displayName?: string;
+  responseStatus?: string;
+  organizer?: boolean;
+  self?: boolean;
+  optional?: boolean;
+};
+
+export type GoogleVisibility = "default" | "public" | "private" | "confidential";
+
 export type GoogleCalendarWrite =
-  | { kind: "create"; calendarId: string; time: CalendarEventTime; details: CalendarEventDetails }
+  | {
+      kind: "create";
+      calendarId: string;
+      time: CalendarEventTime;
+      details: CalendarEventDetails;
+      status?: WrittenStatus;
+      sharing?: { visibility: GoogleVisibility; attendees: GoogleAttendee[] };
+    }
   | {
       kind: "update";
       eventId: string;
       time: CalendarEventTime | null;
       details: CalendarEventDetails;
+      status?: WrittenStatus;
     }
   | {
       kind: "updateDate";
@@ -20,9 +41,17 @@ export type GoogleCalendarWrite =
       originalStart: string;
       time: CalendarEventTime;
       details: CalendarEventDetails;
+      status?: WrittenStatus;
+    }
+  | {
+      kind: "sharing";
+      eventId: string;
+      visibility: GoogleVisibility;
+      attendees: GoogleAttendee[];
     }
   | { kind: "delete"; eventId: string }
-  | { kind: "deleteDate"; seriesId: string; originalStart: string };
+  | { kind: "deleteDate"; seriesId: string; originalStart: string }
+  | { kind: "move"; eventId: string; calendarId: string };
 
 export type GoogleTarget = {
   master: CalendarEvent;
@@ -33,11 +62,15 @@ export type GoogleTarget = {
 function detailsOf(base: CalendarEventDetails | null, draft: EventDraft): CalendarEventDetails {
   return {
     reminders: draft.reminders ?? base?.reminders ?? [],
-    transparency: base?.transparency ?? "busy",
+    transparency: draft.transparency ?? base?.transparency ?? "busy",
     title: draft.title.trim(),
     location: draft.location.trim(),
     description: draft.description,
   };
+}
+
+function statusOf(draft: EventDraft): { status?: WrittenStatus } {
+  return draft.status === undefined ? {} : { status: draft.status };
 }
 
 function withoutRule(time: CalendarEventTime): CalendarEventTime {
@@ -61,6 +94,7 @@ export function googleSave(
       calendarId: draft.calendarId,
       time: draftTime(draft),
       details: detailsOf(null, draft),
+      ...statusOf(draft),
     };
   }
   const { master, current, occurrence } = target;
@@ -73,6 +107,7 @@ export function googleSave(
         eventId: current.id,
         time,
         details: detailsOf(current.details, draft),
+        ...statusOf(draft),
       };
     }
     return {
@@ -81,6 +116,7 @@ export function googleSave(
       originalStart: occurrence.originalStart ?? "",
       time,
       details: detailsOf(master.details, draft),
+      ...statusOf(draft),
     };
   }
   if (recurring) {
@@ -90,6 +126,7 @@ export function googleSave(
       eventId: master.id,
       time: moved === null ? null : draftTime(moved),
       details: detailsOf(master.details, draft),
+      ...statusOf(draft),
     };
   }
   return {
@@ -97,6 +134,7 @@ export function googleSave(
     eventId: master.id,
     time: draftTime(draft),
     details: detailsOf(master.details, draft),
+    ...statusOf(draft),
   };
 }
 

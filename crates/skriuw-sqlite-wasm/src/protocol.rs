@@ -109,6 +109,15 @@ pub enum BrowserWorkerCommand {
     PlanGoogleWrite {
         change: skriuw_calendar_io::GoogleCalendarWrite,
     },
+    PlanGoogleRead {
+        event_id: String,
+    },
+    PlanCalendarSplit {
+        series_id: String,
+        at: String,
+        tail: Box<skriuw_domain::CalendarEvent>,
+        now: i64,
+    },
     ReadCalendarFile {
         contents: String,
         now: i64,
@@ -271,6 +280,7 @@ pub enum BrowserWorkerValue {
     CalendarConnections(Vec<skriuw_domain::CalendarConnection>),
     MirrorCalendars(Vec<skriuw_domain::MirrorCalendar>),
     GoogleWritePlan(Box<skriuw_calendar_io::WritePlan>),
+    CalendarSplit(Box<skriuw_domain::SplitCalendarSeries>),
     CalendarEvents(Vec<skriuw_domain::CalendarEvent>),
     CalendarFile(String),
     SyncConnection(Option<BrowserSyncConnection>),

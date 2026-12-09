@@ -103,6 +103,17 @@ pub async fn google_calendar_write(
     Ok(())
 }
 
+/// One Google event as Google stores it, with its organizer and guests.
+#[tauri::command]
+pub async fn google_calendar_event(
+    event_id: String,
+    state: State<'_, AppState>,
+) -> Result<serde_json::Value, String> {
+    let runtime = workspace_runtime(&state)?;
+    let google = state.google.clone();
+    blocking(move || google.event(&runtime, event_id)).await
+}
+
 /// The events of an `.ics` file, ready to import into a calendar.
 #[tauri::command]
 pub async fn read_calendar_file(
@@ -115,6 +126,32 @@ pub async fn read_calendar_file(
         skriuw_calendar_io::events_from_file(contents.as_bytes(), now, || {
             uuid::Uuid::new_v4().simple().to_string()
         })
+    })
+    .await
+}
+
+/// The split of a series at one of its dates, with `tail` starting there.
+#[tauri::command]
+pub async fn plan_calendar_split(
+    series_id: String,
+    at: String,
+    tail: skriuw_domain::CalendarEvent,
+    state: State<'_, AppState>,
+) -> Result<skriuw_domain::SplitCalendarSeries, String> {
+    let runtime = workspace_runtime(&state)?;
+    blocking(move || {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |elapsed| i64::try_from(elapsed.as_millis()).unwrap_or(0));
+        runtime
+            .storage(move |storage| {
+                Ok(skriuw_calendar_io::plan_split(
+                    storage, &series_id, &at, tail, now,
+                ))
+            })
+            .map_err(|error| error.to_string())?
+            .wait()
+            .map_err(|error| error.to_string())?
     })
     .await
 }

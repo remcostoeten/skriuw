@@ -6,20 +6,33 @@ import type {
   WorkspaceOperation,
 } from "@skriuw/renderer-core/contracts/workspace";
 import {
+  allDatesDraft,
   createEventOperations,
   deleteEventOperations,
   deleteOneDateOperations,
+  draftFromOccurrence,
+  draftTime,
   duplicateEventDraft,
   movedOccurrenceDraft,
+  pastedEventDraft,
+  updateAllDatesOperations,
   updateEventOperations,
   updateOneDateOperations,
+  type EventDraft,
+  type EventRepeat,
   type OccurrenceMoveChange,
+  type PasteTarget,
 } from "@skriuw/renderer-core/calendar/editing";
 import {
   googleDelete,
   googleSave,
   type GoogleCalendarWrite,
 } from "@skriuw/renderer-core/calendar/google-writes";
+import {
+  calendarMoveSteps,
+  type CalendarWriteStep,
+  type EventContent,
+} from "@skriuw/renderer-core/calendar/transfer";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { formatClock } from "@skriuw/renderer-core/calendar/layout";
 import { occurrenceDays } from "@skriuw/renderer-core/calendar/ranges";
@@ -106,34 +119,82 @@ export async function moveOccurrence(
 }
 
 /**
+ * @name runSteps
+ * @description Runs writes in order and stops at the first that fails, so a
+ * copy is never followed by deleting its original after a failed create.
+ * @example await runSteps(store, steps, "The event was not moved")
+ */
+export async function runSteps(
+  store: RendererStore,
+  steps: readonly CalendarWriteStep[],
+  failureMessage: string,
+): Promise<boolean> {
+  for (const step of steps) {
+    if (!(await runWrite(store, step, failureMessage))) return false;
+  }
+  return true;
+}
+
+/**
+ * @name editedContent
+ * @description The whole event as a draft leaves it: the series time moved
+ * by the change of the shown date, and the edited details.
+ * @example editedContent(master, occurrence, draft)
+ */
+export function editedContent(
+  master: CalendarEvent,
+  occurrence: EventOccurrence,
+  draft: EventDraft,
+): EventContent {
+  const moved = occurrence.seriesId === null ? draft : allDatesDraft(master, occurrence, draft);
+  return {
+    time: moved === null ? master.time : draftTime(moved),
+    details: {
+      ...master.details,
+      title: draft.title.trim(),
+      location: draft.location.trim(),
+      description: draft.description,
+      reminders: draft.reminders ?? master.details.reminders,
+      transparency: draft.transparency ?? master.details.transparency,
+    },
+    status: draft.status ?? (master.status.status === "tentative" ? "tentative" : "confirmed"),
+  };
+}
+
+/**
  * @name moveOccurrenceToCalendar
- * @description Moves a local standalone event into another writable local calendar.
- * @example await moveOccurrenceToCalendar(store, occurrence, "work")
+ * @description Moves the whole event of an occurrence, every date of a
+ * series included, into another writable calendar, local or Google.
+ * @example await moveOccurrenceToCalendar(store, calendars, occurrence, "work")
  */
 export async function moveOccurrenceToCalendar(
   store: RendererStore,
+  calendars: readonly CalendarRecord[],
   occurrence: EventOccurrence,
   calendarId: string,
 ): Promise<boolean> {
-  if (
-    !occurrence.editable ||
-    occurrence.seriesId !== null ||
-    occurrence.calendarId === calendarId
-  ) {
+  const from = calendars.find((calendar) => calendar.id === occurrence.calendarId);
+  const to = calendars.find((calendar) => calendar.id === calendarId);
+  if (!occurrence.editable || !from || !to || to.access === "reader" || from.id === to.id) {
     return false;
   }
-  return runWrite(
-    store,
-    [
-      {
-        type: "update_calendar_event",
-        id: occurrence.eventId,
-        change: { group: "calendar", calendarId },
-        at: Date.now(),
-      },
-    ],
-    "The event was not moved",
+  const { master } = await loadEventDetail(occurrence);
+  if (master === null) return false;
+  const steps = calendarMoveSteps(
+    master,
+    {
+      time: master.time,
+      details: master.details,
+      status: master.status.status === "tentative" ? "tentative" : "confirmed",
+    },
+    from,
+    to,
+    newId(),
+    Date.now(),
   );
+  const ok = await runSteps(store, steps, "The event was not moved");
+  if (ok) showToast({ message: `Moved to ${to.name}.` });
+  return ok;
 }
 
 /**
@@ -149,25 +210,109 @@ export async function duplicateOccurrence(
   const { master, current } = await loadEventDetail(occurrence);
   const zone = deviceZone();
   const description = current?.details.description ?? master?.details.description ?? "";
-  const draft = duplicateEventDraft(occurrence, master, zone, description);
+  const ok = await createCopy(
+    store,
+    calendars,
+    duplicateEventDraft(occurrence, master, zone, description),
+  );
+  if (ok) showToast({ message: "Event duplicated." });
+  return ok;
+}
+
+async function createCopy(
+  store: RendererStore,
+  calendars: readonly CalendarRecord[],
+  draft: EventDraft,
+): Promise<boolean> {
   const writableCalendar =
     calendars.find(
       (calendar) => calendar.id === draft.calendarId && calendar.access !== "reader",
     ) ?? calendars.find((calendar) => calendar.access !== "reader");
   const targetDraft = writableCalendar ? { ...draft, calendarId: writableCalendar.id } : draft;
-  const ok = isGoogleCalendar(calendars, targetDraft.calendarId)
-    ? await runWrite(
-        store,
-        googleSave(targetDraft, null, "all"),
-        "Google did not duplicate the event",
-      )
-    : await runWrite(
+  return isGoogleCalendar(calendars, targetDraft.calendarId)
+    ? runWrite(store, googleSave(targetDraft, null, "all"), "Google did not copy the event")
+    : runWrite(
         store,
         createEventOperations(targetDraft, calendars, newId(), Date.now()),
-        "The event was not duplicated",
+        "The event was not copied",
       );
-  if (ok) showToast({ message: "Event duplicated." });
+}
+
+let copiedEvent: EventOccurrence | null = null;
+
+/**
+ * @name copyOccurrence
+ * @description Keeps an occurrence for a later paste at another moment.
+ * @example copyOccurrence(occurrence)
+ */
+export function copyOccurrence(occurrence: EventOccurrence): void {
+  copiedEvent = occurrence;
+  showToast({ message: "Event copied. Right-click a time or day to paste it." });
+}
+
+/**
+ * @name copiedOccurrence
+ * @description The occurrence the last copy kept, or null.
+ * @example const source = copiedOccurrence();
+ */
+export function copiedOccurrence(): EventOccurrence | null {
+  return copiedEvent;
+}
+
+/**
+ * @name pasteOccurrence
+ * @description Creates a standalone copy of the copied event at another
+ * moment, as `pastedEventDraft` places it.
+ * @example await pasteOccurrence(store, calendars, { kind: "day", day: "2026-12-10" })
+ */
+export async function pasteOccurrence(
+  store: RendererStore,
+  calendars: readonly CalendarRecord[],
+  target: PasteTarget,
+): Promise<boolean> {
+  const source = copiedEvent;
+  if (source === null) return false;
+  const { master, current } = await loadEventDetail(source);
+  const zone = deviceZone();
+  const description = current?.details.description ?? master?.details.description ?? "";
+  const draft = pastedEventDraft(source, master, target, zone, description);
+  const ok = await createCopy(store, calendars, draft);
+  if (ok) showToast({ message: "Event pasted." });
   return ok;
+}
+
+/**
+ * @name setOccurrenceRepeat
+ * @description Changes how the whole event of an occurrence repeats, from the
+ * context menu. A custom rule shows as is and is not offered here.
+ * @example await setOccurrenceRepeat(store, calendars, occurrence, "weekly")
+ */
+export async function setOccurrenceRepeat(
+  store: RendererStore,
+  calendars: readonly CalendarRecord[],
+  occurrence: EventOccurrence,
+  repeat: Exclude<EventRepeat, "custom">,
+): Promise<boolean> {
+  if (!occurrence.editable) return false;
+  const { master, current } = await loadEventDetail(occurrence);
+  if (master === null) return false;
+  const zone = deviceZone();
+  const description = current?.details.description ?? master.details.description ?? "";
+  const shown = draftFromOccurrence(occurrence, master, zone, description);
+  if (shown.repeat === repeat) return true;
+  const draft: EventDraft = { ...shown, repeat, rrule: null };
+  if (isGoogleCalendar(calendars, occurrence.calendarId)) {
+    return runWrite(
+      store,
+      googleSave(draft, { master, current, occurrence }, "all"),
+      "Google did not change the repeat",
+    );
+  }
+  const operations =
+    occurrence.seriesId === null
+      ? updateEventOperations(master, draft, Date.now())
+      : updateAllDatesOperations(master, occurrence, draft, Date.now());
+  return runWrite(store, operations, "The repeat was not changed");
 }
 
 /**

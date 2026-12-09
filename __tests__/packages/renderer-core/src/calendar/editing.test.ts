@@ -6,15 +6,20 @@ import {
   createEventOperations,
   deleteCalendarOperation,
   deleteOneDateOperations,
+  draftFromOccurrence,
   draftTime,
   duplicateEventDraft,
+  followingTail,
+  isFirstDate,
   movedOccurrenceDraft,
   newEventDraft,
   newEventRangeDraft,
+  pastedEventDraft,
   recolorCalendarOperation,
   renameCalendarOperation,
   repeatOf,
   updateAllDatesOperations,
+  updateEventOperations,
   updateOneDateOperations,
   validateDraft,
 } from "@skriuw/renderer-core/calendar/editing";
@@ -219,4 +224,123 @@ test("duplicateEventDraft strips recurrence and calendar CRUD ops produce valid 
 
   const deleted = deleteCalendarOperation("work", 13);
   assert.deepEqual(deleted, { type: "delete_calendar", id: "work", at: 13 });
+});
+
+test("status, show as and link changes write their own groups", () => {
+  const draft = {
+    ...draftFromOccurrence(third, master, "UTC", ""),
+    reminders: null,
+    transparency: "free" as const,
+    status: "tentative" as const,
+    link: { noteId: "note1", taskId: null },
+  };
+  const operations = updateEventOperations(master, draft, 5, true);
+  const groups = operations.map((operation) =>
+    operation.type === "update_calendar_event" ? operation.change : null,
+  );
+  assert.deepEqual(groups, [
+    { group: "details", details: { ...master.details, transparency: "free" } },
+    { group: "status", status: { status: "tentative" } },
+    { group: "link", link: { noteId: "note1", taskId: null } },
+  ]);
+});
+
+test("an unchanged status and link write nothing", () => {
+  const draft = {
+    ...draftFromOccurrence(third, master, "UTC", ""),
+    reminders: null,
+    transparency: "busy" as const,
+    status: "confirmed" as const,
+    link: { noteId: null, taskId: null },
+  };
+  assert.deepEqual(updateEventOperations(master, draft, 5, true), []);
+});
+
+test("a new event takes the draft's status, show as and link", () => {
+  const draft = {
+    ...newEventDraft("2026-12-02", 9, "cal", "UTC"),
+    transparency: "free" as const,
+    status: "tentative" as const,
+    link: { noteId: null, taskId: "task1" },
+  };
+  const [operation] = createEventOperations(draft, [], "id", 5).slice(-1);
+  assert.equal(operation?.type, "create_calendar_event");
+  if (operation?.type !== "create_calendar_event") return;
+  assert.equal(operation.event.details.transparency, "free");
+  assert.deepEqual(operation.event.status, { status: "tentative" });
+  assert.deepEqual(operation.event.link, { noteId: null, taskId: "task1" });
+});
+
+test("the following tail starts at the edited date with the edits", () => {
+  const draft = { ...draftFromOccurrence(third, master, "UTC", ""), title: "Sync" };
+  const tail = followingTail(master, draft, "tail", 5);
+  assert.equal(tail.id, "tail");
+  assert.equal(tail.uid, "tail@skriuw.com");
+  assert.equal(tail.splitFrom, null);
+  assert.equal(tail.details.title, "Sync");
+  assert.deepEqual(tail.time.start, { kind: "zoned", local: "2026-12-15T09:00:00", tz: "UTC" });
+  assert.equal(tail.time.rrule, "FREQ=WEEKLY");
+});
+
+test("only the series start is its first date", () => {
+  assert.equal(isFirstDate(master, third), false);
+  assert.equal(isFirstDate(master, { ...third, originalStart: "2026-12-01T09:00:00" }), true);
+});
+
+test("a paste on a time slot starts there, keeps the length and does not repeat", () => {
+  const pasted = pastedEventDraft(
+    third,
+    master,
+    { kind: "slot", day: "2026-12-20", startMinute: 14 * 60 + 30 },
+    "UTC",
+    "Body",
+  );
+  assert.equal(pasted.startDay, "2026-12-20");
+  assert.equal(pasted.startTime, "14:30");
+  assert.equal(pasted.endTime, "15:30");
+  assert.equal(pasted.repeat, "none");
+  assert.equal(pasted.rrule, null);
+  assert.equal(pasted.description, "Body");
+});
+
+test("a paste on a day keeps the time of day", () => {
+  const pasted = pastedEventDraft(third, master, { kind: "day", day: "2026-12-24" }, "UTC", "");
+  assert.equal(pasted.startDay, "2026-12-24");
+  assert.equal(pasted.startTime, "09:00");
+  assert.equal(pasted.endTime, "10:00");
+});
+
+test("making a single event weekly stores a weekly rule on it", () => {
+  const single: CalendarEvent = { ...master, id: "single", time: { ...master.time, rrule: null } };
+  const shown: EventOccurrence = {
+    ...third,
+    key: "single",
+    eventId: "single",
+    seriesId: null,
+    recurring: false,
+  };
+  const draft = draftFromOccurrence(shown, single, "UTC", "");
+  const operations = updateEventOperations(single, { ...draft, repeat: "weekly", rrule: null }, 5);
+  const timeChange = operations.find(
+    (operation) => operation.type === "update_calendar_event" && operation.change.group === "time",
+  );
+  assert.ok(timeChange?.type === "update_calendar_event" && timeChange.change.group === "time");
+  assert.equal(timeChange.change.time.rrule, "FREQ=WEEKLY");
+});
+
+test("a timed range dragged across days repeats daily on each of them", () => {
+  const draft = newEventRangeDraft(
+    { day: "2026-12-07", startMinute: 9 * 60, endMinute: 10 * 60, repeatDays: 5 },
+    "cal",
+    "UTC",
+  );
+  assert.equal(draft.startDay, "2026-12-07");
+  assert.equal(draft.endDay, "2026-12-07");
+  assert.equal(draftTime(draft).rrule, "FREQ=DAILY;COUNT=5");
+  const single = newEventRangeDraft(
+    { day: "2026-12-07", startMinute: 540, endMinute: 600 },
+    "cal",
+    "UTC",
+  );
+  assert.equal(draftTime(single).rrule, null);
 });

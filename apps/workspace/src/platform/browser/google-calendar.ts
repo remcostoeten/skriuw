@@ -28,6 +28,7 @@ type WritePlan = {
   method: string;
   url: string;
   body: unknown;
+  alsoPull: MirrorCalendar | null;
 };
 
 declare global {
@@ -56,7 +57,7 @@ function loadedIdentity(): GoogleIdentity | null {
   return globalThis.google?.accounts?.oauth2 ? globalThis.google : null;
 }
 let syncing: Promise<boolean> | null = null;
-let interactive = false;
+let interactive = 0;
 
 function clientId(): string {
   const id = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
@@ -142,7 +143,7 @@ async function requestToken(
 async function accessToken(connection: CalendarConnection, fresh: boolean): Promise<string> {
   const cached = readTokens()[connection.id];
   if (!fresh && cached && cached.until > Date.now()) return cached.token;
-  if (!interactive) throw new Error("Sign in to Google again to keep this calendar in sync.");
+  if (interactive === 0) throw new Error("Sign in to Google again to keep this calendar in sync.");
   const granted = await requestToken("", connection.account);
   saveToken(connection.id, granted.token, granted.lifetime);
   return granted.token;
@@ -269,7 +270,7 @@ async function syncConnection(connection: CalendarConnection): Promise<boolean> 
 export async function browserGoogleConnections(): Promise<CalendarConnection[]> {
   return (await requestExpecting(
     "calendar_connections",
-    {},
+    undefined,
     "calendar_connections",
   )) as CalendarConnection[];
 }
@@ -280,8 +281,8 @@ export async function browserGoogleConnections(): Promise<CalendarConnection[]> 
  * pull runs share it.
  * @example await browserGoogleSync()
  */
-export function browserGoogleSync(fromUser = true): Promise<boolean> {
-  interactive = fromUser;
+export async function browserGoogleSync(fromUser = true): Promise<boolean> {
+  if (fromUser) interactive += 1;
   syncing ??= (async () => {
     let changed = false;
     let failure: unknown = null;
@@ -297,9 +298,12 @@ export function browserGoogleSync(fromUser = true): Promise<boolean> {
     return changed;
   })().finally(() => {
     syncing = null;
-    interactive = false;
   });
-  return syncing;
+  try {
+    return await syncing;
+  } finally {
+    if (fromUser) interactive -= 1;
+  }
 }
 
 /**
@@ -348,7 +352,16 @@ export async function browserGoogleDisconnect(id: string): Promise<void> {
  * @example await browserGoogleWrite({ kind: "delete", eventId })
  */
 export async function browserGoogleWrite(change: GoogleCalendarWrite): Promise<void> {
-  interactive = true;
+  interactive += 1;
+  try {
+    await sendWrite(change);
+  } finally {
+    interactive -= 1;
+  }
+  publishBrowserWorkspaceChange({ calendarChanged: true });
+}
+
+async function sendWrite(change: GoogleCalendarWrite): Promise<void> {
   const plan = (await requestExpecting(
     "plan_google_write",
     { change },
@@ -366,17 +379,37 @@ export async function browserGoogleWrite(change: GoogleCalendarWrite): Promise<v
   }
   try {
     await pullCalendar(connection, plan.calendar);
-  } finally {
-    interactive = false;
+    if (plan.alsoPull) await pullCalendar(connection, plan.alsoPull);
+  } catch (error) {
+    console.warn("google calendar pull after a write failed", error);
   }
-  publishBrowserWorkspaceChange({ calendarChanged: true });
+}
+
+/**
+ * @name browserGoogleEvent
+ * @description One event as Google stores it, read live for its organizer,
+ * guests and visibility.
+ * @example await browserGoogleEvent(eventId)
+ */
+export async function browserGoogleEvent(eventId: string): Promise<Record<string, unknown> | null> {
+  const plan = (await requestExpecting(
+    "plan_google_read",
+    { eventId },
+    "google_write_plan",
+  )) as WritePlan;
+  const connection = (await browserGoogleConnections()).find(
+    (item) => item.id === plan.calendar.connectionId,
+  );
+  if (!connection) throw new Error("That Google account is no longer connected.");
+  return call(connection, plan.method, plan.url);
 }
 
 /**
  * @name startBrowserGoogleSync
- * @description Pulls connected Google accounts every five minutes while the
- * tab is visible. A pull that needs a new sign-in records the error for the
- * sidebar instead of opening a window.
+ * @description Pulls connected Google accounts on start, whenever the tab
+ * becomes visible again, and every five minutes while it stays visible. A pull
+ * that needs a new sign-in records the error for the sidebar instead of
+ * opening a window.
  * @example const stop = startBrowserGoogleSync();
  */
 export function startBrowserGoogleSync(): () => void {
@@ -386,6 +419,11 @@ export function startBrowserGoogleSync(): () => void {
       console.warn("google calendar sync failed", error),
     );
   }
+  tick();
   const timer = setInterval(tick, POLL_MS);
-  return () => clearInterval(timer);
+  document.addEventListener("visibilitychange", tick);
+  return () => {
+    clearInterval(timer);
+    document.removeEventListener("visibilitychange", tick);
+  };
 }

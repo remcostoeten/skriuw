@@ -324,6 +324,8 @@ pub fn run() {
             commands::calendar::google_calendar_write,
             commands::calendar::read_calendar_file,
             commands::calendar::write_calendar_file,
+            commands::calendar::plan_calendar_split,
+            commands::calendar::google_calendar_event,
             commands::lock::note_lock_state,
             commands::lock::configure_note_lock,
             commands::lock::unlock_note_lock,
