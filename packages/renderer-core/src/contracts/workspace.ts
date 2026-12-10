@@ -564,6 +564,7 @@ export type EventOccurrence = {
   endUtc: number;
   title: string;
   location: string;
+  description: string;
   status: CalendarEventStatus["status"];
   recurring: boolean;
   editable: boolean;

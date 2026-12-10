@@ -16,6 +16,7 @@ import type {
   SyncCapabilityView,
 } from "../contracts/workspace";
 import { DATABASE_VIEWS_KEY, withDatabaseView } from "../database/config";
+import { replaceCalendarReferences } from "../references/calendar-references";
 import { extractReferences } from "../references/extract";
 import {
   buildReferenceProjection,
@@ -307,6 +308,19 @@ function derive(
   };
 }
 
+function calendarReferencesAfter(
+  current: RendererState,
+  noteId: string,
+  documentJson: unknown,
+): Pick<RendererState, "calendarReferences"> | null {
+  const calendarReferences = replaceCalendarReferences(
+    current.calendarReferences,
+    noteId,
+    documentJson,
+  );
+  return calendarReferences === null ? null : { calendarReferences };
+}
+
 function referenceState(current: RendererState): ReferenceProjection {
   return {
     outgoingReferences: current.outgoingReferences,
@@ -518,11 +532,14 @@ function withSavedDocument(
   const projection =
     existing.documentJson === saved.documentJson
       ? {}
-      : updateNoteReferences(
-          referenceState(current),
-          saved.noteId,
-          extractReferences(saved.documentJson),
-        );
+      : {
+          ...updateNoteReferences(
+            referenceState(current),
+            saved.noteId,
+            extractReferences(saved.documentJson),
+          ),
+          ...calendarReferencesAfter(current, saved.noteId, saved.documentJson),
+        };
   // Saves cannot change tree structure (ordering is rank/parentId/deletedAt),
   // so skip derive: rebuilding the index would hand every unchanged record a
   // new identity and re-render the shell on the typing path.
@@ -880,6 +897,7 @@ function reduceState(current: RendererState, operation: WorkspaceOperation): Ren
   let focusedNodeId = current.focusedNodeId;
   let activeNoteId = current.activeNoteId;
   let projection: ReferenceProjection | null = null;
+  let calendarReferences: Pick<RendererState, "calendarReferences"> | null = null;
   if (operation.type === "create_note") {
     const withCreated = new Map(documents);
     withCreated.set(operation.id, {
@@ -902,6 +920,7 @@ function reduceState(current: RendererState, operation: WorkspaceOperation): Ren
       operation.id,
       extractReferences(operation.documentJson),
     );
+    calendarReferences = calendarReferencesAfter(current, operation.id, operation.documentJson);
   }
   if (operation.type === "create_folder") {
     const withCreated = new Set(expandedIds);
@@ -941,6 +960,7 @@ function reduceState(current: RendererState, operation: WorkspaceOperation): Ren
     activeNoteId,
     images,
     ...projection,
+    ...calendarReferences,
   });
 }
 
@@ -1606,11 +1626,15 @@ export function createRendererStore(initialState: RendererState): RendererStore 
       let documentsChanged = false;
       const documents = new Map(current.documents);
       let projection = referenceState(current);
+      let { calendarReferences } = current;
       for (const document of delta.documents) {
         const existing = current.documents.get(document.noteId);
         if (retainedDocument(existing, document)) continue;
         documents.set(document.noteId, documentFromRecord(document));
         documentsChanged = true;
+        calendarReferences =
+          replaceCalendarReferences(calendarReferences, document.noteId, document.documentJson) ??
+          calendarReferences;
         projection =
           updateNoteReferences(
             projection,
@@ -1636,6 +1660,7 @@ export function createRendererStore(initialState: RendererState): RendererStore 
         documents: documentsChanged ? documents : current.documents,
         sourceNodes: nodesChanged ? sourceNodes : current.sourceNodes,
         ...projection,
+        calendarReferences,
       };
       if (placementChanged) return derive(next);
       const metadata = new Map(current.metadata);

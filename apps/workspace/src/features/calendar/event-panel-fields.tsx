@@ -33,6 +33,7 @@ type SharingState = {
   changed: boolean;
   error: string | null;
   update: (next: GoogleSharing) => void;
+  reset: () => void;
 };
 
 /**
@@ -68,6 +69,7 @@ export function useGoogleSharing(eventId: string | null): SharingState {
     changed: edited !== null && JSON.stringify(edited) !== JSON.stringify(loaded),
     error,
     update: setEdited,
+    reset: () => setEdited(null),
   };
 }
 

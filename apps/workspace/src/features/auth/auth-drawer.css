@@ -14,3 +14,12 @@
 	--border-overlay: var(--border);
 	--error-on-overlay: var(--destructive);
 }
+
+/* The package renders the provider error between the buttons and the email divider with no room around it. */
+p[id$="-oauth-error"] {
+	margin: 0.75rem 0 1.5rem;
+	padding: 0.625rem 0.875rem;
+	border: 1px solid hsl(var(--error-on-overlay) / 0.25);
+	background: hsl(var(--error-on-overlay) / 0.08);
+	line-height: 1.4;
+}

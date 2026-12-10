@@ -10,7 +10,7 @@ import {
 import { createMentionMenu } from "./mention-menu";
 
 const TRIGGER_PATTERN = /(?:^|[\s([{])([#$])([\p{L}\p{N}_-]{0,64})$/u;
-const NOTE_TRIGGER_PATTERN = /(?:^|[\s([{])@((?:[\p{L}\p{N}_-][\p{L}\p{N}_ -]{0,95})?)$/u;
+const NOTE_TRIGGER_PATTERN = /(?:^|[\s([{])@((?:[\p{L}\p{N}_-][\p{L}\p{N}_ :-]{0,95})?)$/u;
 const CONTEXT_WINDOW = 96;
 
 function activeMentionState(

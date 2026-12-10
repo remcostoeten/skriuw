@@ -40,6 +40,7 @@ import {
 import { buildMergeSaveDocuments } from "../prosemirror/entity-merge";
 import { registerEntityCreate } from "./create-controller";
 import { ColorSwatchRow } from "./color-swatch-row";
+import { EntityEventList, useEntityEvents } from "./entity-events";
 import {
   CheckIcon,
   ChevronLeftIcon,
@@ -1031,6 +1032,7 @@ function EntityDetailPane({
     [kind, row.id],
   );
   const detail: EntityDetail = useRendererSelector(store, selector, entityDetailEqual);
+  const events = useEntityEvents(store, kind, row.id);
 
   return (
     <div className={cn(detailColumnClass, "py-6")}>
@@ -1256,6 +1258,19 @@ function EntityDetailPane({
           </ul>
         )}
       </DetailSection>
+
+      {events !== null && events.length > 0 && (
+        <DetailSection title="Events" count={events.length}>
+          <EntityEventList
+            store={store}
+            events={events}
+            rowClassName={cn(
+              "cursor-pointer rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-foreground/[0.04]",
+              focusRingClass,
+            )}
+          />
+        </DetailSection>
+      )}
     </div>
   );
 }

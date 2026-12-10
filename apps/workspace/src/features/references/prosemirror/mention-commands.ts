@@ -3,6 +3,8 @@ import type { EditorView } from "prosemirror-view";
 import { productSchema } from "@/features/editor/schema";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
 import type { ReferenceOperation } from "@skriuw/renderer-core/references/types";
+import { createEntityOperation } from "../mentions/create-entity";
+import { eventMentionSource } from "../references/event-source";
 import {
   mentionMenuItems,
   normalizedMentionIndex,
@@ -42,20 +44,20 @@ export function mentionState(state: EditorState): MentionState {
   return mentionPluginKey.getState(state) ?? inactiveMentionState;
 }
 
+function eventNode(mentionId: string, label: string) {
+  return productSchema.nodes.mention_ref?.create({ kind: "event", id: mentionId, label }) ?? null;
+}
+
 function referenceNode(item: MentionMenuItem, context: MentionContext) {
+  if (item.type === "event") return eventNode(item.event.mentionId, item.event.label);
+  if (item.type === "create-event") {
+    const created = eventMentionSource()?.create(item.name) ?? null;
+    return created === null ? null : eventNode(created.mentionId, created.label);
+  }
   if (item.type === "create") {
     const id = crypto.randomUUID();
     const now = Date.now();
     const createdIn = context.getState().activeNoteId;
-    if (item.kind === "tag") {
-      context.applyReferenceOperations([
-        {
-          type: "create_tag",
-          tag: { id, name: item.name, color: null, createdAt: now, updatedAt: now, createdIn },
-        },
-      ]);
-      return productSchema.nodes.tag_ref?.create({ id, label: item.name }) ?? null;
-    }
     if (item.kind === "note") {
       context.createNote(id, item.name);
       return (
@@ -63,20 +65,11 @@ function referenceNode(item: MentionMenuItem, context: MentionContext) {
       );
     }
     context.applyReferenceOperations([
-      {
-        type: "create_person",
-        person: {
-          id,
-          name: item.name,
-          initials: null,
-          color: null,
-          note: null,
-          createdAt: now,
-          updatedAt: now,
-          createdIn,
-        },
-      },
+      createEntityOperation(item.kind, id, item.name, createdIn, now),
     ]);
+    if (item.kind === "tag") {
+      return productSchema.nodes.tag_ref?.create({ id, label: item.name }) ?? null;
+    }
     return (
       productSchema.nodes.mention_ref?.create({ kind: "person", id, label: item.name }) ?? null
     );

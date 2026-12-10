@@ -1138,6 +1138,7 @@ pub struct EventOccurrence {
     pub end_utc: i64,
     pub title: String,
     pub location: String,
+    pub description: String,
     pub status: EventStatus,
     pub recurring: bool,
     pub editable: bool,

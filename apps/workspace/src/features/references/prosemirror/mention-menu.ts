@@ -1,6 +1,7 @@
 import type { EditorState } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
+import { eventMentionSource } from "../references/event-source";
 import {
   mentionMenuItems,
   normalizedMentionIndex,
@@ -22,6 +23,7 @@ const GROUP_LABELS: Record<string, string> = {
   tags: "Tags",
   people: "People",
   notes: "Notes",
+  events: "Events",
 };
 
 const CREATE_LABELS: Record<"tag" | "person" | "note", string> = {
@@ -31,6 +33,8 @@ const CREATE_LABELS: Record<"tag" | "person" | "note", string> = {
 };
 
 function optionLabel(item: MentionMenuItem): string {
+  if (item.type === "event") return item.event.label;
+  if (item.type === "create-event") return item.label;
   if (item.type === "create") {
     return `${CREATE_LABELS[item.kind]} "${item.name}"`;
   }
@@ -40,6 +44,7 @@ function optionLabel(item: MentionMenuItem): string {
 }
 
 function suggestionColor(state: RendererState, item: MentionMenuItem): string | null {
+  if (item.type === "event") return item.event.color;
   if (item.type !== "suggestion") {
     return null;
   }
@@ -107,7 +112,7 @@ export function createMentionMenu(view: EditorView, context: MentionContext): Me
     } else {
       let renderedGroup = "";
       items.forEach((item, index) => {
-        const group = item.type === "create" ? "" : item.group;
+        const group = item.type === "create" || item.type === "create-event" ? "" : item.group;
         if (group && group !== renderedGroup) {
           renderedGroup = group;
           const heading = view.dom.ownerDocument.createElement("div");
@@ -126,7 +131,10 @@ export function createMentionMenu(view: EditorView, context: MentionContext): Me
         if (index === selected) {
           selectedOption = option;
         }
-        option.classList.toggle("is-create", item.type === "create");
+        option.classList.toggle(
+          "is-create",
+          item.type === "create" || item.type === "create-event",
+        );
         const color = suggestionColor(rendererState, item);
         if (color) {
           const swatch = view.dom.ownerDocument.createElement("span");
@@ -160,6 +168,9 @@ export function createMentionMenu(view: EditorView, context: MentionContext): Me
   }
 
   render();
+  const unsubscribeEvents = eventMentionSource()?.subscribe(() => {
+    if (mentionState(view.state).active) render();
+  });
   return {
     update(_view, previousState) {
       const previous = mentionPluginKey.getState(previousState);
@@ -170,6 +181,7 @@ export function createMentionMenu(view: EditorView, context: MentionContext): Me
       render();
     },
     destroy() {
+      unsubscribeEvents?.();
       root.remove();
       status.remove();
     },

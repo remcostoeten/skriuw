@@ -1,6 +1,7 @@
 import type { RendererState } from "@skriuw/renderer-core/store/types";
 import { formatLongDate, isDateKey } from "@skriuw/renderer-core/journal/dates";
 import type { MentionKind } from "@skriuw/renderer-core/references/calendar-mentions";
+import { eventMentionSource } from "./event-source";
 
 export type CalendarMentions = "open" | "inert";
 
@@ -38,7 +39,13 @@ export function resolveReference(
     return { label: fallbackLabel || targetId, availability };
   }
   if (kind === "event") {
-    return { label: fallbackLabel, availability: "inert" };
+    const source = calendarMentions === "open" ? eventMentionSource() : null;
+    if (source === null) return { label: fallbackLabel, availability: "inert" };
+    const shown = source.describe(targetId);
+    if (shown === null) return { label: fallbackLabel, availability: "resolved" };
+    return shown.missing
+      ? { label: fallbackLabel, availability: "unresolved" }
+      : { label: shown.label, availability: "resolved" };
   }
   if (kind === "tag") {
     const tag = state.tags.get(targetId);

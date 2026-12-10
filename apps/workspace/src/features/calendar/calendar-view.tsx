@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { EventOccurrence } from "@skriuw/renderer-core/contracts/workspace";
 import type { OccurrenceMoveChange } from "@skriuw/renderer-core/calendar/editing";
-import type { CalendarViewName } from "@skriuw/renderer-core/calendar/route";
+import { calendarHash, type CalendarViewName } from "@skriuw/renderer-core/calendar/route";
 import { shiftDay, weekStart, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { JournalGoToDateHost, PageView } from "@/features/journal/bodies";
 import { useToday } from "@/shared/format/use-today";
+import { replaceRouteHash } from "@/shared/routing/app-route";
 import { AgendaList } from "./agenda-list";
 import { CalendarContextMenu } from "./calendar-context-menu";
 import { moveOccurrence } from "./event-actions";
@@ -80,6 +81,20 @@ export function CalendarView({
   const draftPreview = useMemo(() => draftPreviewOf(panel), [panel]);
 
   useEffect(() => subscribeCalendarPanel(setPanel), []);
+
+  useEffect(() => {
+    const key = location.event;
+    if (key === null) return;
+    calendarRanges.ensure(location.date, shiftDay(location.date, 1));
+    function openLinked(): void {
+      const occurrence = key === null ? null : calendarRanges.findOccurrence(key);
+      if (occurrence === null) return;
+      setPanel({ kind: "occurrence", occurrence });
+      replaceRouteHash(calendarHash(location.view, location.date));
+    }
+    openLinked();
+    return calendarRanges.subscribe(openLinked);
+  }, [location.event, location.date, location.view]);
 
   useLayoutEffect(() => {
     const previous = lastFocused.current;

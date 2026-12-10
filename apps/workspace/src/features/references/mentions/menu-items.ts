@@ -1,4 +1,6 @@
+import { parseQuickEvent } from "@skriuw/renderer-core/calendar/quick-event";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
+import { eventMentionSource, type EventMentionSuggestion } from "../references/event-source";
 import {
   queryMentionSuggestions,
   queryTagSuggestions,
@@ -9,7 +11,9 @@ export type MentionTrigger = "#" | "$" | "@";
 
 export type MentionMenuItem =
   | { type: "suggestion"; group: "tags" | "people" | "notes"; suggestion: Suggestion }
-  | { type: "create"; kind: "tag" | "person" | "note"; name: string };
+  | { type: "create"; kind: "tag" | "person" | "note"; name: string }
+  | { type: "event"; group: "events"; event: EventMentionSuggestion }
+  | { type: "create-event"; name: string; label: string };
 
 export function mentionMenuItems(
   rendererState: RendererState,
@@ -50,8 +54,18 @@ export function mentionMenuItems(
   const exactNote = grouped.notes.some(
     (suggestion) => suggestion.label.toLowerCase() === noteName.toLowerCase(),
   );
+  const events = eventMentionSource();
+  for (const event of events?.search(noteName) ?? []) {
+    items.push({ type: "event", group: "events", event });
+  }
+  const createEvent = events?.preview(noteName) ?? null;
+  const timed = createEvent !== null && parseQuickEvent(noteName).startMinute !== null;
+  if (timed) items.push({ type: "create-event", name: noteName, label: createEvent });
   if (noteName.length > 0 && !exactNote) {
     items.push({ type: "create", kind: "note", name: noteName });
+  }
+  if (createEvent !== null && !timed) {
+    items.push({ type: "create-event", name: noteName, label: createEvent });
   }
   return items;
 }

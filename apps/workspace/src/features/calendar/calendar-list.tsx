@@ -34,11 +34,14 @@ import { isBrowserRuntime } from "@/platform/runtime/runtime";
 import {
   CheckIcon,
   DownloadIcon,
+  LinkIcon,
+  LockIcon,
   PaletteIcon,
   PencilIcon,
   PlusIcon,
   RefreshIcon,
   Trash2Icon,
+  UnlinkIcon,
   UploadIcon,
 } from "@/shared/icons/static";
 import { cn } from "@/shared/styling/class-names";
@@ -66,6 +69,12 @@ const FOCUS_SYNC_MS = 60_000;
 
 const textButton =
   "cursor-pointer rounded-md border-0 bg-transparent px-1.5 py-0.5 text-[11.5px] text-theme-secondary transition-colors duration-75 hover:bg-theme-hover hover:text-foreground disabled:cursor-default disabled:opacity-50";
+
+const iconButton =
+  "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-theme-secondary transition-colors duration-75 hover:bg-theme-hover hover:text-foreground focus-visible:text-foreground disabled:cursor-default disabled:opacity-50";
+
+const actionRow =
+  "flex h-7 w-full cursor-pointer items-center gap-2.5 rounded-md border-0 bg-transparent px-1.5 text-left text-[12.5px] text-theme-secondary transition-colors duration-75 hover:bg-theme-hover hover:text-foreground focus-visible:text-foreground disabled:cursor-default disabled:opacity-50";
 
 function syncedText(connection: CalendarConnection): string {
   if (connection.lastError) return connection.lastError;
@@ -125,9 +134,9 @@ function CalendarRows({
         <li
           key={calendar.id}
           data-calendar-id={calendar.id}
-          className="group flex min-w-0 items-center gap-2 rounded-md px-1 py-0.5 text-[12.5px] transition-colors duration-75 hover:bg-theme-hover/60"
+          className="group flex h-7 min-w-0 items-center gap-2.5 rounded-md px-1.5 text-[12.5px] transition-colors duration-75 hover:bg-theme-hover/60"
         >
-          <span className={cn("size-2 shrink-0 rounded-full", dotClass(calendar.color))} />
+          <span className={cn("size-2.5 shrink-0 rounded-full", dotClass(calendar.color))} />
           {renamingId === calendar.id ? (
             <input
               autoFocus
@@ -150,7 +159,14 @@ function CalendarRows({
             <span className="min-w-0 flex-1 truncate">{calendar.name}</span>
           )}
           {calendar.access === "reader" ? (
-            <span className="shrink-0 text-[11px] text-theme-secondary">read-only</span>
+            <span
+              role="img"
+              aria-label="Read-only"
+              title="Read-only"
+              className="flex shrink-0 text-theme-secondary/70"
+            >
+              <LockIcon size={11} />
+            </span>
           ) : calendar.id === defaultId ? (
             <span className="shrink-0 text-[11px] text-theme-secondary">new events</span>
           ) : null}
@@ -356,9 +372,9 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
         <section
           aria-label="Calendars"
           onContextMenu={handleContextMenu}
-          className="flex flex-1 flex-col gap-2 border-t border-sidebar-border p-3"
+          className="flex flex-1 flex-col gap-3 border-t border-sidebar-border p-3"
         >
-          <div className="flex items-center justify-between gap-1">
+          <div className="flex items-center justify-between gap-1 pl-1.5">
             <h2 className="m-0 text-[11.5px] font-[560] text-theme-secondary">Calendars</h2>
             <button
               type="button"
@@ -406,10 +422,84 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
             />
           ) : null}
           {connections.map((connection) => (
-            <div key={connection.id} className="flex flex-col gap-1">
-              <div className="flex min-w-0 items-center justify-between gap-1">
-                <span className="truncate text-[12px] text-foreground">{connection.account}</span>
-              </div>
+            <div key={connection.id} className="flex flex-col gap-0.5">
+              {confirming === connection.id ? (
+                <div
+                  className="flex flex-col gap-1.5 rounded-md bg-theme-hover/60 px-1.5 py-1.5"
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") {
+                      event.preventDefault();
+                      setConfirming(null);
+                    }
+                  }}
+                >
+                  <p className="m-0 text-[12px] text-foreground">
+                    Disconnect {connection.account}? Its events are removed from this device.
+                  </p>
+                  <div className="flex gap-1">
+                    <button
+                      type="button"
+                      autoFocus
+                      className={cn(textButton, "text-destructive hover:text-destructive")}
+                      disabled={busy !== null}
+                      onClick={() =>
+                        void act(
+                          connection.id,
+                          () => googleCalendarDisconnect(connection.id),
+                          "Google Calendar did not disconnect",
+                        )
+                      }
+                    >
+                      {busy === connection.id ? "Disconnecting…" : "Disconnect"}
+                    </button>
+                    <button
+                      type="button"
+                      className={textButton}
+                      onClick={() => setConfirming(null)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex h-6 min-w-0 items-center gap-0.5 pl-1.5">
+                  <span
+                    title={connection.account}
+                    className="min-w-0 flex-1 truncate text-[11.5px] text-theme-secondary"
+                  >
+                    {connection.account}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`Sync now. ${syncedText(connection)}`}
+                    title={`Sync now. ${syncedText(connection)}`}
+                    className={iconButton}
+                    disabled={busy !== null}
+                    onClick={() =>
+                      void act(
+                        connection.id,
+                        () => googleCalendarSync(),
+                        "Google Calendar did not sync",
+                      )
+                    }
+                  >
+                    <RefreshIcon
+                      size={12}
+                      className={cn(busy === connection.id && "animate-spin")}
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Disconnect ${connection.account}`}
+                    title="Disconnect"
+                    className={iconButton}
+                    disabled={busy !== null}
+                    onClick={() => setConfirming(connection.id)}
+                  >
+                    <UnlinkIcon size={12} />
+                  </button>
+                </div>
+              )}
               <CalendarRows
                 calendars={calendars.filter((calendar) => calendar.connectionId === connection.id)}
                 renamingId={renamingId}
@@ -419,51 +509,12 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
                 onRenameCancel={() => setRenamingId(null)}
                 defaultId={defaultId}
               />
-              <p
-                className={cn(
-                  "m-0 px-1 text-[11px]",
-                  connection.lastError ? "text-destructive" : "text-theme-secondary",
-                )}
-              >
-                {syncedText(connection)}
-              </p>
-              <div className="flex flex-wrap gap-1">
-                <button
-                  type="button"
-                  className={textButton}
-                  disabled={busy !== null}
-                  onClick={() =>
-                    void act(
-                      connection.id,
-                      () => googleCalendarSync(),
-                      "Google Calendar did not sync",
-                    )
-                  }
-                >
-                  {busy === connection.id ? "Syncing…" : "Sync now"}
-                </button>
-                <button
-                  type="button"
-                  className={cn(textButton, confirming === connection.id && "text-destructive")}
-                  disabled={busy !== null}
-                  onClick={() =>
-                    confirming === connection.id
-                      ? void act(
-                          connection.id,
-                          () => googleCalendarDisconnect(connection.id),
-                          "Google Calendar did not disconnect",
-                        )
-                      : setConfirming(connection.id)
-                  }
-                >
-                  {confirming === connection.id
-                    ? "Disconnect and remove its events here"
-                    : "Disconnect"}
-                </button>
-              </div>
+              {connection.lastError ? (
+                <p className="m-0 px-1.5 text-[11px] text-destructive">{connection.lastError}</p>
+              ) : null}
             </div>
           ))}
-          <>
+          <div className="mt-1 flex flex-col gap-0.5 border-t border-sidebar-border pt-2">
             <input
               ref={fileInput}
               type="file"
@@ -477,27 +528,33 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
             />
             <button
               type="button"
-              className={cn(textButton, "self-start")}
+              className={actionRow}
               disabled={busy !== null}
               onClick={() => fileInput.current?.click()}
             >
-              {busy === "import" ? "Importing…" : "Import .ics file"}
+              <UploadIcon size={13} className="shrink-0" />
+              <span className="truncate">
+                {busy === "import" ? "Importing…" : "Import .ics file"}
+              </span>
             </button>
-          </>
-          <button
-            type="button"
-            className={cn(textButton, "self-start")}
-            disabled={busy !== null}
-            onClick={() =>
-              void act("connect", googleCalendarConnect, "Google Calendar did not connect")
-            }
-          >
-            {busy === "connect"
-              ? isBrowserRuntime()
-                ? "Waiting for Google…"
-                : "Waiting for Google in your browser…"
-              : "Connect Google Calendar"}
-          </button>
+            <button
+              type="button"
+              className={actionRow}
+              disabled={busy !== null}
+              onClick={() =>
+                void act("connect", googleCalendarConnect, "Google Calendar did not connect")
+              }
+            >
+              <LinkIcon size={13} className="shrink-0" />
+              <span className="truncate">
+                {busy === "connect"
+                  ? isBrowserRuntime()
+                    ? "Waiting for Google…"
+                    : "Waiting for Google in your browser…"
+                  : "Connect Google Calendar"}
+              </span>
+            </button>
+          </div>
         </section>
       </ContextMenuTrigger>
       <ContextMenuContent className="min-w-52">

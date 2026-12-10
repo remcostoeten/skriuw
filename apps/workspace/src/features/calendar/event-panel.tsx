@@ -28,7 +28,11 @@ import {
   type CalendarWriteStep,
   type SplitCalendarSeries,
 } from "@skriuw/renderer-core/calendar/transfer";
-import type { CalendarEvent, EventOccurrence } from "@skriuw/renderer-core/contracts/workspace";
+import type {
+  CalendarEvent,
+  CalendarEventLink,
+  EventOccurrence,
+} from "@skriuw/renderer-core/contracts/workspace";
 import { planCalendarSplit } from "@/platform/runtime/commands";
 import { CloseIcon } from "@/shared/icons/static";
 import { showToast } from "@/shared/ui/toast";
@@ -37,6 +41,9 @@ import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { DatePicker } from "@/shared/ui/date-picker";
 import { Select } from "@/shared/ui/select";
+import { occurrenceMention } from "@skriuw/renderer-core/references/calendar-references";
+import { EventOverview } from "./event-overview";
+import { ReferenceTextField } from "./event-text-field";
 import { editedContent, loadEventDetail, runSteps, type LoadedEventDetail } from "./event-actions";
 import { GoogleSharingFields, LinkField, useGoogleSharing } from "./event-panel-fields";
 import type { PanelTarget } from "./panel-controller";
@@ -73,6 +80,28 @@ function reminderValue(reminders: number[] | null): string {
   if (reminders === null) return "default";
   const first = reminders[0];
   return first === undefined ? "none" : String(first);
+}
+
+function reminderLabel(reminders: number[] | null): string | null {
+  const value = reminderValue(reminders);
+  if (value === "default" || value === "none") return null;
+  return REMINDERS.find((option) => option.value === value)?.label ?? `${value} minutes before`;
+}
+
+function repeatLabel(repeat: EventRepeat): string | null {
+  if (repeat === "none") return null;
+  if (repeat === "custom") return "Repeats on a custom rule";
+  return REPEATS.find((option) => option.value === repeat)?.label ?? null;
+}
+
+function linkLabel(store: RendererStore, link: CalendarEventLink | undefined): string | null {
+  const state = store.getState();
+  if (link?.noteId) {
+    const id = link.noteId;
+    return state.metadata.get(id)?.title || state.nodes.get(id)?.title || "Untitled";
+  }
+  if (link?.taskId) return state.tasks.get(link.taskId)?.title || "Untitled task";
+  return null;
 }
 
 function remindersOf(value: string): number[] | null {
@@ -121,7 +150,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 export function EventPanel({ store, target, onClose }: Props) {
   const calendars = useRangeCalendars();
   const zone = useMemo(() => deviceZone(), []);
-  const titleRef = useRef<HTMLInputElement>(null);
+  const titleRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const formId = useId();
   const [loaded, setLoaded] = useState<LoadedEventDetail | null>(null);
   const [draft, setDraft] = useState<EventDraft | null>(() => {
@@ -139,6 +168,9 @@ export function EventPanel({ store, target, onClose }: Props) {
   });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState(target.kind === "new");
+  const [shownDraft, setShownDraft] = useState<EventDraft | null>(null);
+  const editRef = useRef<HTMLButtonElement>(null);
   const occurrence = target.kind === "occurrence" ? target.occurrence : null;
   const recurring = occurrence !== null && occurrence.seriesId !== null;
 
@@ -150,7 +182,7 @@ export function EventPanel({ store, target, onClose }: Props) {
         if (!live) return;
         setLoaded(result);
         const row = result.current ?? result.master;
-        setDraft({
+        const opened: EventDraft = {
           ...draftFromOccurrence(
             occurrence,
             result.master,
@@ -164,7 +196,9 @@ export function EventPanel({ store, target, onClose }: Props) {
                 link: row.link,
               }
             : {}),
-        });
+        };
+        setDraft(opened);
+        setShownDraft(opened);
       },
       (failure: unknown) => {
         if (live) setError(String(failure));
@@ -176,8 +210,17 @@ export function EventPanel({ store, target, onClose }: Props) {
   }, [occurrence, zone]);
 
   useEffect(() => {
-    if (draft !== null) titleRef.current?.focus();
-  }, [draft === null]);
+    if (draft === null) return;
+    if (editing) titleRef.current?.focus();
+    else editRef.current?.focus();
+  }, [draft === null, editing]);
+
+  function stopEditing(): void {
+    setDraft(shownDraft);
+    sharing.reset();
+    setError(null);
+    setEditing(false);
+  }
 
   function update(change: Partial<EventDraft>): void {
     setDraft((current) => (current ? { ...current, ...change } : current));
@@ -409,8 +452,21 @@ export function EventPanel({ store, target, onClose }: Props) {
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           event.stopPropagation();
-          onClose();
+          if (editing && target.kind === "occurrence") stopEditing();
+          else onClose();
         } else if (
+          !editing &&
+          !readOnly &&
+          draft !== null &&
+          event.key.toLowerCase() === "e" &&
+          !event.metaKey &&
+          !event.ctrlKey &&
+          !event.altKey
+        ) {
+          event.preventDefault();
+          setEditing(true);
+        } else if (
+          editing &&
           event.key === "Enter" &&
           (event.metaKey || event.ctrlKey) &&
           !saving &&
@@ -425,7 +481,13 @@ export function EventPanel({ store, target, onClose }: Props) {
     >
       <div className="flex h-11 shrink-0 items-center justify-between border-b border-border px-3">
         <span className="text-[13px] font-[560] text-foreground">
-          {target.kind === "new" ? "New event" : recurring ? "Repeating event" : "Event"}
+          {target.kind === "new"
+            ? "New event"
+            : editing
+              ? "Edit event"
+              : recurring
+                ? "Repeating event"
+                : "Event"}
         </span>
         <button
           type="button"
@@ -438,6 +500,18 @@ export function EventPanel({ store, target, onClose }: Props) {
       </div>
       {draft === null ? (
         <div className="p-3 text-[12.5px] text-theme-secondary">{error ?? "Loading…"}</div>
+      ) : !editing ? (
+        <EventOverview
+          store={store}
+          mention={occurrence === null ? null : occurrenceMention(occurrence)}
+          draft={draft}
+          calendarName={from?.name ?? "Calendar"}
+          calendarColor={from?.color}
+          repeatLabel={oneDateOnly ? null : repeatLabel(draft.repeat)}
+          reminderLabel={reminderLabel(draft.reminders)}
+          linkLabel={linkLabel(store, draft.link)}
+          sharing={sharingEventId !== null ? sharing.shown : null}
+        />
       ) : (
         <form
           id={formId}
@@ -447,13 +521,14 @@ export function EventPanel({ store, target, onClose }: Props) {
             save(oneDateOnly ? "one" : "all");
           }}
         >
-          <input
-            ref={titleRef}
-            aria-label="Title"
+          <ReferenceTextField
+            store={store}
+            fieldRef={titleRef}
+            ariaLabel="Title"
             placeholder="Title"
             value={draft.title}
-            onChange={(event) => update({ title: event.target.value })}
-            className={cn(field, "h-9 text-[15px] font-[560] pointer-coarse:h-11")}
+            onChange={(title) => update({ title })}
+            className={cn(field, "h-9 w-full text-[15px] font-[560] pointer-coarse:h-11")}
           />
           <label className="flex min-h-8 items-center gap-2 text-[12.5px] text-foreground pointer-coarse:min-h-10">
             <Checkbox
@@ -567,11 +642,13 @@ export function EventPanel({ store, target, onClose }: Props) {
             />
           </Row>
           <Row label="Notes">
-            <textarea
+            <ReferenceTextField
+              store={store}
+              multiline
+              placeholder="Use # for tags and $ for people"
               value={draft.description}
-              rows={4}
-              onChange={(event) => update({ description: event.target.value })}
-              className={cn(field, "h-auto resize-y py-1.5")}
+              onChange={(description) => update({ description })}
+              className={cn(field, "h-auto w-full resize-y py-1.5")}
             />
           </Row>
           <div className="grid grid-cols-2 gap-2 max-[380px]:grid-cols-1">
@@ -605,8 +682,27 @@ export function EventPanel({ store, target, onClose }: Props) {
         </form>
       )}
       {draft === null ? null : (
-        <div className="flex shrink-0 flex-col gap-2 border-t border-border p-3 pb-[max(0.75rem,var(--safe-bottom))]">
-          <div className={cn("flex flex-wrap gap-2", readOnly && "hidden")}>
+        <div
+          className={cn(
+            "flex shrink-0 gap-2 border-t border-border p-3 pb-[max(0.75rem,var(--safe-bottom))]",
+            editing ? "flex-col" : "flex-row flex-wrap items-start",
+          )}
+        >
+          {!editing ? (
+            readOnly ? (
+              <p className="m-0 text-[12px] text-theme-secondary">This calendar is read-only.</p>
+            ) : (
+              <Button
+                ref={editRef}
+                variant="primary"
+                title="Edit (E)"
+                onClick={() => setEditing(true)}
+              >
+                Edit
+              </Button>
+            )
+          ) : null}
+          <div className={cn("flex flex-wrap gap-2", (readOnly || !editing) && "hidden")}>
             {recurring && !oneDateOnly ? (
               <>
                 <Button variant="primary" disabled={saving} onClick={() => save("one")}>
@@ -626,8 +722,13 @@ export function EventPanel({ store, target, onClose }: Props) {
                 Save
               </Button>
             )}
+            {target.kind === "occurrence" ? (
+              <Button disabled={saving} onClick={stopEditing}>
+                Cancel
+              </Button>
+            ) : null}
           </div>
-          {target.kind === "occurrence" && !readOnly ? (
+          {target.kind === "occurrence" && !readOnly && !editing ? (
             <div className="flex flex-wrap gap-2">
               {recurring ? (
                 <>

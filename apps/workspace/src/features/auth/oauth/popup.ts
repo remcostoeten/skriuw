@@ -78,10 +78,16 @@ function waitForPopup(popup: Window, authOrigin: string, nonce: string): Promise
     }
 
     const closedPoll = setInterval(() => {
-      if (popup.closed) settle(oauthFailure("oauth_cancelled", "Sign-in was cancelled."));
+      if (popup.closed)
+        settle(
+          oauthFailure(
+            "oauth_cancelled",
+            "The sign-in window was closed. Try again when you are ready.",
+          ),
+        );
     }, CLOSED_POLL_MS);
     const timeout = setTimeout(
-      () => settle(oauthFailure("oauth_cancelled", "Sign-in timed out.")),
+      () => settle(oauthFailure("oauth_cancelled", "Sign-in took too long. Try again.")),
       OAUTH_TIMEOUT_MS,
     );
     window.addEventListener("message", onMessage);

@@ -119,7 +119,7 @@ export async function signInWithSystemBrowser(
     }
 
     const timeout = setTimeout(
-      () => settle(oauthFailure("oauth_cancelled", "Sign-in timed out.")),
+      () => settle(oauthFailure("oauth_cancelled", "Sign-in took too long. Try again.")),
       OAUTH_TIMEOUT_MS,
     );
     cancelPending = cancel;

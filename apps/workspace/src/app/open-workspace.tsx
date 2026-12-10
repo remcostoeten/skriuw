@@ -133,7 +133,7 @@ export async function openWorkspace(root: Root): Promise<() => Promise<void>> {
     void announcePersistenceRisk();
     captureLaunchShare(store);
     const openedFiles = isBrowserRuntime() ? null : bindOpenedFiles(store);
-    installEditorExtensions();
+    installEditorExtensions(store);
     if (firstRenderShowsRawEditor(store.getState())) {
       await preloadRawMarkdownEditor();
     }

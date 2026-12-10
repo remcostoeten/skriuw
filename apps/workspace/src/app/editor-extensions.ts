@@ -1,4 +1,6 @@
+import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { aiEditorExtension } from "@/features/ai/editor-extension";
+import { installEventMentions } from "@/features/calendar/event-mentions";
 import { createDatabaseNodeView } from "@/features/database/embed";
 import { provideEditorExtension, type EditorExtension } from "@/features/editor/extensions";
 import { mediaEditorExtension } from "@/features/media/image-dialogs";
@@ -8,7 +10,8 @@ const databaseEditorExtension: EditorExtension = {
   nodeViews: (store) => ({ nodeViews: { database_view: createDatabaseNodeView(store) } }),
 };
 
-export function installEditorExtensions(): void {
+export function installEditorExtensions(store: RendererStore): void {
+  installEventMentions(store);
   provideEditorExtension(databaseEditorExtension);
   provideEditorExtension(referenceEditorExtension);
   provideEditorExtension(mediaEditorExtension);

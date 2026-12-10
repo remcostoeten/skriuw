@@ -5,6 +5,7 @@ import {
 } from "@skriuw/renderer-core/route/app-route";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import type { MentionKind } from "@skriuw/renderer-core/references/calendar-mentions";
+import { eventMentionSource } from "../references/event-source";
 
 type NavLocation = {
   hash: string;
@@ -24,10 +25,16 @@ function currentLocation(store: RendererStore): NavLocation {
  * Follows a resolved reference, pushing the current location so a later
  * `navigateBack` can return the reader to where the jump started. Note refs
  * open the target note, day refs open the journal day, and tag/person refs
- * deep-link to the entity's page. Event refs have nothing to open yet.
+ * deep-link to the entity's page. Event refs open the event in the calendar.
  */
 export function activateReference(store: RendererStore, kind: MentionKind, targetId: string): void {
-  if (kind === "event") return;
+  if (kind === "event") {
+    const events = eventMentionSource();
+    if (events === null) return;
+    backStack.push(currentLocation(store));
+    events.open(targetId);
+    return;
+  }
   backStack.push(currentLocation(store));
   if (kind === "day") {
     window.location.hash = journalDayHash(targetId);

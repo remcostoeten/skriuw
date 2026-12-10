@@ -3,6 +3,7 @@ import type { NodeView } from "prosemirror-view";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { cancelHovercard, destroyHovercard, scheduleHovercard } from "../references/hovercard";
 import { activateReference } from "../navigation/navigate";
+import { eventMentionSource } from "../references/event-source";
 import {
   referenceAriaLabel,
   referenceText,
@@ -40,6 +41,9 @@ function referenceColor(state: RendererState, kind: MentionKind, targetId: strin
   }
   if (kind === "person") {
     return state.people.get(targetId)?.color ?? null;
+  }
+  if (kind === "event") {
+    return eventMentionSource()?.describe(targetId)?.color ?? null;
   }
   return null;
 }
@@ -159,13 +163,18 @@ export function createReferenceNodeViews(
     };
   }
 
+  function repaintAll(): void {
+    for (const binding of bindings) {
+      paintToken(store, binding, calendarMentions);
+    }
+  }
+
+  const events = calendarMentions === "open" ? eventMentionSource() : null;
+  const unsubscribeEvents = events?.subscribe(repaintAll);
+
   const unsubscribe = store.subscribe(
     (state) => ({ tags: state.tags, people: state.people, sourceNodes: state.sourceNodes }),
-    () => {
-      for (const binding of bindings) {
-        paintToken(store, binding, calendarMentions);
-      }
-    },
+    repaintAll,
     (left, right) =>
       left.tags === right.tags &&
       left.people === right.people &&
@@ -183,6 +192,7 @@ export function createReferenceNodeViews(
     },
     destroy: () => {
       unsubscribe();
+      unsubscribeEvents?.();
       destroyHovercard();
       bindings.clear();
     },
