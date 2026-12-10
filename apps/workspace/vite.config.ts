@@ -1,6 +1,6 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, type Plugin, type Rollup } from "vite";
 import { createHash } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -67,34 +67,68 @@ export default defineConfig({
  * The same pass writes the emitted asset list into the worker so it can
  * precache every chunk at install. Lazy surfaces (settings, import, history)
  * then open offline even when this browser never loaded them online.
+ *
+ * The list is read in `writeBundle` because Vite drops CSS-only chunks during
+ * `generateBundle`, and a listed file that 404s fails the whole install.
+ *
+ * The list is split in two. The entry chunks, their static imports, their CSS
+ * and the SQLite WASM must all cache or the install fails, because without them
+ * the shell cannot start offline. Every other chunk is cached best effort, so
+ * one dropped request on a flaky connection no longer discards the whole install.
  */
 function stampShellWorker(): Plugin {
-  let digest = "";
-  let assets: string[] = [];
   return {
     name: "skriuw:stamp-shell-worker",
     apply: "build",
-    generateBundle(_options, bundle) {
+    async writeBundle(options, bundle) {
       const names = Object.keys(bundle).sort();
-      digest = createHash("sha256").update(names.join("\n")).digest("hex").slice(0, 12);
-      assets = names.filter(
+      const digest = createHash("sha256").update(names.join("\n")).digest("hex").slice(0, 12);
+      const assets = names.filter(
         (name) => name.startsWith("assets/") && !/\.(map|ttf|woff)$/.test(name),
       );
-    },
-    async writeBundle(options) {
+      const core = shellCoreFiles(bundle);
+      const required = assets.filter((name) => core.has(name) || name.endsWith(".wasm"));
+      const optional = assets.filter((name) => !required.includes(name));
       const workerPath = join(options.dir ?? "dist", "sw.js");
       const source = await readFile(workerPath, "utf8");
       const cacheName = '"skriuw-shell-v1"';
-      const precache = "const PRECACHE_ASSETS = [];";
-      if (!source.includes(cacheName) || !source.includes(precache)) {
+      const requiredPlaceholder = "const PRECACHE_REQUIRED = [];";
+      const optionalPlaceholder = "const PRECACHE_OPTIONAL = [];";
+      if (
+        !source.includes(cacheName) ||
+        !source.includes(requiredPlaceholder) ||
+        !source.includes(optionalPlaceholder)
+      ) {
         throw new Error(`sw.js placeholders not found in ${workerPath}`);
       }
       const stamped = source
         .replace(cacheName, `"skriuw-shell-${digest}"`)
-        .replace(precache, `const PRECACHE_ASSETS = ${JSON.stringify(assets)};`);
+        .replace(requiredPlaceholder, `const PRECACHE_REQUIRED = ${JSON.stringify(required)};`)
+        .replace(optionalPlaceholder, `const PRECACHE_OPTIONAL = ${JSON.stringify(optional)};`);
       await writeFile(workerPath, stamped);
     },
   };
+}
+
+function shellCoreFiles(bundle: Rollup.OutputBundle): Set<string> {
+  const core = new Set<string>();
+  const pending = Object.values(bundle)
+    .filter((output): output is Rollup.OutputChunk => output.type === "chunk" && output.isEntry)
+    .map((chunk) => chunk.fileName);
+  while (pending.length > 0) {
+    const fileName = pending.pop();
+    const output = fileName === undefined ? undefined : bundle[fileName];
+    if (fileName === undefined || core.has(fileName) || output === undefined) {
+      continue;
+    }
+    core.add(fileName);
+    if (output.type !== "chunk") {
+      continue;
+    }
+    pending.push(...output.imports);
+    output.viteMetadata?.importedCss.forEach((css) => core.add(css));
+  }
+  return core;
 }
 
 const EXCALIDRAW_ASSET_DIRECTORY = "excalidraw-assets";

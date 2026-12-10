@@ -7,7 +7,9 @@
  * or opens the app on the event when one is clicked. Otherwise it only makes
  * the shell start without a network:
  *   1. hashed build assets are precached at install and served cache-first,
- *      immutable by contract, so a lazy chunk never first loads offline,
+ *      immutable by contract, so a lazy chunk never first loads offline. The
+ *      shell core must cache for the install to succeed; lazy chunks are
+ *      cached best effort and otherwise fill in on first use,
  *   2. the shell document is served stale-while-revalidate so a cold launch
  *      paints from disk and picks up a new build in the background,
  *   3. everything else, including every request outside the registration
@@ -19,8 +21,9 @@
  */
 const CACHE_NAME = "skriuw-shell-v1";
 const SHELL_URL = new URL("./", self.registration.scope).pathname;
-// Replaced at build time with every emitted file under assets/.
-const PRECACHE_ASSETS = [];
+// Replaced at build time: the files the shell needs to start, and every other emitted asset.
+const PRECACHE_REQUIRED = [];
+const PRECACHE_OPTIONAL = [];
 
 function isAsset(pathname) {
   return pathname.startsWith(`${SHELL_URL}assets/`);
@@ -30,15 +33,21 @@ function inScope(url) {
   return url.origin === self.location.origin && url.pathname.startsWith(SHELL_URL);
 }
 
+function precacheRequest(url) {
+  return new Request(url, { cache: "reload" });
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      const requests = [SHELL_URL, ...PRECACHE_ASSETS.map((asset) => `${SHELL_URL}${asset}`)].map(
-        (url) => {
-          return new Request(url, { cache: "reload" });
-        },
-      );
-      return cache.addAll(requests);
+      const required = [SHELL_URL, ...PRECACHE_REQUIRED.map((asset) => `${SHELL_URL}${asset}`)];
+      return cache.addAll(required.map(precacheRequest)).then(() => {
+        return Promise.allSettled(
+          PRECACHE_OPTIONAL.map((asset) => {
+            return cache.add(precacheRequest(`${SHELL_URL}${asset}`));
+          }),
+        );
+      });
     }),
   );
 });
