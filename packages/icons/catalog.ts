@@ -82,6 +82,7 @@ export const GLYPH_NAMES = [
   "note_edit",
   "number_symbol",
   "open",
+  "options",
   "paint_bucket",
   "panel_left",
   "panel_right",

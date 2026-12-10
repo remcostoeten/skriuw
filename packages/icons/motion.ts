@@ -105,39 +105,26 @@ export const ICON_MOTIONS: Record<AnimatedIconId, IconMotion> = {
   },
   tasks: {
     tracks: [
-      ...(
-        [
-          ["c1", 0, [3.76, 7.51]],
-          ["c2", 110, [3.74, 14.01]],
-          ["c3", 220, [3.77, 20.5]],
-        ] as const
-      ).map(([part, delay, origin]): Track => ({
-        part,
+      {
+        part: "box",
         duration: 820,
-        delay,
         ease: "out",
-        origin,
+        origin: [12, 12],
+        keyframes: [{ at: 0 }, { at: 0.22, scale: 0.88 }, { at: 0.55, scale: 1.04 }, { at: 1 }],
+      },
+      {
+        part: "check",
+        duration: 820,
+        delay: 220,
+        ease: "out",
+        origin: [12, 12],
         keyframes: [
           { at: 0 },
-          { at: 0.22, scale: 0.8, rotate: -10 },
+          { at: 0.22, scale: 0.7, rotate: -10 },
           { at: 0.55, scale: 1.15 },
           { at: 1 },
         ],
-      })),
-      ...(
-        [
-          ["l1", 0, 5.74],
-          ["l2", 110, 12.24],
-          ["l3", 220, 18.76],
-        ] as const
-      ).map(([part, delay, y]): Track => ({
-        part,
-        duration: 820,
-        delay,
-        ease: "spring",
-        origin: [8.95, y],
-        keyframes: [{ at: 0 }, { at: 0.2 }, { at: 0.5, x: 1.6 }, { at: 1 }],
-      })),
+      },
     ],
   },
   tags: {
@@ -208,37 +195,19 @@ export const ICON_MOTIONS: Record<AnimatedIconId, IconMotion> = {
     ],
   },
   settings: {
-    endsOnSymmetry: 60,
-    tracks: [
-      {
-        part: "gear",
-        duration: 900,
-        ease: "linear",
-        origin: [12, 12],
-        keyframes: [
-          { at: 0, ease: "spring" },
-          { at: 0.42, rotate: 30 },
-          { at: 0.5, rotate: 30, ease: "spring" },
-          { at: 0.92, rotate: 60 },
-          { at: 1, rotate: 60 },
-        ],
-      },
-      {
-        part: "hub",
-        duration: 900,
-        ease: "linear",
-        origin: [12, 12],
-        keyframes: [
-          { at: 0, ease: "out" },
-          { at: 0.12, scale: 0.78, ease: "spring" },
-          { at: 0.4 },
-          { at: 0.5, ease: "out" },
-          { at: 0.62, scale: 0.78, ease: "spring" },
-          { at: 0.9 },
-          { at: 1 },
-        ],
-      },
-    ],
+    tracks: (
+      [
+        ["top", 0, -3],
+        ["bottom", 110, 3],
+      ] as const
+    ).map(([part, delay, x]): Track => ({
+      part,
+      duration: 820,
+      delay,
+      ease: "spring",
+      origin: [12, 12],
+      keyframes: [{ at: 0 }, { at: 0.4, x }, { at: 1 }],
+    })),
   },
   search: {
     tracks: [

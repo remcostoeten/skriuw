@@ -78,14 +78,10 @@ export const ANIMATED_GLYPH_SOURCES = {
     ],
   },
   tasks: {
-    glyph: "task_list_ltr",
+    glyph: "checkbox_checked",
     parts: [
-      { id: "c1", subpaths: [0] },
-      { id: "c2", subpaths: [5] },
-      { id: "c3", subpaths: [4] },
-      { id: "l1", subpaths: [3] },
-      { id: "l2", subpaths: [2] },
-      { id: "l3", subpaths: [1] },
+      { id: "box", subpaths: [0, 1] },
+      { id: "check", subpaths: [2] },
     ],
   },
   tags: {
@@ -110,10 +106,10 @@ export const ANIMATED_GLYPH_SOURCES = {
     ],
   },
   settings: {
-    glyph: "settings",
+    glyph: "options",
     parts: [
-      { id: "gear", subpaths: [0, 1] },
-      { id: "hub", subpaths: [2, 3] },
+      { id: "top", subpaths: [2, 3] },
+      { id: "bottom", subpaths: [0, 1] },
     ],
   },
   search: {

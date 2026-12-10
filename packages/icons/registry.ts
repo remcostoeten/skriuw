@@ -15,11 +15,11 @@ export type IconEntry = {
 export const ICON_REGISTRY = {
   notes: { glyph: "folder_open", motion: "notes" },
   journal: { glyph: "calendar_ltr", motion: "journal" },
-  tasks: { glyph: "task_list_ltr", motion: "tasks" },
+  tasks: { glyph: "checkbox_checked", motion: "tasks" },
   tags: { glyph: "tag", motion: "tags" },
   people: { glyph: "people", motion: "people" },
   trash: { glyph: "delete", motion: "trash" },
-  settings: { glyph: "settings", motion: "settings" },
+  settings: { glyph: "options", motion: "settings" },
   search: { glyph: "search", motion: "search" },
   "find-in-note": { glyph: "search", motion: "search" },
   "new-note": { glyph: "note_edit", motion: "newnote" },
