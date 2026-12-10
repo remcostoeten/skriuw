@@ -41,7 +41,7 @@ const store = createRendererStore(
   }),
 );
 bindSettingsToRoot(store, document.documentElement);
-installEditorExtensions();
+installEditorExtensions(store);
 // The real entry binds this only in the browser runtime; here the mobile e2e
 // fires a synthetic beforeinstallprompt to drive the install strip.
 bindInstallPrompt(window);

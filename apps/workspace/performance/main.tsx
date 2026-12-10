@@ -73,7 +73,7 @@ async function start(): Promise<void> {
   const onRender: ProfilerOnRenderCallback = (...arguments_) => {
     profilerCallback?.(...arguments_);
   };
-  installEditorExtensions();
+  installEditorExtensions(store);
   const root = createRoot(container);
   const memory = performance as Performance & { memory?: { usedJSHeapSize: number } };
   const heapBytesBefore = memory.memory?.usedJSHeapSize ?? null;

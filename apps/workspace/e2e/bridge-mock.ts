@@ -70,6 +70,7 @@ function calendarRange(from: string, to: string, zone: string): CalendarRange {
       endUtc: wallMs(event.time.end),
       title: event.details.title,
       location: event.details.location,
+      description: event.details.description,
       status: event.status.status,
       recurring: false,
       editable: true,
