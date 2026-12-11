@@ -45,6 +45,7 @@ test("the desktop update becomes ready only after download and installs on resta
       invoke: async (command: string) => {
         commands.push(command);
         if (command === "plugin:updater|check") return { rid: 1, version: "0.57.0" };
+        if (command === "update_install_method") return "inApp";
         if (command === "plugin:updater|download") return download.promise;
       },
     },
@@ -60,15 +61,42 @@ test("the desktop update becomes ready only after download and installs on resta
     download.resolve(2);
     await preparing;
     assert.equal(updateState.getSnapshot()?.update.version, "0.57.0");
-    assert.deepEqual(commands, ["plugin:updater|check", "plugin:updater|download"]);
+    assert.deepEqual(commands, [
+      "plugin:updater|check",
+      "update_install_method",
+      "plugin:updater|download",
+    ]);
 
     await updateState.apply();
     assert.deepEqual(commands, [
       "plugin:updater|check",
+      "update_install_method",
       "plugin:updater|download",
       "plugin:updater|install",
       "plugin:process|restart",
     ]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("an install owned by a package manager is not updated in the app", async () => {
+  const commands: string[] = [];
+  vi.stubGlobal("window", {
+    __TAURI_INTERNALS__: {
+      transformCallback: () => 1,
+      invoke: async (command: string) => {
+        commands.push(command);
+        if (command === "plugin:updater|check") return { rid: 2, version: "0.58.0" };
+        if (command === "update_install_method") return "packageManager";
+      },
+    },
+  });
+  try {
+    const outcome = await checkForUpdate();
+    assert.deepEqual(outcome, { status: "packageManager", version: "0.58.0" });
+    assert.match(describeUpdateOutcome(outcome), /0\.58\.0.*cannot replace itself/);
+    assert.ok(!commands.includes("plugin:updater|download"));
   } finally {
     vi.unstubAllGlobals();
   }

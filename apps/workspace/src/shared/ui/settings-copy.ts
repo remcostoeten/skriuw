@@ -288,6 +288,8 @@ export const settingsCopy = {
     updatesComeWithTheDesktopApp: "Updates are installed through the desktop app.",
     checkAgainBeforeInstalling: "Check for updates again before installing.",
     installAndRestart: "Install and restart",
+    updateThroughPackageManager:
+      "This install cannot replace itself. Update Skriuw through your package manager or download the new version.",
     youreOnTheLatestVersion: "You’re on the latest version.",
     checkForUpdates: "Check for updates",
     openExternalUrlRejected: "open external url rejected",

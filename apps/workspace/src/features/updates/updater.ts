@@ -3,12 +3,14 @@ import { flushPendingWork } from "@/store/pending-work";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check, type DownloadEvent, type Update } from "@tauri-apps/plugin-updater";
 import { hasTauriRuntime } from "@/platform/runtime/runtime";
+import { updateInstallMethod } from "@/platform/runtime/commands";
 import { settingsCopy } from "@/shared/ui/settings-copy";
 
 export type UpdateOutcome =
   | { status: "unsupported" }
   | { status: "upToDate" }
   | { status: "available"; version: string; notes?: string[] }
+  | { status: "packageManager"; version: string }
   | { status: "error"; message: string };
 
 export type InstallProgress = {
@@ -29,7 +31,8 @@ let installed = false;
  * @description Asks the release feed whether a newer signed build exists for
  * this platform and remembers it for `installPendingUpdate`. A newer release
  * replaces a staged one unless it is already installing. Resolves to
- * `unsupported` outside the desktop shell.
+ * `unsupported` outside the desktop shell and to `packageManager` when a
+ * system package manager owns the install.
  *
  * @example
  * const outcome = await checkForUpdate();
@@ -42,9 +45,14 @@ export async function checkForUpdate(): Promise<UpdateOutcome> {
     return { status: "unsupported" };
   }
   checking ??= check()
-    .then((update): UpdateOutcome => {
+    .then(async (update): Promise<UpdateOutcome> => {
       if (!update) {
         return pendingUpdate ? availableOutcome(pendingUpdate) : { status: "upToDate" };
+      }
+      const method = await updateInstallMethod().catch(() => "inApp" as const);
+      if (method === "packageManager") {
+        update.close().catch((error) => console.error("closing an unmanaged update failed", error));
+        return { status: "packageManager", version: update.version };
       }
       if (pendingUpdate && (installing || pendingUpdate.version === update.version)) {
         update.close().catch((error) => console.error("closing a duplicate update failed", error));
@@ -218,6 +226,9 @@ export function describeUpdateOutcome(outcome: UpdateOutcome): string {
   }
   if (outcome.status === "available") {
     return `Version ${outcome.version} is available.`;
+  }
+  if (outcome.status === "packageManager") {
+    return `Version ${outcome.version} is available. ${settingsCopy.about.updateThroughPackageManager}`;
   }
   return outcome.message;
 }

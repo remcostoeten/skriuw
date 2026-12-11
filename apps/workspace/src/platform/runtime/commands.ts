@@ -580,3 +580,9 @@ export function readLockedDocuments(
 export function removeNoteLock(): Promise<OperationAck> {
   return invoke<OperationAck>("remove_note_lock");
 }
+
+export type UpdateInstallMethod = "inApp" | "packageManager";
+
+export function updateInstallMethod(): Promise<UpdateInstallMethod> {
+  return invoke<UpdateInstallMethod>("update_install_method");
+}

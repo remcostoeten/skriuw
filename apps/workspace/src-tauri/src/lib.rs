@@ -14,6 +14,7 @@ mod remote_media;
 mod smoke_tests;
 mod state;
 mod sync;
+mod updates;
 mod window;
 mod workspace_slots;
 
@@ -264,6 +265,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            updates::update_install_method,
             agent_server::agent_server_status,
             agent_server::configure_agent_server,
             agent_server::rotate_agent_server_token,
