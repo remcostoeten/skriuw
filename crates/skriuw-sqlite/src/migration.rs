@@ -172,6 +172,11 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "calendar_mirror",
         sql: include_str!("../migrations/0033_calendar_mirror.sql"),
     },
+    Migration {
+        version: 34,
+        name: "calendar_providers",
+        sql: include_str!("../migrations/0034_calendar_providers.sql"),
+    },
 ];
 
 pub(crate) struct Migration {
@@ -340,6 +345,56 @@ pub(crate) fn checksum(sql: &str) -> String {
 mod tests {
     use super::{MIGRATIONS, checksum};
 
+    #[test]
+    fn widening_calendar_providers_keeps_mirrored_events() {
+        let connection = rusqlite::Connection::open_in_memory().expect("open");
+        connection
+            .pragma_update(None, "foreign_keys", "ON")
+            .expect("foreign keys");
+        for migration in &MIGRATIONS[..33] {
+            connection.execute_batch(migration.sql).expect("migration");
+        }
+        connection
+            .execute_batch(
+                "INSERT INTO calendar_connections VALUES ('acct', 'google', 'me@example.com', 1, NULL, NULL);
+                 INSERT INTO mirror_calendars (id, connection_id, remote_id, name, color, access, default_zone, sync_token, created_at, updated_at)
+                     VALUES ('gc1', 'acct', 'primary', 'Me', 'blue', 'owner', 'UTC', 'token', 1, 1);
+                 INSERT INTO mirror_calendar_events (id, calendar_id, uid, start_kind, start_local, end_local, first_day, last_day, title, location, transparency, status, created_at, updated_at, remote_id)
+                     VALUES ('gc1-e', 'gc1', 'e', 'date', '2026-12-01', '2026-12-02', '2026-12-01', '2026-12-01', 'Party', '', 'busy', 'confirmed', 1, 1, 'e');
+                 INSERT INTO mirror_calendar_event_details VALUES ('gc1-e', 'Cake');",
+            )
+            .expect("seed");
+        connection
+            .execute_batch(MIGRATIONS[33].sql)
+            .expect("widen providers");
+        let count = |table: &str| -> i64 {
+            connection
+                .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| {
+                    row.get(0)
+                })
+                .expect("count")
+        };
+        assert_eq!(count("mirror_calendars"), 1);
+        assert_eq!(count("mirror_calendar_events"), 1);
+        assert_eq!(count("mirror_calendar_event_details"), 1);
+        connection
+            .execute(
+                "INSERT INTO calendar_connections VALUES ('work', 'outlook', 'me@outlook.com', 2, NULL, NULL)",
+                [],
+            )
+            .expect("outlook connection");
+        connection
+            .execute("DELETE FROM calendar_connections WHERE id = 'acct'", [])
+            .expect("disconnect");
+        assert_eq!(count("mirror_calendar_events"), 0);
+        assert_eq!(
+            connection
+                .query_row("PRAGMA foreign_key_check", [], |_| Ok(()))
+                .ok(),
+            None
+        );
+    }
+
     /// Applied migrations are byte-immutable: `verify_migration` compares the
     /// ledger's stored checksum against the embedded SQL, so ANY edit to a
     /// shipped migration file — even a comment or whitespace change — bricks
@@ -481,6 +536,10 @@ mod tests {
             (
                 33,
                 "96f01072c2523ae9a177bc007691231ea623c287db253935b4f9a6a37574808f",
+            ),
+            (
+                34,
+                "197d96ab8617d25c1239b23ea308c9f69c9188d357971087a2cc6ebf49a08bba",
             ),
         ];
         assert_eq!(MIGRATIONS.len(), SHIPPED.len(), "append new checksums here");

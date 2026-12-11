@@ -218,6 +218,7 @@ jobs:
                   TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
                   SKRIUW_GOOGLE_CLIENT_ID: ${{ secrets.SKRIUW_GOOGLE_CLIENT_ID }}
                   SKRIUW_GOOGLE_CLIENT_SECRET: ${{ secrets.SKRIUW_GOOGLE_CLIENT_SECRET }}
+                  SKRIUW_MICROSOFT_CLIENT_ID: ${{ secrets.SKRIUW_MICROSOFT_CLIENT_ID }}
                   NO_STRIP: 1
               with:
                   projectPath: "./apps/workspace"

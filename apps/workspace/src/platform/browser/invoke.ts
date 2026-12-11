@@ -174,7 +174,11 @@ export async function invokeBrowser<T>(command: string, args: unknown): Promise<
     case "google_calendar_connections":
       return browserGoogleConnections() as Promise<T>;
     case "google_calendar_connect":
-      return browserGoogleConnect() as Promise<T>;
+      return browserGoogleConnect(
+        (args as { provider?: "google" | "outlook" } | null)?.provider,
+      ) as Promise<T>;
+    case "caldav_calendar_connect":
+      throw new Error("Apple Calendar works in the desktop app.");
     case "google_calendar_disconnect":
       return browserGoogleDisconnect((args as { id: string }).id) as Promise<T>;
     case "google_calendar_sync":

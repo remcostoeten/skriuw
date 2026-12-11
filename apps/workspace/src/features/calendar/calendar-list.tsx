@@ -22,6 +22,7 @@ import type {
 import { todayKey } from "@skriuw/renderer-core/journal/dates";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import {
+  caldavCalendarConnect,
   googleCalendarConnect,
   googleCalendarConnections,
   googleCalendarDisconnect,
@@ -30,6 +31,7 @@ import {
   saveTextFile,
   writeCalendarFile,
 } from "@/platform/runtime/commands";
+import { openExternalUrl } from "@/platform/runtime/external-links";
 import { isBrowserRuntime } from "@/platform/runtime/runtime";
 import {
   CheckIcon,
@@ -202,6 +204,106 @@ function newId(): string {
   return crypto.randomUUID().replaceAll("-", "");
 }
 
+const APPLE_PASSWORDS_URL = "https://account.apple.com/account/manage/section/security";
+
+function ConnectRow({
+  label,
+  waiting,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  waiting: boolean;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button type="button" className={actionRow} disabled={disabled} onClick={onClick}>
+      <LinkIcon size={13} className="shrink-0" />
+      <span className="truncate">
+        {waiting
+          ? isBrowserRuntime()
+            ? "Waiting for sign-in…"
+            : "Waiting in your browser…"
+          : label}
+      </span>
+    </button>
+  );
+}
+
+function AppleConnectForm({
+  busy,
+  onCancel,
+  onConnect,
+}: {
+  busy: boolean;
+  onCancel: () => void;
+  onConnect: (account: string, password: string) => void;
+}) {
+  const [account, setAccount] = useState("");
+  const [password, setPassword] = useState("");
+  const field =
+    "h-7 w-full rounded-md border border-border bg-theme-editor px-2 text-[12.5px] text-foreground outline-none focus-visible:border-foreground/50";
+  return (
+    <form
+      className="flex flex-col gap-1.5 rounded-md bg-theme-hover/60 px-1.5 py-1.5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!busy) onConnect(account, password);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          onCancel();
+        }
+      }}
+    >
+      <input
+        autoFocus
+        type="email"
+        autoComplete="username"
+        placeholder="Apple ID"
+        aria-label="Apple ID"
+        value={account}
+        onChange={(event) => setAccount(event.target.value)}
+        className={field}
+      />
+      <input
+        type="password"
+        autoComplete="off"
+        placeholder="App-specific password"
+        aria-label="App-specific password"
+        value={password}
+        onChange={(event) => setPassword(event.target.value)}
+        className={field}
+      />
+      <p className="m-0 text-[11px] leading-snug text-theme-secondary">
+        Apple asks for a separate password for Skriuw.{" "}
+        <button
+          type="button"
+          className="text-foreground underline underline-offset-2"
+          onClick={() => void openExternalUrl(APPLE_PASSWORDS_URL)}
+        >
+          Make one at account.apple.com
+        </button>
+        , under Sign-In and Security, App-Specific Passwords.
+      </p>
+      <div className="flex gap-1">
+        <button
+          type="submit"
+          className={textButton}
+          disabled={busy || account.trim() === "" || password.trim() === ""}
+        >
+          {busy ? "Connecting…" : "Connect"}
+        </button>
+        <button type="button" className={textButton} onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
 function useConnections(): [readonly CalendarConnection[], () => void] {
   const [connections, setConnections] = useState<readonly CalendarConnection[]>([]);
   const version = useSyncExternalStore(calendarRanges.subscribe, calendarRanges.version);
@@ -217,9 +319,9 @@ function useConnections(): [readonly CalendarConnection[], () => void] {
 
 /**
  * @name CalendarList
- * @description The calendars of this workspace and the connected Google
- * accounts, with context menus, local calendar creation/renaming/recoloring,
- * .ics import/export, and Google sync.
+ * @description The calendars of this workspace and the connected Google,
+ * Outlook and Apple accounts, with context menus, local calendar
+ * creation/renaming/recoloring, .ics import/export, and account sync.
  * @example <CalendarList store={store} />
  */
 export const CalendarList = memo(function CalendarList({ store }: { store: RendererStore }) {
@@ -233,6 +335,7 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [menuCalendarId, setMenuCalendarId] = useState<string | null>(null);
+  const [appleOpen, setAppleOpen] = useState(false);
 
   useEffect(() => {
     if (connections.length === 0) return;
@@ -446,7 +549,7 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
                         void act(
                           connection.id,
                           () => googleCalendarDisconnect(connection.id),
-                          "Google Calendar did not disconnect",
+                          "The calendar did not disconnect",
                         )
                       }
                     >
@@ -479,7 +582,7 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
                       void act(
                         connection.id,
                         () => googleCalendarSync(),
-                        "Google Calendar did not sync",
+                        "The calendar did not sync",
                       )
                     }
                   >
@@ -537,23 +640,53 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
                 {busy === "import" ? "Importing…" : "Import .ics file"}
               </span>
             </button>
-            <button
-              type="button"
-              className={actionRow}
+            <ConnectRow
+              label="Connect Google Calendar"
+              waiting={busy === "connect-google"}
               disabled={busy !== null}
               onClick={() =>
-                void act("connect", googleCalendarConnect, "Google Calendar did not connect")
+                void act(
+                  "connect-google",
+                  () => googleCalendarConnect("google"),
+                  "Google Calendar did not connect",
+                )
               }
-            >
-              <LinkIcon size={13} className="shrink-0" />
-              <span className="truncate">
-                {busy === "connect"
-                  ? isBrowserRuntime()
-                    ? "Waiting for Google…"
-                    : "Waiting for Google in your browser…"
-                  : "Connect Google Calendar"}
-              </span>
-            </button>
+            />
+            <ConnectRow
+              label="Connect Outlook"
+              waiting={busy === "connect-outlook"}
+              disabled={busy !== null}
+              onClick={() =>
+                void act(
+                  "connect-outlook",
+                  () => googleCalendarConnect("outlook"),
+                  "Outlook did not connect",
+                )
+              }
+            />
+            {isBrowserRuntime() ? null : appleOpen ? (
+              <AppleConnectForm
+                busy={busy === "connect-apple"}
+                onCancel={() => setAppleOpen(false)}
+                onConnect={(account, password) =>
+                  void act(
+                    "connect-apple",
+                    async () => {
+                      await caldavCalendarConnect(account, password);
+                      setAppleOpen(false);
+                    },
+                    "Apple Calendar did not connect",
+                  )
+                }
+              />
+            ) : (
+              <ConnectRow
+                label="Connect Apple Calendar"
+                waiting={false}
+                disabled={busy !== null}
+                onClick={() => setAppleOpen(true)}
+              />
+            )}
           </div>
         </section>
       </ContextMenuTrigger>
@@ -641,7 +774,7 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
                   void act(
                     menuCalendar.connectionId ?? "sync",
                     () => googleCalendarSync(),
-                    "Google Calendar did not sync",
+                    "The calendar did not sync",
                   )
                 }
                 className="gap-2"

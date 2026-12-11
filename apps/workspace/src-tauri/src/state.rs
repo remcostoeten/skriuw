@@ -35,7 +35,7 @@ pub(crate) struct AppState {
     pub(crate) image_store: Arc<ImageStore>,
     pub(crate) sync: Arc<SyncRuntime>,
     pub(crate) workspace_events: Arc<WorkspaceEventEpoch>,
-    pub(crate) google: Arc<crate::google_calendar::GoogleCalendar>,
+    pub(crate) calendars: Arc<crate::calendar_accounts::CalendarAccounts>,
 }
 
 /// Counts the workspace changes published to the renderer. The window starts

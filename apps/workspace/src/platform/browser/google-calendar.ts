@@ -1,5 +1,16 @@
 import type { CalendarConnection, MirrorCalendar } from "@skriuw/renderer-core/contracts/workspace";
 import type { GoogleCalendarWrite } from "@skriuw/renderer-core/calendar/google-writes";
+import {
+  GRAPH_API,
+  OutlookStatus,
+  outlookCall,
+  outlookEventsUrl,
+  outlookMissingMasters,
+  outlookPages,
+  outlookSignIn,
+  outlookSyncToken,
+  saveOutlookTokens,
+} from "./outlook-calendar";
 import { publishBrowserWorkspaceChange } from "./sync-events";
 import { requestExpecting } from "./storage";
 
@@ -212,10 +223,49 @@ function eventsUrl(calendar: MirrorCalendar, incremental: boolean): string {
     : base;
 }
 
+async function pullOutlook(
+  connection: CalendarConnection,
+  calendar: MirrorCalendar,
+): Promise<boolean> {
+  const now = Date.now();
+  const { url, incremental } = outlookEventsUrl(calendar, now);
+  let full = !incremental;
+  let page: { items: unknown[]; deltaLink: string | null };
+  try {
+    page = await outlookPages(connection, url);
+  } catch (error) {
+    const expired =
+      error instanceof OutlookStatus && (error.status === 410 || error.status === 400);
+    if (!incremental || !expired) throw error;
+    page = await outlookPages(
+      connection,
+      outlookEventsUrl({ ...calendar, syncToken: null }, now).url,
+    );
+    full = true;
+  }
+  for (const id of outlookMissingMasters(page.items)) {
+    const master = await outlookCall(
+      connection,
+      "GET",
+      `${GRAPH_API}/me/events/${encodeURIComponent(id)}`,
+    );
+    if (master !== null) page.items.push(master);
+  }
+  const syncToken =
+    page.deltaLink === null ? null : outlookSyncToken(calendar, full, page.deltaLink, now);
+  await requestExpecting(
+    "google_calendar_events",
+    { calendar, full, items: page.items, syncToken, now },
+    "unit",
+  );
+  return full || page.items.length > 0;
+}
+
 async function pullCalendar(
   connection: CalendarConnection,
   calendar: MirrorCalendar,
 ): Promise<boolean> {
+  if (connection.provider === "outlook") return pullOutlook(connection, calendar);
   const incremental = calendar.syncToken !== null;
   let full = !incremental;
   let page: { items: unknown[]; syncToken: string | null };
@@ -241,7 +291,10 @@ async function saveConnection(connection: CalendarConnection): Promise<void> {
 
 async function syncConnection(connection: CalendarConnection): Promise<boolean> {
   try {
-    const list = await pages(connection, `${API}/users/me/calendarList?maxResults=250`);
+    const list =
+      connection.provider === "outlook"
+        ? await outlookPages(connection, `${GRAPH_API}/me/calendars?$top=100`)
+        : await pages(connection, `${API}/users/me/calendarList?maxResults=250`);
     const calendars = (await requestExpecting(
       "google_calendar_list",
       { connectionId: connection.id, items: list.items, now: Date.now() },
@@ -286,7 +339,10 @@ export async function browserGoogleSync(fromUser = true): Promise<boolean> {
   syncing ??= (async () => {
     let changed = false;
     let failure: unknown = null;
-    for (const connection of await browserGoogleConnections()) {
+    const connections = (await browserGoogleConnections()).filter(
+      (connection) => connection.provider !== "caldav",
+    );
+    for (const connection of connections) {
       try {
         changed = (await syncConnection(connection)) || changed;
       } catch (error) {
@@ -306,19 +362,44 @@ export async function browserGoogleSync(fromUser = true): Promise<boolean> {
   }
 }
 
+async function connectOutlook(): Promise<CalendarConnection> {
+  const { account, tokens } = await outlookSignIn();
+  const existing = (await browserGoogleConnections()).find(
+    (item) => item.account === account && item.provider === "outlook",
+  );
+  const connection: CalendarConnection = existing ?? {
+    id: crypto.randomUUID().replaceAll("-", ""),
+    provider: "outlook",
+    account,
+    createdAt: Date.now(),
+    lastSyncedAt: null,
+    lastError: null,
+  };
+  saveOutlookTokens(connection.id, tokens);
+  await saveConnection(connection);
+  await syncConnection(connection).catch(() => undefined);
+  publishBrowserWorkspaceChange({ calendarChanged: true });
+  return connection;
+}
+
 /**
  * @name browserGoogleConnect
- * @description Signs in to Google in a pop-up and pulls the account's
- * calendars into this browser.
- * @example await browserGoogleConnect()
+ * @description Signs in to Google or Microsoft in a pop-up and pulls the
+ * account's calendars into this browser.
+ * @example await browserGoogleConnect("outlook")
  */
-export async function browserGoogleConnect(): Promise<CalendarConnection> {
+export async function browserGoogleConnect(
+  provider: "google" | "outlook" = "google",
+): Promise<CalendarConnection> {
+  if (provider === "outlook") return connectOutlook();
   const granted = await requestToken("consent");
   const profile = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
     headers: { Authorization: `Bearer ${granted.token}` },
   }).then((response) => response.json() as Promise<{ email?: string }>);
   const account = profile.email ?? "Google account";
-  const existing = (await browserGoogleConnections()).find((item) => item.account === account);
+  const existing = (await browserGoogleConnections()).find(
+    (item) => item.account === account && item.provider === "google",
+  );
   const connection: CalendarConnection = existing ?? {
     id: crypto.randomUUID().replaceAll("-", ""),
     provider: "google",
@@ -337,6 +418,7 @@ export async function browserGoogleConnect(): Promise<CalendarConnection> {
 export async function browserGoogleDisconnect(id: string): Promise<void> {
   const token = readTokens()[id]?.token;
   saveToken(id, null);
+  saveOutlookTokens(id, null);
   await requestExpecting("delete_calendar_connection", { id }, "unit");
   if (token) {
     loadIdentity()
@@ -370,11 +452,17 @@ async function sendWrite(change: GoogleCalendarWrite): Promise<void> {
   const connection = (await browserGoogleConnections()).find(
     (item) => item.id === plan.calendar.connectionId,
   );
-  if (!connection) throw new Error("That Google account is no longer connected.");
+  if (!connection) throw new Error("That account is no longer connected.");
   try {
-    await call(connection, plan.method, plan.url, plan.body);
+    if (connection.provider === "outlook") {
+      await outlookCall(connection, plan.method, plan.url, plan.body);
+    } else {
+      await call(connection, plan.method, plan.url, plan.body);
+    }
   } catch (error) {
-    const gone = error instanceof GoogleStatus && (error.status === 404 || error.status === 410);
+    const gone =
+      (error instanceof GoogleStatus || error instanceof OutlookStatus) &&
+      (error.status === 404 || error.status === 410);
     if (!(gone && plan.method === "DELETE")) throw error;
   }
   try {

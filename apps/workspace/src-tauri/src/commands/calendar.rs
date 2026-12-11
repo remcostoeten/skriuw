@@ -4,7 +4,7 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::{
     SYNC_WORKSPACE_CHANGED_EVENT,
-    google_calendar::GoogleCalendarWrite,
+    calendar_accounts::GoogleCalendarWrite,
     state::{AppState, workspace_runtime},
 };
 
@@ -41,17 +41,20 @@ pub async fn google_calendar_connections(
     .await
 }
 
-/// Signs in to Google in the browser and pulls the account's calendars.
+/// Signs in to Google or Microsoft in the browser and pulls the account's
+/// calendars.
 #[tauri::command]
 pub async fn google_calendar_connect(
+    provider: Option<String>,
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<CalendarConnection, String> {
     let runtime = workspace_runtime(&state)?;
-    let google = state.google.clone();
+    let calendars = state.calendars.clone();
     let opener = app.clone();
+    let provider = provider.unwrap_or_else(|| "google".into());
     let connection = blocking(move || {
-        google.connect(&runtime, |url| {
+        calendars.connect(&runtime, &provider, |url| {
             opener
                 .opener()
                 .open_url(url, None::<&str>)
@@ -63,6 +66,22 @@ pub async fn google_calendar_connect(
     Ok(connection)
 }
 
+/// Connects an Apple ID with an app-specific password over CalDAV.
+#[tauri::command]
+pub async fn caldav_calendar_connect(
+    account: String,
+    password: String,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<CalendarConnection, String> {
+    let runtime = workspace_runtime(&state)?;
+    let calendars = state.calendars.clone();
+    let connection =
+        blocking(move || calendars.connect_caldav(&runtime, &account, &password)).await?;
+    publish_calendar_change(&app);
+    Ok(connection)
+}
+
 #[tauri::command]
 pub async fn google_calendar_disconnect(
     id: String,
@@ -70,8 +89,8 @@ pub async fn google_calendar_disconnect(
     state: State<'_, AppState>,
 ) -> Result<(), String> {
     let runtime = workspace_runtime(&state)?;
-    let google = state.google.clone();
-    blocking(move || google.disconnect(&runtime, &id)).await?;
+    let calendars = state.calendars.clone();
+    blocking(move || calendars.disconnect(&runtime, &id)).await?;
     publish_calendar_change(&app);
     Ok(())
 }
@@ -82,8 +101,8 @@ pub async fn google_calendar_sync(
     state: State<'_, AppState>,
 ) -> Result<(), String> {
     let runtime = workspace_runtime(&state)?;
-    let google = state.google.clone();
-    let changed = blocking(move || google.sync_all(&runtime)).await?;
+    let calendars = state.calendars.clone();
+    let changed = blocking(move || calendars.sync_all(&runtime)).await?;
     if changed {
         publish_calendar_change(&app);
     }
@@ -97,8 +116,8 @@ pub async fn google_calendar_write(
     state: State<'_, AppState>,
 ) -> Result<(), String> {
     let runtime = workspace_runtime(&state)?;
-    let google = state.google.clone();
-    blocking(move || google.write(&runtime, change)).await?;
+    let calendars = state.calendars.clone();
+    blocking(move || calendars.write(&runtime, change)).await?;
     publish_calendar_change(&app);
     Ok(())
 }
@@ -110,8 +129,8 @@ pub async fn google_calendar_event(
     state: State<'_, AppState>,
 ) -> Result<serde_json::Value, String> {
     let runtime = workspace_runtime(&state)?;
-    let google = state.google.clone();
-    blocking(move || google.event(&runtime, event_id)).await
+    let calendars = state.calendars.clone();
+    blocking(move || calendars.event(&runtime, event_id)).await
 }
 
 /// The events of an `.ics` file, ready to import into a calendar.

@@ -116,3 +116,23 @@ test("a move between two Google accounts copies and deletes", () => {
 test("a move to the same calendar writes nothing", () => {
   assert.deepEqual(calendarMoveSteps(master, content, home, home, "new", 5), []);
 });
+
+test("Outlook and Apple calendars of one account copy and delete instead of moving", () => {
+  for (const kind of ["outlook", "caldav"]) {
+    const from = calendar("work", kind, "acct");
+    const to = calendar("home", kind, "acct");
+    assert.equal(movesInPlace(from, to), false);
+    const steps = calendarMoveSteps(
+      master,
+      { time: master.time, details: master.details, status: "confirmed" },
+      from,
+      to,
+      "copy1",
+      5,
+    );
+    assert.deepEqual(
+      steps.map((step) => (Array.isArray(step) ? "local" : step.kind)),
+      ["create", "delete"],
+    );
+  }
+});

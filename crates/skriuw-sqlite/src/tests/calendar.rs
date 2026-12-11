@@ -1150,3 +1150,42 @@ fn a_connected_calendar_reads_with_local_ones_and_never_leaves_the_device() {
         .expect("disconnect");
     assert!(storage.mirror_calendars("acct").expect("list").is_empty());
 }
+
+#[test]
+fn a_connected_calendar_reads_with_the_kind_of_its_account() {
+    use skriuw_domain::{CalendarConnection, MirrorCalendar};
+    let storage = SqliteWorkspace::open_in_memory().expect("open");
+    seeded(&storage);
+    storage
+        .save_calendar_connection(&CalendarConnection {
+            id: "work".into(),
+            provider: "outlook".into(),
+            account: "me@outlook.com".into(),
+            created_at: 1,
+            last_synced_at: None,
+            last_error: None,
+        })
+        .expect("connection");
+    storage
+        .replace_mirror_calendars(
+            "work",
+            &[MirrorCalendar {
+                id: "oc1".into(),
+                connection_id: "work".into(),
+                remote_id: "AAMkAD=".into(),
+                name: "Calendar".into(),
+                color: "blue".into(),
+                access: "owner".into(),
+                default_zone: "UTC".into(),
+                sync_token: None,
+            }],
+            2,
+        )
+        .expect("calendars");
+    let calendars = range(&storage, "2026-12-01", "2027-01-01").calendars;
+    let outlook = calendars
+        .iter()
+        .find(|calendar| calendar.id == "oc1")
+        .expect("outlook calendar");
+    assert_eq!(outlook.kind, "outlook");
+}

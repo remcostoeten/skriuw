@@ -8,15 +8,63 @@ use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
-const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
-pub(crate) const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
-const SCOPES: &str = "openid email https://www.googleapis.com/auth/calendar";
 const WAIT: Duration = Duration::from_secs(300);
 
+/// Where one provider signs in, and the client this build uses there.
 #[derive(Debug, Clone)]
 pub(crate) struct ClientConfig {
+    pub name: &'static str,
     pub id: String,
-    pub secret: String,
+    pub secret: Option<String>,
+    pub auth_url: &'static str,
+    pub token_url: &'static str,
+    pub scopes: &'static str,
+    pub redirect_host: &'static str,
+    pub extra: &'static [(&'static str, &'static str)],
+}
+
+impl ClientConfig {
+    fn google(id: String, secret: String) -> Self {
+        Self {
+            name: "Google",
+            id,
+            secret: Some(secret),
+            auth_url: "https://accounts.google.com/o/oauth2/v2/auth",
+            token_url: "https://oauth2.googleapis.com/token",
+            scopes: "openid email https://www.googleapis.com/auth/calendar",
+            redirect_host: "127.0.0.1",
+            extra: &[("access_type", "offline"), ("prompt", "consent")],
+        }
+    }
+
+    fn microsoft(id: String) -> Self {
+        Self {
+            name: "Microsoft",
+            id,
+            secret: None,
+            auth_url: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+            token_url: "https://login.microsoftonline.com/common/oauth2/v2.0/token",
+            scopes: "openid email profile offline_access Calendars.ReadWrite",
+            redirect_host: "localhost",
+            extra: &[("prompt", "select_account")],
+        }
+    }
+
+    /// The form of a refresh: Microsoft wants the scopes again, Google its
+    /// client secret.
+    pub(crate) fn refresh_form(&self, refresh: &str) -> String {
+        let mut pairs = vec![
+            ("client_id", self.id.as_str()),
+            ("refresh_token", refresh),
+            ("grant_type", "refresh_token"),
+        ];
+        if let Some(secret) = &self.secret {
+            pairs.push(("client_secret", secret));
+        } else {
+            pairs.push(("scope", self.scopes));
+        }
+        form(&pairs)
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -46,10 +94,10 @@ pub(crate) struct Authorized {
 fn read_client_file(path: &std::path::Path) -> Option<ClientConfig> {
     let text = std::fs::read_to_string(path).ok()?;
     let file: InstalledFile = serde_json::from_str(&text).ok()?;
-    Some(ClientConfig {
-        id: file.installed.client_id,
-        secret: file.installed.client_secret,
-    })
+    Some(ClientConfig::google(
+        file.installed.client_id,
+        file.installed.client_secret,
+    ))
 }
 
 /// The desktop OAuth client: built in by the release, set in the
@@ -59,16 +107,13 @@ pub(crate) fn client_config() -> Result<ClientConfig, String> {
         option_env!("SKRIUW_GOOGLE_CLIENT_ID"),
         option_env!("SKRIUW_GOOGLE_CLIENT_SECRET"),
     ) {
-        return Ok(ClientConfig {
-            id: id.into(),
-            secret: secret.into(),
-        });
+        return Ok(ClientConfig::google(id.into(), secret.into()));
     }
     if let (Ok(id), Ok(secret)) = (
         std::env::var("SKRIUW_GOOGLE_CLIENT_ID"),
         std::env::var("SKRIUW_GOOGLE_CLIENT_SECRET"),
     ) {
-        return Ok(ClientConfig { id, secret });
+        return Ok(ClientConfig::google(id, secret));
     }
     if let Some(config) = std::env::var_os("SKRIUW_GOOGLE_CLIENT_FILE")
         .and_then(|path| read_client_file(std::path::Path::new(&path)))
@@ -85,6 +130,17 @@ pub(crate) fn client_config() -> Result<ClientConfig, String> {
         return Ok(config);
     }
     Err("This build has no Google client. Set SKRIUW_GOOGLE_CLIENT_ID and SKRIUW_GOOGLE_CLIENT_SECRET.".into())
+}
+
+/// The Microsoft client: a public client, so an id is all it takes. Built in
+/// by the release or set in the environment.
+pub(crate) fn microsoft_client_config() -> Result<ClientConfig, String> {
+    option_env!("SKRIUW_MICROSOFT_CLIENT_ID")
+        .map(str::to_owned)
+        .or_else(|| std::env::var("SKRIUW_MICROSOFT_CLIENT_ID").ok())
+        .filter(|id| !id.trim().is_empty())
+        .map(ClientConfig::microsoft)
+        .ok_or_else(|| "This build has no Microsoft client. Set SKRIUW_MICROSOFT_CLIENT_ID.".into())
 }
 
 fn random_text() -> Result<String, String> {
@@ -142,27 +198,30 @@ fn query_value(query: &str, name: &str) -> Option<String> {
     })
 }
 
-fn accept(listener: &TcpListener) -> Result<TcpStream, String> {
-    listener
-        .set_nonblocking(true)
-        .map_err(|error| error.to_string())?;
+fn accept(listeners: &[TcpListener], name: &str) -> Result<TcpStream, String> {
+    for listener in listeners {
+        listener
+            .set_nonblocking(true)
+            .map_err(|error| error.to_string())?;
+    }
     let deadline = Instant::now() + WAIT;
     loop {
-        match listener.accept() {
-            Ok((stream, _)) => {
-                stream
-                    .set_nonblocking(false)
-                    .map_err(|error| error.to_string())?;
-                return Ok(stream);
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                if Instant::now() > deadline {
-                    return Err("Google sign-in took longer than five minutes.".into());
+        for listener in listeners {
+            match listener.accept() {
+                Ok((stream, _)) => {
+                    stream
+                        .set_nonblocking(false)
+                        .map_err(|error| error.to_string())?;
+                    return Ok(stream);
                 }
-                std::thread::sleep(Duration::from_millis(150));
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {}
+                Err(error) => return Err(error.to_string()),
             }
-            Err(error) => return Err(error.to_string()),
         }
+        if Instant::now() > deadline {
+            return Err(format!("{name} sign-in took longer than five minutes."));
+        }
+        std::thread::sleep(Duration::from_millis(150));
     }
 }
 
@@ -182,7 +241,11 @@ fn email_of(id_token: Option<&str>) -> Option<String> {
     let payload = id_token?.split('.').nth(1)?;
     let bytes = URL_SAFE_NO_PAD.decode(payload.trim_end_matches('=')).ok()?;
     let claims: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
-    claims.get("email")?.as_str().map(str::to_owned)
+    claims
+        .get("email")
+        .or_else(|| claims.get("preferred_username"))?
+        .as_str()
+        .map(str::to_owned)
 }
 
 /// Signs in through the system browser with a loopback redirect and PKCE,
@@ -197,26 +260,30 @@ pub(crate) fn authorize(
         .local_addr()
         .map_err(|error| error.to_string())?
         .port();
-    let redirect = format!("http://127.0.0.1:{port}");
+    let mut listeners = vec![listener];
+    if client.redirect_host == "localhost"
+        && let Ok(v6) = TcpListener::bind(("::1", port))
+    {
+        listeners.push(v6);
+    }
+    let redirect = format!("http://{}:{port}", client.redirect_host);
     let verifier = random_text()?;
     let state = random_text()?;
     let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
-    let url = format!(
-        "{AUTH_URL}?{}",
-        form(&[
-            ("client_id", &client.id),
-            ("redirect_uri", &redirect),
-            ("response_type", "code"),
-            ("scope", SCOPES),
-            ("code_challenge", &challenge),
-            ("code_challenge_method", "S256"),
-            ("state", &state),
-            ("access_type", "offline"),
-            ("prompt", "consent"),
-        ])
-    );
+    let mut pairs = vec![
+        ("client_id", client.id.as_str()),
+        ("redirect_uri", redirect.as_str()),
+        ("response_type", "code"),
+        ("scope", client.scopes),
+        ("code_challenge", challenge.as_str()),
+        ("code_challenge_method", "S256"),
+        ("state", state.as_str()),
+    ];
+    pairs.extend_from_slice(client.extra);
+    let url = format!("{}?{}", client.auth_url, form(&pairs));
     open(&url)?;
-    let mut stream = accept(&listener)?;
+    let name = client.name;
+    let mut stream = accept(&listeners, name)?;
     let mut line = String::new();
     BufReader::new(&stream)
         .read_line(&mut line)
@@ -233,35 +300,42 @@ pub(crate) fn authorize(
     let Some(code) = query_value(query, "code") else {
         answer(
             &mut stream,
-            "Google did not grant access. You can close this tab.",
+            &format!("{name} did not grant access. You can close this tab."),
         );
-        return Err(query_value(query, "error").unwrap_or_else(|| "Access was not granted.".into()));
+        return Err(query_value(query, "error_description")
+            .or_else(|| query_value(query, "error"))
+            .unwrap_or_else(|| "Access was not granted.".into()));
     };
     answer(
         &mut stream,
-        "Skriuw is connected to Google Calendar. You can close this tab.",
+        "Skriuw is connected to your calendar. You can close this tab.",
     );
+    let mut exchange = vec![
+        ("code", code.as_str()),
+        ("client_id", client.id.as_str()),
+        ("redirect_uri", redirect.as_str()),
+        ("grant_type", "authorization_code"),
+        ("code_verifier", verifier.as_str()),
+    ];
+    if let Some(secret) = &client.secret {
+        exchange.push(("client_secret", secret));
+    } else {
+        exchange.push(("scope", client.scopes));
+    }
     let response = http
-        .post(TOKEN_URL)
+        .post(client.token_url)
         .header("Content-Type", "application/x-www-form-urlencoded")
-        .body(form(&[
-            ("code", &code),
-            ("client_id", &client.id),
-            ("client_secret", &client.secret),
-            ("redirect_uri", &redirect),
-            ("grant_type", "authorization_code"),
-            ("code_verifier", &verifier),
-        ]))
+        .body(form(&exchange))
         .send()
         .map_err(|error| error.to_string())?;
     if !response.status().is_success() {
         return Err(format!(
-            "Google refused the sign-in ({}).",
+            "{name} refused the sign-in ({}).",
             response.status()
         ));
     }
     let tokens: TokenResponse = response.json().map_err(|error| error.to_string())?;
-    let email = email_of(tokens.id_token.as_deref()).unwrap_or_else(|| "Google account".into());
+    let email = email_of(tokens.id_token.as_deref()).unwrap_or_else(|| format!("{name} account"));
     Ok(Authorized { tokens, email })
 }
 

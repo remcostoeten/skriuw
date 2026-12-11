@@ -506,7 +506,7 @@ export type CalendarRecord = {
   id: string;
   name: string;
   color: CalendarColor;
-  kind: "local" | "google" | "caldav";
+  kind: "local" | CalendarProvider;
   access: "owner" | "writer" | "reader";
   connectionId: string | null;
   remoteCalendarId: string | null;
@@ -595,10 +595,13 @@ export type CalendarEventDetail = {
   editable: boolean;
 };
 
+/** The service a connected calendar account lives at. */
+export type CalendarProvider = "google" | "outlook" | "caldav";
+
 /** A connected calendar account on this device. */
 export type CalendarConnection = {
   id: string;
-  provider: "google";
+  provider: CalendarProvider;
   account: string;
   createdAt: number;
   lastSyncedAt: number | null;

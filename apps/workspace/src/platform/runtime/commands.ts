@@ -87,9 +87,24 @@ export function googleCalendarConnections(): Promise<CalendarConnection[]> {
   return invoke<CalendarConnection[]>("google_calendar_connections");
 }
 
-/** Opens Google sign-in in the browser and pulls the account's calendars. */
-export function googleCalendarConnect(): Promise<CalendarConnection> {
-  return invoke<CalendarConnection>("google_calendar_connect");
+/** Opens Google or Microsoft sign-in in the browser and pulls the account's calendars. */
+export function googleCalendarConnect(
+  provider: "google" | "outlook" = "google",
+): Promise<CalendarConnection> {
+  return invoke<CalendarConnection>("google_calendar_connect", { provider });
+}
+
+/**
+ * @name caldavCalendarConnect
+ * @description Connects an Apple ID with an app-specific password and pulls
+ * its calendars. Desktop only.
+ * @example await caldavCalendarConnect("me@icloud.com", "abcd-efgh-ijkl-mnop")
+ */
+export function caldavCalendarConnect(
+  account: string,
+  password: string,
+): Promise<CalendarConnection> {
+  return invoke<CalendarConnection>("caldav_calendar_connect", { account, password });
 }
 
 export function googleCalendarDisconnect(id: string): Promise<void> {

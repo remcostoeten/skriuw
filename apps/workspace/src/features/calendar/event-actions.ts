@@ -63,8 +63,9 @@ export async function loadEventDetail(occurrence: EventOccurrence): Promise<Load
   return { master: master?.event ?? null, current };
 }
 
-function isGoogleCalendar(calendars: readonly CalendarRecord[], calendarId: string): boolean {
-  return calendars.find((calendar) => calendar.id === calendarId)?.kind === "google";
+function isRemoteCalendar(calendars: readonly CalendarRecord[], calendarId: string): boolean {
+  const kind = calendars.find((calendar) => calendar.id === calendarId)?.kind;
+  return kind !== undefined && kind !== "local";
 }
 
 async function runWrite(
@@ -105,11 +106,11 @@ export async function moveOccurrence(
   const draft = movedOccurrenceDraft(occurrence, master, change, zone, description);
   const now = Date.now();
   const recurring = occurrence.seriesId !== null;
-  if (isGoogleCalendar(calendars, occurrence.calendarId)) {
+  if (isRemoteCalendar(calendars, occurrence.calendarId)) {
     return runWrite(
       store,
       googleSave(draft, { master, current, occurrence }, recurring ? "one" : "all"),
-      "Google did not move the event",
+      "The calendar did not move the event",
     );
   }
   const operations = recurring
@@ -229,8 +230,8 @@ async function createCopy(
       (calendar) => calendar.id === draft.calendarId && calendar.access !== "reader",
     ) ?? calendars.find((calendar) => calendar.access !== "reader");
   const targetDraft = writableCalendar ? { ...draft, calendarId: writableCalendar.id } : draft;
-  return isGoogleCalendar(calendars, targetDraft.calendarId)
-    ? runWrite(store, googleSave(targetDraft, null, "all"), "Google did not copy the event")
+  return isRemoteCalendar(calendars, targetDraft.calendarId)
+    ? runWrite(store, googleSave(targetDraft, null, "all"), "The calendar did not copy the event")
     : runWrite(
         store,
         createEventOperations(targetDraft, calendars, newId(), Date.now()),
@@ -301,11 +302,11 @@ export async function setOccurrenceRepeat(
   const shown = draftFromOccurrence(occurrence, master, zone, description);
   if (shown.repeat === repeat) return true;
   const draft: EventDraft = { ...shown, repeat, rrule: null };
-  if (isGoogleCalendar(calendars, occurrence.calendarId)) {
+  if (isRemoteCalendar(calendars, occurrence.calendarId)) {
     return runWrite(
       store,
       googleSave(draft, { master, current, occurrence }, "all"),
-      "Google did not change the repeat",
+      "The calendar did not change the repeat",
     );
   }
   const operations =
@@ -331,11 +332,11 @@ export async function deleteOccurrence(
   if (master === null) return false;
   const now = Date.now();
   const recurring = occurrence.seriesId !== null;
-  if (isGoogleCalendar(calendars, occurrence.calendarId)) {
+  if (isRemoteCalendar(calendars, occurrence.calendarId)) {
     return runWrite(
       store,
       googleDelete({ master, current, occurrence }, scope),
-      "Google did not delete the event",
+      "The calendar did not delete the event",
     );
   }
   const operations =

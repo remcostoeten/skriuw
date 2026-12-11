@@ -46,6 +46,7 @@ import { EventOverview } from "./event-overview";
 import { ReferenceTextField } from "./event-text-field";
 import { editedContent, loadEventDetail, runSteps, type LoadedEventDetail } from "./event-actions";
 import { GoogleSharingFields, LinkField, useGoogleSharing } from "./event-panel-fields";
+import { CALENDAR_PROVIDER_NAMES } from "./providers";
 import type { PanelTarget } from "./panel-controller";
 import { deviceZone, useRangeCalendars } from "./ranges";
 
@@ -233,10 +234,11 @@ export function EventPanel({ store, target, onClose }: Props) {
   const from = calendars.find((calendar) => calendar.id === occurrence?.calendarId);
   const to = calendars.find((calendar) => calendar.id === draft?.calendarId);
   const copying = moving && from !== undefined && to !== undefined && !movesInPlace(from, to);
-  const google = calendars.find((calendar) => calendar.id === shownCalendarId)?.kind === "google";
+  const shownKind = calendars.find((calendar) => calendar.id === shownCalendarId)?.kind;
+  const remote = shownKind !== undefined && shownKind !== "local";
   const readOnly = occurrence !== null && !occurrence.editable;
   const sharingEventId =
-    google && occurrence !== null && loaded !== null
+    shownKind === "google" && occurrence !== null && loaded !== null
       ? (loaded.current?.id ?? loaded.master?.id ?? null)
       : null;
   const sharing = useGoogleSharing(sharingEventId);
@@ -266,11 +268,11 @@ export function EventPanel({ store, target, onClose }: Props) {
     const now = Date.now();
     const single = { ...draft, repeat: "none" as const, rrule: null, calendarId: to.id };
     const create: CalendarWriteStep =
-      to.kind === "google"
+      to.kind !== "local"
         ? googleSave(single, null, "all")
         : createEventOperations(single, calendars, newId(), now);
     const remove: CalendarWriteStep =
-      from.kind === "google"
+      from.kind !== "local"
         ? googleDelete({ master, current, occurrence }, "one")
         : deleteOneDateOperations(master, current, occurrence, newId(), now);
     void run([create, remove], "The date was not moved");
@@ -293,7 +295,7 @@ export function EventPanel({ store, target, onClose }: Props) {
       return;
     }
     const kept = { ...draft, calendarId: from.id };
-    const edit: CalendarWriteStep = google
+    const edit: CalendarWriteStep = remote
       ? googleSave(kept, { master, current, occurrence }, "all")
       : recurring
         ? updateAllDatesOperations(master, occurrence, kept, now)
@@ -307,7 +309,7 @@ export function EventPanel({ store, target, onClose }: Props) {
     try {
       const split = await splitAt(master, occurrence, draft);
       const now = Date.now();
-      const steps: CalendarWriteStep[] = google
+      const steps: CalendarWriteStep[] = remote
         ? [
             {
               kind: "create",
@@ -350,7 +352,7 @@ export function EventPanel({ store, target, onClose }: Props) {
     if (target.kind === "new") {
       void run(
         [
-          google
+          remote
             ? googleSave(draft, null, "all")
             : createEventOperations(draft, calendars, newId(), now),
         ],
@@ -362,10 +364,10 @@ export function EventPanel({ store, target, onClose }: Props) {
     if (master === null || occurrence === null) return;
     if (scope === "following") {
       void saveFollowing(master);
-    } else if (google) {
+    } else if (remote) {
       void run(
         withSharing([googleSave(draft, { master, current, occurrence }, scope)]),
-        "Google did not save it",
+        "The calendar did not save it",
       );
     } else if (!recurring) {
       void run([updateEventOperations(master, draft, now)], "The event was not saved");
@@ -389,7 +391,7 @@ export function EventPanel({ store, target, onClose }: Props) {
     try {
       const shown = draftFromOccurrence(occurrence, master, zone, master.details.description);
       const split = await splitAt(master, occurrence, shown);
-      const step: CalendarWriteStep = google
+      const step: CalendarWriteStep = remote
         ? { kind: "update", eventId: master.id, time: split.head, details: master.details }
         : [
             {
@@ -413,8 +415,11 @@ export function EventPanel({ store, target, onClose }: Props) {
     const now = Date.now();
     if (scope === "following") {
       void removeFollowing(master);
-    } else if (google) {
-      void run([googleDelete({ master, current, occurrence }, scope)], "Google did not delete it");
+    } else if (remote) {
+      void run(
+        [googleDelete({ master, current, occurrence }, scope)],
+        "The calendar did not delete it",
+      );
     } else if (recurring && scope === "one") {
       void run(
         [deleteOneDateOperations(master, current, occurrence, newId(), now)],
@@ -427,15 +432,15 @@ export function EventPanel({ store, target, onClose }: Props) {
 
   const writable = calendars
     .filter((calendar) => calendar.access !== "reader")
-    .toSorted((left, right) => Number(left.kind === "google") - Number(right.kind === "google"));
-  const mixed = writable.some((calendar) => calendar.kind === "google");
+    .toSorted((left, right) => Number(left.kind !== "local") - Number(right.kind !== "local"));
+  const mixed = new Set(writable.map((calendar) => calendar.kind)).size > 1;
   const calendarOptions =
     writable.length === 0
       ? [{ value: DEFAULT_CALENDAR_ID, label: "Calendar" }]
       : writable.map((calendar) => ({
           value: calendar.id,
           label: calendar.name,
-          group: mixed ? (calendar.kind === "google" ? "Google" : "Skriuw") : undefined,
+          group: mixed ? CALENDAR_PROVIDER_NAMES[calendar.kind] : undefined,
         }));
   const oneDateOnly = recurring && loaded?.current?.seriesId != null;
   const following =
@@ -671,7 +676,7 @@ export function EventPanel({ store, target, onClose }: Props) {
               />
             </Row>
           </div>
-          {google || copying ? null : (
+          {remote || copying ? null : (
             <LinkField store={store} link={draft.link} onChange={(link) => update({ link })} />
           )}
           {sharingEventId !== null && !moving ? <GoogleSharingFields sharing={sharing} /> : null}

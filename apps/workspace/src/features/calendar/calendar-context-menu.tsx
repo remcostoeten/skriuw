@@ -44,6 +44,7 @@ import {
 } from "./event-actions";
 import { openCalendarDay, openCalendarToday, openCalendarView } from "./navigation";
 import type { NewEventRequest } from "./panel-controller";
+import { CALENDAR_PROVIDER_NAMES } from "./providers";
 import { calendarRanges, deviceZone, useRangeCalendars } from "./ranges";
 
 export const CALENDAR_HOUR_PX = 44;
@@ -311,7 +312,9 @@ export function CalendarContextMenu({
                 >
                   <span className={cn("size-2 shrink-0 rounded-full", dotClass(calendar.color))} />
                   <span className="flex-1 truncate">
-                    {calendar.kind === "google" ? `${calendar.name} (Google)` : calendar.name}
+                    {calendar.kind === "local"
+                      ? calendar.name
+                      : `${calendar.name} (${CALENDAR_PROVIDER_NAMES[calendar.kind]})`}
                   </span>
                   {calendar.id === occurrence.calendarId ? (
                     <CheckIcon className="h-3.5 w-3.5 shrink-0" />

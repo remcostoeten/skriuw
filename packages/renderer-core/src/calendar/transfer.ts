@@ -29,17 +29,15 @@ export type EventContent = {
  * @example movesInPlace(local, work)
  */
 export function movesInPlace(from: CalendarRecord, to: CalendarRecord): boolean {
-  if (from.kind === "google" || to.kind === "google") {
-    return from.kind === to.kind && from.connectionId === to.connectionId;
-  }
-  return true;
+  if (from.kind === "local" && to.kind === "local") return true;
+  return from.kind === "google" && to.kind === "google" && from.connectionId === to.connectionId;
 }
 
 /**
  * @name calendarMoveSteps
  * @description The writes that move a whole event to another calendar, in
  * order. In place it is one move; across a local and a Google calendar, or
- * two Google accounts, it creates `content` in the target first and deletes
+ * two accounts, it creates `content` in the target first and deletes
  * the original after, so a failed delete leaves a copy and never loses it.
  * @example calendarMoveSteps(master, content, local, google, "id", Date.now())
  */
@@ -66,7 +64,7 @@ export function calendarMoveSteps(
     ];
   }
   const create: CalendarWriteStep =
-    to.kind === "google"
+    to.kind !== "local"
       ? {
           kind: "create",
           calendarId: to.id,
@@ -94,7 +92,7 @@ export function calendarMoveSteps(
           },
         ];
   const remove: CalendarWriteStep =
-    from.kind === "google"
+    from.kind !== "local"
       ? { kind: "delete", eventId: master.id }
       : deleteEventOperations(master.id, now);
   return [create, remove];

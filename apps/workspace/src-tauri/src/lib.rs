@@ -4,8 +4,8 @@ mod ai_credentials;
 mod ai_history;
 mod ai_models;
 mod auth;
+mod calendar_accounts;
 mod commands;
-mod google_calendar;
 mod maintenance;
 mod ollama;
 mod opened_files;
@@ -221,7 +221,7 @@ pub fn run() {
                 app.handle().clone(),
                 &app_data_dir,
             )?));
-            let google = Arc::new(google_calendar::GoogleCalendar::new());
+            let calendars = Arc::new(calendar_accounts::CalendarAccounts::new());
             app.manage(AppState {
                 ai: ai::LazyAiCompletion::new(
                     ollama_runtime,
@@ -240,12 +240,12 @@ pub fn run() {
                 image_store,
                 sync: Arc::clone(&sync),
                 workspace_events,
-                google: Arc::clone(&google),
+                calendars: Arc::clone(&calendars),
             });
             {
                 let maintenance = Arc::clone(&app.state::<AppState>().maintenance);
                 let app_handle = app.handle().clone();
-                google.start(
+                calendars.start(
                     move || maintenance.runtime().ok(),
                     move || commands::calendar::publish_calendar_change(&app_handle),
                 );
@@ -319,6 +319,7 @@ pub fn run() {
             commands::workspace::read_calendar_event,
             commands::calendar::google_calendar_connections,
             commands::calendar::google_calendar_connect,
+            commands::calendar::caldav_calendar_connect,
             commands::calendar::google_calendar_disconnect,
             commands::calendar::google_calendar_sync,
             commands::calendar::google_calendar_write,

@@ -109,8 +109,9 @@ pub(crate) fn mirror_calendar_records(
 ) -> Result<Vec<CalendarRecord>, StorageError> {
     let mut statement = connection
         .prepare(&format!(
-            "SELECT {CALENDAR_COLUMNS}, created_at, updated_at FROM mirror_calendars \
-             ORDER BY name, id"
+            "SELECT {CALENDAR_COLUMNS}, created_at, updated_at, \
+             (SELECT provider FROM calendar_connections k WHERE k.id = connection_id) \
+             FROM mirror_calendars ORDER BY name, id"
         ))
         .map_err(backend)?;
     statement
@@ -120,7 +121,9 @@ pub(crate) fn mirror_calendar_records(
                 id: calendar.id,
                 name: calendar.name,
                 color: calendar.color,
-                kind: "google".into(),
+                kind: row
+                    .get::<_, Option<String>>(10)?
+                    .unwrap_or_else(|| "google".into()),
                 access: calendar.access,
                 connection_id: Some(calendar.connection_id),
                 remote_calendar_id: Some(calendar.remote_id),
