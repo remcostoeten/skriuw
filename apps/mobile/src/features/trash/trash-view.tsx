@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { Alert, StyleSheet, Text, View } from "react-native";
 import Animated, { LinearTransition } from "react-native-reanimated";
 import { PressableScale } from "../../shell/pressable-scale";
+import { plural } from "../../shell/format";
 import { MINIMUM_TOUCH_TARGET } from "../../shell/metrics";
 import { useTheme, type ShellTheme } from "../../shell/theme";
 import { purgeNode, restoreTrashedNode } from "../../shell/tree-actions";
@@ -28,7 +29,9 @@ export function TrashView() {
     (entry: TrashEntry) => {
       Alert.alert(
         "Delete forever?",
-        `${entry.title} and its ${entry.descendantCount} descendant${entry.descendantCount === 1 ? "" : "s"} will be removed permanently.`,
+        entry.descendantCount === 0
+          ? `${entry.title} will be removed permanently.`
+          : `${entry.title} and the ${plural(entry.descendantCount, "item")} inside it will be removed permanently.`,
         [
           { text: "Cancel", style: "cancel" },
           {
@@ -65,7 +68,7 @@ export function TrashView() {
         <Text style={[styles.subtitle, { color: theme.color("muted-foreground") }]}>
           {entries.length === 0
             ? "Deleted notes can be restored from here."
-            : `${entries.length} deleted ${entries.length === 1 ? "item" : "items"}`}
+            : plural(entries.length, "deleted item")}
         </Text>
       </View>
       <Animated.FlatList
@@ -82,6 +85,13 @@ export function TrashView() {
 
 const ROW_REFLOW = LinearTransition.duration(160);
 
+function contentsLabel(entry: TrashEntry): string {
+  const kind = entry.kind === "folder" ? "Folder" : "Note";
+  return entry.descendantCount === 0
+    ? kind
+    : `${kind} · ${plural(entry.descendantCount, "item")} inside`;
+}
+
 type TrashRowProps = {
   entry: TrashEntry;
   theme: ShellTheme;
@@ -96,15 +106,14 @@ function TrashRow({ entry, theme, onPurge, onRestore }: TrashRowProps) {
     <View style={[styles.card, { borderColor: theme.color("border") }]}>
       <View
         accessible
-        accessibilityLabel={`${entry.title}, ${entry.kind === "folder" ? "folder" : "note"}, ${entry.descendantCount} descendant${entry.descendantCount === 1 ? "" : "s"}`}
+        accessibilityLabel={`${entry.title}, ${contentsLabel(entry)}`}
         style={styles.copy}
       >
         <Text numberOfLines={2} style={[styles.name, { color: theme.color("foreground") }]}>
           {entry.title}
         </Text>
         <Text style={[styles.detail, { color: theme.color("muted-foreground") }]}>
-          {entry.kind === "folder" ? "Folder" : "Note"} · {entry.descendantCount} descendant
-          {entry.descendantCount === 1 ? "" : "s"}
+          {contentsLabel(entry)}
         </Text>
       </View>
       <View style={styles.actions}>

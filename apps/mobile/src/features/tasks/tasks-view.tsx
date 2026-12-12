@@ -4,6 +4,7 @@ import { FlatList, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import Animated, { type CSSStyle } from "react-native-reanimated";
 import { todayKey, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import { formatRecurrenceLabel } from "@skriuw/renderer-core/tasks/recurrence";
+import { daysLate } from "@skriuw/renderer-core/tasks/due-dates";
 import {
   COMPLETED_PREVIEW,
   dueState,
@@ -22,6 +23,7 @@ import {
 import { PRESS_EASING, STATE_MS } from "../../shell/motion";
 import { PressableScale } from "../../shell/pressable-scale";
 import { useChrome } from "../../shell/chrome";
+import { formatCount, plural, singleLine } from "../../shell/format";
 import { snapHaptic } from "../../shell/haptics";
 import { MINIMUM_TOUCH_TARGET } from "../../shell/metrics";
 import { useTheme, type ShellTheme } from "../../shell/theme";
@@ -49,10 +51,6 @@ const GROUPINGS: readonly { value: TaskGrouping; label: string }[] = [
   { value: "note", label: "Note" },
 ];
 
-function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? "" : "s"}`;
-}
-
 function groupDetail(group: TaskGroup, today: DateKey, allRows: readonly TaskRow[]): string | null {
   switch (group.kind) {
     case "overdue": {
@@ -61,17 +59,17 @@ function groupDetail(group: TaskGroup, today: DateKey, allRows: readonly TaskRow
     }
     case "today": {
       const done = group.rows.filter((row) => row.done).length;
-      return `${done} of ${group.rows.length} done`;
+      return `${formatCount(done)} of ${formatCount(group.rows.length)} done`;
     }
     case "upcoming": {
       const next = upcomingWeek(allRows, today).reduce((sum, day) => sum + day.count, 0);
-      return next > 0 ? `${next} in the next seven days.` : null;
+      return next > 0 ? `${formatCount(next)} in the next seven days.` : null;
     }
     case "note": {
       const late = group.rows.filter(
         (row) => !row.done && row.dueDate !== null && row.dueDate < today,
       ).length;
-      const parts = [group.folderTitle, late > 0 ? `${late} overdue` : null];
+      const parts = [group.folderTitle, late > 0 ? `${formatCount(late)} overdue` : null];
       const text = parts.filter((part) => part !== null).join(" · ");
       return text.length > 0 ? text : null;
     }
@@ -235,9 +233,9 @@ export function TasksView() {
     rows.length === 0
       ? "Tasks come from checklist items in your notes."
       : [
-          `${summary.open} open`,
-          summary.overdue > 0 ? `${summary.overdue} overdue` : null,
-          summary.doneToday > 0 ? `${summary.doneToday} done today` : null,
+          `${formatCount(summary.open)} open`,
+          summary.overdue > 0 ? `${formatCount(summary.overdue)} overdue` : null,
+          summary.doneToday > 0 ? `${formatCount(summary.doneToday)} done today` : null,
         ]
           .filter((part) => part !== null)
           .join(" · ");
@@ -383,7 +381,7 @@ function GroupHeader({ item, theme }: GroupHeaderProps) {
           importantForAccessibility="no-hide-descendants"
           style={[styles.groupCount, { color: theme.color("muted-foreground", 0.8) }]}
         >
-          {item.count}
+          {formatCount(item.count)}
         </Text>
       </View>
       {item.detail === null ? null : (
@@ -411,7 +409,7 @@ function ShowMore({ hidden, open, theme, onPress }: MoreProps) {
       style={styles.more}
     >
       <Text style={[styles.moreLabel, { color: theme.color("muted-foreground") }]}>
-        {open ? "Show fewer" : `Show ${hidden} more`}
+        {open ? "Show fewer" : `Show ${formatCount(hidden)} more`}
       </Text>
     </PressableScale>
   );
@@ -431,6 +429,12 @@ function dueColor(state: DueState, theme: ShellTheme): string {
     return theme.color("destructive");
   }
   return state === "today" ? theme.color("foreground") : theme.color("muted-foreground");
+}
+
+function dueLabel(row: TaskRow, state: DueState, today: DateKey): string | null {
+  return state === "late" && row.dueDate !== null
+    ? `${plural(daysLate(row.dueDate, today), "day")} late`
+    : dueText(row, today);
 }
 
 function linkNote(row: TaskRow): string | null {
@@ -510,7 +514,8 @@ const TaskListRow = memo(function TaskListRow({
   const linked = row.noteId !== null;
   const state = dueState(row, today);
   const parts = metaParts(row, showSource, theme);
-  const label = row.title.length > 0 ? row.title : "Untitled task";
+  const title = singleLine(row.title).trim();
+  const label = title.length > 0 ? title : "Untitled task";
   return (
     <View style={[styles.row, { borderBottomColor: theme.color("border") }]}>
       <PressableScale
@@ -542,7 +547,7 @@ const TaskListRow = memo(function TaskListRow({
               },
             ]}
           >
-            {row.title}
+            {label}
           </Text>
           {parts.length === 0 ? null : (
             <View style={styles.meta}>
@@ -566,7 +571,9 @@ const TaskListRow = memo(function TaskListRow({
           )}
         </View>
         {row.dueDate === null ? null : (
-          <Text style={[styles.due, { color: dueColor(state, theme) }]}>{dueText(row, today)}</Text>
+          <Text style={[styles.due, { color: dueColor(state, theme) }]}>
+            {dueLabel(row, state, today)}
+          </Text>
         )}
       </PressableDim>
     </View>

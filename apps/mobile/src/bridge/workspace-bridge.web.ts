@@ -9,5 +9,10 @@ import { demoSnapshot } from "../shell/demo-workspace";
  * survives a reload, and no web build is a release target.
  */
 export async function loadWorkspaceBridge(): Promise<BridgePort> {
+  if (process.env.NODE_ENV !== "production") {
+    const { datasetSnapshot } = await import("../shell/worst-case-workspace");
+    const { selectedDataset } = await import("../shell/dataset-selection.web");
+    return createMemoryBridge({ snapshot: datasetSnapshot(selectedDataset()) });
+  }
   return createMemoryBridge({ snapshot: demoSnapshot() });
 }

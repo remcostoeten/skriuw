@@ -2,6 +2,7 @@ import { memo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { SearchHit } from "@skriuw/renderer-core/contracts/workspace";
 import { MINIMUM_TOUCH_TARGET } from "../../../shell/metrics";
+import { singleLine } from "../../../shell/format";
 import { useTheme } from "../../../shell/theme";
 import { snippetPlainText, snippetSegments } from "@skriuw/renderer-core/search/snippet";
 import { PressableDim } from "../../../shell/pressable-dim";
@@ -40,7 +41,7 @@ function SearchResultRowView({ hit, onOpen }: Props) {
                     : undefined
                 }
               >
-                {segment.text}
+                {singleLine(segment.text)}
               </Text>
             ))}
           </Text>

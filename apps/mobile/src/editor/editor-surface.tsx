@@ -39,7 +39,7 @@ type Props = {
 
 const SURFACE_CSS = `
   html, body { margin: 0; padding: 0; height: 100%; background: transparent; overscroll-behavior: none; }
-  .skriuw-editor-frame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
+  .skriuw-editor-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 `;
 
 export default function EditorSurface({ source, background, onEditorMessage, ref }: Props) {

@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { FlatList, StyleSheet, Text, View } from "react-native";
 import type { ReferenceKind } from "@skriuw/renderer-core/references/types";
+import { formatCount, plural, singleLine } from "../../shell/format";
 import { MINIMUM_TOUCH_TARGET } from "../../shell/metrics";
 import { useTheme, type ShellTheme } from "../../shell/theme";
 import { activateNote } from "../../shell/tree-actions";
@@ -64,7 +65,7 @@ export function ReferenceView({ kind }: Props) {
         <Text style={[styles.subtitle, { color: theme.color("muted-foreground") }]}>
           {entries.length === 0
             ? `Referenced ${collectionLabel} will appear here.`
-            : `${entries.length} ${entries.length === 1 ? itemLabel : collectionLabel}`}
+            : plural(entries.length, itemLabel, collectionLabel)}
         </Text>
       </View>
       <FlatList
@@ -78,6 +79,8 @@ export function ReferenceView({ kind }: Props) {
   );
 }
 
+const NOTES_STEP = 50;
+
 type ReferenceRowProps = {
   entry: ReferenceEntry;
   expanded: boolean;
@@ -87,22 +90,26 @@ type ReferenceRowProps = {
 };
 
 function ReferenceRow({ entry, expanded, theme, onOpenNote, onToggle }: ReferenceRowProps) {
+  const [shown, setShown] = useState(NOTES_STEP);
   const toggle = useCallback(() => onToggle(entry.id), [entry.id, onToggle]);
   return (
     <View style={[styles.card, { borderColor: theme.color("border") }]}>
       <PressableDim
         accessibilityRole="button"
-        accessibilityLabel={`${entry.name}, ${entry.count} ${entry.count === 1 ? "note" : "notes"}`}
+        accessibilityLabel={`${entry.name}, ${plural(entry.count, "note")}`}
         accessibilityState={{ expanded }}
         onPress={toggle}
         style={styles.row}
       >
         <View style={styles.rowCopy}>
-          <Text numberOfLines={1} style={[styles.name, { color: theme.color("foreground") }]}>
-            {entry.name}
+          <Text
+            numberOfLines={expanded ? undefined : 2}
+            style={[styles.name, { color: theme.color("foreground") }]}
+          >
+            {singleLine(entry.name).trim()}
           </Text>
           <Text style={[styles.count, { color: theme.color("muted-foreground") }]}>
-            {entry.count} {entry.count === 1 ? "note" : "notes"}
+            {plural(entry.count, "note")}
           </Text>
         </View>
         <Text style={[styles.chevron, { color: theme.color("muted-foreground") }]}>
@@ -116,9 +123,22 @@ function ReferenceRow({ entry, expanded, theme, onOpenNote, onToggle }: Referenc
               No available notes use this {entry.name.length > 0 ? "reference" : "item"}.
             </Text>
           ) : (
-            entry.notes.map((note) => (
-              <ReferenceNoteRow key={note.id} note={note} theme={theme} onOpen={onOpenNote} />
-            ))
+            <>
+              {entry.notes.slice(0, shown).map((note) => (
+                <ReferenceNoteRow key={note.id} note={note} theme={theme} onOpen={onOpenNote} />
+              ))}
+              {entry.notes.length > shown ? (
+                <PressableDim
+                  accessibilityRole="button"
+                  onPress={() => setShown(shown + NOTES_STEP)}
+                  style={styles.note}
+                >
+                  <Text style={[styles.noteTitle, { color: theme.color("muted-foreground") }]}>
+                    {`Show ${formatCount(Math.min(NOTES_STEP, entry.notes.length - shown))} more`}
+                  </Text>
+                </PressableDim>
+              ) : null}
+            </>
           )}
         </View>
       ) : null}
@@ -201,6 +221,7 @@ const styles = StyleSheet.create({
   },
   row: {
     minHeight: 64,
+    paddingVertical: 8,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,

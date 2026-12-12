@@ -22,6 +22,7 @@ export function SavedSearchBar({ queries, activeQuery, onApply, onRemove }: Prop
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
+      style={styles.bar}
       contentContainerStyle={styles.strip}
       accessibilityLabel="Saved searches"
     >
@@ -68,6 +69,10 @@ export function SavedSearchBar({ queries, activeQuery, onApply, onRemove }: Prop
 }
 
 const styles = StyleSheet.create({
+  bar: {
+    flexGrow: 0,
+    flexShrink: 0,
+  },
   strip: {
     flexDirection: "row",
     alignItems: "center",

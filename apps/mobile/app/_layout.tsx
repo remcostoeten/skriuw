@@ -1,5 +1,5 @@
 import { Slot } from "expo-router";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -14,6 +14,11 @@ import { ShellFrame } from "@/shell/shell-frame";
 import { ThemeProvider, useTheme } from "@/shell/theme";
 import { themePreferenceFromSettings } from "@/shell/theme-model";
 import { WorkspaceProvider, useWorkspaceSelector } from "@/shell/workspace-provider";
+
+const DatasetSwitch =
+  process.env.NODE_ENV === "production"
+    ? null
+    : lazy(async () => ({ default: (await import("@/shell/dataset-switch")).DatasetSwitch }));
 
 export default function RootLayout() {
   return (
@@ -34,6 +39,11 @@ export default function RootLayout() {
                       <Slot />
                     </ShellFrame>
                   </LockGate>
+                  {DatasetSwitch === null ? null : (
+                    <Suspense fallback={null}>
+                      <DatasetSwitch />
+                    </Suspense>
+                  )}
                 </ChromeProvider>
               </WorkspaceProvider>
             </AccountProvider>
