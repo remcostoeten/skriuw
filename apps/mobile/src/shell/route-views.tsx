@@ -23,7 +23,7 @@ export function NotesColumn() {
   return (
     <RoutePlaceholder
       route="notes"
-      detail="Open a note from the tree, or create one from the toolbar."
+      detail="Go back to pick a note, or tap the plus to write one."
     />
   );
 }

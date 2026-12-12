@@ -21,9 +21,9 @@ export type WorkspaceSearch = {
   toggleSaved: () => void;
 };
 
-export function useWorkspaceSearch(): WorkspaceSearch {
+export function useWorkspaceSearch(initialQuery: string): WorkspaceSearch {
   const session = useWorkspace();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [outcome, setOutcome] = useState<SearchOutcome | null>(null);
   const [running, setRunning] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);

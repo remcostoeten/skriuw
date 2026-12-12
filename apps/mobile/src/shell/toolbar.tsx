@@ -1,31 +1,32 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import type { ShellIconName } from "./destinations";
 import { ShellIcon } from "./icons";
 import { MINIMUM_TOUCH_TARGET, TOOLBAR_HEIGHT } from "./metrics";
 import { useTheme } from "./theme";
 import { PressableScale } from "./pressable-scale";
 
+type NoteControls = {
+  pinned: boolean;
+  onTogglePin: () => void;
+  onDelete: () => void;
+};
+
 type Props = {
   title: string | null;
+  onBack: (() => void) | null;
+  note: NoteControls | null;
   onOpenTree: () => void;
-  onOpenSearch: () => void;
-  onCreateNote: () => void;
+  onOpenAccount: () => void;
 };
 
 /**
- * The 44 pt chrome above the content column: the tree on the left, search and
- * create on the right. Search is chrome rather than a destination because it
- * is not an `AppRoute` — the desktop reaches it the same way, from wherever
- * the reader already is.
+ * The 44 pt chrome above the content column: the tree or the way back on the
+ * left, the open note's actions or the account on the right. Search and New
+ * note live in the tab bar, within reach of a thumb (ADR-0074).
  */
-export function Toolbar({ title, onOpenTree, onOpenSearch, onCreateNote }: Props) {
+export function Toolbar({ title, onBack, note, onOpenTree, onOpenAccount }: Props) {
   const theme = useTheme();
-  const [presses, setPresses] = useState({ menu: 0, search: 0, plus: 0 });
-
-  function pressed(control: keyof typeof presses) {
-    setPresses((current) => ({ ...current, [control]: current[control] + 1 }));
-  }
-
   return (
     <View
       style={[
@@ -36,19 +37,11 @@ export function Toolbar({ title, onOpenTree, onOpenSearch, onCreateNote }: Props
         },
       ]}
     >
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityLabel="Open notes tree"
-        onPressIn={() => pressed("menu")}
-        onPress={onOpenTree}
-        style={styles.control}
-      >
-        <ShellIcon
-          name="menu"
-          color={theme.color("sidebar-foreground", 0.75)}
-          playKey={presses.menu}
-        />
-      </PressableScale>
+      {onBack === null ? (
+        <Control key="menu" icon="menu" label="Open notes tree" onPress={onOpenTree} />
+      ) : (
+        <Control key="back" icon="back" label="Back" onPress={onBack} />
+      )}
       {title === null ? (
         <View style={styles.spacer} />
       ) : (
@@ -60,33 +53,48 @@ export function Toolbar({ title, onOpenTree, onOpenSearch, onCreateNote }: Props
           {title}
         </Text>
       )}
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityLabel="Search notes"
-        onPressIn={() => pressed("search")}
-        onPress={onOpenSearch}
-        style={styles.control}
-      >
-        <ShellIcon
-          name="search"
-          color={theme.color("sidebar-foreground", 0.75)}
-          playKey={presses.search}
-        />
-      </PressableScale>
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityLabel="New note"
-        onPressIn={() => pressed("plus")}
-        onPress={onCreateNote}
-        style={styles.control}
-      >
-        <ShellIcon
-          name="plus"
-          color={theme.color("sidebar-foreground", 0.75)}
-          playKey={presses.plus}
-        />
-      </PressableScale>
+      {note === null ? (
+        <Control icon="account" label="Account and settings" onPress={onOpenAccount} />
+      ) : (
+        <>
+          <Control
+            icon="pin"
+            label={note.pinned ? "Unpin note" : "Pin note"}
+            selected={note.pinned}
+            onPress={note.onTogglePin}
+          />
+          <Control icon="trash" label="Delete note" onPress={note.onDelete} />
+        </>
+      )}
     </View>
+  );
+}
+
+type ControlProps = {
+  icon: ShellIconName;
+  label: string;
+  selected?: boolean;
+  onPress: () => void;
+};
+
+function Control({ icon, label, selected, onPress }: ControlProps) {
+  const theme = useTheme();
+  const [presses, setPresses] = useState(0);
+  return (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={selected === undefined ? undefined : { selected }}
+      onPressIn={() => setPresses((current) => current + 1)}
+      onPress={onPress}
+      style={styles.control}
+    >
+      <ShellIcon
+        name={icon}
+        color={selected ? theme.color("favorite") : theme.color("sidebar-foreground", 0.75)}
+        playKey={presses}
+      />
+    </PressableScale>
   );
 }
 

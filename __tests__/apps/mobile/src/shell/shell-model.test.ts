@@ -23,7 +23,7 @@ import { SWIPE_DELETE_PX, SWIPE_MAX_PX, swipeDeletes, swipeOffset } from "@/shel
 import { THEME_OPTIONS, resolveThemeName, themeIsDark, withAlpha } from "@/shell/theme-model";
 import { createToastHub } from "@/shell/toast-hub";
 
-test("the tab bar carries the rail's destinations in rail order", () => {
+test("the shell reaches the rail's destinations in rail order", () => {
   assert.deepEqual(
     SHELL_DESTINATIONS.map((destination) => destination.route),
     ["notes", "journal", "tasks", "tags", "people", "trash"],

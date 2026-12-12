@@ -286,7 +286,10 @@ export function JournalView() {
           { backgroundColor: theme.color("primary"), borderColor: theme.color("primary") },
         ]}
       >
-        <ShellIcon name="plus" size={24} color={theme.color("primary-foreground")} />
+        <ShellIcon name="plus" size={18} color={theme.color("primary-foreground")} />
+        <Text style={[styles.captureLabel, { color: theme.color("primary-foreground") }]}>
+          Capture
+        </Text>
       </PressableScale>
 
       <QuickCapture
@@ -384,11 +387,17 @@ const styles = StyleSheet.create({
     position: "absolute",
     right: 20,
     bottom: 20,
-    width: 56,
-    height: 56,
+    height: 48,
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 28,
+    gap: 8,
+    paddingLeft: 16,
+    paddingRight: 20,
+    borderRadius: 24,
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  captureLabel: {
+    fontSize: 15,
+    fontWeight: "600",
   },
 });

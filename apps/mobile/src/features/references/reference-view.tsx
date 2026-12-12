@@ -1,11 +1,10 @@
-import { router } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { FlatList, StyleSheet, Text, View } from "react-native";
 import type { ReferenceKind } from "@skriuw/renderer-core/references/types";
 import { formatCount, plural, singleLine } from "../../shell/format";
 import { MINIMUM_TOUCH_TARGET } from "../../shell/metrics";
 import { useTheme, type ShellTheme } from "../../shell/theme";
-import { activateNote } from "../../shell/tree-actions";
+import { openNote } from "../../shell/open-note";
 import { useWorkspace, useWorkspaceSelector } from "../../shell/workspace-provider";
 import {
   referenceEntriesEqual,
@@ -30,12 +29,9 @@ export function ReferenceView({ kind }: Props) {
     setExpandedId((current) => (current === id ? null : id));
   }, []);
 
-  const openNote = useCallback(
-    (id: string) => {
-      activateNote(session.store, id);
-      router.replace("/");
-    },
-    [session.store],
+  const open = useCallback(
+    (id: string) => openNote(session.store, id, kind === "tag" ? "/tags" : "/people"),
+    [kind, session.store],
   );
 
   const renderItem = useCallback(
@@ -44,11 +40,11 @@ export function ReferenceView({ kind }: Props) {
         entry={item}
         expanded={item.id === expandedId}
         theme={theme}
-        onOpenNote={openNote}
+        onOpenNote={open}
         onToggle={toggleEntry}
       />
     ),
-    [expandedId, openNote, theme, toggleEntry],
+    [expandedId, open, theme, toggleEntry],
   );
 
   const collectionLabel = kind === "tag" ? "tags" : "people";

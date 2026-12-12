@@ -1,5 +1,5 @@
-import { NotesColumn } from "@/shell/route-views";
+import { HomeView } from "@/features/home/home-view";
 
-export default function NotesRoute() {
-  return <NotesColumn />;
+export default function HomeRoute() {
+  return <HomeView />;
 }
