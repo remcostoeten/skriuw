@@ -4,9 +4,14 @@ import { requestTemplatePicker } from "@/features/templates/picker";
 import { toggleNodeLock } from "@/features/lock/lock";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import {
+  createFolderInSpace,
+  createNoteIn,
+  createNoteInSpace,
+  toggleSpace,
+} from "../spaces/operations";
+import {
   canOpenAsDatabase,
   createFolder,
-  createNote,
   exportNoteAsMarkdown,
   openBeside,
   openNoteInTab,
@@ -39,7 +44,8 @@ export function itemMenuShortcuts(
   });
   if (node.kind === "folder") {
     Object.assign(actions, {
-      n: () => createNote(store, id),
+      s: () => toggleSpace(store, id),
+      n: () => createNoteIn(store, id),
       t: () => requestTemplatePicker(id),
       f: () => createFolder(store, id),
     });
@@ -57,9 +63,9 @@ export function itemMenuShortcuts(
 
 export function rootMenuShortcuts(store: RendererStore): MenuShortcuts {
   return {
-    n: () => createNote(store, null),
+    n: () => createNoteInSpace(store),
     t: () => requestTemplatePicker(null),
-    f: () => createFolder(store, null),
+    f: () => createFolderInSpace(store),
     e: () => setAllFoldersExpanded(store, true),
     c: () => setAllFoldersExpanded(store, false),
     o: () => openAsDatabase(null),

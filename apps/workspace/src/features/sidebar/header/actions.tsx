@@ -12,7 +12,8 @@ import {
 import { Tooltip } from "@skriuw/shared/ui/tooltip";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
-import { createFolder, createNote, toggleAllFolders } from "../tree/operations";
+import { createFolderInSpace, createNoteInSpace } from "../spaces/operations";
+import { toggleAllFolders } from "../tree/operations";
 import { HEADER_SWAP_TRANSITION } from "./swap";
 
 type Props = {
@@ -63,7 +64,7 @@ export function HeaderActions({
           type="button"
           className={headerActionClass}
           aria-label="New note"
-          onClick={() => createNote(store, null)}
+          onClick={() => createNoteInSpace(store)}
         >
           <AppIcon name="new-note" size={18} />
         </button>
@@ -73,7 +74,7 @@ export function HeaderActions({
           type="button"
           className={headerActionClass}
           aria-label="New folder"
-          onClick={() => createFolder(store, null)}
+          onClick={() => createFolderInSpace(store)}
         >
           <FolderPlusIcon size={18} />
         </button>

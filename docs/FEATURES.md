@@ -83,6 +83,12 @@ A rich text editor that saves plain Markdown, with a raw source view, Vim mode, 
 A nested tree of notes and folders, with tabs, split view, search, pins, locks, public links, and a trash.
 
 - **Nested workspace tree**: arbitrary depth, with clamped indentation so deep trees stay readable. The tree is virtualized, and the [performance contract](performance-contract.md) benchmarks 1,000-note and 5,000-note workspaces.
+- **Spaces**: show one area of the workspace at a time. The switcher at the top of the sidebar (`alt+shift+o`) lists every space with its note count, and `alt+shift+1` to `alt+shift+9` open one directly. `alt+shift+0` shows all notes. See [ADR-0075](adr/0075-sidebar-spaces.md).
+  - Any folder can become a space (`S` on the row, its context menu, or `alt+shift+s`), and turn back into a folder. Nothing moves, and both can be undone.
+  - A space shows its own folders, pins and note count. New notes and folders land in it. Notes without a folder sit in its Inbox.
+  - Search covers every space, the open one first. Opening a note from another space switches to that space.
+  - Which folders are spaces syncs to your other devices. The open space is remembered per device.
+- **Long folders**: a folder with more than 20 notes lists the first 12 and a row for the rest, so the folders below it stay in view. Opening a hidden note adds it to the list.
 - **Locked notes and folders**: lock any note, or a folder and everything in it, behind one PIN or passphrase (context menu, palette, or `mod+shift+l`). See [ADR-0044](adr/0044-locked-notes.md).
   - Locked bodies are encrypted on disk with a key that only your secret or a one-time recovery code can open. They leave search, backlinks, tasks, and new history until unlocked.
   - Locking a note closes it right away, along with every other locked note.

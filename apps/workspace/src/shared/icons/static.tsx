@@ -96,6 +96,7 @@ export const Heading6Icon = glyphIcon("text_header_6");
 export const HighlighterIcon = glyphIcon("highlight");
 export const HistoryIcon = glyphIcon("history");
 export const ImageIcon = glyphIcon("image");
+export const InboxIcon = glyphIcon("mail_inbox");
 export const InfoIcon = glyphIcon("info");
 export const KeyboardIcon = glyphIcon("keyboard");
 export const LayoutDashboardIcon = glyphIcon("board");

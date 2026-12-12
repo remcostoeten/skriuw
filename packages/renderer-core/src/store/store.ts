@@ -56,13 +56,8 @@ import {
   defaultPanes,
   syncPanes,
 } from "./panes";
-import {
-  ancestorIds,
-  buildNodeIndex,
-  flattenVisible,
-  orderAvailableNodes,
-  visibleTreeRange,
-} from "./tree";
+import { ancestorIds, buildNodeIndex, orderAvailableNodes, visibleTreeRange } from "./tree";
+import { isVirtualRow, visibleRows, withActiveNoteSpace } from "./tree-view";
 import type {
   DocumentRecord,
   CoVisits,
@@ -277,7 +272,8 @@ function derive(
   const activeNoteId =
     base.activeNoteId !== null && metadata.has(base.activeNoteId) ? base.activeNoteId : null;
   const focusedNodeId =
-    base.focusedNodeId !== null && index.nodes.has(base.focusedNodeId)
+    base.focusedNodeId !== null &&
+    (index.nodes.has(base.focusedNodeId) || isVirtualRow(base.focusedNodeId))
       ? base.focusedNodeId
       : activeNoteId;
   const editingNodeId =
@@ -298,7 +294,7 @@ function derive(
     ...index,
     panes,
     noteIds,
-    visibleIds: flattenVisible(index.nodes, index.childrenByParent, base.expandedIds),
+    visibleIds: visibleRows({ ...base, ...index }),
     activeNoteId,
     focusedNodeId,
     selectedNodeIds,
@@ -408,6 +404,7 @@ export function createInitialState(
   const derived = derive({
     sourceNodes,
     expandedIds,
+    treeView: null,
     panes: defaultPanes(rememberedNoteId),
     splitOrientation: DEFAULT_SPLIT_ORIENTATION,
     splitRatio: DEFAULT_SPLIT_RATIO,
@@ -591,6 +588,14 @@ function detachTasksForNotes(
     next.set(task.id, { ...task, source: null, detachedAt: at, updatedAt: at });
   }
   return next;
+}
+
+function nodeRows(state: RendererState): readonly string[] {
+  return state.visibleIds.filter((id) => !isVirtualRow(id));
+}
+
+function without(ids: ReadonlySet<string>, removed: string): ReadonlySet<string> {
+  return new Set([...ids].filter((id) => id !== removed));
 }
 
 const REPLICATED_SETTING_KEYS = ["mathMacros", DATABASE_VIEWS_KEY] as const;
@@ -782,7 +787,9 @@ function reduceState(current: RendererState, operation: WorkspaceOperation): Ren
       operation.view,
       (id) => current.sourceNodes.get(id)?.kind === "folder",
     );
-    return settings === current.settings ? current : { ...current, settings };
+    return settings === current.settings
+      ? current
+      : { ...current, settings, visibleIds: visibleRows({ ...current, settings }) };
   }
   if (operation.type === "attach_image") {
     if (current.images.has(operation.image.id)) {
@@ -1261,6 +1268,11 @@ export function createRendererStore(initialState: RendererState): RendererStore 
     }
   }
 
+  function advance(updater: (current: RendererState) => RendererState): RendererState {
+    const next = updater(state);
+    return next.activeNoteId === state.activeNoteId ? next : withActiveNoteSpace(next);
+  }
+
   function publish(alreadyChanged: boolean): boolean {
     const failures: unknown[] = [];
     let changed = alreadyChanged;
@@ -1273,7 +1285,7 @@ export function createRendererStore(initialState: RendererState): RendererStore 
       if (!nextUpdater) {
         break;
       }
-      const next = nextUpdater(state);
+      const next = advance(nextUpdater);
       if (Object.is(next, state)) {
         continue;
       }
@@ -1297,7 +1309,7 @@ export function createRendererStore(initialState: RendererState): RendererStore 
       return true;
     }
     if (batchDepth > 0) {
-      const next = updater(state);
+      const next = advance(updater);
       if (Object.is(next, state)) {
         return false;
       }
@@ -1359,7 +1371,7 @@ export function createRendererStore(initialState: RendererState): RendererStore 
       if (id === current.focusedNodeId) {
         return current;
       }
-      if (id !== null && !current.nodes.has(id)) {
+      if (id !== null && !current.nodes.has(id) && !isVirtualRow(id)) {
         return current;
       }
       return { ...current, focusedNodeId: id };
@@ -1390,7 +1402,7 @@ export function createRendererStore(initialState: RendererState): RendererStore 
       const anchorId = current.selectionAnchorId ?? current.focusedNodeId ?? id;
       return {
         ...current,
-        selectedNodeIds: visibleTreeRange(current.visibleIds, anchorId, id),
+        selectedNodeIds: visibleTreeRange(nodeRows(current), anchorId, id),
         selectionAnchorId: anchorId,
       };
     });
@@ -1398,13 +1410,14 @@ export function createRendererStore(initialState: RendererState): RendererStore 
 
   function selectAllTreeNodes(): boolean {
     return update((current) => {
-      if (current.visibleIds.length === 0) {
+      const rows = nodeRows(current);
+      if (rows.length === 0) {
         return current;
       }
       return {
         ...current,
-        selectedNodeIds: new Set(current.visibleIds),
-        selectionAnchorId: current.visibleIds[0] ?? null,
+        selectedNodeIds: new Set(rows),
+        selectionAnchorId: rows[0] ?? null,
       };
     });
   }
@@ -1445,6 +1458,10 @@ export function createRendererStore(initialState: RendererState): RendererStore 
       if (!collapsing) {
         expandedIds.add(id);
       }
+      const treeView =
+        collapsing && current.treeView?.shownIds.has(id)
+          ? { ...current.treeView, shownIds: without(current.treeView.shownIds, id) }
+          : current.treeView;
       let focusedNodeId = current.focusedNodeId;
       if (collapsing && focusedNodeId && ancestorIds(current.nodes, focusedNodeId).includes(id)) {
         focusedNodeId = id;
@@ -1452,7 +1469,8 @@ export function createRendererStore(initialState: RendererState): RendererStore 
       return {
         ...current,
         expandedIds,
-        visibleIds: flattenVisible(current.nodes, current.childrenByParent, expandedIds),
+        visibleIds: visibleRows({ ...current, expandedIds, treeView }),
+        treeView,
         focusedNodeId,
       };
     });
@@ -1564,6 +1582,7 @@ export function createRendererStore(initialState: RendererState): RendererStore 
         ...fresh,
         documents: documentsChanged ? documents : current.documents,
         expandedIds,
+        treeView: current.treeView,
         panes: current.panes,
         splitOrientation: current.splitOrientation,
         splitRatio: current.splitRatio,
@@ -1597,7 +1616,11 @@ export function createRendererStore(initialState: RendererState): RendererStore 
         childrenByParent: current.childrenByParent,
         nodeOrder: current.nodeOrder,
         noteIds: current.noteIds,
-        visibleIds: flattenVisible(current.nodes, current.childrenByParent, expandedIds),
+        visibleIds: visibleRows({
+          ...carried,
+          nodes: current.nodes,
+          childrenByParent: current.childrenByParent,
+        }),
         metadata,
       };
     });

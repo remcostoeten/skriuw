@@ -1,4 +1,5 @@
-import type { NodeRecord } from "@skriuw/renderer-core/store/types";
+import { activeSpaceId, nearestSpaceId, spaceIds } from "@skriuw/renderer-core/store/tree-view";
+import type { NodeRecord, RendererState } from "@skriuw/renderer-core/store/types";
 
 export type SidebarSearchResults = {
   folders: readonly NodeRecord[];
@@ -6,6 +7,52 @@ export type SidebarSearchResults = {
   folderTotal: number;
   noteTotal: number;
 };
+
+export type SpaceSearchGroup = {
+  /** Null gathers matches outside every space. */
+  spaceId: string | null;
+  results: SidebarSearchResults;
+};
+
+/**
+ * @name searchSpaces
+ * @description Title search split by space: the open space first, the other
+ * spaces in switcher order, then matches outside every space. Groups without a
+ * match are left out.
+ * @example
+ * searchSpaces(store.getState(), "migration", 10)[0]?.spaceId;
+ */
+export function searchSpaces(
+  state: RendererState,
+  query: string,
+  limit: number,
+  allowedNoteIds: ReadonlySet<string> | null = null,
+): SpaceSearchGroup[] {
+  const orders = new Map<string | null, string[]>();
+  for (const id of state.nodeOrder) {
+    const spaceId = nearestSpaceId(state, id);
+    const order = orders.get(spaceId);
+    if (order) {
+      order.push(id);
+    } else {
+      orders.set(spaceId, [id]);
+    }
+  }
+  const open = activeSpaceId(state);
+  const others = spaceIds(state).filter((id) => id !== open);
+  return [...(open === null ? others : [open, ...others]), null]
+    .map((spaceId) => ({
+      spaceId,
+      results: searchSidebarNodes(
+        state.nodes,
+        orders.get(spaceId) ?? [],
+        query,
+        limit,
+        allowedNoteIds,
+      ),
+    }))
+    .filter(({ results }) => results.folderTotal + results.noteTotal > 0);
+}
 
 /**
  * Title search over the tree. `allowedNoteIds` carries a resolved relationship

@@ -4,10 +4,12 @@ import { App } from "../src/app";
 import { installEditorExtensions } from "../src/app/editor-extensions";
 import { bindInstallPrompt } from "../src/platform/browser/install-prompt";
 import { bindSettingsToRoot } from "../src/features/settings/apply-settings";
+import { restoreTreeView } from "../src/features/sidebar/tree-view-storage";
 import { createInitialState, createRendererStore } from "@skriuw/renderer-core/store/store";
 import { configureBridge, invoke } from "./bridge-mock";
 import { createWorkflowSnapshot } from "./fixture";
 import { createWorkflowController } from "./harness";
+import { createSpacesSnapshot } from "./spaces-fixture";
 import { createTaskShowcaseSnapshot } from "./tasks-fixture";
 import type { WorkflowController } from "./harness";
 import "../src/styles.css";
@@ -21,8 +23,11 @@ Object.defineProperty(window, "__TAURI_INTERNALS__", {
 });
 
 const parameters = new URLSearchParams(window.location.search);
-const fixture =
-  parameters.get("fixture") === "tasks" ? createTaskShowcaseSnapshot() : createWorkflowSnapshot();
+const fixtures = new Map([
+  ["tasks", createTaskShowcaseSnapshot],
+  ["spaces", createSpacesSnapshot],
+]);
+const fixture = (fixtures.get(parameters.get("fixture") ?? "") ?? createWorkflowSnapshot)();
 const theme = parameters.get("theme");
 const themed = theme ? { ...fixture, settings: { ...fixture.settings, theme } } : fixture;
 const snapshot =
@@ -40,6 +45,7 @@ const store = createRendererStore(
     references: snapshot.references,
   }),
 );
+restoreTreeView(store);
 bindSettingsToRoot(store, document.documentElement);
 installEditorExtensions(store);
 // The real entry binds this only in the browser runtime; here the mobile e2e

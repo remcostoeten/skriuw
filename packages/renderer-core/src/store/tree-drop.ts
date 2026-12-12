@@ -89,9 +89,10 @@ export function isValidDrop(
 export function dropPlacement(
   nodes: ReadonlyMap<string, NodeRecord>,
   target: DropTarget,
+  rootId: string | null = null,
 ): NodePlacement | null {
   if (target.kind === "root-gap") {
-    return { parentId: null, position: { type: "last" } };
+    return { parentId: rootId, position: { type: "last" } };
   }
   const node = nodes.get(target.id);
   if (!node) {
@@ -112,11 +113,12 @@ export function dropMoves(
   nodes: ReadonlyMap<string, NodeRecord>,
   dragIds: readonly string[],
   target: DropTarget,
+  rootId: string | null = null,
 ): { id: string; placement: NodePlacement }[] {
   if (!isValidDrop(nodes, dragIds, target)) {
     return [];
   }
-  const placement = dropPlacement(nodes, target);
+  const placement = dropPlacement(nodes, target, rootId);
   if (placement === null) {
     return [];
   }

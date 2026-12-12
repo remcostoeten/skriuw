@@ -23,6 +23,7 @@ import type {
 import type { IncomingReferences, OutgoingReferences } from "../references/projection";
 import type { PersonRecord, ReferenceOperation, TagRecord } from "../references/types";
 import type { ClosedTab, PaneState, SplitOrientation } from "./panes";
+import type { TreeView } from "./tree-view";
 
 export type NodeRecord = {
   id: string;
@@ -67,6 +68,8 @@ export type RendererState = {
   noteIds: readonly string[];
   visibleIds: readonly string[];
   expandedIds: ReadonlySet<string>;
+  /** Null shows the plain tree, as on mobile. The workspace app always sets one. */
+  treeView: TreeView | null;
   panes: readonly PaneState[];
   /** Split geometry. Kept beside `panes` so resizing never invalidates tab subscriptions. */
   splitOrientation: SplitOrientation;

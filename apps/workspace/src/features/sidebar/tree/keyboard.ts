@@ -1,8 +1,17 @@
 import type { KeyboardEvent } from "react";
-import type { RendererStore } from "@skriuw/renderer-core/store/types";
+import {
+  INBOX_ROW_ID,
+  activeSpaceId,
+  isVirtualRow,
+  moreRowFolderId,
+  rowDepth,
+} from "@skriuw/renderer-core/store/tree-view";
+import type { NodeRecord, RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { dragRoots, dropMoves, moveDropTarget } from "@skriuw/renderer-core/store/tree-drop";
+import { toggleSpace } from "../spaces/operations";
 import type { MoveMode } from "../drag/move-mode";
 import { focusTreeItem, openRowContextMenu, type TreeRef } from "./focus";
+import { activateVirtualRow } from "./virtual-row";
 import { activateNote, moveNodes, moveWithinSiblings, trashSelectedNodes } from "./operations";
 
 export type TreeKeyboard = {
@@ -42,7 +51,12 @@ function handleMoveModeKey(event: KeyboardEvent, keyboard: TreeKeyboard): boolea
   if (event.key === "Enter" || event.key === " " || event.key === "m" || event.key === "M") {
     event.preventDefault();
     const cargo = moveIds.filter((id) => state.nodes.has(id));
-    const moves = dropMoves(state.nodes, cargo, moveDropTarget(state.nodes, state.focusedNodeId));
+    const moves = dropMoves(
+      state.nodes,
+      cargo,
+      moveDropTarget(state.nodes, state.focusedNodeId),
+      activeSpaceId(state),
+    );
     if (moves.length > 0) {
       moveNodes(store, moves);
       moveMode.cancel();
@@ -50,6 +64,57 @@ function handleMoveModeKey(event: KeyboardEvent, keyboard: TreeKeyboard): boolea
     return true;
   }
   return !isPlainNavigationKey(event);
+}
+
+/** The row a node sits under on screen: its folder, the inbox, or none at the top. */
+function parentRowId(state: RendererState, node: NodeRecord): string | null {
+  if (node.parentId !== activeSpaceId(state)) {
+    return node.parentId;
+  }
+  return node.kind === "note" && state.visibleIds[0] === INBOX_ROW_ID ? INBOX_ROW_ID : null;
+}
+
+const ROW_ONLY_KEYS = new Set(["r", "m", "f2", "delete", "contextmenu"]);
+
+function handleVirtualRowKey(event: KeyboardEvent, keyboard: TreeKeyboard, id: string): boolean {
+  if (!isVirtualRow(id)) {
+    return false;
+  }
+  const { store, treeRef } = keyboard;
+  const inboxOpen = store.getState().treeView?.inboxOpen === true;
+  const isInbox = id === INBOX_ROW_ID;
+  const activates =
+    event.key === "Enter" ||
+    (isInbox && event.key === "ArrowRight" && !inboxOpen) ||
+    (isInbox && event.key === "ArrowLeft" && inboxOpen);
+  if (activates) {
+    event.preventDefault();
+    activateVirtualRow(store, id);
+    focusTreeItem(treeRef, store.getState().focusedNodeId);
+    return true;
+  }
+  if (event.key === "ArrowLeft") {
+    const folderId = moreRowFolderId(id);
+    event.preventDefault();
+    if (folderId !== null) {
+      store.setFocusedNode(folderId);
+      focusTreeItem(treeRef, folderId);
+    }
+    return true;
+  }
+  if (event.key === "ArrowRight") {
+    const next = isInbox ? store.getState().visibleIds[1] : undefined;
+    event.preventDefault();
+    if (next) {
+      store.setFocusedNode(next);
+      focusTreeItem(treeRef, next);
+    }
+    return true;
+  }
+  return (
+    (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) ||
+    (!event.ctrlKey && !event.metaKey && ROW_ONLY_KEYS.has(event.key.toLowerCase()))
+  );
 }
 
 export function handleTreeKeyDown(event: KeyboardEvent, keyboard: TreeKeyboard): void {
@@ -62,6 +127,9 @@ export function handleTreeKeyDown(event: KeyboardEvent, keyboard: TreeKeyboard):
   const focusIndex = focusedId ? state.visibleIds.indexOf(focusedId) : -1;
   const focused = focusedId ? state.nodes.get(focusedId) : undefined;
   if (handleMoveModeKey(event, keyboard)) {
+    return;
+  }
+  if (focusedId !== null && handleVirtualRowKey(event, keyboard, focusedId)) {
     return;
   }
   if (event.key === "ContextMenu" || (event.shiftKey && event.key === "Enter")) {
@@ -142,8 +210,8 @@ export function handleTreeKeyDown(event: KeyboardEvent, keyboard: TreeKeyboard):
         if (!state.expandedIds.has(focused.id)) {
           store.toggleExpanded(focused.id);
         } else {
-          const firstChild = state.childrenByParent.get(focused.id)?.[0];
-          if (firstChild) {
+          const firstChild = state.visibleIds[focusIndex + 1];
+          if (firstChild && rowDepth(state, firstChild) > rowDepth(state, focused.id)) {
             store.setFocusedNode(firstChild);
             focusTreeItem(treeRef, firstChild);
           }
@@ -155,9 +223,12 @@ export function handleTreeKeyDown(event: KeyboardEvent, keyboard: TreeKeyboard):
     case "ArrowLeft": {
       if (focused?.kind === "folder" && state.expandedIds.has(focused.id)) {
         store.toggleExpanded(focused.id);
-      } else if (focused?.parentId) {
-        store.setFocusedNode(focused.parentId);
-        focusTreeItem(treeRef, focused.parentId);
+      } else if (focused) {
+        const parentId = parentRowId(state, focused);
+        if (parentId !== null) {
+          store.setFocusedNode(parentId);
+          focusTreeItem(treeRef, parentId);
+        }
       }
       event.preventDefault();
       return;
@@ -202,6 +273,17 @@ export function handleTreeKeyDown(event: KeyboardEvent, keyboard: TreeKeyboard):
             )
           : [focusedId];
         moveMode.start(cargo);
+        event.preventDefault();
+      }
+      return;
+    }
+    case "s":
+    case "S": {
+      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) {
+        return;
+      }
+      if (focused?.kind === "folder") {
+        toggleSpace(store, focused.id);
         event.preventDefault();
       }
       return;

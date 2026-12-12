@@ -1,7 +1,8 @@
 import { visualTreeIndent } from "@skriuw/renderer-core/store/tree";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { maximumTreeIndent, type TreeMetrics } from "../tree/metrics";
-import { indicatorIndentDepth, type DropTarget } from "@skriuw/renderer-core/store/tree-drop";
+import type { DropTarget } from "@skriuw/renderer-core/store/tree-drop";
+import { rowDepth } from "@skriuw/renderer-core/store/tree-view";
 
 type Props = {
   store: RendererStore;
@@ -15,7 +16,6 @@ export function DropIndicator({ store, dropTarget, visibleIds, rowPitch, metrics
   if (dropTarget === null) {
     return null;
   }
-  const nodes = store.getState().nodes;
   const targetIndex =
     dropTarget.kind === "row" ? visibleIds.indexOf(dropTarget.id) : visibleIds.length;
   if (targetIndex < 0) {
@@ -29,7 +29,7 @@ export function DropIndicator({ store, dropTarget, visibleIds, rowPitch, metrics
       />
     );
   }
-  const depth = indicatorIndentDepth(nodes, dropTarget);
+  const depth = dropTarget.kind === "row" ? rowDepth(store.getState(), dropTarget.id) : 1;
   const indent = visualTreeIndent(
     depth,
     metrics.basePadding,

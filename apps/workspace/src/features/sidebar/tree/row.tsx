@@ -3,10 +3,13 @@ import type { CSSProperties, ReactNode } from "react";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { FolderIcon, FolderOpenIcon, LockIcon } from "@/shared/icons/static";
 import { visualTreeIndent } from "@skriuw/renderer-core/store/tree";
+import { rowDepth, spaceIds } from "@skriuw/renderer-core/store/tree-view";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { fileExtension, openedFileOrigin } from "@/features/transfer/opened-file-origin";
 import { restoreRenameReturnFocus } from "../rename-focus";
+import { SpaceTile } from "../spaces/space-tile";
 import { maximumTreeIndent, type TreeMetrics } from "./metrics";
+import { selectSpaceNoteCounts } from "./note-counts";
 import { activateNote, renameNode } from "./operations";
 
 const rowBaseClass =
@@ -32,17 +35,18 @@ type RowLabelProps = {
   isFolder: boolean;
   isExpanded: boolean;
   isNarrow: boolean;
+  icon?: ReactNode;
   grow?: boolean;
   children: ReactNode;
 };
 
-function RowLabel({ isFolder, isExpanded, isNarrow, grow = false, children }: RowLabelProps) {
+function RowLabel({ isFolder, isExpanded, isNarrow, icon, grow = false, children }: RowLabelProps) {
   const Icon = isExpanded ? FolderOpenIcon : FolderIcon;
   return (
     <span
       className={`flex min-w-0 items-center${grow ? " flex-1" : ""} ${isNarrow ? "gap-1" : "gap-1.5"}`}
     >
-      {isFolder && <Icon size={14} className="shrink-0 text-muted-foreground/70" />}
+      {icon ?? (isFolder && <Icon size={14} className="shrink-0 text-muted-foreground/70" />)}
       <span className="flex h-[18px] min-w-0 flex-1 items-center">{children}</span>
     </span>
   );
@@ -73,7 +77,8 @@ export const SidebarRow = memo(function SidebarRow({
       (Number(state.expandedIds.has(id)) << 2) |
       (Number(state.editingNodeId === id) << 3) |
       (Number(state.selectedNodeIds.has(id)) << 4) |
-      (Number(state.focusedNodeId === null) << 5),
+      (Number(state.focusedNodeId === null) << 5) |
+      (Number(spaceIds(state).includes(id)) << 6),
     [id],
   );
   const selectLocked = useMemo(
@@ -87,7 +92,14 @@ export const SidebarRow = memo(function SidebarRow({
     },
     [id],
   );
+  const selectDepth = useMemo(() => (state: RendererState) => rowDepth(state, id), [id]);
+  const selectSpaceCount = useMemo(
+    () => (state: RendererState) => selectSpaceNoteCounts(state).get(id),
+    [id],
+  );
   const node = useRendererSelector(store, selectNode);
+  const rowDepthLevel = useRendererSelector(store, selectDepth);
+  const spaceCount = useRendererSelector(store, selectSpaceCount);
   const extension = useRendererSelector(store, selectExtension);
   const status = useRendererSelector(store, selectStatus);
   const isLocked = useRendererSelector(store, selectLocked);
@@ -100,9 +112,12 @@ export const SidebarRow = memo(function SidebarRow({
   const isEditing = (status & 8) !== 0;
   const isSelected = (status & 16) !== 0;
   const focusUnset = (status & 32) !== 0;
+  const spaceIcon =
+    (status & 64) !== 0 ? (
+      <SpaceTile store={store} spaceId={id} className="size-4 rounded text-[9px]" />
+    ) : undefined;
   const isFolder = node.kind === "folder";
   const rowTabIndex = isFocused || (tabIndex === 0 && focusUnset) ? 0 : -1;
-  const rowDepth = node.depth;
   const stateClass = isFocused
     ? "bg-accent text-foreground"
     : isActive
@@ -120,9 +135,15 @@ export const SidebarRow = memo(function SidebarRow({
       {isEditing ? (
         <div
           className={`sidebar-tree-row relative flex h-7 w-full items-center overflow-hidden rounded-md border border-border bg-muted text-left text-[12.5px] font-medium text-foreground${isFolder ? " justify-between" : ""}`}
-          style={rowIndentStyle(rowDepth, metrics)}
+          style={rowIndentStyle(rowDepthLevel, metrics)}
         >
-          <RowLabel isFolder={isFolder} isExpanded={isExpanded} isNarrow={metrics.isNarrow} grow>
+          <RowLabel
+            isFolder={isFolder}
+            isExpanded={isExpanded}
+            isNarrow={metrics.isNarrow}
+            icon={spaceIcon}
+            grow
+          >
             <RenameInput store={store} id={id} initialTitle={node.title} />
           </RowLabel>
         </div>
@@ -131,9 +152,9 @@ export const SidebarRow = memo(function SidebarRow({
           type="button"
           id={`treeitem-${id}`}
           className={`${rowBaseClass} ${isFolder ? "justify-between " : ""}${stateClass}${moving ? " opacity-45" : ""}`}
-          style={rowIndentStyle(rowDepth, metrics)}
+          style={rowIndentStyle(rowDepthLevel, metrics)}
           role="treeitem"
-          aria-level={node.depth}
+          aria-level={rowDepthLevel}
           aria-setsize={node.setSize}
           aria-posinset={node.posInSet}
           aria-selected={isSelected}
@@ -161,7 +182,12 @@ export const SidebarRow = memo(function SidebarRow({
             });
           }}
         >
-          <RowLabel isFolder={isFolder} isExpanded={isExpanded} isNarrow={metrics.isNarrow}>
+          <RowLabel
+            isFolder={isFolder}
+            isExpanded={isExpanded}
+            isNarrow={metrics.isNarrow}
+            icon={spaceIcon}
+          >
             <span className="select-none truncate text-left">{node.title}</span>
             {extension !== null && (
               <span className="ml-0.5 shrink-0 select-none text-muted-foreground/50">
@@ -178,7 +204,7 @@ export const SidebarRow = memo(function SidebarRow({
           )}
           {isFolder && !metrics.isVeryNarrow && (
             <span className="ml-1.5 min-w-4 shrink-0 text-right text-[11px] font-normal tabular-nums text-theme-dim">
-              {node.descendantCount}
+              {spaceCount ?? node.descendantCount}
             </span>
           )}
         </button>

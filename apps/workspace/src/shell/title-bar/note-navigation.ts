@@ -1,3 +1,4 @@
+import { spaceNoteIds } from "@skriuw/renderer-core/store/tree-view";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 
@@ -29,11 +30,12 @@ export function selectNoteNavigation(state: RendererState): NoteNavigationSnapsh
   if (activeNoteId === null) {
     return [null, null, null];
   }
-  const index = state.noteIds.indexOf(activeNoteId);
+  const noteIds = spaceNoteIds(state);
+  const index = noteIds.indexOf(activeNoteId);
   if (index < 0) {
     return [null, null, activeNoteId];
   }
-  return [state.noteIds[index - 1] ?? null, state.noteIds[index + 1] ?? null, activeNoteId];
+  return [noteIds[index - 1] ?? null, noteIds[index + 1] ?? null, activeNoteId];
 }
 
 /**

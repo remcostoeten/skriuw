@@ -1,5 +1,6 @@
 import { useMemo, useRef } from "react";
 import type { MouseEvent, PointerEvent } from "react";
+import { isVirtualRow } from "@skriuw/renderer-core/store/tree-view";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { useDragSession } from "../drag/session";
 import type { DropTarget } from "@skriuw/renderer-core/store/tree-drop";
@@ -41,7 +42,7 @@ export function useTreePointer(
         }
         const rowEl = (event.target as HTMLElement).closest<HTMLElement>("[data-row-key]");
         const id = rowEl?.getAttribute("data-row-key");
-        if (!id || !rowEl) {
+        if (!id || !rowEl || isVirtualRow(id)) {
           return;
         }
         // Touch reserves hold for the menu and pull for delete, so drag reordering stays pointer-only.
