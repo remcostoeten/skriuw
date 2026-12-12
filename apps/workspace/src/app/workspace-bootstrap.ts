@@ -1,4 +1,5 @@
 import { currentSnapshot, takeEarlyBootstrap } from "@/app/early-bootstrap";
+import { restoreTreeView } from "@/features/sidebar/tree-view-storage";
 import {
   bootstrapWorkspace,
   loadPaneLayout,
@@ -41,5 +42,6 @@ export async function loadWorkspaceStore(): Promise<RendererStore> {
   if (restoredLayout) {
     store.update((current) => restoreSession(current, restoredLayout, snapshot.activeNoteId));
   }
+  restoreTreeView(store);
   return store;
 }

@@ -45,6 +45,8 @@ export type DatabaseView = {
   sorts: readonly DatabaseSort[];
   filters: readonly DatabaseFilter[];
   groupBy: string | null;
+  /** When the folder became a space in the sidebar; absent on plain folders. */
+  space?: number;
   updatedAt: number;
 };
 
@@ -111,6 +113,23 @@ export function readDatabaseView(stored: unknown, folderId: string | null): Data
     };
   }
   return { view, problem: null, readOnly: false };
+}
+
+/**
+ * @name readSpaceMarkers
+ * @description Folders whose stored view marks them as a space, oldest first,
+ * ties by id. Reads documents of newer versions too, since a marker keeps its
+ * meaning there.
+ * @example
+ * readSpaceMarkers(settings[DATABASE_VIEWS_KEY]).map((marker) => marker.folderId);
+ */
+export function readSpaceMarkers(stored: unknown): { folderId: string; at: number }[] {
+  const views = readStoredViews(stored)?.views ?? {};
+  return Object.entries(views)
+    .flatMap(([folderId, entry]) =>
+      isRecord(entry) && isTimestamp(entry.space) ? [{ folderId, at: entry.space }] : [],
+    )
+    .sort((left, right) => left.at - right.at || compareKeys(left.folderId, right.folderId));
 }
 
 /**
@@ -228,7 +247,7 @@ function readStoredViews(value: unknown): StoredViews | null {
 
 function parseDatabaseView(value: unknown): DatabaseView | null {
   if (!isRecord(value)) return null;
-  const { layout, subfolders, order, hidden, sorts, filters, groupBy, updatedAt } = value;
+  const { layout, subfolders, order, hidden, sorts, filters, groupBy, space, updatedAt } = value;
   if (typeof layout !== "string" || !LAYOUT_SET.has(layout)) return null;
   if (typeof subfolders !== "boolean") return null;
   if (!isKeyList(order) || !isKeyList(hidden)) return null;
@@ -245,8 +264,13 @@ function parseDatabaseView(value: unknown): DatabaseView | null {
     sorts: parsedSorts,
     filters: parsedFilters,
     groupBy,
+    ...(isTimestamp(space) ? { space } : {}),
     updatedAt,
   };
+}
+
+function isTimestamp(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
 }
 
 function parseSorts(value: unknown): DatabaseSort[] | null {

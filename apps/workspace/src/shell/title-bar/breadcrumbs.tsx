@@ -1,4 +1,6 @@
 import { ChevronRightIcon } from "@/shared/icons/static";
+import { revealNodeInTree } from "@/features/sidebar/tree-state";
+import { activeSpaceId } from "@skriuw/renderer-core/store/tree-view";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 
@@ -61,6 +63,10 @@ export function NoteBreadcrumbs({ store, titleOnly = false }: Props) {
   }
 
   function revealFolder(id: string): void {
+    if (activeSpaceId(store.getState()) === id) {
+      return;
+    }
+    revealNodeInTree(store, id);
     if (!expandedIds.has(id)) {
       store.toggleExpanded(id);
     }

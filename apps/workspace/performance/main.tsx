@@ -7,6 +7,7 @@ import { App } from "../src/app";
 import { installEditorExtensions } from "../src/app/editor-extensions";
 import { bindUiPersistence } from "../src/app/ui-persistence";
 import { bindSettingsToRoot } from "../src/features/settings/apply-settings";
+import { restoreTreeView } from "../src/features/sidebar/tree-view-storage";
 import { createInitialState, createRendererStore } from "@skriuw/renderer-core/store/store";
 import { createPerformanceSnapshot } from "./fixture";
 import type { TreeProjection } from "./fixture";
@@ -63,6 +64,7 @@ async function start(): Promise<void> {
   );
   setSearchHits(searchHits);
   const store = createRendererStore(createInitialState(snapshot, undefined, references));
+  restoreTreeView(store);
   bindUiPersistence(store);
   bindSettingsToRoot(store, document.documentElement);
   const container = document.getElementById("root");

@@ -1,24 +1,26 @@
-import { memo, useCallback, useRef } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { useMediaQuery } from "@/shared/viewport/use-media-query";
 import { SidebarCalendar } from "@/features/journal/calendar";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
+import { activeSpaceId } from "@skriuw/renderer-core/store/tree-view";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { TreeContextMenu } from "./context-menu/tree-menu";
 import { selectPinnedIds } from "./pinned-ids";
 import { MoveBanner } from "./drag/move-banner";
 import { useMoveMode } from "./drag/move-mode";
 import { HeaderActions } from "./header/actions";
-import { SectionLabel } from "./section-label";
 import { SearchField } from "./search/field";
 import { SidebarSearchResults } from "./search/results";
 import { SavedSearchList } from "./search/saved-searches";
 import { useSidebarSearch } from "./search/state";
+import { EmptySpace } from "./spaces/empty-space";
+import { onSpacePanelRequest, type SpacePanel } from "./spaces/request";
+import { SpaceSwitcher } from "./spaces/switcher";
 import { focusTreeItem } from "./tree/focus";
 import { handleTreeKeyDown } from "./tree/keyboard";
 import { TreeList } from "./tree/list";
 import { useTreeMetrics } from "./tree/metrics";
-import { selectNoteTotal } from "./tree/note-counts";
 import { activateNote, revealNode, trashSelectedNodes } from "./tree/operations";
 import { PinnedSection } from "./tree/pinned-section";
 import { useTreePointer } from "./tree/pointer";
@@ -31,6 +33,12 @@ type Props = {
 
 function selectVisibleIds(state: RendererState) {
   return state.visibleIds;
+}
+
+/** The open space's name while it holds nothing, otherwise null. */
+function selectEmptySpaceTitle(state: RendererState): string | null {
+  const spaceId = state.visibleIds.length === 0 ? activeSpaceId(state) : null;
+  return spaceId === null ? null : (state.nodes.get(spaceId)?.title ?? "");
 }
 
 function sameIdList(left: readonly string[], right: readonly string[]): boolean {
@@ -53,7 +61,8 @@ export const Sidebar = memo(function Sidebar({ store, onOpenCommandPalette }: Pr
   const pinnedIds = useRendererSelector(store, selectPinnedIds, sameIdList);
   const compactSidebar = useRendererSelector(store, selectCompactSidebar);
   const showTreeGuides = useRendererSelector(store, selectShowTreeGuides);
-  const noteTotal = useRendererSelector(store, selectNoteTotal);
+  const emptySpaceTitle = useRendererSelector(store, selectEmptySpaceTitle);
+  const [spacePanel, setSpacePanel] = useState<SpacePanel | null>(null);
   const asideRef = useRef<HTMLElement>(null);
   const treeRef = useRef<HTMLDivElement>(null);
   const touchRows = useMediaQuery("(pointer: coarse)");
@@ -72,6 +81,25 @@ export const Sidebar = memo(function Sidebar({ store, onOpenCommandPalette }: Pr
     (event: KeyboardEvent) => handleTreeKeyDown(event, { store, treeRef, ...keyboardRef.current }),
     [store],
   );
+
+  const closeSearchRef = useRef(search.close);
+  closeSearchRef.current = search.close;
+  useEffect(
+    () =>
+      onSpacePanelRequest((panel) => {
+        closeSearchRef.current();
+        setSpacePanel((current) => (current === panel ? null : panel));
+      }),
+    [],
+  );
+
+  function focusTree(): void {
+    requestAnimationFrame(() => {
+      if (store.getState().editingNodeId === null) {
+        treeRef.current?.focus();
+      }
+    });
+  }
 
   function onPinnedSelect(id: string): void {
     const node = store.getState().nodes.get(id);
@@ -126,6 +154,12 @@ export const Sidebar = memo(function Sidebar({ store, onOpenCommandPalette }: Pr
         />
       ) : (
         <>
+          <SpaceSwitcher
+            store={store}
+            panel={spacePanel}
+            onPanelChange={setSpacePanel}
+            onOpened={focusTree}
+          />
           {moveMode.ids !== null && <MoveBanner store={store} ids={moveMode.ids} />}
           <TreeContextMenu
             store={store}
@@ -136,20 +170,23 @@ export const Sidebar = memo(function Sidebar({ store, onOpenCommandPalette }: Pr
             {pinnedIds.length > 0 && (
               <PinnedSection store={store} ids={pinnedIds} onSelect={onPinnedSelect} />
             )}
-            <SectionLabel label="All notes" count={noteTotal} />
-            <TreeList
-              store={store}
-              treeRef={treeRef}
-              visibleIds={visibleIds}
-              metrics={metrics}
-              rowHeight={rowHeight}
-              isSearchActive={search.trimmedQuery !== ""}
-              touchRows={touchRows}
-              movingSet={moveMode.movingSet}
-              dropTarget={pointer.dropTarget}
-              pointer={pointer.handlers}
-              onKeyDown={onTreeKeyDown}
-            />
+            {emptySpaceTitle !== null ? (
+              <EmptySpace store={store} treeRef={treeRef} title={emptySpaceTitle} />
+            ) : (
+              <TreeList
+                store={store}
+                treeRef={treeRef}
+                visibleIds={visibleIds}
+                metrics={metrics}
+                rowHeight={rowHeight}
+                isSearchActive={search.trimmedQuery !== ""}
+                touchRows={touchRows}
+                movingSet={moveMode.movingSet}
+                dropTarget={pointer.dropTarget}
+                pointer={pointer.handlers}
+                onKeyDown={onTreeKeyDown}
+              />
+            )}
             <SidebarCalendar store={store} />
           </TreeContextMenu>
         </>

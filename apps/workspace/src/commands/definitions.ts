@@ -19,7 +19,26 @@ export const TAB_INDEX_ACTION_IDS = [
 
 export type TabIndexActionId = (typeof TAB_INDEX_ACTION_IDS)[number];
 
+/** `alt+shift+0` for every note, then one per space in switcher order. */
+export const SPACE_INDEX_ACTION_IDS = [
+  "openSpace0",
+  "openSpace1",
+  "openSpace2",
+  "openSpace3",
+  "openSpace4",
+  "openSpace5",
+  "openSpace6",
+  "openSpace7",
+  "openSpace8",
+  "openSpace9",
+] as const;
+
+export type SpaceIndexActionId = (typeof SPACE_INDEX_ACTION_IDS)[number];
+
 export type ShortcutActionId =
+  | SpaceIndexActionId
+  | "openSpaceSwitcher"
+  | "createSpace"
   | TabIndexActionId
   | "openLastTab"
   | "toggleCommandPalette"
@@ -238,6 +257,22 @@ const TAB_INDEX_DEFINITIONS: readonly ShortcutDefinition[] = [
     scopes: "tabs",
   },
 ];
+
+const SPACE_INDEX_DEFINITIONS: readonly ShortcutDefinition[] = SPACE_INDEX_ACTION_IDS.map(
+  (id, index) => ({
+    id,
+    keys: `alt+shift+${index}`,
+    label: index === 0 ? "Show all notes" : `Go to space ${index}`,
+    description:
+      index === 0
+        ? "Show every note in the sidebar instead of one space."
+        : "Show the space at this position of the switcher in the sidebar.",
+    group: "Spaces",
+    worksWhileTyping: true,
+    guards: ["modal"] as const,
+    scopes: "notes-route",
+  }),
+);
 
 /**
  * `mod+shift+<n>`, one per rail item, numbered in visual order. Trash keeps
@@ -612,6 +647,27 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
     worksWhileTyping: true,
     scopes: "notes-route",
   },
+  {
+    id: "openSpaceSwitcher",
+    keys: "alt+shift+o",
+    label: "Switch space",
+    description: "Open the space switcher at the top of the notes sidebar.",
+    group: "Spaces",
+    worksWhileTyping: true,
+    guards: ["modal"],
+    scopes: "notes-route",
+  },
+  {
+    id: "createSpace",
+    keys: "alt+shift+s",
+    label: "New space",
+    description: "Name a new space in the notes sidebar, or pick the folder that becomes one.",
+    group: "Spaces",
+    worksWhileTyping: true,
+    guards: ["modal"],
+    scopes: "notes-route",
+  },
+  ...SPACE_INDEX_DEFINITIONS,
   {
     id: "collapseAllFolders",
     keys: "mod+shift+e",

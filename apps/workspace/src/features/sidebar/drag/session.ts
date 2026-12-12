@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent, RefObject } from "react";
 import { noop } from "@skriuw/shared/helpers/noop";
+import { activeSpaceId } from "@skriuw/renderer-core/store/tree-view";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import type { TreeRef } from "../tree/focus";
 import { moveNodes } from "../tree/operations";
@@ -222,7 +223,11 @@ export function useDragSession(
     suppressClickRef.current = true;
     setDropTarget(null);
     if (commit && session.target !== null) {
-      moveNodes(store, dropMoves(store.getState().nodes, session.dragIds, session.target));
+      const state = store.getState();
+      moveNodes(
+        store,
+        dropMoves(state.nodes, session.dragIds, session.target, activeSpaceId(state)),
+      );
     }
   }
 

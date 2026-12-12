@@ -1,5 +1,6 @@
 import { memo } from "react";
 import type { KeyboardEvent } from "react";
+import { isVirtualRow } from "@skriuw/renderer-core/store/tree-view";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { DropIndicator } from "../drag/drop-indicator";
 import type { DropTarget } from "@skriuw/renderer-core/store/tree-drop";
@@ -7,6 +8,7 @@ import { focusTreeItem, type TreeRef } from "./focus";
 import type { TreeMetrics } from "./metrics";
 import type { TreePointerHandlers } from "./pointer";
 import { SidebarRow } from "./row";
+import { VirtualRow } from "./virtual-row";
 import { useTreeViewport } from "./viewport";
 
 type Props = {
@@ -67,17 +69,20 @@ export const TreeList = memo(function TreeList({
       onScroll={onScroll}
     >
       <div className="relative w-full" style={{ height: `${treeWindow.totalHeight}px` }}>
-        {renderedIds.map((id, position) => (
-          <SidebarRow
-            key={id}
-            store={store}
-            id={id}
-            metrics={metrics}
-            top={(treeWindow.start + position) * rowPitch}
-            tabIndex={id === treeTabStopId ? 0 : -1}
-            moving={movingSet?.has(id) === true}
-          />
-        ))}
+        {renderedIds.map((id, position) => {
+          const Row = isVirtualRow(id) ? VirtualRow : SidebarRow;
+          return (
+            <Row
+              key={id}
+              store={store}
+              id={id}
+              metrics={metrics}
+              top={(treeWindow.start + position) * rowPitch}
+              tabIndex={id === treeTabStopId ? 0 : -1}
+              moving={movingSet?.has(id) === true}
+            />
+          );
+        })}
         <DropIndicator
           store={store}
           dropTarget={dropTarget}

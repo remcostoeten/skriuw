@@ -1,26 +1,16 @@
 import { focusedPaneNoteId } from "@/features/notes/navigation";
-import { ancestorIds, flattenVisible } from "@skriuw/renderer-core/store/tree";
-import type { RendererStore } from "@skriuw/renderer-core/store/types";
+import { visibleRows, withNodeRevealed } from "@skriuw/renderer-core/store/tree-view";
+import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 
 /**
  * Expands the ancestors of `id` and focuses its row, so a node reached from
  * outside the sidebar becomes visible in the tree.
  */
 export function revealNodeInTree(store: RendererStore, id: string): boolean {
-  const state = store.getState();
-  if (!state.nodes.has(id)) {
+  if (!store.getState().nodes.has(id)) {
     return false;
   }
-  const expandedIds = new Set(state.expandedIds);
-  for (const ancestorId of ancestorIds(state.nodes, id)) {
-    expandedIds.add(ancestorId);
-  }
-  store.update((current) => ({
-    ...current,
-    expandedIds,
-    focusedNodeId: id,
-    visibleIds: flattenVisible(current.nodes, current.childrenByParent, expandedIds),
-  }));
+  store.update((current) => ({ ...withNodeRevealed(current, id), focusedNodeId: id }));
   return true;
 }
 
@@ -31,12 +21,32 @@ export function setAllFoldersExpanded(store: RendererStore, expanded: boolean): 
       .filter((node) => node.kind === "folder")
       .map((node) => node.id);
     const expandedIds = new Set(expanded ? folderIds : []);
-    return {
-      ...state,
-      expandedIds,
-      visibleIds: flattenVisible(state.nodes, state.childrenByParent, expandedIds),
-    };
+    return withFolderExpansion(state, expandedIds);
   });
+}
+
+/**
+ * @name withFolderExpansion
+ * @description The state after expanding or collapsing folders in bulk. The
+ * inbox follows the folders, and long folders return to their cap.
+ * @example
+ * store.update((state) => withFolderExpansion(state, new Set()));
+ */
+export function withFolderExpansion(
+  state: RendererState,
+  expandedIds: ReadonlySet<string>,
+): RendererState {
+  const treeView = state.treeView && {
+    ...state.treeView,
+    inboxOpen: expandedIds.size > 0,
+    shownIds: new Set<string>(),
+  };
+  return {
+    ...state,
+    expandedIds,
+    treeView,
+    visibleIds: visibleRows({ ...state, expandedIds, treeView }),
+  };
 }
 
 /**

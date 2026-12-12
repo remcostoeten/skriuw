@@ -6,8 +6,9 @@ import {
 import { showToast } from "@/shared/ui/toast";
 import { JOURNAL_ROOT_ID } from "@skriuw/renderer-core/journal/constants";
 import { databaseHash } from "@skriuw/renderer-core/route/app-route";
-import { ancestorIds, flattenVisible, selectedTreeRoots } from "@skriuw/renderer-core/store/tree";
+import { selectedTreeRoots } from "@skriuw/renderer-core/store/tree";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
+import { revealNodeInTree, withFolderExpansion } from "@/features/sidebar/tree-state";
 import { nextFolderExpansion } from "./expansion";
 
 export { activateNote } from "@/features/notes/navigation";
@@ -41,25 +42,11 @@ export function openAsDatabase(folderId: string | null): void {
 export function toggleAllFolders(store: RendererStore): void {
   const state = store.getState();
   const expandedIds = nextFolderExpansion(state.nodes, state.expandedIds);
-  store.update((current) => ({
-    ...current,
-    expandedIds,
-    visibleIds: flattenVisible(current.nodes, current.childrenByParent, expandedIds),
-  }));
+  store.update((current) => withFolderExpansion(current, expandedIds));
 }
 
 export function revealNode(store: RendererStore, id: string): void {
-  const state = store.getState();
-  const expandedIds = new Set(state.expandedIds);
-  for (const ancestorId of ancestorIds(state.nodes, id)) {
-    expandedIds.add(ancestorId);
-  }
-  store.update((current) => ({
-    ...current,
-    expandedIds,
-    focusedNodeId: id,
-    visibleIds: flattenVisible(current.nodes, current.childrenByParent, expandedIds),
-  }));
+  revealNodeInTree(store, id);
 }
 
 function isInSubtree(state: RendererState, nodeId: string, rootId: string): boolean {

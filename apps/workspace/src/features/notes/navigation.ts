@@ -1,4 +1,5 @@
 import { opensNotesInTabs } from "@skriuw/renderer-core/settings/open-notes-in-tabs";
+import { spaceNoteIds } from "@skriuw/renderer-core/store/tree-view";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 
 export function activateNote(store: RendererStore, id: string | null): void {
@@ -8,7 +9,7 @@ export function activateNote(store: RendererStore, id: string | null): void {
 /**
  * The sequence `previousNote`/`nextNote` walk: the focused pane's tab strip
  * when notes open in tabs (and more than one tab is open), the sidebar's
- * note order otherwise.
+ * note order otherwise, limited to the open space.
  */
 export function noteNavigationOrder(state: RendererState): readonly string[] {
   if (opensNotesInTabs(state.settings)) {
@@ -18,7 +19,7 @@ export function noteNavigationOrder(state: RendererState): readonly string[] {
       return pane.openNoteIds;
     }
   }
-  return state.noteIds;
+  return spaceNoteIds(state);
 }
 
 export function navigateNote(store: RendererStore, direction: -1 | 1): void {

@@ -1,8 +1,9 @@
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { shortcutDefinition } from "@/commands/bindings";
+import { SPACE_INDEX_ACTION_IDS } from "@/commands/definitions";
 import { onRoute, type AppCommand } from "@/commands/registry";
 import { targetNoteId } from "@/features/notes/target-note";
-import { createFolder, createNote, setNodePinned } from "@/features/notes/operations";
+import { setNodePinned } from "@/features/notes/operations";
 import {
   duplicateCurrentNote,
   restoreTrashedNote,
@@ -18,21 +19,70 @@ import { renameCurrentNote } from "@/features/sidebar/tree-state";
 import {
   CopyIcon,
   EraserIcon,
+  FolderOpenIcon,
   FolderPlusIcon,
   NewNoteIcon,
   PencilIcon,
   PinIcon,
+  PlusIcon,
   SearchIcon,
   Trash2Icon,
 } from "@/shared/icons/static";
 import { showToast } from "@/shared/ui/toast";
 import { captureRenameReturnFocus } from "./rename-focus";
 import { requestSidebarSearch } from "./search/request";
+import { createFolderInSpace, createNoteInSpace, openSpaceAt } from "./spaces/operations";
+import { requestSpacePanel } from "./spaces/request";
 
 const onNotesRoute = onRoute("notes");
 
+/** One hidden command per digit key; the cheat sheet lists the bindings instead. */
+function spaceIndexCommands(store: RendererStore): AppCommand[] {
+  return SPACE_INDEX_ACTION_IDS.map((shortcut, position) => ({
+    id: `open-space-${position}`,
+    label: shortcutDefinition(shortcut).label,
+    group: "Navigation",
+    keywords: ["space"],
+    shortcut,
+    visible: () => false,
+    enabled: onNotesRoute,
+    run: () => {
+      openSpaceAt(store, position);
+    },
+  }));
+}
+
 export function sidebarCommands(store: RendererStore, openSidebar: () => void): AppCommand[] {
   return [
+    ...spaceIndexCommands(store),
+    {
+      id: "switch-space",
+      label: "Switch space",
+      group: "Navigation",
+      keywords: ["space", "area", "workspace", "switch"],
+      icon: <FolderOpenIcon size={15} />,
+      shortcut: "openSpaceSwitcher",
+      hint: shortcutDefinition("openSpaceSwitcher").description,
+      enabled: onNotesRoute,
+      run: () => {
+        openSidebar();
+        requestSpacePanel("switch");
+      },
+    },
+    {
+      id: "new-space",
+      label: "New space",
+      group: "Actions",
+      keywords: ["create", "space", "area", "folder"],
+      icon: <PlusIcon size={15} />,
+      shortcut: "createSpace",
+      hint: shortcutDefinition("createSpace").description,
+      enabled: onNotesRoute,
+      run: () => {
+        openSidebar();
+        requestSpacePanel("create");
+      },
+    },
     {
       id: "new-note",
       label: "New note",
@@ -41,7 +91,7 @@ export function sidebarCommands(store: RendererStore, openSidebar: () => void): 
       icon: <NewNoteIcon size={15} />,
       shortcut: "createNote",
       enabled: onNotesRoute,
-      run: () => createNote(store, null),
+      run: () => createNoteInSpace(store),
     },
     {
       id: "new-folder",
@@ -51,7 +101,7 @@ export function sidebarCommands(store: RendererStore, openSidebar: () => void): 
       icon: <FolderPlusIcon size={15} />,
       shortcut: "createFolder",
       enabled: onNotesRoute,
-      run: () => createFolder(store, null),
+      run: () => createFolderInSpace(store),
     },
     {
       id: "search-notes",

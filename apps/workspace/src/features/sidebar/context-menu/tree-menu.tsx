@@ -9,6 +9,7 @@ import {
   DownloadIcon,
   FilePlusIcon,
   FileTextIcon,
+  FolderIcon,
   FolderInputIcon,
   FolderPlusIcon,
   FoldVerticalIcon,
@@ -19,6 +20,7 @@ import {
   PencilIcon,
   PinIcon,
   PinOffIcon,
+  PlusIcon,
   ShareIcon,
   TableIcon,
   Trash2Icon,
@@ -35,7 +37,15 @@ import {
   ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@/shared/ui/context-menu";
+import { JOURNAL_ROOT_ID } from "@skriuw/renderer-core/journal/constants";
+import { isVirtualRow, spaceIds } from "@skriuw/renderer-core/store/tree-view";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
+import {
+  createFolderInSpace,
+  createNoteIn,
+  createNoteInSpace,
+  toggleSpace,
+} from "../spaces/operations";
 import type { RowGestures } from "../touch/row-gestures";
 import {
   FOLDER_STRUCTURE_DEPTHS,
@@ -43,7 +53,6 @@ import {
   canShareNotes,
   copyFolderStructure,
   createFolder,
-  createNote,
   exportNoteAsMarkdown,
   moveNode,
   moveTargetFolders,
@@ -98,7 +107,7 @@ export function TreeContextMenu({ store, asideRef, touch, onMove, children }: Tr
     touch.reset();
     const rowEl = (event.target as HTMLElement).closest<HTMLElement>("[data-row-key]");
     const id = rowEl?.getAttribute("data-row-key") ?? null;
-    if (id === null) {
+    if (id === null || isVirtualRow(id)) {
       setContextTarget({ kind: "root" });
       return;
     }
@@ -159,7 +168,7 @@ export function TreeContextMenu({ store, asideRef, touch, onMove, children }: Tr
 function RootEntries({ store }: StoreProps) {
   return (
     <>
-      <ContextMenuItem onClick={() => createNote(store, null)} className="gap-2">
+      <ContextMenuItem onClick={() => createNoteInSpace(store)} className="gap-2">
         <FilePlusIcon className="w-4 h-4" />
         New note
         <ContextMenuShortcut keys="N" />
@@ -169,7 +178,7 @@ function RootEntries({ store }: StoreProps) {
         New note from template…
         <ContextMenuShortcut keys="T" />
       </ContextMenuItem>
-      <ContextMenuItem onClick={() => createFolder(store, null)} className="gap-2">
+      <ContextMenuItem onClick={() => createFolderInSpace(store)} className="gap-2">
         <FolderPlusIcon className="w-4 h-4" />
         New folder
         <ContextMenuShortcut keys="F" />
@@ -266,6 +275,7 @@ function ItemEntries({ store, id }: NodeProps) {
   const isBulkSelection = store.getState().selectedNodeIds.size > 1;
   const isPinned = (store.getState().sourceNodes.get(id)?.pinnedAt ?? null) !== null;
   const isLocked = (store.getState().sourceNodes.get(id)?.lockedAt ?? null) !== null;
+  const isSpace = spaceIds(store.getState()).includes(id);
   return (
     <>
       {!isBulkSelection && (
@@ -293,7 +303,14 @@ function ItemEntries({ store, id }: NodeProps) {
           </ContextMenuItem>
           {node.kind === "folder" && (
             <>
-              <ContextMenuItem onClick={() => createNote(store, id)} className="gap-2">
+              {id !== JOURNAL_ROOT_ID && (
+                <ContextMenuItem onClick={() => toggleSpace(store, id)} className="gap-2">
+                  {isSpace ? <FolderIcon className="w-4 h-4" /> : <PlusIcon className="w-4 h-4" />}
+                  {isSpace ? "Turn into folder" : "Make space"}
+                  <ContextMenuShortcut keys="S" />
+                </ContextMenuItem>
+              )}
+              <ContextMenuItem onClick={() => createNoteIn(store, id)} className="gap-2">
                 <FilePlusIcon className="w-4 h-4" />
                 New note inside
                 <ContextMenuShortcut keys="N" />

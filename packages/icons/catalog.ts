@@ -74,6 +74,7 @@ export const GLYPH_NAMES = [
   "lock_closed",
   "lock_open",
   "mail",
+  "mail_inbox",
   "math_formula",
   "maximize",
   "more_horizontal",
