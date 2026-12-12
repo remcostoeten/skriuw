@@ -22,7 +22,6 @@ export default async function FeatureDetailPage() {
       <DocArticle
         page={featureDetailPage}
         rendered={rendered}
-        crumbs={[{ label: "Documentation", href: "/docs/" }, overview]}
         previous={{ title: overview.label, href: overview.href }}
         next={next && { title: next.title, href: docHref(next) }}
       />

@@ -30,10 +30,7 @@ export default async function AdrIndexPage() {
   return (
     <>
       <PageHero
-        index="05"
-        label="decision records"
         marks={[`${records.length} records`, "Written in the repo", "Newest first"]}
-        eyebrow="Architecture decision records"
         title={
           <>
             Architecture decisions,
@@ -48,7 +45,7 @@ export default async function AdrIndexPage() {
       />
 
       <section>
-        <SectionHead index="01" label="records" title="Newest first." />
+        <SectionHead title="Newest first." />
         <ol className="mt-8 list-none divide-y divide-dashed divide-line p-0">
           {records.map((record) => (
             <li

@@ -4,7 +4,6 @@ export type DocPage = {
   slug: string;
   title: string;
   metaTitle: string;
-  kicker: string;
   description: string;
   source: string;
   outlineLabels?: boolean;
@@ -17,7 +16,6 @@ export const featureDetailPage: DocPage = {
   slug: "features/all",
   title: "Every feature in detail",
   metaTitle: "Every Skriuw feature in detail: editor, journal, tasks, sync and AI",
-  kicker: "In detail",
   description:
     "Each Skriuw feature with how it works, its shortcuts, what it stores and the decision records behind it.",
   source: "docs/FEATURES.md",
@@ -28,7 +26,6 @@ export const featuresPage: DocPage = {
   slug: "features",
   title: "Features",
   metaTitle: "Features: local-first notes, journal, tasks, search and sync",
-  kicker: "Every feature",
   description:
     "The Skriuw feature list: the editor, journal, tasks, search, history, import and export, sync, AI and the mobile app.",
   source: "docs/FEATURES.md",
@@ -36,13 +33,22 @@ export const featuresPage: DocPage = {
   detail: featureDetailPage,
 };
 
+export const importGuidePage: DocPage = {
+  slug: "provider-import",
+  title: "Import notes from another app",
+  metaTitle: "Import notes from Obsidian, Notion, Evernote, Bear and more",
+  description:
+    "How to export your notes from Obsidian, Notion, Bear, Evernote, Joplin, Google Keep, Apple Notes and others, and import them into Skriuw.",
+  source: "docs/provider-import.md",
+};
+
 export const docPages: DocPage[] = [
   featuresPage,
+  importGuidePage,
   {
     slug: "architecture",
     title: "Architecture",
     metaTitle: "Architecture: Rust core, SQLite storage and the operation pipeline",
-    kicker: "How it is built",
     description:
       "The Rust domain layer, SQLite as canonical storage, the operation pipeline, and the rules that keep disk access out of navigation.",
     source: "docs/ARCHITECTURE.md",
@@ -51,7 +57,6 @@ export const docPages: DocPage[] = [
     slug: "performance-contract",
     title: "Performance contract",
     metaTitle: "Performance contract: the interaction budgets Skriuw is held to",
-    kicker: "Interaction budgets",
     description:
       "The interaction budgets Skriuw is held to, how each one is measured, and what happens to a change that breaks them.",
     source: "docs/performance-contract.md",

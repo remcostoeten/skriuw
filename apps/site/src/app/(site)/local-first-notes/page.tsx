@@ -28,22 +28,18 @@ export const metadata: Metadata = {
 
 const capabilities = [
   {
-    tag: "Write and navigate",
     title: "Notes are held in memory",
     body: "Typing and switching notes update the screen immediately. Neither waits for disk, IPC or the network.",
   },
   {
-    tag: "Store",
     title: "SQLite stores your workspace",
     body: "SQLite is the source of truth for your notes. Images are local files named by their content hash, not remote links or data embedded in the note.",
   },
   {
-    tag: "Recover",
     title: "Four ways to get a note back",
     body: "Skriuw keeps verified backups, a trash, portable workspace archives and Git history in the background.",
   },
   {
-    tag: "Leave",
     title: "Export as Markdown",
     body: "Export one note or the whole workspace as Markdown. Links and images are included, and the files read fine in any text editor.",
   },
@@ -51,17 +47,14 @@ const capabilities = [
 
 const durability = [
   {
-    term: "Notes",
     title: "Markdown export",
     body: "You can export a single note or a whole workspace to files that open in other apps.",
   },
   {
-    term: "Workspace",
     title: "Versioned archives",
     body: "Archives hold the structured workspace state. The format is versioned and tested for compatibility.",
   },
   {
-    term: "History",
     title: "Git history in the background",
     body: "Skriuw records versions with Git in the background, so the editor never waits for it.",
   },
@@ -83,10 +76,7 @@ export default function LocalFirstNotesPage() {
       />
 
       <PageHero
-        index="02"
-        label="local-first"
         marks={["Notes in SQLite on disk", "Backups and trash recovery", "Sync is opt-in"]}
-        eyebrow="No account, no telemetry"
         title="Notes stored on your device."
         lede="Skriuw keeps your notes in SQLite on your device. You don't need an account, it sends no telemetry, and sync and AI stay off until you turn them on."
         actions={[
@@ -96,8 +86,6 @@ export default function LocalFirstNotesPage() {
       />
 
       <PageSection
-        index="01"
-        label="What local means"
         lead="Notes load from your device"
         trail="not from a server."
         intro="Desktop workspaces live in SQLite on disk. Browser workspaces use the same Rust core compiled to WebAssembly and store SQLite in the browser's private filesystem."
@@ -106,8 +94,6 @@ export default function LocalFirstNotesPage() {
       </PageSection>
 
       <PageSection
-        index="02"
-        label="The boundary"
         lead="What uses the network"
         intro="Skriuw has three features that use the network: sync, remote AI and update checks. The lists below show what is on before and after you opt in."
       >
@@ -138,12 +124,7 @@ export default function LocalFirstNotesPage() {
         />
       </PageSection>
 
-      <PageSection
-        index="03"
-        label="Durability"
-        lead="Your notes aren't locked"
-        trail="into one database."
-      >
+      <PageSection lead="Your notes aren't locked" trail="into one database.">
         <TermGrid terms={durability} />
       </PageSection>
 

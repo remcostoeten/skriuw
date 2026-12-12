@@ -20,7 +20,6 @@ export default async function FeaturesPage() {
       <DocHeader
         page={featuresPage}
         lede={lede}
-        crumbs={[{ label: "Documentation", href: "/docs/" }]}
         actions={
           <Link href={detailHref} className={outlineButton}>
             {featureDetailPage.title}

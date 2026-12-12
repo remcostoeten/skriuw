@@ -31,10 +31,7 @@ export default async function DocsIndexPage() {
   return (
     <>
       <PageHero
-        index="05"
-        label="documentation"
         marks={["Written in the repo", "Rendered at build time", "Source linked on each page"]}
-        eyebrow="Skriuw documentation"
         title={
           <>
             The documents in the repository,
@@ -49,12 +46,11 @@ export default async function DocsIndexPage() {
       />
 
       <section>
-        <SectionHead index="01" label="pages" title="Documentation pages." />
+        <SectionHead title="Documentation pages." />
         <ul className="mt-8 grid list-none gap-3 p-0 sm:grid-cols-2">
           {docPages.map((page) => (
             <li key={page.slug} className={cn(card, "relative flex flex-col p-6")}>
-              <span className="caps text-ink-400">{page.kicker}</span>
-              <h2 className="mt-4 text-[17px] font-medium tracking-[-0.01em] text-ink-900">
+              <h2 className="text-[17px] font-medium tracking-[-0.01em] text-ink-900">
                 <Link
                   href={docHref(page)}
                   className="outline-none after:absolute after:inset-0 after:rounded-[10px] focus-visible:after:outline-2 focus-visible:after:outline-accent/60"
@@ -80,19 +76,13 @@ export default async function DocsIndexPage() {
 
       <section>
         <SectionHead
-          index="02"
-          label="decision records"
           title="Recent architecture decisions."
           action={{ label: `All ${records.length} records`, href: "/docs/adr/" }}
         />
         <ul className="mt-8 grid list-none gap-3 p-0 sm:grid-cols-2">
           {latest.map((record) => (
             <li key={record.slug} className={cn(card, "relative flex flex-col p-6")}>
-              <span className="caps flex items-center gap-2 text-ink-400">
-                <span className="text-accent tabular-nums">{record.kicker}</span>
-                {record.date}
-              </span>
-              <h2 className="mt-4 text-[17px] font-medium tracking-[-0.01em] text-ink-900">
+              <h2 className="text-[17px] font-medium tracking-[-0.01em] text-ink-900">
                 <Link
                   href={docHref(record)}
                   className="outline-none after:absolute after:inset-0 after:rounded-[10px] focus-visible:after:outline-2 focus-visible:after:outline-accent/60"
@@ -101,6 +91,10 @@ export default async function DocsIndexPage() {
                 </Link>
               </h2>
               <p className="mt-2 text-[14px] leading-[22px] text-ink-500">{record.description}</p>
+              <p className="mt-auto flex items-center gap-2 pt-5 font-mono text-[11px] text-ink-400">
+                <span className="text-accent tabular-nums">{record.kicker}</span>
+                {record.date}
+              </p>
             </li>
           ))}
         </ul>

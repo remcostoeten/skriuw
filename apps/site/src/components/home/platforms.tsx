@@ -17,7 +17,6 @@ import {
 type Action = { label: string; href: string; icon?: ReactNode };
 
 type Surface = {
-  label: string;
   lead: string;
   body: string;
   actions: Action[];
@@ -27,7 +26,6 @@ type Surface = {
 
 const surfaces: Surface[] = [
   {
-    label: "Desktop",
     lead: "Desktop app for macOS, Windows and Linux.",
     body: "Your workspace is stored in SQLite on your disk. It works offline and needs no account.",
     actions: [
@@ -39,7 +37,6 @@ const surfaces: Surface[] = [
     vignette: <DesktopVignette />,
   },
   {
-    label: "Browser",
     lead: "Runs in a browser tab.",
     body: "Open skriuw.com/app and start writing. Nothing is uploaded until you sign in.",
     actions: [{ label: "Open the app", href: appUrl, icon: <Globe className="size-3" /> }],
@@ -47,7 +44,6 @@ const surfaces: Surface[] = [
     vignette: <BrowserVignette />,
   },
   {
-    label: "Your files",
     lead: "Markdown export and backups.",
     body: "Export a note or your whole workspace as Markdown. The desktop app backs up every six hours by default and verifies each backup. The code is open source.",
     actions: [{ label: "Source", href: repoUrl }],
@@ -69,13 +65,12 @@ export function HomePlatforms() {
       <div ref={gridRef} className="reveal-group mt-8 grid gap-3 lg:grid-cols-3">
         {surfaces.map((surface, index) => (
           <article
-            key={surface.label}
+            key={surface.lead}
             style={stagger(index)}
             className={cn(card, "vg-card flex flex-col overflow-hidden")}
           >
             <div className="p-5 pb-0">
-              <p className="caps text-ink-400">{surface.label}</p>
-              <p className="mt-3 text-[15px] leading-[22px] text-ink-900">
+              <p className="text-[15px] leading-[22px] text-ink-900">
                 <strong className="font-medium">{surface.lead}</strong>{" "}
                 <span className="text-ink-500">{surface.body}</span>
               </p>

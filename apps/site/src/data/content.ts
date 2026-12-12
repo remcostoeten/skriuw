@@ -77,48 +77,36 @@ export const importSources = [
 
 export const bentoCards = [
   {
-    keys: "⌘ /",
-    hint: "toggle source",
     vignette: "editor" as const,
     title: "Rich text editor that saves Markdown",
     body: "Type `# `, `- ` or `**bold**` and the text formats as you write. Switch to the raw Markdown source at any time.",
     span: "lg:col-span-8",
   },
   {
-    keys: "d",
-    hint: "go to date",
     vignette: "journal" as const,
     title: "Daily journal",
     body: "One entry per day, with a mood and a calendar. An On this day section lists entries from a week ago, a month ago and earlier years.",
     span: "lg:col-span-4",
   },
   {
-    keys: "# $ @",
-    hint: "reference anything",
     vignette: "links" as const,
     title: "Tags, people, and note links",
     body: "Type # for a tag, $ for a person and @ for a note link. Links are stored by ID, so renaming a note, tag or person updates every mention.",
     span: "lg:col-span-4",
   },
   {
-    keys: "auto",
-    hint: "on every save",
     vignette: "history" as const,
     title: "Version history for every note",
     body: "Skriuw records each save in Git in the background, so typing never waits for it. Open a version as a diff and restore it.",
     span: "lg:col-span-4",
   },
   {
-    keys: "⌘ ⇧ L",
-    hint: "lock folder",
     vignette: "lock" as const,
     title: "Locked notes and encrypted sync",
     body: "Lock a note or a folder behind a PIN or passphrase. Sync is end-to-end encrypted, so the sync server stores data it can't read.",
     span: "lg:col-span-4",
   },
   {
-    keys: "⌘ K",
-    hint: "command palette",
     vignette: "palette" as const,
     title: "Command palette",
     body: "Search note titles and bodies, run commands, and open notes in tabs or a split view. You can remap shortcuts in settings.",
@@ -129,17 +117,14 @@ export const bentoCards = [
 
 export const proofPoints = [
   {
-    label: "typing",
     title: "Typing doesn't wait for storage",
     body: "The editor updates in memory first. The save to disk happens afterward and doesn't block the next keystroke.",
   },
   {
-    label: "opening notes",
     title: "Switching notes doesn't wait for storage",
     body: "The performance contract requires that navigation never waits for disk, IPC or the network.",
   },
   {
-    label: "tests",
     title: "More than 1,300 automated tests",
     body: "They cover the backend, desktop app, renderer, store and UI architecture, plus a keyboard-driven end-to-end suite.",
   },

@@ -5,6 +5,7 @@ export type AdrStatus = "accepted" | "proposed" | "superseded" | "deprecated";
 
 export type AdrRecord = DocPage & {
   number: string;
+  kicker: string;
   file: string;
   date: string;
   status: AdrStatus;

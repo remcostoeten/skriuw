@@ -5,8 +5,6 @@ import { card } from "@/components/frame/control";
 import { SiteFrame } from "@/components/frame/site-frame";
 
 type Props = {
-  code: string;
-  label: string;
   title: string;
   lede: string;
   actions: ReactNode;
@@ -14,15 +12,11 @@ type Props = {
   suggestions: Array<{ label: string; href: string; hint: string }>;
 };
 
-export function StatusPage({ code, label, title, lede, actions, note, suggestions }: Props) {
+export function StatusPage({ title, lede, actions, note, suggestions }: Props) {
   return (
     <SiteFrame>
       <section className="hy-dots py-20! max-[620px]:py-12!">
-        <p className="caps flex items-center gap-2 text-ink-400">
-          <span className="text-accent tabular-nums">{code}</span>
-          {label}
-        </p>
-        <h1 className="mt-5 max-w-[720px] font-serif text-[40px] leading-[42px] font-normal tracking-[-1.2px] text-balance text-ink-900 md:text-[52px] md:leading-[52px] md:tracking-[-1.8px]">
+        <h1 className="max-w-[720px] font-serif text-[40px] leading-[42px] font-normal tracking-[-1.2px] text-balance text-ink-900 md:text-[52px] md:leading-[52px] md:tracking-[-1.8px]">
           {title}
         </h1>
         <p className="mt-6 max-w-[580px] text-[17px] leading-[26px] text-ink-500">{lede}</p>

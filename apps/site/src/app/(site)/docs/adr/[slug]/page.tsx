@@ -64,11 +64,7 @@ export default async function AdrPage({ params }: Props) {
       <DocArticle
         page={record}
         rendered={rendered}
-        crumbs={[
-          { label: "Documentation", href: "/docs/" },
-          { label: section.name, href: section.path },
-        ]}
-        meta={<AdrStatusLine status={record.status} date={record.date} />}
+        meta={<AdrStatusLine kicker={record.kicker} status={record.status} date={record.date} />}
         previous={older && { title: `${older.kicker}: ${older.title}`, href: docHref(older) }}
         next={newer && { title: `${newer.kicker}: ${newer.title}`, href: docHref(newer) }}
       />

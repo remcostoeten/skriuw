@@ -31,19 +31,16 @@ export const metadata: Metadata = {
 
 const surfaces = [
   {
-    term: "Desktop",
-    title: "SQLite on disk",
+    title: "Desktop: SQLite on disk",
     body: "Stores the workspace in SQLite on disk, with local image files. Git history and verified backups run in the background.",
   },
   {
-    term: "Browser",
-    title: "SQLite through WebAssembly",
+    title: "Browser: SQLite through WebAssembly",
     body: "The same Rust core runs as WebAssembly and stores the workspace in the browser's private file system (OPFS).",
   },
   {
-    term: "Both",
     title: "Sync is optional",
-    body: "Both work without an account. Sign in only to sync the workspace to another device.",
+    body: "Both apps work without an account. Sign in only to sync the workspace to another device.",
   },
 ];
 
@@ -64,10 +61,6 @@ export default function DownloadPage() {
       />
 
       <PageHero
-        index="01"
-        label="download"
-        marks={["Native shell", "Local database", "Your filesystem"]}
-        eyebrow="Free, open source, no account required"
         title="Download Skriuw."
         lede="Skriuw runs natively on macOS, Windows and Linux. The browser build uses the same Rust core and stores its database in the browser's private file storage."
         leadAction={
@@ -81,8 +74,6 @@ export default function DownloadPage() {
       />
 
       <PageSection
-        index="01"
-        label="Install channels"
         lead="Install with a package manager"
         trail="or download a release file."
         intro="Every desktop build stores the workspace locally in SQLite. Package manager installs and direct release assets run the same application."
@@ -110,8 +101,6 @@ export default function DownloadPage() {
       </PageSection>
 
       <PageSection
-        index="02"
-        label="Desktop and browser"
         lead="The desktop app stores data on disk,"
         trail="the browser app stores it in the browser."
       >

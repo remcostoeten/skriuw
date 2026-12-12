@@ -40,7 +40,6 @@ export default async function DocPage({ params }: Props) {
       <DocArticle
         page={page}
         rendered={rendered}
-        crumbs={[{ label: "Documentation", href: "/docs/" }]}
         previous={previous && { title: previous.title, href: docHref(previous) }}
         next={next && { title: next.title, href: docHref(next) }}
       />

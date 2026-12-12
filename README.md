@@ -44,10 +44,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/demo.gif" width="100%" alt="Creating a note in Skriuw: the slash menu, Markdown shortcuts, a #tag, an @note link, raw Markdown mode, then jumping to the linked note from the command palette" />
+  <img src="docs/assets/demo.webp" width="100%" alt="Writing a note in Skriuw with the slash menu, a #tag and an @note link, the same note as raw Markdown, a card moving across the Books board, and the workspace in six themes" />
 </p>
 <p align="center">
-  <sub>The browser build at <a href="https://skriuw.com/app">skriuw.com/app</a>, driven from the keyboard, captured in real time and uncut. The desktop app is the same renderer on the same Rust core.</sub>
+  <sub>The browser build at <a href="https://skriuw.com/app">skriuw.com/app</a>. The screens come from the app; the camera moves and transitions were added afterwards. The desktop app is the same renderer on the same Rust core.</sub>
 </p>
 
 Your workspace is a SQLite database on your machine. Typing updates the screen in the same frame, without waiting for the disk, a server, or an account. A browser build runs at [skriuw.com/app](https://skriuw.com/app) without an install. It lacks some desktop features, listed in the [platform table](docs/FEATURES.md#mobile-app-ios-and-android).

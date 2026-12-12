@@ -19,8 +19,6 @@ export default function RouteError({ error, retry }: Props) {
 
   return (
     <StatusPage
-      code="500"
-      label="site error"
       title="This page failed to render."
       lede="The site hit an error before it could show this page. Try again, or go back to the homepage. Your notes are stored by the app, not by this site, so this error doesn't affect them."
       actions={

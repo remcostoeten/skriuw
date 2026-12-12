@@ -73,10 +73,7 @@ async function SharedNoteBody({ params }: Props) {
     <>
       <header className="border-b border-border">
         <div className={cn("mx-auto w-full px-4 py-10 sm:px-5 lg:py-12", width)}>
-          <p className="font-mono text-[12px] tracking-[0.08em] text-ink-400 uppercase">
-            Shared note
-          </p>
-          <h1 className="mt-3 font-serif text-[28px] leading-[34px] font-normal tracking-[-0.5px] text-balance text-ink-900 md:text-[32px] md:leading-[38px]">
+          <h1 className="font-serif text-[28px] leading-[34px] font-normal tracking-[-0.5px] text-balance text-ink-900 md:text-[32px] md:leading-[38px]">
             {note.title || "Untitled"}
           </h1>
           <p className="mt-3 font-mono text-[12px] text-ink-400">
@@ -121,10 +118,7 @@ function SharedNoteFallback() {
   return (
     <header className="border-b border-border">
       <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-5 lg:py-12">
-        <p className="font-mono text-[12px] tracking-[0.08em] text-ink-400 uppercase">
-          Shared note
-        </p>
-        <div className="mt-4 h-8 w-2/3 rounded-card bg-ink-100" />
+        <div className="h-8 w-2/3 rounded-card bg-ink-100" />
       </div>
     </header>
   );

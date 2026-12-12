@@ -36,22 +36,18 @@ let notes = local_first();
 
 const surface = [
   {
-    tag: "Blocks and marks",
     title: "Formatting options",
     body: "Six heading levels, quotes, tables, fenced code, bullet, numbered and collapsible lists, checklists, alignment, underline and highlight colors.",
   },
   {
-    tag: "Paste",
     title: "Pasted Markdown renders",
     body: "Pasted Markdown appears as headings, lists, tables and code. Rich HTML from a web page pastes as formatted text. Raw mode keeps pasted text as source.",
   },
   {
-    tag: "Links and references",
     title: "Links survive renames",
     body: "Wikilinks export as [[title]]. Inside the workspace, tags, people, backlinks and note links are stored by ID, so renaming a note doesn't break them.",
   },
   {
-    tag: "Large notes",
     title: "Notes with thousands of blocks",
     body: "The editor renders a window of 192 blocks. Select all, copy, search, undo and accessibility navigation still cover the whole document.",
   },
@@ -59,17 +55,14 @@ const surface = [
 
 const portability = [
   {
-    term: "Export",
     title: "Plain Markdown files",
     body: "Export one note or the whole workspace as Markdown, with images in an images/ directory.",
   },
   {
-    term: "Links",
     title: "Link labels update after renames",
     body: "Internal links point to note IDs, so they keep working after a rename. Exported labels change to the new title.",
   },
   {
-    term: "Source",
     title: "Ambiguous links stay as source",
     body: "Ambiguous links and unsupported syntax stay as source text instead of being converted by guess.",
   },
@@ -92,10 +85,7 @@ export default function MarkdownNotesPage() {
       />
 
       <PageHero
-        index="03"
-        label="markdown"
         marks={["Readable source", "Structured editor", "Portable archive"]}
-        eyebrow="Rich text editor and raw Markdown view"
         title="Write in rich text or raw Markdown."
         lede="Markdown shortcuts like # and - turn into headings and lists as you type. The raw view shows the Markdown source of the same note."
         actions={[
@@ -105,8 +95,6 @@ export default function MarkdownNotesPage() {
       />
 
       <PageSection
-        index="01"
-        label="One note, two views"
         lead="Edit the rendered note"
         trail="or its Markdown source."
         intro="Markdown shortcuts turn into structure as you type. The raw view shows the Markdown source with optional line numbers, word count, cursor row and column, and jump-to-row."
@@ -157,18 +145,11 @@ export default function MarkdownNotesPage() {
         </div>
       </PageSection>
 
-      <PageSection
-        index="02"
-        label="Editor features"
-        lead="Headings, lists, tables and code"
-        trail="work as you type."
-      >
+      <PageSection lead="Headings, lists, tables and code" trail="work as you type.">
         <CardGrid columns={4} items={surface} />
       </PageSection>
 
       <PageSection
-        index="03"
-        label="Portability"
         lead="Markdown Skriuw can't convert"
         trail="stays as source text."
         intro="When the structured editor can't represent some Markdown safely, Skriuw keeps the exact source in raw mode. Frontmatter and footnotes stay as source text until the structured editor supports them."

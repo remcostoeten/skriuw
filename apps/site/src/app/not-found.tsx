@@ -14,8 +14,6 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <StatusPage
-      code="404"
-      label="not found"
       title="Page not found."
       lede="The link is outdated or mistyped. Your notes are stored by the app, not by this site, so nothing is lost."
       actions={

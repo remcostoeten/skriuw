@@ -12,19 +12,13 @@ export function FeatureOverview({ sections, href }: Props) {
   return (
     <section>
       <ol className="list-none p-0">
-        {sections.map((section, index) => (
+        {sections.map((section) => (
           <li
             key={section.id}
             className="grid gap-5 border-t border-dashed border-line py-8 first:border-t-0 first:pt-0 last:pb-0 lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)] lg:gap-12"
           >
             <div>
-              <p className="caps flex items-center gap-2 text-ink-400">
-                <span className="text-accent tabular-nums">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
-                {section.items.length > 0 ? `${section.items.length} features` : null}
-              </p>
-              <h2 className="mt-3 font-serif text-[24px] leading-[30px] font-normal tracking-[-0.4px] text-ink-900">
+              <h2 className="font-serif text-[24px] leading-[30px] font-normal tracking-[-0.4px] text-ink-900">
                 <Link
                   href={`${href}#${section.id}`}
                   className="transition-colors hover:text-accent"

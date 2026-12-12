@@ -15,8 +15,6 @@ const styles = `
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#131211;--card:#1a1817;--ink-400:#8a827c;--ink-500:#a9a19b;--ink-900:#f4f0ec;--line:#2d2928;--accent:#d99a9a}}
 body{margin:0;background:var(--bg);color:var(--ink-900);font:400 16px/26px ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 .wrap{margin:2.5rem auto;display:flex;min-height:calc(100svh - 5rem);width:min(1200px,calc(100% - 32px));box-sizing:border-box;flex-direction:column;justify-content:center;padding:4rem 2rem;gap:1.5rem;border-inline:1px dashed var(--line);background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:16px 16px}
-.code{font:500 11.5px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.02em;text-transform:uppercase;color:var(--ink-400)}
-.code b{color:var(--accent);font-weight:500;margin-right:.5rem}
 h1{margin:0;max-width:44rem;font:400 48px/50px ui-serif,Georgia,serif;letter-spacing:-1.6px}
 p{margin:0;max-width:36rem;color:var(--ink-500)}
 .row{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.5rem}
@@ -44,9 +42,6 @@ export default function GlobalError({ error, retry }: Props) {
       </head>
       <body>
         <div className="wrap">
-          <span className="code">
-            <b>500</b>site error
-          </span>
           <h1>This page failed to load.</h1>
           <p>
             The site hit an error before it could render. Try again, or go back to the homepage.

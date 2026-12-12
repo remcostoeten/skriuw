@@ -9,7 +9,7 @@ import {
 } from "@/components/page/page-shell";
 import { JsonLd } from "@/components/page/json-ld";
 import { socialImage } from "@/data/seo";
-import { repoUrl } from "@/data/content";
+import { docHref, importGuidePage } from "@/modules/docs/pages";
 
 export const metadata: Metadata = {
   title: "Import from Obsidian, Notion, Bear and Apple Notes",
@@ -28,17 +28,14 @@ export const metadata: Metadata = {
 
 const steps = [
   {
-    index: "01 / Select",
     title: "Choose the local export",
     body: "Pick a folder, individual files, a ZIP, a provider backup or a JSON export. Skriuw detects the format on your device and uploads nothing.",
   },
   {
-    index: "02 / Inspect",
     title: "Review the preview",
     body: "Check the counts, destination, detected format, re-import mode and any warnings.",
   },
   {
-    index: "03 / Apply",
     title: "Apply the import",
     body: "Confirmed notes, folders, tags, properties, images and import receipts are saved in one atomic operation.",
   },
@@ -46,71 +43,59 @@ const steps = [
 
 const sources = [
   {
-    tag: "Vault folder",
     title: "Obsidian",
-    body: "Keeps the folder tree, supported frontmatter, image embeds that match one file, and wikilinks that match one note. Alias and heading wikilinks stay as source text.",
+    body: "Import the vault folder. Keeps the folder tree, supported frontmatter, image embeds that match one file, and wikilinks that match one note. Alias and heading wikilinks stay as source text.",
   },
   {
-    tag: "Markdown & CSV ZIP",
     title: "Notion",
     body: "Import the ZIP you download from Notion's Markdown & CSV export. Page UUID suffixes are removed, database rows become notes and CSV columns become typed properties.",
   },
   {
-    tag: ".bear2bk / TextBundle",
     title: "Bear",
-    body: "Reads Markdown, images, timestamps and exported tags. Encrypted and trashed notes are skipped and listed in the completion report.",
+    body: "Reads .bear2bk backups and TextBundles with their Markdown, images, timestamps and exported tags. Encrypted and trashed notes are skipped and listed in the completion report.",
   },
   {
-    tag: "Markdown files",
     title: "Apple Notes",
     body: "Export each note with File > Export as > Markdown in Apple Notes, put the files in one folder and import that folder. Skriuw doesn't read Apple's private Notes database.",
   },
   {
-    tag: "ENEX",
     title: "Evernote",
-    body: "Imports notebooks, checkboxes, code blocks, tables and formatting. Encrypted content and embedded attachments become placeholders listed in the report.",
+    body: "Imports notebooks, checkboxes, code blocks, tables and formatting from .enex files. Encrypted content and embedded attachments become placeholders listed in the report.",
   },
   {
-    tag: "RAW export folder",
     title: "Joplin",
     body: "Notebooks become nested folders and links to exported resources are resolved. Use Joplin's RAW export, not JEX.",
   },
   {
-    tag: "notes.json",
     title: "Simplenote",
-    body: "Imports active notes, tags, timestamps and pins. Trashed notes are skipped and counted.",
+    body: "Imports active notes, tags, timestamps and pins from notes.json. Trashed notes are skipped and counted.",
   },
   {
-    tag: "Markdown / text / ZIP",
     title: "Plain files",
-    body: "Import ordinary files and folders without choosing a provider. Skriuw also reads Google Keep Takeout folders and decrypted Standard Notes backups.",
+    body: "Import ordinary Markdown and text files, folders or ZIPs without choosing a provider. Skriuw also reads Google Keep Takeout folders and decrypted Standard Notes backups.",
   },
 ];
 
 const fidelity = [
   {
-    tag: "Links",
     title: "Only unique targets resolve",
     body: "A wikilink or image name that matches more than one note or file stays as source text instead of pointing at a guess.",
   },
   {
-    tag: "Unsupported syntax",
     title: "Preserved in raw mode",
     body: "Markdown the structured editor can't represent safely stays intact in raw mode. The import report lists unsupported attachments and unreadable files.",
   },
   {
-    tag: "Remote content",
     title: "Remote images are blocked by default",
     body: "Remote images stay blocked unless you allow downloads. The first import that links https images asks once, and downloaded images are stored in the workspace. Local images transfer with cancellable progress.",
   },
   {
-    tag: "Re-import",
     title: "Import receipts",
     body: "Receipts let a later import skip previous matches, update imported content or create copies.",
   },
 ];
 
-const importGuideUrl = `${repoUrl}/blob/daddy/docs/provider-import.md`;
+const importGuideUrl = docHref(importGuidePage);
 
 export default function ImportPage() {
   return (
@@ -129,10 +114,7 @@ export default function ImportPage() {
       />
 
       <PageHero
-        index="04"
-        label="import"
         marks={["Local source", "Previewed plan", "Atomic commit"]}
-        eyebrow="Obsidian, Notion, Bear, Apple Notes and more"
         title="Import notes from other apps."
         lede="Skriuw scans a local export and shows the notes, folders, properties, images and warnings it found. Nothing enters your workspace until you approve the import."
         actions={[
@@ -142,8 +124,6 @@ export default function ImportPage() {
       />
 
       <PageSection
-        index="01"
-        label="The import path"
         lead="You see the plan"
         trail="before anything changes."
         intro="An import has three steps: select, review, apply. Cancelling during intake, preview or image transfer leaves the workspace unchanged."
@@ -152,8 +132,6 @@ export default function ImportPage() {
       </PageSection>
 
       <PageSection
-        index="02"
-        label="Supported sources"
         lead="Import the export"
         trail="your current app produces."
         intro="Skriuw reads documented export formats and ordinary local files. It does not log in to another notes service or read a private application database."
@@ -161,12 +139,7 @@ export default function ImportPage() {
         <CardGrid columns={4} items={sources} />
       </PageSection>
 
-      <PageSection
-        index="03"
-        label="Fidelity"
-        lead="Content Skriuw can't convert safely"
-        trail="stays as source text."
-      >
+      <PageSection lead="Content Skriuw can't convert safely" trail="stays as source text.">
         <CardGrid columns={4} items={fidelity} />
         <Note className="mt-4">
           Skriuw rejects archives that contain absolute paths, parent traversal, symlinks, duplicate

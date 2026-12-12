@@ -12,7 +12,7 @@ import {
   LockVignette,
   PaletteVignette,
 } from "@/components/home/bento-vignettes";
-import { badge, card } from "@/components/frame/control";
+import { card } from "@/components/frame/control";
 import { SectionHead } from "@/components/frame/section-head";
 
 const vignetteMap: Record<string, ReactNode> = {
@@ -49,11 +49,7 @@ export function HomeFeatures() {
             <div
               className={cn("p-5 pb-0", "wide" in bentoCard && "lg:w-[38%] lg:shrink-0 lg:pb-5")}
             >
-              <p className="flex items-center gap-2">
-                <span className={cn(badge, "bg-ink-900/8 text-ink-700")}>{bentoCard.keys}</span>
-                <span className="caps text-[0.62rem] text-ink-400">{bentoCard.hint}</span>
-              </p>
-              <h3 className="mt-4 text-[16px] leading-[1.3] font-medium tracking-[-0.01em] text-ink-900">
+              <h3 className="text-[16px] leading-[1.3] font-medium tracking-[-0.01em] text-ink-900">
                 {bentoCard.title}
               </h3>
               <p className="mt-2 max-w-[400px] text-[14px] leading-[21px] text-ink-500">

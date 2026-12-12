@@ -9,6 +9,7 @@ const fixedSources = [
   "docs/FEATURES.md",
   "docs/ARCHITECTURE.md",
   "docs/performance-contract.md",
+  "docs/provider-import.md",
   "CHANGELOG.md",
 ];
 

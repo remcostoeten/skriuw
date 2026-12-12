@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { SiteLink } from "@/components/ui/site-link";
 import { cn } from "@skriuw/shared/helpers/cn";
-import { badge, outlineButton, primaryButton } from "@/components/frame/control";
+import { outlineButton, primaryButton } from "@/components/frame/control";
 import { SectionHead } from "@/components/frame/section-head";
+import { tokenizeShell, type ShellTokenKind } from "@/components/page/shell-tokens";
 
 const panel = "rounded-[10px] border border-line bg-hy-card";
 
@@ -32,70 +33,56 @@ function Actions({ actions, lead, className }: ActionsProps) {
 }
 
 type HeroProps = {
-  index: string;
-  label: string;
-  marks: string[];
-  eyebrow: string;
+  marks?: string[];
   title: ReactNode;
   lede: string;
   actions: PageAction[];
   leadAction?: ReactNode;
 };
 
-export function PageHero({
-  index,
-  label,
-  marks,
-  eyebrow,
-  title,
-  lede,
-  actions,
-  leadAction,
-}: HeroProps) {
+export function PageHero({ marks, title, lede, actions, leadAction }: HeroProps) {
   return (
-    <section className="grid gap-10 py-14! lg:grid-cols-[minmax(0,1fr)_300px] lg:items-end lg:gap-16 max-[620px]:py-10!">
+    <section
+      className={cn(
+        "grid gap-10 py-14! max-[620px]:py-10!",
+        marks && "lg:grid-cols-[minmax(0,1fr)_300px] lg:items-end lg:gap-16",
+      )}
+    >
       <div className="max-w-[720px]">
-        <span className={cn(badge, "bg-ink-900/8 text-ink-700")}>{eyebrow}</span>
-        <h1 className="mt-6 font-serif text-[40px] leading-[42px] font-normal tracking-[-1.2px] text-balance text-ink-900 md:text-[52px] md:leading-[52px] md:tracking-[-1.8px]">
+        <h1 className="font-serif text-[40px] leading-[42px] font-normal tracking-[-1.2px] text-balance text-ink-900 md:text-[52px] md:leading-[52px] md:tracking-[-1.8px]">
           {title}
         </h1>
         <p className="mt-6 max-w-[600px] text-[17px] leading-[26px] text-ink-500">{lede}</p>
         <Actions actions={actions} lead={leadAction} className="mt-8" />
       </div>
 
-      <aside className={cn(panel, "divide-y divide-dashed divide-line")}>
-        <p className="caps flex items-center gap-2 px-5 py-3 text-ink-400">
-          <span className="text-accent tabular-nums">{index}</span>
-          {label}
-        </p>
-        <ul className="m-0 list-none divide-y divide-dashed divide-line p-0">
-          {marks.map((mark) => (
-            <li key={mark} className="flex items-center gap-3 px-5 py-3 text-[14px] text-ink-700">
-              <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-accent" />
-              {mark}
-            </li>
-          ))}
-        </ul>
-      </aside>
+      {marks ? (
+        <aside className={cn(panel, "divide-y divide-dashed divide-line")}>
+          <ul className="m-0 list-none divide-y divide-dashed divide-line p-0">
+            {marks.map((mark) => (
+              <li key={mark} className="flex items-center gap-3 px-5 py-3 text-[14px] text-ink-700">
+                <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-accent" />
+                {mark}
+              </li>
+            ))}
+          </ul>
+        </aside>
+      ) : null}
     </section>
   );
 }
 
 type SectionProps = {
-  index: string;
-  label: string;
   lead: string;
   trail?: string;
   intro?: string;
   children?: ReactNode;
 };
 
-export function PageSection({ index, label, lead, trail, intro, children }: SectionProps) {
+export function PageSection({ lead, trail, intro, children }: SectionProps) {
   return (
     <section>
       <SectionHead
-        index={index}
-        label={label}
         title={
           <>
             {lead}
@@ -113,7 +100,7 @@ export function PageSection({ index, label, lead, trail, intro, children }: Sect
 
 type CardGridProps = {
   columns?: 2 | 3 | 4;
-  items: Array<{ tag?: string; title: string; body: ReactNode }>;
+  items: Array<{ title: string; body: ReactNode }>;
 };
 
 const gridColumns: Record<2 | 3 | 4, string> = {
@@ -131,9 +118,6 @@ export function CardGrid({ columns = 3, items }: CardGridProps) {
             key={item.title}
             className="flex flex-col gap-2 border-t border-l border-dashed border-line p-6"
           >
-            {item.tag ? (
-              <span className="font-mono text-[11px] text-accent">{item.tag}</span>
-            ) : null}
             <h3 className="text-[15px] font-medium tracking-[-0.01em] text-ink-900">
               {item.title}
             </h3>
@@ -194,7 +178,7 @@ export function BoundaryLists({ columns, note }: BoundaryProps) {
 }
 
 type StepsProps = {
-  steps: Array<{ index: string; title: string; body: string }>;
+  steps: Array<{ title: string; body: string }>;
 };
 
 export function Steps({ steps }: StepsProps) {
@@ -206,11 +190,8 @@ export function Steps({ steps }: StepsProps) {
       )}
     >
       {steps.map((step) => (
-        <li key={step.index} className="flex flex-col gap-2 p-6">
-          <span className="caps text-accent">{step.index}</span>
-          <h3 className="mt-2 text-[16px] font-medium tracking-[-0.01em] text-ink-900">
-            {step.title}
-          </h3>
+        <li key={step.title} className="flex flex-col gap-2 p-6">
+          <h3 className="text-[16px] font-medium tracking-[-0.01em] text-ink-900">{step.title}</h3>
           <p className="text-[14px] leading-[22px] text-ink-500">{step.body}</p>
         </li>
       ))}
@@ -219,24 +200,30 @@ export function Steps({ steps }: StepsProps) {
 }
 
 type TermsProps = {
-  terms: Array<{ term: string; title: string; body: string }>;
+  terms: Array<{ title: string; body: string }>;
 };
 
 export function TermGrid({ terms }: TermsProps) {
   return (
     <dl className="m-0 grid gap-8 md:grid-cols-3">
       {terms.map((entry) => (
-        <div key={entry.term} className="border-l border-dashed border-line pl-5">
-          <dt className="caps text-accent">{entry.term}</dt>
-          <p className="mt-3 text-[16px] font-medium tracking-[-0.01em] text-ink-900">
-            {entry.title}
-          </p>
+        <div key={entry.title} className="border-l border-dashed border-line pl-5">
+          <dt className="text-[16px] font-medium tracking-[-0.01em] text-ink-900">{entry.title}</dt>
           <dd className="m-0 mt-2 text-[14px] leading-[22px] text-ink-500">{entry.body}</dd>
         </div>
       ))}
     </dl>
   );
 }
+
+const shellColors: Record<ShellTokenKind, string> = {
+  prompt: "text-ink-400",
+  operator: "text-ink-400",
+  command: "text-accent",
+  flag: "text-ink-500",
+  literal: "text-[color-mix(in_srgb,var(--ok)_65%,var(--ink-900))]",
+  text: "text-ink-900",
+};
 
 type CodeCardProps = {
   id?: string;
@@ -260,7 +247,13 @@ export function CodeCard({ id, platform, title, body, lines, mark }: CodeCardPro
       <div className="flex flex-1 flex-col gap-5 p-5">
         <p className="text-[14px] leading-[22px] text-ink-500">{body}</p>
         <pre className="mt-auto overflow-x-auto rounded-md border border-line bg-hy-bg p-4 font-mono text-[12.5px] leading-[21px] text-ink-700">
-          <code>{lines.join("\n")}</code>
+          <code>
+            {tokenizeShell(lines.join("\n")).map((token, index) => (
+              <span key={index} className={shellColors[token.kind]}>
+                {token.text}
+              </span>
+            ))}
+          </code>
         </pre>
       </div>
     </article>
@@ -277,10 +270,7 @@ export function PageCta({ title, body, actions }: PageCtaProps) {
   return (
     <section>
       <div className="hy-dots grid place-items-center rounded-[10px] border border-dashed border-line px-6 py-16 text-center">
-        <span className={cn(badge, "bg-ink-900/8 text-ink-700")}>
-          free · open source · no account
-        </span>
-        <h2 className="mt-6 max-w-[640px] font-serif text-[34px] leading-[40px] font-normal tracking-[-1px] text-balance text-ink-900">
+        <h2 className="max-w-[640px] font-serif text-[34px] leading-[40px] font-normal tracking-[-1px] text-balance text-ink-900">
           {title}
         </h2>
         <p className="mt-4 max-w-[480px] text-[15px] leading-[23px] text-ink-500">{body}</p>
