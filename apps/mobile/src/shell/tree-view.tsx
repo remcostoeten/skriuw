@@ -22,6 +22,7 @@ import { lockActionOutcome } from "../features/lock/lock-model";
 import { toggleNodeLock } from "../features/lock/lock-session";
 import { useChrome } from "./chrome";
 import { holdHaptic, snapHaptic } from "./haptics";
+import { fitsTitleLimit } from "./format";
 import { ShellIcon } from "./icons";
 import { MINIMUM_TOUCH_TARGET, SHEET_DURATION_MS, TREE_ROW_HEIGHT } from "./metrics";
 import { PinnedStrip } from "./pinned-strip";
@@ -295,9 +296,15 @@ export function TreeView({ onOpenNote }: Props) {
   const onRenameEnd = useCallback(
     (row: TreeRowModel, title: string) => {
       setRenamingId((current) => (current === row.id ? null : current));
+      if (!fitsTitleLimit(title.trim())) {
+        chrome.showToast({
+          message: "That name is too long, so the old one was kept.",
+        });
+        return;
+      }
       renameNode(session, row.id, title).catch(report);
     },
-    [report, session],
+    [chrome, report, session],
   );
 
   const onDeleteRow = useCallback(
@@ -403,7 +410,7 @@ export function TreeView({ onOpenNote }: Props) {
           )}
           ListEmptyComponent={
             <Text style={[styles.empty, { color: theme.color("sidebar-foreground", 0.55) }]}>
-              No notes yet. Use New note to create one.
+              No notes yet. Tap Note to create one.
             </Text>
           }
         />

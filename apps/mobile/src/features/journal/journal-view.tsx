@@ -12,6 +12,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
 import { announce, useAnnouncement } from "../../shell/announce";
 import { AXIS_LOCK_PX } from "../../shell/edge-swipe";
+import { plural } from "../../shell/format";
 import { tickHaptic } from "../../shell/haptics";
 import { ShellIcon } from "../../shell/icons";
 import { MINIMUM_TOUCH_TARGET } from "../../shell/metrics";
@@ -317,7 +318,7 @@ function EntryCount({ entries }: { entries: readonly JournalEntry[] }) {
   const theme = useTheme();
   return (
     <Text style={[styles.count, { color: theme.color("muted-foreground") }]}>
-      {entries.length === 1 ? "1 entry" : `${entries.length} entries`}
+      {plural(entries.length, "entry", "entries")}
     </Text>
   );
 }

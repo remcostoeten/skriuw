@@ -23,6 +23,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { snapHaptic } from "./haptics";
+import { formatCount } from "./format";
 import { ShellIcon } from "./icons";
 import { MINIMUM_TOUCH_TARGET, TREE_ROW_HEIGHT } from "./metrics";
 import { PAN_REACH_PX, PRESS_EASING, SETTLE_SPRING, STATE_MS } from "./motion";
@@ -321,7 +322,7 @@ export function TreeRow({
           {row.pinned ? <ShellIcon name="pin" size={14} color={theme.color("favorite")} /> : null}
           {row.kind === "folder" ? (
             <Text style={[styles.count, { color: theme.color("sidebar-foreground", 0.45) }]}>
-              {row.childCount}
+              {formatCount(row.childCount)}
             </Text>
           ) : null}
         </Animated.View>

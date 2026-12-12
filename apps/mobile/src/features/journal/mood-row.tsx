@@ -43,6 +43,8 @@ export function MoodRow({ mood, onChange }: Props) {
           >
             <Text style={[styles.icon, { color: theme.color(option.token) }]}>{option.icon}</Text>
             <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
               style={[
                 styles.label,
                 {

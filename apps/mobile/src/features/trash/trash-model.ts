@@ -29,21 +29,18 @@ function hasDeletedAncestor(
   return false;
 }
 
-function isDescendantOf(
-  nodes: ReadonlyMap<string, WorkspaceNode>,
-  node: WorkspaceNode,
-  rootId: string,
-): boolean {
-  const visited = new Set<string>();
-  let parentId = node.parentId;
-  while (parentId !== null && !visited.has(parentId)) {
-    if (parentId === rootId) {
-      return true;
+function descendantCounts(nodes: ReadonlyMap<string, WorkspaceNode>): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const node of nodes.values()) {
+    const visited = new Set<string>();
+    let parentId = node.parentId;
+    while (parentId !== null && !visited.has(parentId)) {
+      visited.add(parentId);
+      counts.set(parentId, (counts.get(parentId) ?? 0) + 1);
+      parentId = nodes.get(parentId)?.parentId ?? null;
     }
-    visited.add(parentId);
-    parentId = nodes.get(parentId)?.parentId ?? null;
   }
-  return false;
+  return counts;
 }
 
 export function selectTrashEntries(state: RendererState): TrashEntry[] {
@@ -51,15 +48,14 @@ export function selectTrashEntries(state: RendererState): TrashEntry[] {
     (node): node is WorkspaceNode & { deletedAt: number } =>
       node.deletedAt !== null && !hasDeletedAncestor(state.sourceNodes, node),
   );
+  const counts = descendantCounts(state.sourceNodes);
   return roots
     .map((root) => ({
       id: root.id,
       kind: root.kind,
       title: root.title,
       deletedAt: root.deletedAt,
-      descendantCount: [...state.sourceNodes.values()].filter((node) =>
-        isDescendantOf(state.sourceNodes, node, root.id),
-      ).length,
+      descendantCount: counts.get(root.id) ?? 0,
     }))
     .sort(
       (left, right) => right.deletedAt - left.deletedAt || left.title.localeCompare(right.title),
