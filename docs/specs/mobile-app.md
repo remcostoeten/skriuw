@@ -64,6 +64,8 @@ builder, drawing, tablet layouts.
 
 ### Product
 
+- **R-F0** Navigation: the app opens on Home, with Home, Journal, New note,
+  Tasks and Search in a fixed tab bar (ADR-0074).
 - **R-F1** Notes: tree with folders, create, rename, move, delete with undo,
   pinned notes, note templates.
 - **R-F2** Editor: full document fidelity with desktop, including properties,

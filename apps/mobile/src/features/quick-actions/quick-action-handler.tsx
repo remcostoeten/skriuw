@@ -1,14 +1,15 @@
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { useEffect } from "react";
 import { skriuwPlatform } from "../../../modules/skriuw-platform";
 import { useChrome } from "../../shell/chrome";
+import { HOME_PATH, SEARCH_PATH, noteHref } from "../../shell/navigation";
 import { createNote } from "../../shell/tree-actions";
 import { useWorkspace } from "../../shell/workspace-provider";
 import { JOURNAL_CAPTURE_PARAM } from "../journal/navigation";
 import { parseQuickActionType, quickActionInbox, type QuickActionType } from "./quick-actions";
 
 export function QuickActionHandler() {
-  const { openSheet, closeSheet } = useChrome();
+  const { closeSheet } = useChrome();
   const session = useWorkspace();
 
   useEffect(() => {
@@ -16,15 +17,16 @@ export function QuickActionHandler() {
       switch (type) {
         case "new-note":
           closeSheet();
-          router.replace("/");
           createNote(session, null).catch(session.reportFailure);
+          router.replace(noteHref(HOME_PATH) as Href);
           return;
         case "capture":
           closeSheet();
           router.replace({ pathname: "/journal", params: { [JOURNAL_CAPTURE_PARAM]: "1" } });
           return;
         case "search":
-          openSheet("search");
+          closeSheet();
+          router.replace(SEARCH_PATH as Href);
           return;
       }
     }
@@ -51,7 +53,7 @@ export function QuickActionHandler() {
       stopNative();
       stopInbox();
     };
-  }, [closeSheet, openSheet, session]);
+  }, [closeSheet, session]);
 
   return null;
 }

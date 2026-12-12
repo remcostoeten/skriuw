@@ -1,4 +1,3 @@
-import { router } from "expo-router";
 import { memo, useCallback, useMemo, useState } from "react";
 import { FlatList, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import Animated, { type CSSStyle } from "react-native-reanimated";
@@ -28,7 +27,7 @@ import { snapHaptic } from "../../shell/haptics";
 import { MINIMUM_TOUCH_TARGET } from "../../shell/metrics";
 import { useTheme, type ShellTheme } from "../../shell/theme";
 import { useAnnouncement } from "../../shell/announce";
-import { activateNote } from "../../shell/tree-actions";
+import { openNote } from "../../shell/open-note";
 import { useWorkspace, useWorkspaceSelector } from "../../shell/workspace-provider";
 import { promoteChecklistItem, toggleTask, undoPromotion, type TaskAction } from "./task-actions";
 import {
@@ -223,8 +222,7 @@ export function TasksView() {
       if (row.noteId === null) {
         return;
       }
-      activateNote(session.store, row.noteId);
-      router.replace("/");
+      openNote(session.store, row.noteId, "/tasks");
     },
     [session.store],
   );

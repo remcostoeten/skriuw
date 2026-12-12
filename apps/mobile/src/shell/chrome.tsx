@@ -13,12 +13,13 @@ import { BackHandler, Platform } from "react-native";
 import { createOverlayStack } from "./overlay-stack";
 import { createToastHub, type ShellToast, type ToastRequest } from "./toast-hub";
 
-export type SheetName = "tree" | "account" | "search" | "lock";
+export type SheetName = "tree" | "account" | "lock";
 
 export type ShellChrome = {
   sheet: SheetName | null;
   openSheet: (sheet: SheetName) => void;
   closeSheet: () => void;
+  claimBack: (onBack: () => void) => () => void;
   toast: ShellToast | null;
   showToast: (request: ToastRequest) => number;
   dismissToast: (id: number) => void;
@@ -72,12 +73,22 @@ export function ChromeProvider({ children }: Props) {
       sheet,
       openSheet,
       closeSheet,
+      claimBack: overlays.open,
       toast,
       showToast: toasts.show,
       dismissToast: toasts.dismiss,
       runToastAction: toasts.runAction,
     }),
-    [closeSheet, openSheet, sheet, toast, toasts.dismiss, toasts.runAction, toasts.show],
+    [
+      closeSheet,
+      openSheet,
+      overlays.open,
+      sheet,
+      toast,
+      toasts.dismiss,
+      toasts.runAction,
+      toasts.show,
+    ],
   );
 
   return <ChromeContext.Provider value={value}>{children}</ChromeContext.Provider>;

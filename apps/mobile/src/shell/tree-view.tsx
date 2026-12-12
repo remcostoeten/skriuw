@@ -36,10 +36,8 @@ import {
   moveTargets,
   placeNode,
   renameNode,
-  restoreNode,
   restoreNodePlacement,
   setNodePinned,
-  trashNode,
   activateNote,
 } from "./tree-actions";
 import {
@@ -58,6 +56,7 @@ import {
   type TreeRow as TreeRowModel,
 } from "./tree-model";
 import { TreeRow } from "./tree-row";
+import { useTrashNode } from "./use-trash-node";
 import { useWorkspace, useWorkspaceSelector } from "./workspace-provider";
 
 const ROW_REFLOW = LinearTransition.duration(160);
@@ -82,6 +81,7 @@ export function TreeView({ onOpenNote }: Props) {
   const theme = useTheme();
   const chrome = useChrome();
   const session = useWorkspace();
+  const trash = useTrashNode();
   const visibleIds = useWorkspaceSelector(visibleIdsSelector, idListsEqual);
   const [menuRow, setMenuRow] = useState<TreeRowModel | null>(null);
   const [targets, setTargets] = useState<readonly MoveTarget[]>([]);
@@ -310,21 +310,9 @@ export function TreeView({ onOpenNote }: Props) {
   const onDeleteRow = useCallback(
     (row: TreeRowModel) => {
       setMenuRow(null);
-      trashNode(session, row.id)
-        .then((trashed) => {
-          chrome.showToast({
-            message: `Deleted ${trashed.title}`,
-            action: {
-              label: "Undo",
-              run: () => {
-                restoreNode(session, trashed).catch(report);
-              },
-            },
-          });
-        })
-        .catch(report);
+      trash(row.id);
     },
-    [chrome, report, session],
+    [trash],
   );
 
   const onToggleLockRow = useCallback(

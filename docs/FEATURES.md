@@ -269,6 +269,8 @@ A native iOS and Android client for the same workspace. It has not shipped yet.
 
 It is an Expo application over the same Rust core. `crates/skriuw-mobile` exposes the use cases over UniFFI, and an Expo native module wraps the bindings. SQLite stays canonical and on the device.
 
+The app opens on Home: today's journal entry and tasks, pinned and recent notes, folders, and the way to tags, people and trash. A fixed tab bar holds Home, Journal, Tasks and Search with New note in the middle, and back returns to the screen a note was opened from. See [ADR-0074](adr/0074-mobile-home-and-four-tabs.md).
+
 Navigation, toolbar, tab bar, sheets and lists are React Native views over the same store the desktop renderer uses. The editor is the desktop ProseMirror surface itself, mounted once in a persistent webview that swaps documents by message and is never remounted. See [ADR-0048](adr/0048-native-mobile-shell-over-shared-core.md) and the [mobile app contract](specs/mobile-app.md).
 
 No store build exists on either platform, and iOS has never been launched anywhere. The matrix records what is built and what evidence supports it.

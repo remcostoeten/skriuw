@@ -1,5 +1,5 @@
-import { router, usePathname, type Href } from "expo-router";
-import { useCallback, type ReactNode } from "react";
+import { router, useGlobalSearchParams, usePathname, type Href } from "expo-router";
+import { useCallback, useEffect, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { useGenericKeyboardHandler } from "react-native-keyboard-controller";
 import Animated, {
@@ -11,21 +11,31 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { EditorHost } from "../editor/editor-host";
 import { SealedNoteGate } from "../features/lock/lock-gate";
 import { LockSettingsView } from "../features/lock/lock-settings-view";
-import { SearchScreen } from "../features/search/search-screen";
 import { AccountPanel } from "./account-panel";
 import { useChrome } from "./chrome";
-import { destinationForRoute, routeForPath, type ShellRoute } from "./destinations";
 import { EdgeSwipeZones } from "./edge-swipe-zones";
 import { TAB_BAR_HEIGHT } from "./metrics";
 import { clamp } from "./motion";
+import {
+  FOLDER_PARAM,
+  FOLDER_PATH,
+  NOTE_PATH,
+  SEARCH_PATH,
+  backHref,
+  firstParam,
+  noteHref,
+  originHref,
+  tabForScreen,
+} from "./navigation";
 import { hasOpenNote } from "./route-views";
 import { SideSheet } from "./sheet";
 import { TabBar } from "./tab-bar";
 import { useTheme } from "./theme";
 import { ToastHost } from "./toast-host";
 import { Toolbar } from "./toolbar";
-import { createNote } from "./tree-actions";
+import { createNote, setNodePinned } from "./tree-actions";
 import { TreeView } from "./tree-view";
+import { useTrashNode } from "./use-trash-node";
 import { useWorkspace, useWorkspaceSelector } from "./workspace-provider";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
 
@@ -40,21 +50,29 @@ function activeNoteTitle(state: RendererState): string | null {
   return state.nodes.get(state.activeNoteId)?.title ?? null;
 }
 
-const ROUTES_WITH_OWN_HEADING: readonly ShellRoute[] = ["tasks", "tags", "people", "trash"];
+function activeNotePinned(state: RendererState): boolean {
+  return state.activeNoteId !== null && state.sourceNodes.get(state.activeNoteId)?.pinnedAt != null;
+}
 
-function toolbarTitle(route: ShellRoute, noteTitle: string | null, label: string): string | null {
-  if (route === "notes") {
-    return noteTitle ?? label;
+function toolbarTitle(path: string, noteTitle: string | null): string | null {
+  switch (path) {
+    case NOTE_PATH:
+      return noteTitle;
+    case "/journal":
+      return "Journal";
+    case SEARCH_PATH:
+      return "Search";
+    default:
+      return null;
   }
-  return ROUTES_WITH_OWN_HEADING.includes(route) ? null : label;
 }
 
 /**
  * The chrome the routes live inside: a 44 pt toolbar, the content column, the
- * tab bar, the two sheets and the toast. It is mounted once by the root
+ * tab bar, the side sheets and the toast. It is mounted once by the root
  * layout, so switching destinations swaps the content column alone
  * (`docs/specs/mobile-app.md`, R-P1). The editor host sits beside the route
- * slot rather than inside it, so leaving the notes route hides the webview
+ * slot rather than inside it, so leaving the open note hides the webview
  * instead of unmounting it (R-P2).
  *
  * The tab bar floats over the bottom of the content column, which keeps clear
@@ -64,18 +82,41 @@ function toolbarTitle(route: ShellRoute, noteTitle: string | null, label: string
  * out its document once per keyboard move instead of on every frame. While a
  * side sheet is open the inset holds still, so a keyboard raised inside the
  * sheet does not re-lay out the column hidden behind it.
+ *
+ * A note, a folder, tags, people and the trash sit one level below a tab. They
+ * replace the current entry like a tab does and claim the back press, so back
+ * goes up one level and then leaves the application (ADR-0074).
  */
 export function ShellFrame({ children }: Props) {
   const theme = useTheme();
   const chrome = useChrome();
   const session = useWorkspace();
   const insets = useSafeAreaInsets();
-  const route = routeForPath(usePathname());
+  const trash = useTrashNode();
+  const path = usePathname();
+  const params = useGlobalSearchParams();
+  const folderId = path === FOLDER_PATH ? firstParam(params[FOLDER_PARAM]) : null;
+  const selectParentId = useCallback(
+    (state: RendererState) =>
+      folderId === null ? null : (state.nodes.get(folderId)?.parentId ?? null),
+    [folderId],
+  );
+  const back = backHref(path, params, useWorkspaceSelector(selectParentId));
+  const origin = originHref(path, params);
   const noteTitle = useWorkspaceSelector(activeNoteTitle);
-  const editorVisible = useWorkspaceSelector(hasOpenNote) && route === "notes";
-  const destination = destinationForRoute(route);
-  const openTree = useCallback(() => chrome.openSheet("tree"), [chrome]);
-  const openSearch = useCallback(() => chrome.openSheet("search"), [chrome]);
+  const notePinned = useWorkspaceSelector(activeNotePinned);
+  const editorVisible = useWorkspaceSelector(hasOpenNote) && path === NOTE_PATH;
+  const { claimBack, closeSheet, openSheet } = chrome;
+  const openTree = useCallback(() => openSheet("tree"), [openSheet]);
+  const openAccount = useCallback(() => openSheet("account"), [openSheet]);
+  const goBack = useCallback(() => {
+    if (back !== null) {
+      router.replace(back as Href);
+    }
+  }, [back]);
+
+  useEffect(() => (back === null ? undefined : claimBack(goBack)), [back, claimBack, goBack]);
+
   const keyboard = useSharedValue(0);
   const keyboardHeight = useSharedValue(0);
   const keyboardTarget = useSharedValue(0);
@@ -124,26 +165,46 @@ export function ShellFrame({ children }: Props) {
     return { paddingBottom: liveInset.get() };
   });
 
-  /**
-   * Activating a note from a sheet only changes which note is active, so a
-   * reader who opens one from Tasks or Journal would stay on a destination
-   * that does not render it. The notes column is where the note is.
-   */
-  const openNote = useCallback(() => {
-    chrome.closeSheet();
-    router.replace(destinationForRoute("notes").path as Href);
-  }, [chrome]);
+  const showActiveNote = useCallback(() => {
+    closeSheet();
+    router.replace(noteHref(origin) as Href);
+  }, [closeSheet, origin]);
+
+  function createHere(): void {
+    const parentId =
+      folderId !== null && session.store.getState().nodes.has(folderId) ? folderId : null;
+    createNote(session, parentId).catch(session.reportFailure);
+    showActiveNote();
+  }
+
+  function togglePin(): void {
+    const id = session.store.getState().activeNoteId;
+    if (id !== null) {
+      setNodePinned(session, id, !notePinned).catch(session.reportFailure);
+    }
+  }
+
+  function deleteOpenNote(): void {
+    const id = session.store.getState().activeNoteId;
+    if (id !== null) {
+      goBack();
+      trash(id);
+    }
+  }
 
   return (
     <View style={[styles.root, { backgroundColor: theme.color("sidebar-background") }]}>
       <View style={{ height: insets.top }} />
       <Toolbar
-        title={toolbarTitle(route, noteTitle, destination.label)}
+        title={toolbarTitle(path, noteTitle)}
+        onBack={back === null ? null : goBack}
+        note={
+          editorVisible
+            ? { pinned: notePinned, onTogglePin: togglePin, onDelete: deleteOpenNote }
+            : null
+        }
         onOpenTree={openTree}
-        onOpenSearch={openSearch}
-        onCreateNote={() => {
-          createNote(session, null).catch(session.reportFailure);
-        }}
+        onOpenAccount={openAccount}
       />
       <Animated.View
         style={[
@@ -162,12 +223,18 @@ export function ShellFrame({ children }: Props) {
         </SealedNoteGate>
       </Animated.View>
       <TabBar
-        route={route}
+        tab={tabForScreen(path, params)}
         keyboard={keyboard}
         height={barHeight}
-        onOpenAccount={() => chrome.openSheet("account")}
+        onCreateNote={createHere}
       />
-      <EdgeSwipeZones onOpen={(side) => chrome.openSheet(side === "left" ? "tree" : "account")} />
+      <EdgeSwipeZones
+        onOpen={(side) => {
+          if (side === "right") openAccount();
+          else if (back === null) openTree();
+          else goBack();
+        }}
+      />
       <SideSheet
         side="left"
         open={chrome.sheet === "tree"}
@@ -175,16 +242,7 @@ export function ShellFrame({ children }: Props) {
         onClose={chrome.closeSheet}
         overlay={sheetToast}
       >
-        <TreeView onOpenNote={openNote} />
-      </SideSheet>
-      <SideSheet
-        side="right"
-        open={chrome.sheet === "search"}
-        title="Search"
-        onClose={chrome.closeSheet}
-        overlay={sheetToast}
-      >
-        <SearchScreen onOpenNote={openNote} />
+        <TreeView onOpenNote={showActiveNote} />
       </SideSheet>
       <SideSheet
         side="right"

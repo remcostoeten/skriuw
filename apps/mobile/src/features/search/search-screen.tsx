@@ -1,10 +1,12 @@
+import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect } from "react";
 import { FlatList, StyleSheet, Text, TextInput, View } from "react-native";
 import type { SearchHit } from "@skriuw/renderer-core/contracts/workspace";
 import { announce } from "../../shell/announce";
 import { MINIMUM_TOUCH_TARGET } from "../../shell/metrics";
 import { useTheme } from "../../shell/theme";
-import { activateNote } from "../../shell/tree-actions";
+import { QUERY_PARAM, firstParam, searchHref } from "../../shell/navigation";
+import { openNote } from "../../shell/open-note";
 import { useWorkspace } from "../../shell/workspace-provider";
 import { describeSearchIndex } from "./index-status";
 import { SavedSearchBar } from "./saved/saved-search-bar";
@@ -14,26 +16,26 @@ import { setSearchSaved } from "./saved/saved-searches";
 import { useWorkspaceSearch } from "./run/use-search";
 import { PressableScale } from "../../shell/pressable-scale";
 
-type Props = {
-  onOpenNote?: () => void;
-};
-
 function hitKey(hit: SearchHit): string {
   return hit.noteId;
 }
 
-export function SearchScreen({ onOpenNote }: Props) {
+export function SearchScreen() {
   const theme = useTheme();
   const session = useWorkspace();
-  const search = useWorkspaceSearch();
-  const { setQuery } = search;
+  const routeQuery = firstParam(useLocalSearchParams()[QUERY_PARAM]) ?? "";
+  const search = useWorkspaceSearch(routeQuery);
+  const { query, setQuery } = search;
+
+  useEffect(() => {
+    if (query !== routeQuery) {
+      router.setParams({ [QUERY_PARAM]: query });
+    }
+  }, [query, routeQuery]);
 
   const openHit = useCallback(
-    (noteId: string) => {
-      activateNote(session.store, noteId);
-      onOpenNote?.();
-    },
-    [onOpenNote, session.store],
+    (noteId: string) => openNote(session.store, noteId, searchHref(query)),
+    [query, session.store],
   );
 
   const removeSaved = useCallback(
@@ -52,6 +54,7 @@ export function SearchScreen({ onOpenNote }: Props) {
       <View style={styles.field}>
         <TextInput
           accessibilityLabel="Search notes"
+          autoFocus={routeQuery.length === 0}
           autoCapitalize="none"
           autoCorrect={false}
           onChangeText={setQuery}
