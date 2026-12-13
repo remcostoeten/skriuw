@@ -37,3 +37,13 @@ test("the system browser starts at the cloud desktop route with the state", () =
   assert.equal(url.searchParams.get("provider"), "github");
   assert.equal(url.searchParams.get("state"), STATE);
 });
+
+test("a refused sign-in carries its link token", () => {
+  assert.deepEqual(
+    parseDesktopCallback(
+      `skriuw://auth/callback?state=${STATE}&error=account_not_linked&link_token=t1`,
+      STATE,
+    ),
+    { kind: "error", code: "account_not_linked", linkToken: "t1" },
+  );
+});

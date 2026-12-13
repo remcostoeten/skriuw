@@ -1,3 +1,6 @@
+import type { BetterAuthPlugin } from "better-auth";
+import { offerProviderLink, type ProviderIdentity } from "./provider-link";
+
 export type AuthEnv = Env & {
   AUTH_DB: D1Database;
   AUTH_TRUSTED_ORIGINS: string;
@@ -86,11 +89,45 @@ export async function handleAuthRequest(request: Request, env: AuthEnv): Promise
     return withHeaders(Response.json({ error: "auth_not_configured" }, { status: 503 }), headers);
   }
 
-  const auth = await createAuth(env);
-  return withHeaders(await auth.handler(request), headers);
+  let identity: ProviderIdentity | null = null;
+  const auth = await createAuth(env, (verified) => {
+    identity = verified;
+  });
+  const response = await auth.handler(request);
+  return withHeaders(await offerProviderLink(request, response, env, identity), headers);
 }
 
-export async function createAuth(env: AuthEnv) {
+function observeVerifiedIdentity(
+  onVerifiedIdentity: (identity: ProviderIdentity) => void,
+): BetterAuthPlugin {
+  return {
+    id: "skriuw-verified-identity",
+    init: (context) => ({
+      context: {
+        socialProviders: context.socialProviders.map((provider) => ({
+          ...provider,
+          getUserInfo: async (token) => {
+            const info = await provider.getUserInfo(token);
+            const providerId = OAUTH_PROVIDER_IDS.find((id) => id === provider.id);
+            if (providerId && info?.user.email && info.user.emailVerified) {
+              onVerifiedIdentity({
+                providerId,
+                accountId: String(info.user.id),
+                email: info.user.email.toLowerCase(),
+              });
+            }
+            return info;
+          },
+        })),
+      },
+    }),
+  };
+}
+
+export async function createAuth(
+  env: AuthEnv,
+  onVerifiedIdentity: (identity: ProviderIdentity) => void = () => {},
+) {
   if (!env.BETTER_AUTH_SECRET || env.BETTER_AUTH_SECRET.length < 32) {
     throw new Error("auth_not_configured");
   }
@@ -109,6 +146,7 @@ export async function createAuth(env: AuthEnv) {
     secret: env.BETTER_AUTH_SECRET,
     trustedOrigins: configuredOrigins(env.AUTH_TRUSTED_ORIGINS),
     plugins: [
+      observeVerifiedIdentity(onVerifiedIdentity),
       bearer(),
       oauthPopup(),
       oneTimeToken({ expiresIn: 1, storeToken: "hashed", disableClientRequest: true }),

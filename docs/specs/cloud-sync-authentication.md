@@ -50,11 +50,18 @@ the API is bearer-authenticated.
 GitHub and Google sign-in turn on per provider when the Worker has both the
 client id and the client secret as Wrangler secrets. Without them the provider
 is absent from `socialProviders` and from the `authProviders` list on
-`GET /health`, and the sign-in drawer shows no button for it. Accounts are not
-linked across sign-in methods: signing in with a provider whose email matches an
-existing password account is refused, because email verification is off and an
-unverified password account could otherwise be taken over by whoever registered
-it first.
+`GET /health`, and the sign-in drawer shows no button for it. Signing
+in with a provider whose email matches an existing, unverified password account
+is refused at first, because whoever registered that account may not own the
+email address.
+
+When the provider verified the email, the refusal carries a one-time link token
+that is stored hashed and expires after ten minutes. The popup receives it as
+`error.linkToken` and the desktop app as `link_token` in the deep link. The user
+then signs in with the password and the app posts the token to
+`POST /v1/auth/link` with the new bearer token. The Worker links the provider
+only when the session and the token name the same email address, and marks that
+address as verified. The provider works on its own from then on.
 
 Both flows end with the same bearer token the password flow issues, so sync
 authorization is unchanged.

@@ -1,12 +1,14 @@
 import type { OAuthProvider } from "@remcostoeten/auth-drawer";
 import { openExternalUrl } from "@/platform/runtime/external-links";
-import { OAUTH_TIMEOUT_MS, oauthFailure, type OAuthOutcome } from "./outcome";
+import { OAUTH_TIMEOUT_MS, oauthFailure, providerRefusal, type OAuthOutcome } from "./outcome";
 
 const CALLBACK_HOST = "auth";
 const CALLBACK_PATH = "/callback";
 const CALLBACK_PROTOCOL = "skriuw:";
 
-export type DesktopCallback = { kind: "token"; token: string } | { kind: "error"; code: string };
+export type DesktopCallback =
+  | { kind: "token"; token: string }
+  | { kind: "error"; code: string; linkToken?: string };
 
 let cancelPending: (() => void) | null = null;
 
@@ -60,7 +62,10 @@ export function parseDesktopCallback(raw: string, expectedState: string): Deskto
     return null;
   }
   const error = url.searchParams.get("error");
-  if (error) return { kind: "error", code: error };
+  if (error) {
+    const linkToken = url.searchParams.get("link_token");
+    return linkToken ? { kind: "error", code: error, linkToken } : { kind: "error", code: error };
+  }
   const token = url.searchParams.get("token");
   return token ? { kind: "token", token } : null;
 }
@@ -129,7 +134,7 @@ export async function signInWithSystemBrowser(
         const callback = parseDesktopCallback(raw, state);
         if (!callback) continue;
         if (callback.kind === "error") {
-          settle(oauthFailure("provider_unavailable", "The provider refused the sign-in."));
+          settle(providerRefusal(callback.code, callback.linkToken));
           return;
         }
         void exchangeOneTimeToken(baseUrl, callback.token).then(settle);

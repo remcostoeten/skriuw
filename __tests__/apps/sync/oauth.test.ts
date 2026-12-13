@@ -1,6 +1,6 @@
 import { applyD1Migrations, env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
-import { configuredOAuthProviders, type AuthEnv } from "../../../apps/sync/src/auth";
+import { configuredOAuthProviders, createAuth, type AuthEnv } from "../../../apps/sync/src/auth";
 import { handleDesktopSignInRequest } from "../../../apps/sync/src/desktop-sign-in";
 
 const STATE = "a".repeat(40);
@@ -35,7 +35,8 @@ describe("OAuth providers", () => {
 describe("desktop OAuth hand-off", () => {
   beforeAll(async () => {
     await applyD1Migrations(env.AUTH_DB, env.TEST_MIGRATIONS);
-  }, 15_000);
+    await createAuth(configured());
+  }, 30_000);
 
   it("sends the system browser to the provider with the state cookie", async () => {
     const response = await handleDesktopSignInRequest(

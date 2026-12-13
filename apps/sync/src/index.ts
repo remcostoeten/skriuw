@@ -20,6 +20,7 @@ import {
 } from "./contracts";
 import { handleSyncProvisionRequest, handleSyncWorkspaceStateRequest } from "./provision";
 import { handleDesktopSignInRequest } from "./desktop-sign-in";
+import { handleProviderLinkRequest } from "./provider-link";
 import { handleAccountDeletionRequest } from "./account-deletion";
 import { handleNoteShareRequest, handlePublicShareRequest, newShareId } from "./note-shares";
 import {
@@ -80,6 +81,9 @@ export default {
       const headers = corsHeaders(request, env);
       if (!headers) return jsonError(403, "origin_not_allowed");
       if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
+      if (url.pathname === "/v1/auth/link") {
+        return withHeaders(await handleProviderLinkRequest(request, env), headers);
+      }
       const accessConfiguration = productionSyncAccessConfiguration(env);
       function nowEpochSeconds() {
         return Math.floor(Date.now() / 1_000);

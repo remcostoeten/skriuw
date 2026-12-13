@@ -1,5 +1,5 @@
 import type { OAuthProvider } from "@remcostoeten/auth-drawer";
-import { OAUTH_TIMEOUT_MS, oauthFailure, type OAuthOutcome } from "./outcome";
+import { OAUTH_TIMEOUT_MS, oauthFailure, providerRefusal, type OAuthOutcome } from "./outcome";
 
 const POPUP_MESSAGE_TYPE = "better-auth:oauth-popup";
 const POPUP_NAME = "skriuw-oauth";
@@ -11,7 +11,7 @@ type PopupMessage = {
   type?: string;
   nonce?: string;
   token?: string;
-  error?: { code?: string; description?: string };
+  error?: { code?: string; linkToken?: string };
 };
 
 let activePopup: Window | null = null;
@@ -65,12 +65,7 @@ function waitForPopup(popup: Window, authOrigin: string, nonce: string): Promise
       const message = event.data;
       if (message?.type !== POPUP_MESSAGE_TYPE || message.nonce !== nonce) return;
       if (message.error) {
-        settle(
-          oauthFailure(
-            "provider_unavailable",
-            message.error.description ?? "The provider refused the sign-in.",
-          ),
-        );
+        settle(providerRefusal(message.error.code, message.error.linkToken));
         return;
       }
       if (typeof message.token !== "string" || message.token === "") return;

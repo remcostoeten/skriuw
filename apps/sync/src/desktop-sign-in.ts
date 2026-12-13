@@ -4,6 +4,7 @@ const DESKTOP_CALLBACK_URL = "skriuw://auth/callback";
 const START_PATH = "/v1/auth/desktop/start";
 const COMPLETE_PATH = "/v1/auth/desktop/complete";
 const STATE_PATTERN = /^[A-Za-z0-9_-]{32,128}$/;
+const LINK_TOKEN_PATTERN = /^[a-f0-9]{64}$/;
 const ERROR_CODE_PATTERN = /^[a-z0-9_]{1,64}$/;
 
 function isConfiguredProvider(
@@ -87,7 +88,12 @@ async function completeSignIn(request: Request, env: AuthEnv): Promise<Response>
   const reported = url.searchParams.get("error");
   if (reported !== null) {
     const error = ERROR_CODE_PATTERN.test(reported) ? reported : "sign_in_failed";
-    return handoffPage({ state, error });
+    const linkToken = url.searchParams.get("link_token");
+    return handoffPage(
+      linkToken !== null && LINK_TOKEN_PATTERN.test(linkToken)
+        ? { state, error, link_token: linkToken }
+        : { state, error },
+    );
   }
 
   const auth = await createAuth(env);

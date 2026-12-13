@@ -8,6 +8,7 @@ import { showToast } from "@/shared/ui/toast";
 import { accountLifecycle } from "../account-lifecycle";
 import { authConfiguration } from "../config";
 import { signInWithSystemBrowser } from "../oauth/desktop";
+import { linkProvider } from "../oauth/link";
 import { oauthFailure, oauthFailureResult } from "../oauth/outcome";
 import { signInWithPopup } from "../oauth/popup";
 import {
@@ -41,6 +42,7 @@ export function signInCallbackPath(pathname: string): string {
 }
 
 const OAUTH_PROVIDERS: OAuthProvider[] = ["github", "google"];
+const PROVIDER_NAMES: Record<string, string> = { github: "GitHub", google: "Google" };
 
 function isSupportedProvider(provider: string): provider is OAuthProvider {
   return OAUTH_PROVIDERS.some((supported) => supported === provider);
@@ -101,6 +103,7 @@ export async function leaveSignedOutWorkspace(leave: () => Promise<void>): Promi
 
 function configuredAdapter(baseURL: string): AuthAdapter {
   let issuedToken: string | null = null;
+  let pendingLink: { token: string; provider: OAuthProvider } | null = null;
   const client = createAuthClient({
     baseURL,
     // Server-side Sentinel answers an abuse verdict with a 423 proof-of-work
@@ -133,18 +136,40 @@ function configuredAdapter(baseURL: string): AuthAdapter {
   // Password reset needs a configured mail delivery path. Do not advertise an
   // action that the v2 cloud service cannot complete yet.
   const { requestPasswordReset: _unsupported, ...supported } = adapter;
+  async function connectPendingProvider() {
+    const link = pendingLink;
+    pendingLink = null;
+    if (!link || !issuedToken) return;
+    const name = PROVIDER_NAMES[link.provider];
+    const linked = await linkProvider(baseURL, issuedToken, link.token);
+    showToast({
+      message: linked
+        ? `${name} is connected. You can use it to sign in from now on.`
+        : `You are signed in, but ${name} could not be connected.`,
+    });
+  }
+
   return {
     ...supported,
+    async signIn(input) {
+      const result = await supported.signIn(input);
+      if (result.success) await connectPendingProvider();
+      return result;
+    },
     async signInWithOAuth(provider) {
       if (!isSupportedProvider(provider)) {
         return oauthFailureResult(
           oauthFailure("provider_unavailable", "That provider is not supported."),
         );
       }
+      pendingLink = null;
       const outcome = hasTauriRuntime()
         ? await signInWithSystemBrowser(baseURL, provider)
         : await signInWithPopup(baseURL, provider);
-      if (!outcome.success) return oauthFailureResult(outcome, provider);
+      if (!outcome.success) {
+        if (outcome.linkToken) pendingLink = { token: outcome.linkToken, provider };
+        return oauthFailureResult(outcome, provider);
+      }
       issuedToken = outcome.token;
       const { persisted } = await rememberSessionToken(outcome.token);
       if (!persisted) {
@@ -163,6 +188,7 @@ function configuredAdapter(baseURL: string): AuthAdapter {
         revoked = await revokeRemoteSession(supported.signOut);
       } finally {
         issuedToken = null;
+        pendingLink = null;
         accountLifecycle().signedOut();
         await forgetSessionToken();
         refreshSessionState();
