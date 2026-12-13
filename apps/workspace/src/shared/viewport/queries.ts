@@ -21,3 +21,15 @@ export const COARSE_POINTER_QUERY = "(pointer: coarse)";
 export function hasCoarsePointer(): boolean {
   return typeof matchMedia === "function" && matchMedia(COARSE_POINTER_QUERY).matches;
 }
+
+/**
+ * @name prefersReducedMotion
+ * @description Whether the system asks for less motion. Reports `false`
+ * wherever `matchMedia` is unavailable.
+ *
+ * @example
+ * if (prefersReducedMotion()) fade();
+ */
+export function prefersReducedMotion(): boolean {
+  return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+}

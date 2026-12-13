@@ -69,7 +69,7 @@ export function SaveFailureBanner({ message, onRetry, getSurface }: Props) {
   return (
     <div
       ref={bannerRef}
-      className="sticky top-3 z-40 mx-auto mb-3 flex max-w-xl items-center justify-between gap-4 rounded-[var(--radius)] border border-border bg-popover px-3 py-2 text-[13px] shadow-sm"
+      className="sticky top-3 z-40 mx-auto mb-3 flex max-w-xl items-center justify-between gap-4 rounded-[var(--radius)] border border-border bg-popover px-3 py-2 text-[13px] shadow-sm transition-[opacity,translate] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:opacity-0 motion-safe:starting:-translate-y-2"
       role="alert"
       onFocus={() => {
         holdsFocusRef.current = true;

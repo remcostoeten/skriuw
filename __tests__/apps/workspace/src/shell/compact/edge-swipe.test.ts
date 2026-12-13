@@ -22,3 +22,10 @@ test("a sheet only follows the finger toward its own edge", () => {
   assert.equal(sheetDragCloses("left", -20), false);
   assert.equal(sheetDragCloses("right", 80), true);
 });
+
+test("a flick toward the sheet's edge closes it early", () => {
+  assert.equal(sheetDragCloses("left", -40, -0.8), true);
+  assert.equal(sheetDragCloses("left", -40, 0.8), false);
+  assert.equal(sheetDragCloses("right", 40, 0.8), true);
+  assert.equal(sheetDragCloses("right", 40, -0.8), false);
+});

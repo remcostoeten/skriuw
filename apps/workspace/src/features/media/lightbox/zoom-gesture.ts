@@ -75,6 +75,6 @@ export function isDoubleTap(
 }
 
 /** A mostly vertical downward drag on an unzoomed image dismisses the viewer. */
-export function swipeDismisses(scale: number, dx: number, dy: number): boolean {
-  return scale <= MIN_ZOOM && Math.abs(dx) < dy && pullCloses(dy);
+export function swipeDismisses(scale: number, dx: number, dy: number, velocity = 0): boolean {
+  return scale <= MIN_ZOOM && Math.abs(dx) < dy && pullCloses(dy, velocity);
 }

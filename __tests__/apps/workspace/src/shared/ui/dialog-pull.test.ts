@@ -12,3 +12,10 @@ test("a pull past the threshold closes, a shorter one settles back", () => {
   assert.equal(pullCloses(PULL_CLOSE_PX), true);
   assert.equal(pullCloses(-PULL_CLOSE_PX), false);
 });
+
+test("a downward flick closes before the threshold, an upward one does not", () => {
+  assert.equal(pullCloses(40, 0.8), true);
+  assert.equal(pullCloses(40, 0.3), false);
+  assert.equal(pullCloses(10, 0.8), false);
+  assert.equal(pullCloses(40, -0.8), false);
+});

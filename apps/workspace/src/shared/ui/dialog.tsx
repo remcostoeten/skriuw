@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useId, useRef } from
 import { createPortal } from "react-dom";
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { CloseIcon } from "@/shared/icons/static";
+import { addDragSample, dragVelocity, type DragSample } from "@/shared/touch/flick";
+import { EASE_DRAWER, leaveFromGesture } from "@/shared/touch/gesture-exit";
 import { haptic } from "@/shared/touch/haptics";
 import { cn } from "@/shared/styling/class-names";
 import { hasCoarsePointer } from "@/shared/viewport/queries";
@@ -11,9 +13,11 @@ import { pullCloses, pullOffset } from "./dialog-pull";
 type PullState = {
   pointerId: number;
   y: number;
+  samples: DragSample[];
 };
 
 const SETTLE_MS = 200;
+const PULL_EXIT_MS = 200;
 
 type Props = {
   /** Whether the dialog is shown. */
@@ -342,7 +346,11 @@ function DialogShell({
     if (event.pointerType !== "touch") {
       return;
     }
-    pullRef.current = { pointerId: event.pointerId, y: event.clientY };
+    pullRef.current = {
+      pointerId: event.pointerId,
+      y: event.clientY,
+      samples: addDragSample([], event.clientY, event.timeStamp),
+    };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
   function onPullMove(event: ReactPointerEvent<HTMLElement>): void {
@@ -351,6 +359,7 @@ function DialogShell({
     if (!pull || !dialog || event.pointerId !== pull.pointerId) {
       return;
     }
+    pull.samples = addDragSample(pull.samples, event.clientY, event.timeStamp);
     dialog.classList.remove("dialog-settle");
     dialog.style.transform = `translateY(${pullOffset(event.clientY - pull.y)}px)`;
   }
@@ -364,10 +373,21 @@ function DialogShell({
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
-    if (commit && pullCloses(event.clientY - pull.y)) {
-      dialog.style.transform = "";
+    const travel = event.clientY - pull.y;
+    const velocity = dragVelocity(addDragSample(pull.samples, event.clientY, event.timeStamp));
+    if (commit && pullCloses(travel, velocity)) {
       haptic("select");
-      dialog.close();
+      const toScreenEdge = window.innerHeight - dialog.getBoundingClientRect().top;
+      leaveFromGesture(dialog, {
+        transform: `translateY(${pullOffset(travel) + toScreenEdge}px)`,
+        durationMs: PULL_EXIT_MS,
+        easing: EASE_DRAWER,
+        onDone: () => dialog.close(),
+      });
+      dialog.animate(
+        { opacity: 0 },
+        { duration: PULL_EXIT_MS, easing: "ease", fill: "forwards", pseudoElement: "::backdrop" },
+      );
       return;
     }
     dialog.classList.add("dialog-settle");

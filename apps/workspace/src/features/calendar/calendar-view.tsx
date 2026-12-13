@@ -271,12 +271,14 @@ export function CalendarView({
           {body()}
         </div>
         {panel ? (
-          <EventPanel
-            key={panelTargetKey(panel)}
-            store={store}
-            target={panel}
-            onClose={onClosePanel}
-          />
+          <div className="flex shrink-0 animate-in fade-in slide-in-from-right-3 duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:animate-none max-[899px]:absolute max-[899px]:inset-0 max-[899px]:z-30">
+            <EventPanel
+              key={panelTargetKey(panel)}
+              store={store}
+              target={panel}
+              onClose={onClosePanel}
+            />
+          </div>
         ) : null}
       </div>
       <JournalGoToDateHost selectedKey={location.date} />

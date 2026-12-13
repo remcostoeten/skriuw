@@ -266,7 +266,7 @@ The browser build installs on a phone or tablet and switches to a touch layout b
 - **Back gesture and install**: on a phone the platform back gesture closes the sheet, dialog, or palette on top and otherwise leaves the app. See [ADR-0047](adr/0047-compact-shell-owns-back-and-install.md).
   - Tab bar taps never stack history.
   - The browser's install offer is available from a dismissible strip above the tab bar, and from the account menu, Data settings, and the storage warning.
-  - Settings fills the phone. Every dialog stays above the keyboard and pulls down to close from its grabber or header. Toasts swipe away.
+  - Settings fills the phone. Every dialog stays above the keyboard and closes with a pull or a flick down from its grabber or header. Toasts swipe away.
 - **Formatting on a phone**: the text formatting popover docks at the bottom of the visual viewport as a sideways-scrolling bar above the keyboard. The note menu offers the system share sheet for the note's Markdown wherever the Web Share API exists.
 
 ## Mobile app (iOS and Android)

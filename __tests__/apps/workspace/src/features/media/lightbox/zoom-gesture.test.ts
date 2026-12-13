@@ -53,3 +53,9 @@ test("a long downward swipe dismisses only an unzoomed image", () => {
   assert.equal(swipeDismisses(1, 150, 120), false);
   assert.equal(swipeDismisses(2, 0, 200), false);
 });
+
+test("a downward flick dismisses an unzoomed image early", () => {
+  assert.equal(swipeDismisses(1, 5, 40, 0.8), true);
+  assert.equal(swipeDismisses(1, 60, 40, 0.8), false);
+  assert.equal(swipeDismisses(2, 5, 40, 0.8), false);
+});

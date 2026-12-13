@@ -1,3 +1,4 @@
+import { isFlick } from "@/shared/touch/flick";
 import type { SwipeEdge, SwipeStart } from "@/shared/touch/swipe";
 
 export const OPEN_DISTANCE_PX = 56;
@@ -32,6 +33,7 @@ export function sheetDragOffset(side: SwipeEdge, dx: number): number {
   return side === "left" ? Math.min(0, dx) : Math.max(0, dx);
 }
 
-export function sheetDragCloses(side: SwipeEdge, dx: number): boolean {
-  return Math.abs(sheetDragOffset(side, dx)) >= CLOSE_DISTANCE_PX;
+export function sheetDragCloses(side: SwipeEdge, dx: number, velocity = 0): boolean {
+  const distance = Math.abs(sheetDragOffset(side, dx));
+  return distance >= CLOSE_DISTANCE_PX || isFlick(distance, side === "left" ? -velocity : velocity);
 }

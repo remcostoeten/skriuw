@@ -5,6 +5,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { addDragSample, dragVelocity, type DragSample } from "@/shared/touch/flick";
 import { swipeAxis, type SwipeEdge } from "@/shared/touch/swipe";
 import { sheetDragCloses, sheetDragOffset } from "./edge-swipe";
 import { bindOverlayBack } from "@/shared/ui/overlay-history";
@@ -24,6 +25,7 @@ type DragState = {
   x: number;
   y: number;
   axis: "x" | "y" | null;
+  samples: DragSample[];
 };
 
 const EXIT_MS = 220;
@@ -106,6 +108,7 @@ export function MobileSheet({ side, open, label, onClose, children }: Props) {
       x: event.clientX,
       y: event.clientY,
       axis: null,
+      samples: addDragSample([], event.clientX, event.timeStamp),
     };
   }
 
@@ -115,6 +118,7 @@ export function MobileSheet({ side, open, label, onClose, children }: Props) {
     if (!drag || !panel || event.pointerId !== drag.pointerId) {
       return;
     }
+    drag.samples = addDragSample(drag.samples, event.clientX, event.timeStamp);
     if (drag.axis === null) {
       drag.axis = swipeAxis({ x: drag.x, y: drag.y, edge: null }, event.clientX, event.clientY);
       if (drag.axis === "y") {
@@ -144,7 +148,8 @@ export function MobileSheet({ side, open, label, onClose, children }: Props) {
     }
     panel.style.transition = "";
     panel.style.transform = "";
-    if (commit && drag.axis === "x" && sheetDragCloses(side, event.clientX - drag.x)) {
+    const velocity = dragVelocity(addDragSample(drag.samples, event.clientX, event.timeStamp));
+    if (commit && drag.axis === "x" && sheetDragCloses(side, event.clientX - drag.x, velocity)) {
       haptic("select");
       onCloseRef.current();
     }

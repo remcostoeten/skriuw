@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import type { RefObject } from "react";
+import { EASE_OUT, leaveFromGesture } from "@/shared/touch/gesture-exit";
 import { haptic } from "@/shared/touch/haptics";
 import { swallowGhostClick } from "@/shared/touch/ghost-click";
 import { rowElementFor, type TreeRef } from "../tree/focus";
@@ -11,6 +12,8 @@ import {
   swipeDeletes,
   type RowGesture,
 } from "./gestures";
+
+const DELETE_EXIT_MS = 160;
 
 export type RowGestures = {
   begin: (id: string, rowEl: HTMLElement, x: number, y: number) => void;
@@ -45,6 +48,26 @@ export function useRowGestures(
     rowEl.style.transform = "";
     delete rowEl.dataset.swipe;
     window.setTimeout(() => rowEl.classList.remove("sidebar-tree-row-settle"), 200);
+  }
+
+  function deleteSwipedRow(id: string): void {
+    const rowEl = rowElementFor(treeRef, id);
+    if (!rowEl) {
+      onSwipeDelete(id);
+      return;
+    }
+    const exit = leaveFromGesture(rowEl, {
+      transform: "translateX(-100%)",
+      opacity: 0,
+      durationMs: DELETE_EXIT_MS,
+      easing: EASE_OUT,
+      onDone: () => {
+        onSwipeDelete(id);
+        exit.cancel();
+        rowEl.style.transform = "";
+        delete rowEl.dataset.swipe;
+      },
+    });
   }
 
   // iOS never synthesises `contextmenu` on a long press, so the timer dispatches it; Android's native event cancels the timer.
@@ -95,10 +118,11 @@ export function useRowGestures(
     touchGestureRef.current = { kind: "idle" };
     if (gesture.kind === "swipe") {
       suppressClickRef.current = true;
-      settleSwipedRow(gesture.rowId);
       if (commit && swipeDeletes(gesture)) {
         haptic("confirm");
-        onSwipeDelete(gesture.rowId);
+        deleteSwipedRow(gesture.rowId);
+      } else {
+        settleSwipedRow(gesture.rowId);
       }
       return;
     }

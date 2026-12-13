@@ -14,6 +14,8 @@ import {
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { formatByteSize } from "@/shared/format/bytes";
+import { addDragSample, dragVelocity, type DragSample } from "@/shared/touch/flick";
+import { EASE_OUT, leaveFromGesture } from "@/shared/touch/gesture-exit";
 import { Dialog, useDialogClose } from "@/shared/ui/dialog";
 import {
   clampPan,
@@ -207,9 +209,18 @@ export function MediaUsageList({ usages }: { usages: readonly MediaLightboxUsage
   );
 }
 
+const DISMISS_MS = 200;
+
 type Gesture =
   | { kind: "idle" }
-  | { kind: "pan"; pointerId: number; start: Point; origin: ZoomTransform; moved: boolean }
+  | {
+      kind: "pan";
+      pointerId: number;
+      start: Point;
+      origin: ZoomTransform;
+      moved: boolean;
+      samples: DragSample[];
+    }
   | { kind: "pinch"; startDistance: number; origin: ZoomTransform; focus: Point };
 
 /**
@@ -264,6 +275,7 @@ export function ZoomableImage({ src, alt }: { src: string; alt: string }) {
         start: first[1],
         origin: transformRef.current,
         moved: false,
+        samples: [],
       };
     } else {
       gestureRef.current = { kind: "idle" };
@@ -291,6 +303,7 @@ export function ZoomableImage({ src, alt }: { src: string; alt: string }) {
     if (gesture.kind !== "pan" || event.pointerId !== gesture.pointerId) return;
     const dx = event.clientX - gesture.start.x;
     const dy = event.clientY - gesture.start.y;
+    gesture.samples = addDragSample(gesture.samples, event.clientY, event.timeStamp);
     if (!gesture.moved && Math.hypot(dx, dy) < DOUBLE_TAP_SLOP_PX / 2) return;
     gesture.moved = true;
     if (gesture.origin.scale > 1) {
@@ -308,10 +321,14 @@ export function ZoomableImage({ src, alt }: { src: string; alt: string }) {
     if (gesture.kind === "pan" && event.pointerId === gesture.pointerId && !cancelled) {
       const dx = point.x - gesture.start.x;
       const dy = point.y - gesture.start.y;
+      const velocity = dragVelocity(addDragSample(gesture.samples, point.y, event.timeStamp));
       if (!gesture.moved) {
         handleTap(point);
-      } else if (event.pointerType === "touch" && swipeDismisses(gesture.origin.scale, dx, dy)) {
-        close();
+      } else if (
+        event.pointerType === "touch" &&
+        swipeDismisses(gesture.origin.scale, dx, dy, velocity)
+      ) {
+        dismiss();
         return;
       }
     }
@@ -319,6 +336,25 @@ export function ZoomableImage({ src, alt }: { src: string; alt: string }) {
       apply(IDENTITY_ZOOM, true);
     }
     startGesture();
+  }
+
+  function dismiss(): void {
+    const stage = stageRef.current;
+    const image = imageRef.current;
+    if (!stage || !image) {
+      close();
+      return;
+    }
+    leaveFromGesture(image, {
+      transform: `translateY(${stage.clientHeight}px)`,
+      opacity: 0,
+      durationMs: DISMISS_MS,
+      easing: EASE_OUT,
+      onDone: close,
+    });
+    stage
+      .closest("dialog")
+      ?.animate({ opacity: 0 }, { duration: DISMISS_MS, easing: EASE_OUT, fill: "forwards" });
   }
 
   function handleTap(point: Point): void {
