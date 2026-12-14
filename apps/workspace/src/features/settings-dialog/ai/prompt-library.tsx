@@ -6,7 +6,7 @@ import {
   type PromptDraft,
   type PromptLibraryEntry,
 } from "@/features/ai/prompts";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { Select } from "@/shared/ui/select";
 import {
   settingsButton,

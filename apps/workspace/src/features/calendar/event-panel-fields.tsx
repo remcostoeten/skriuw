@@ -9,7 +9,7 @@ import type { GoogleVisibility } from "@skriuw/renderer-core/calendar/google-wri
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { googleCalendarEvent } from "@/platform/runtime/commands";
 import { CloseIcon } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { Select } from "@/shared/ui/select";
 
 const field =

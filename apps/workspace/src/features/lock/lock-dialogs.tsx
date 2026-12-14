@@ -8,7 +8,7 @@ import {
   settingsButtonPrimary,
   settingsFieldFocus,
 } from "@/shared/ui/settings-controls";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { normalizeRecoveryCodeInput, recoveryCodeLooksComplete } from "@/shared/text/recovery-code";

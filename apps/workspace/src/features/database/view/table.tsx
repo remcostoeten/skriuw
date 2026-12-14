@@ -23,7 +23,7 @@ import {
   PlusIcon,
   TypeIcon,
 } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { CellEditor, isPickerEditable, isTextEditable } from "./cell-editors";
 import { nextGridPosition, ratingKey, type GridPosition } from "./grid-keys";
 import { CheckGlyph, StarGlyph } from "./glyphs";

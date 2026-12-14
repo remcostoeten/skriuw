@@ -14,7 +14,7 @@ import { RecordIllustration, SearchIllustration } from "@/shared/empty-state/ill
 import { useToday } from "@/shared/format/use-today";
 import { CalendarIcon, FileTextIcon, SearchIcon, StarIcon } from "@/shared/icons/static";
 import { useRouteFocus } from "@/shared/routing/app-route";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { LedgerOutline } from "@/shared/ui/ledger-outline";
 import { SegmentedControl, settingsTransition } from "@/shared/ui/settings-controls";
 import { createLedgerRegistry } from "@/shared/ui/settings-ledger";

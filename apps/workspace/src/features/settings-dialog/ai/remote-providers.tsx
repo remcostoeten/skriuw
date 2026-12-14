@@ -18,7 +18,7 @@ import {
   vaultAcceptsNewKeys,
   vaultMessage,
 } from "@/features/ai/remote-providers";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { Radio } from "@/shared/ui/radio";
 import { Select } from "@/shared/ui/select";
 import {

@@ -3,7 +3,7 @@ import { EMPTY_STATE_COLORS } from "@/shared/empty-state/app-theme";
 import { EmptyState } from "@/shared/empty-state/empty-state";
 import { IconStack } from "@/shared/empty-state/illustrations";
 import { LockIcon } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { settingsButton, settingsButtonPrimary } from "@/shared/ui/settings-controls";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";

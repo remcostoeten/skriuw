@@ -4,7 +4,7 @@ import { mediaDisplayName, type MediaLibraryEntry } from "@/features/media/media
 import type { MediaLibrary } from "@/features/media/use-media-library";
 import { formatSizeBytes } from "@/shared/format/bytes";
 import { AppIcon } from "@/shared/icons/app-icon";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { countFiles, filterMedia, hashRange, isDeletableMedia, mediaFacts } from "./model";
 import {
   DeleteButton,

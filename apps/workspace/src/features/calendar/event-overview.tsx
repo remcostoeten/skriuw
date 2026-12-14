@@ -10,7 +10,7 @@ import {
   TextQuoteIcon,
   UserIcon,
 } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import type { EventMention } from "@skriuw/renderer-core/references/calendar-mentions";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { dotClass } from "./colors";

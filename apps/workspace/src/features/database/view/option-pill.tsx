@@ -1,5 +1,5 @@
 import type { NotePropertyColor } from "@skriuw/renderer-core/contracts/workspace";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 
 const DOT_CLASS: Readonly<Record<NotePropertyColor, string>> = {
   gray: "bg-project-gray",

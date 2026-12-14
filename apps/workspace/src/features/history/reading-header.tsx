@@ -8,7 +8,7 @@ import {
   SplitViewStackedIcon,
 } from "@/shared/icons/static";
 import { formatRelativeTime } from "@/shared/format/relative-time";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { InlineConfirm } from "@/shared/ui/inline-confirm";
 import {
   SegmentedControl,

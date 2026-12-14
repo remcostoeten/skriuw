@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent } from "react";
 import { THEME_TOKENS, isBuiltinThemeId, type ThemeColorScheme } from "@skriuw/theme";
 import { CheckIcon } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { settingsPress, settingsTransition } from "@/shared/ui/settings-controls";
 import {
   THEME_ENTRIES,

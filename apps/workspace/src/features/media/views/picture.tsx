@@ -10,7 +10,7 @@ import {
   resolveImageBlobUrl,
   resolveMediaPlaybackUrl,
 } from "@/platform/runtime/media-urls";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { useNearViewport } from "@/shared/viewport/use-near-viewport";
 
 type MediaUrl = {

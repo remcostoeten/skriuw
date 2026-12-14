@@ -28,7 +28,7 @@ import {
   usageTotals,
   type UsagePeriod,
 } from "@/features/ai/usage";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { Select } from "@/shared/ui/select";
 import {
   settingsButton,

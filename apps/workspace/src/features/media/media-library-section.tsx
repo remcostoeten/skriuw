@@ -12,7 +12,7 @@ import type { MediaBlobPayload } from "@/platform/ports/media";
 import { FolderOpenIcon, PencilIcon, Trash2Icon, UploadIcon } from "@/shared/icons/static";
 import { resolveImageBlobUrl, resolveMediaPlaybackUrl } from "@/platform/runtime/media-urls";
 import { isBrowserRuntime } from "@/platform/runtime/runtime";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { Button } from "@/shared/ui/button";
 import { InlineConfirm } from "@/shared/ui/inline-confirm";
 import { MediaLightbox } from "@/features/media/media-lightbox";

@@ -20,7 +20,7 @@ import { COMPACT_VIEWPORT_QUERY } from "@/shared/viewport/queries";
 import { useMediaQuery } from "@/shared/viewport/use-media-query";
 import { useToday } from "@/shared/format/use-today";
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { EntryMenu, MoodRow, WordGoal } from "../entry/controls";
 import { EntryEditor } from "../entry/entry-editor";
 import { MOOD_LEVELS, type MoodLevel } from "@skriuw/renderer-core/journal/moods";

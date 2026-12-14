@@ -15,7 +15,7 @@ import { activateNote } from "@/features/notes/navigation";
 import { isBrowserRuntime } from "@/platform/runtime/runtime";
 import { AppIcon } from "@/shared/icons/app-icon";
 import { replaceRouteHash } from "@/shared/routing/app-route";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { KeyCaps } from "@/shared/ui/key-caps";
 import { WindowControlsSlot } from "@/shared/ui/window-controls-slot";
 import {

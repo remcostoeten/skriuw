@@ -15,7 +15,7 @@ import { sameDateKeySet, selectEntryDateKeys } from "@skriuw/renderer-core/journ
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { PlusIcon } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { chipClass, dotClass } from "./colors";
 import { deviceZone, useCalendarOccurrences, useRangeCalendars } from "./ranges";
 import type { CalendarActions, CalendarDraftPreview } from "./week-grid";

@@ -5,7 +5,7 @@ import { restoreNoteVersion } from "@/features/history/restore-version";
 import type { HistoryVersionContent } from "@/platform/runtime/commands";
 import { readHistoryVersion } from "@/platform/runtime/commands";
 import { productSchema } from "@/features/editor/schema";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { showToast } from "@/shared/ui/toast";
 import { useMediaQuery } from "@/shared/viewport/use-media-query";
 import { COMPACT_VIEWPORT_QUERY } from "@/shared/viewport/queries";

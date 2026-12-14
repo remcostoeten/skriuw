@@ -2,7 +2,7 @@ import { useCallback, useSyncExternalStore } from "react";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { CalendarIcon } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { activateReference } from "../navigation/navigate";
 import { eventMentionSource, type EventMentionSuggestion } from "../references/event-source";
 import type { EntityKind } from "./manager-model";

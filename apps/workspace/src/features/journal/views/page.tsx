@@ -5,7 +5,7 @@ import { formatDayHeading, parseDateKey, type DateKey } from "@skriuw/renderer-c
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { useToday } from "@/shared/format/use-today";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import type { SwipeStart } from "@/shared/touch/swipe";
 import { EntryMenu, MoodRow, WordGoal } from "../entry/controls";
 import { EntryEditor } from "../entry/entry-editor";

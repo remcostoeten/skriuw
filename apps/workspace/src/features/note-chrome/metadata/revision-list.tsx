@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from "react";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { ChevronDownIcon, CopyIcon, HistoryIcon, RotateCcwIcon } from "@/shared/icons/static";
 import {
   ContextMenu,

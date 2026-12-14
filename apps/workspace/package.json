@@ -61,7 +61,6 @@
     "@vercel/beautiful-mermaid": "0.1.5",
     "better-auth": "1.6.26",
     "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
     "facehash": "0.1.0",
     "highlight.js": "^11.11.1",
     "katex": "0.18.9",
@@ -84,7 +83,6 @@
     "prosemirror-view": "1.42.1",
     "react": "19.2.7",
     "react-dom": "19.2.7",
-    "tailwind-merge": "^3.6.0",
     "tailwindcss-animate": "^1.0.7",
     "yaml": "^2.8.1"
   },

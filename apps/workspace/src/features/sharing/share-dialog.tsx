@@ -3,7 +3,7 @@ import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { useCloudSession } from "@/features/auth/cloud-session";
 import { openExternalUrl } from "@/platform/runtime/external-links";
 import { CopyIcon, ExternalLinkIcon } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { Dialog, useDialogClose } from "@/shared/ui/dialog";
 import {
   SettingToggle,

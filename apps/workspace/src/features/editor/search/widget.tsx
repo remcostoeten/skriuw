@@ -12,7 +12,7 @@ import {
   ReplaceIcon,
   WholeWordIcon,
 } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { Tooltip } from "@skriuw/shared/ui/tooltip";
 import type { EditorSearchShortcutId } from "../shortcuts/bound-ids";
 import type { SearchOptions } from "./plugin";

@@ -10,7 +10,7 @@ import { showsCalendar } from "@/features/settings/settings-model";
 import { useToday } from "@/shared/format/use-today";
 import { AppIcon } from "@/shared/icons/app-icon";
 import { PanelLeftIcon, SkriuwLogo } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { RAIL_ICONS, railActiveClass, railInactiveClass, railItemClass } from "./rail";
 import { dueTaskCount, journalTodayUnwritten } from "./rail-status";
 

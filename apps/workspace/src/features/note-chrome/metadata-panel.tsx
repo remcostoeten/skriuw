@@ -1,7 +1,7 @@
 import { memo, useCallback, useDeferredValue, useMemo, useRef, useState } from "react";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { ChevronRightIcon } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { projectVersionList } from "@/features/history/versions";
 import { noteHistoryHash } from "@skriuw/renderer-core/route/app-route";
 import {

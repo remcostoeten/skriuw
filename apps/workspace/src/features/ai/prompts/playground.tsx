@@ -6,7 +6,7 @@ import { ChevronLeftIcon, StarIcon } from "@/shared/icons/static";
 import { Button } from "@/shared/ui/button";
 import { Select } from "@/shared/ui/select";
 import { WindowControlsSlot } from "@/shared/ui/window-controls-slot";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { noop } from "@skriuw/shared/helpers/noop";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";

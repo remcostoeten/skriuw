@@ -3,7 +3,7 @@ import type { KeyboardEvent } from "react";
 import { CalendarDaysIcon } from "@/shared/icons/static";
 import { Dialog, useDialogClose } from "@/shared/ui/dialog";
 import { useListboxNavigation } from "@/shared/ui/use-listbox-navigation";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import {
   JOURNAL_DATE_SUGGESTIONS,
   resolveJournalDateExpression,

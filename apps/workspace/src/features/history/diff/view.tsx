@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { CheckIcon } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { diffMarkdown, type DiffHunk, type DiffLine, type MarkdownDiff } from "./model";
 import { splitRows, type DiffLayout, type SplitRow } from "./split-model";
 

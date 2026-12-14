@@ -4,7 +4,7 @@ import { trashWindowRange } from "@skriuw/renderer-core/store/trash";
 import type { TrashRow } from "@skriuw/renderer-core/store/trash";
 import { formatRelativeTime } from "@/shared/format/relative-time";
 import { FileTextIcon, FolderIcon } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { InlineConfirm } from "@/shared/ui/inline-confirm";
 import { settingsPress, settingsTransition } from "@/shared/ui/settings-controls";
 import { trashRowPreview, type TrashGroup } from "./model";

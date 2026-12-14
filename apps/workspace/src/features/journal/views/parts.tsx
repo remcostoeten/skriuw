@@ -4,7 +4,7 @@ import {
   parseDateKey,
   type DateKey,
 } from "@skriuw/renderer-core/journal/dates";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { MOOD_OPTIONS } from "../model";
 import { type JournalEntry } from "@skriuw/renderer-core/journal/entries";
 import { type MoodLevel } from "@skriuw/renderer-core/journal/moods";

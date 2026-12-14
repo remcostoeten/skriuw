@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useId, useState } from "react";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { SectionChevron, SectionLabel } from "@/shared/ui/section-header";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";

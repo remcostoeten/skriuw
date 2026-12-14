@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { ChevronRightIcon } from "@/shared/icons/static";
 import { Collapse } from "@/shared/ui/collapse";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import type { InspectorSection as SectionId } from "./inspector-model";
 import { inspectorTransition } from "./inspector-classes";
 

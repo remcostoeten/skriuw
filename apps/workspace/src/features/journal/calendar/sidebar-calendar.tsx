@@ -15,7 +15,7 @@ import {
   ContextMenuTrigger,
 } from "@/shared/ui/context-menu";
 import { useToday } from "@/shared/format/use-today";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import {

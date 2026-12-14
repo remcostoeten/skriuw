@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { mediaDisplayName, type MediaLibraryEntry } from "@/features/media/media-library-model";
 import { CheckIcon } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { countFiles, filterMedia, isDeletableMedia, mediaFacts, mediaRatio } from "./model";
 import {
   DeleteButton,

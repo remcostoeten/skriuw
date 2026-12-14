@@ -12,7 +12,7 @@ import {
   PlusIcon,
   SearchIcon,
 } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { toolbarIconButtonClass } from "@/shared/ui/toolbar-button";
 import { WindowControlsSlot } from "@/shared/ui/window-controls-slot";
 import { openCalendarToday, openCalendarView, stepCalendar } from "./navigation";

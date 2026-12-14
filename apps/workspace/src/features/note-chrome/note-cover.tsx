@@ -19,7 +19,7 @@ import { noop } from "@skriuw/shared/helpers/noop";
 import { COMPACT_EMPTY_STATE_STYLE, EMPTY_STATE_COLORS } from "@/shared/empty-state/app-theme";
 import { EmptyState } from "@/shared/empty-state/empty-state";
 import { SearchIllustration, UploadIllustration } from "@/shared/empty-state/illustrations";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import {
   ContextMenu,
   ContextMenuContent,

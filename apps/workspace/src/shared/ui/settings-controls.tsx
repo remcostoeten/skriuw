@@ -1,6 +1,6 @@
 import { useContext, useLayoutEffect, useRef } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { sectionLabelClass } from "@/shared/ui/section-header";
 import {
   LedgerGroupMatchContext,

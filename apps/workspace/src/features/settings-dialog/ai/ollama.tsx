@@ -20,7 +20,7 @@ import {
 } from "@/features/ai/local-models";
 import { formatByteSize } from "@/shared/format/bytes";
 import { formatDuration } from "@/shared/format/duration";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { CheckIcon, ChevronDownIcon } from "@/shared/icons/static";
 import {
   settingsButton,

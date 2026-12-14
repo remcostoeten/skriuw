@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { formatLongDate, parseDateKey, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import { formatDueLabel } from "@skriuw/renderer-core/tasks/due-dates";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { settingsPress, settingsTransition } from "@/shared/ui/settings-controls";
 import type { LedgerRegistry } from "@/shared/ui/settings-ledger";
 import {

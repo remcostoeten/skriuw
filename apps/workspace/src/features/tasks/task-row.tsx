@@ -4,7 +4,7 @@ import type { DateKey } from "@skriuw/renderer-core/journal/dates";
 import { describeDueDate } from "@skriuw/renderer-core/tasks/due-dates";
 import { formatRecurrenceLabel } from "@skriuw/renderer-core/tasks/recurrence";
 import { AlignLeftIcon, FileTextIcon, RepeatIcon, SquareCheckIcon } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { dueState, dueText, type TaskRow } from "@skriuw/renderer-core/tasks/rows";
 
 export type TaskRowActions = {

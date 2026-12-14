@@ -6,7 +6,7 @@ import {
 } from "@/features/media/media-library-model";
 import { MediaLightboxVideo, ZoomableImage } from "@/features/media/media-lightbox";
 import { AppIcon } from "@/shared/icons/app-icon";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { Dialog, useDialogClose } from "@/shared/ui/dialog";
 import { useMediaUrl } from "./picture";
 import { quietButton } from "./parts";

@@ -12,7 +12,7 @@ import {
 } from "@/features/settings/settings-model";
 import type { SettingsViewModel } from "@/features/settings/settings-model";
 import { EditorTypePreview } from "./type-preview";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { Select, type SelectOption } from "@/shared/ui/select";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { todayKey } from "@skriuw/renderer-core/journal/dates";

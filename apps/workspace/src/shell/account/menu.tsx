@@ -18,7 +18,7 @@ import {
   SettingsIcon,
 } from "@/shared/icons/static";
 import { AppIcon } from "@/shared/icons/app-icon";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,

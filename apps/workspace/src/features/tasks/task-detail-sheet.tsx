@@ -21,7 +21,7 @@ import {
   PlusIcon,
   RepeatIcon,
 } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { WindowControlsSlot } from "@/shared/ui/window-controls-slot";
 import { Select, type SelectOption } from "@/shared/ui/select";
 import { SegmentedControl, settingsPress, settingsTransition } from "@/shared/ui/settings-controls";

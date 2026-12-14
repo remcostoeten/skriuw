@@ -5,7 +5,7 @@ import { CloseIcon } from "@/shared/icons/static";
 import { addDragSample, dragVelocity, type DragSample } from "@/shared/touch/flick";
 import { EASE_DRAWER, leaveFromGesture } from "@/shared/touch/gesture-exit";
 import { haptic } from "@/shared/touch/haptics";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { hasCoarsePointer } from "@/shared/viewport/queries";
 import { bindOverlayBack } from "./overlay-history";
 import { pullCloses, pullOffset } from "./dialog-pull";

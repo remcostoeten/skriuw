@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { RefObject } from "react";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { settingsTransition } from "@/shared/ui/settings-controls";
 import type { LedgerGroupEntry, LedgerRegistry } from "@/shared/ui/settings-ledger";
 

@@ -4,7 +4,7 @@ import { formatLongDate, type DateKey } from "@skriuw/renderer-core/journal/date
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { useToday } from "@/shared/format/use-today";
 import { MoreHorizontalIcon } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
