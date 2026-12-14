@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "
 import { createPortal } from "react-dom";
 import { mediaDisplayName, type MediaLibraryEntry } from "@/features/media/media-library-model";
 import type { MediaLibrary } from "@/features/media/use-media-library";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import {
   JOURNAL_GROUP_ID,
   countFiles,

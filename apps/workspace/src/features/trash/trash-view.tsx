@@ -12,7 +12,7 @@ import { EmptyState } from "@/shared/empty-state/empty-state";
 import { SearchIllustration, TrashIllustration } from "@/shared/empty-state/illustrations";
 import { useToday } from "@/shared/format/use-today";
 import { SearchIcon } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { InlineConfirm } from "@/shared/ui/inline-confirm";
 import { Select, type SelectOption } from "@/shared/ui/select";
 import { settingsPress, settingsTransition } from "@/shared/ui/settings-controls";

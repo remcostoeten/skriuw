@@ -9,7 +9,7 @@ import {
 import { mediaUsageDetail } from "@/features/media/media-usage";
 import type { MediaLibrary } from "@/features/media/use-media-library";
 import { isBrowserRuntime } from "@/platform/runtime/runtime";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { InlineConfirm } from "@/shared/ui/inline-confirm";
 import { useNearViewport } from "@/shared/viewport/use-near-viewport";
 import { MEDIA_FILTERS, isDeletableMedia, type MediaFilter } from "./model";

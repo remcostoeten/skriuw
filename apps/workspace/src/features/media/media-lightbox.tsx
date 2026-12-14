@@ -30,7 +30,7 @@ import {
   type Point,
   type ZoomTransform,
 } from "./lightbox/zoom-gesture";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { sectionLabelClass } from "@/shared/ui/section-header";
 import { settingsPress, settingsTransition } from "@/shared/ui/settings-controls";
 import { showToast } from "@/shared/ui/toast";

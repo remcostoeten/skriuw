@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { motion, type Variants } from "motion/react";
 import { Tooltip } from "@skriuw/shared/ui/tooltip";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { ENTITY_COLOR_OPTIONS, type EntityColorOption } from "./manager-model";
 
 type Props = {

@@ -2,7 +2,7 @@ import { settingsCopy } from "@/shared/ui/settings-copy";
 import { useState } from "react";
 import { Select } from "@/shared/ui/select";
 import { InlineConfirm } from "@/shared/ui/inline-confirm";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { showToast } from "@/shared/ui/toast";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import type { RendererState } from "@skriuw/renderer-core/store/types";

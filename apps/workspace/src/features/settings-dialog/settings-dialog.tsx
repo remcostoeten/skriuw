@@ -6,7 +6,7 @@ import { isBrowserRuntime } from "@/platform/runtime/runtime";
 import { journalEntryDateKey } from "@skriuw/renderer-core/journal/days";
 import { openJournalDay } from "@/features/journal/navigation";
 import { CloseIcon, SearchIcon } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { Dialog } from "@/shared/ui/dialog";
 import { LedgerOutline } from "@/shared/ui/ledger-outline";
 import { settingsPress, settingsTransition } from "@/shared/ui/settings-controls";

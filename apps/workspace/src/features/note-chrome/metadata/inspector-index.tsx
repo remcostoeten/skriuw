@@ -7,7 +7,7 @@ import {
   MessageSquareIcon,
   type IconProps,
 } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import type { InspectorSection } from "./inspector-model";
 import { inspectorPress, inspectorTransition } from "./inspector-classes";
 

@@ -7,7 +7,7 @@ import {
   toggleMaximizeWindow,
 } from "@/platform/desktop/window";
 import { hasTauriRuntime } from "@/platform/runtime/runtime";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { noop } from "@skriuw/shared/helpers/noop";
 import { CloseIcon, MaximizeIcon, MinusIcon, RestoreIcon } from "@/shared/icons/static";
 

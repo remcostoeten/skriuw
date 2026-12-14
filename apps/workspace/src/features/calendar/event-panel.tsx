@@ -36,7 +36,7 @@ import type {
 import { planCalendarSplit } from "@/platform/runtime/commands";
 import { CloseIcon } from "@/shared/icons/static";
 import { showToast } from "@/shared/ui/toast";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { DatePicker } from "@/shared/ui/date-picker";

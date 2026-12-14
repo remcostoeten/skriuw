@@ -9,7 +9,7 @@ import { projectTaskRows, taskRowsEqual, type TaskRow } from "@skriuw/renderer-c
 import { buildTaskStatus } from "@/features/tasks/operations";
 import { createTaskWriter } from "@/features/tasks/writer";
 import { PlusIcon } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { showToast } from "@/shared/ui/toast";
 import { commitOperations } from "@/store/commit";
 import { flushPendingWork } from "@/store/pending-work";

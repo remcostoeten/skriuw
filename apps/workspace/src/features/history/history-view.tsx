@@ -12,7 +12,7 @@ import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-se
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { WindowControlsSlot } from "@/shared/ui/window-controls-slot";
 import { settingsPress, settingsTransition } from "@/shared/ui/settings-controls";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { VersionHistoryPanel } from "./version-history-panel";
 import { projectVersionList } from "./versions/model";
 

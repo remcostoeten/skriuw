@@ -16,7 +16,7 @@ import {
   mentionMenuItems,
   type MentionMenuItem,
 } from "@/features/references/shell";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { commitReferenceOperations } from "@/store/commit";
 import {
   eventTextPieces,

@@ -1,4 +1,4 @@
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { FileTextIcon, FolderIcon } from "@/shared/icons/static";
 import type { PaletteDensity, PaletteSize } from "@/commands/palette-options";
 

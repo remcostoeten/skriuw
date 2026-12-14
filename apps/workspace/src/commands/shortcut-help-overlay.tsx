@@ -4,7 +4,7 @@ import { detectPlatform } from "@remcostoeten/use-shortcut/constants";
 import { formatShortcut } from "@remcostoeten/use-shortcut/formatter";
 import { matchesShortcut, parseShortcut } from "@remcostoeten/use-shortcut/parser";
 import { SearchIcon } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { Dialog } from "@/shared/ui/dialog";
 import {
   effectiveShortcutKeys,

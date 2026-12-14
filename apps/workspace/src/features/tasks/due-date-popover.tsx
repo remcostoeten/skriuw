@@ -6,7 +6,7 @@ import {
   formatDueLabel,
   resolveDueExpression,
 } from "@skriuw/renderer-core/tasks/due-dates";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { hasCoarsePointer } from "@/shared/viewport/queries";
 
 const WIDTH = 252;

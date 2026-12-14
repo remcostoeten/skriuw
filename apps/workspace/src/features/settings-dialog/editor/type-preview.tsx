@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import type { VimCursorStyle } from "@/features/settings/settings-model";
 
 const FONT_FAMILIES: Record<string, string> = {

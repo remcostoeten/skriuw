@@ -3,7 +3,7 @@ import type { FocusEvent, KeyboardEvent } from "react";
 import { nearestSpaceId } from "@skriuw/renderer-core/store/tree-view";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { FolderIcon, PlusIcon } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { KeyCaps } from "@/shared/ui/key-caps";
 import { useListboxNavigation } from "@/shared/ui/use-listbox-navigation";
 import { createSpace, makeSpace, spaceCandidates } from "./operations";

@@ -10,7 +10,7 @@ import {
 import { formatShortcut } from "@remcostoeten/use-shortcut/formatter";
 import { getCommandFrecency, recordCommandUse } from "./command-frecency";
 import { SearchIcon } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { Dialog, useDialogClose } from "@/shared/ui/dialog";
 import { useListboxNavigation } from "@/shared/ui/use-listbox-navigation";
 import type { PaletteDensity, PaletteSize } from "./palette-options";

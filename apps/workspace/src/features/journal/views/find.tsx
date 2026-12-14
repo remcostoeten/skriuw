@@ -4,7 +4,7 @@ import { resolveJournalDateExpression } from "@skriuw/renderer-core/journal/date
 import { todayKey, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { SearchIcon } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { onJournalSearchFocus } from "../navigation";
 import { tagIdsMatchingQuery } from "../tags/projection";
 import { useEntries } from "./hooks";

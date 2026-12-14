@@ -1,4 +1,4 @@
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 
 type Props = {
   wordDelta: number | null;

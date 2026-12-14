@@ -14,7 +14,7 @@ import type { NotePropertyType } from "@skriuw/renderer-core/properties/types";
 import type { PersonRecord } from "@skriuw/renderer-core/references/types";
 import { parseOptionalNumber } from "@/features/note-chrome/property-editing";
 import { CheckIcon, PlusIcon } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { OptionLabel } from "./option-pill";
 
 type EditorProps = {

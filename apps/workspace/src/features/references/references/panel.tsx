@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { activateNote } from "@/features/notes/navigation";
 import { commitReferenceOperations } from "@/store/commit";
 import { PencilIcon, Trash2Icon } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { ColorSwatchRow } from "../entities/color-swatch-row";
 import { InlineConfirm } from "@/shared/ui/inline-confirm";
 import { InlineEdit } from "@/shared/ui/inline-edit";

@@ -8,7 +8,7 @@ import {
   setShortcutOverride,
 } from "@/features/settings/update-settings";
 import { SearchIcon } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { ShortcutRecorder } from "@/shared/ui/shortcut-recorder";
 import type { ShortcutRecorderHandle } from "@/shared/ui/shortcut-recorder";
 import {

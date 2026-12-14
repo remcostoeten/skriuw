@@ -1,13 +1,8 @@
-import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { createCn } from "cnfast";
 
 /**
- * Joins conditional class names and resolves conflicting Tailwind utilities,
- * keeping the last one.
- *
- * @param inputs - Strings, arrays, or objects accepted by `clsx`; falsy values are dropped.
- * @returns One space-separated class string.
- *
+ * @name cn
+ * @description Joins conditional class names and resolves conflicting Tailwind utilities, keeping the last one. Register theme names that reuse a Tailwind prefix in the `createCn` config.
  * @example
  * ```ts
  * import { cn } from "@skriuw/shared/helpers/cn";
@@ -15,6 +10,4 @@ import { twMerge } from "tailwind-merge";
  * cn("px-2 py-1", isActive && "bg-accent", "px-4"); // "py-1 bg-accent px-4"
  * ```
  */
-export function cn(...inputs: ClassValue[]): string {
-  return twMerge(clsx(inputs));
-}
+export const cn = createCn({});

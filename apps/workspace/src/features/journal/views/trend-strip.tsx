@@ -1,6 +1,6 @@
 import { memo, useMemo } from "react";
 import { useToday } from "@/shared/format/use-today";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import {
   MOOD_TREND_SPAN,
   moodBarLevel,

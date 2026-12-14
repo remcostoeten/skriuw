@@ -1,7 +1,7 @@
 import { settingsCopy } from "@/shared/ui/settings-copy";
 import type { AiModelSelection, AiProviderGroup } from "@/features/ai/models";
 import { aiModelOptionFor } from "@/features/ai/models";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { Select, type SelectOption } from "@/shared/ui/select";
 import { SettingsRow, settingsTextInput } from "@/shared/ui/settings-controls";
 

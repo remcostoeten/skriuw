@@ -14,7 +14,7 @@ import {
   PencilIcon,
   PlusIcon,
 } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import {
   DropdownMenu,
   DropdownMenuContent,

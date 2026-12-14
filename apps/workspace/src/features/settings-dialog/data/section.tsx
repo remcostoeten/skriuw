@@ -54,7 +54,7 @@ import {
   subscribeInstallOffer,
 } from "@/platform/browser/install-prompt";
 import { noop } from "@skriuw/shared/helpers/noop";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import {
   SettingsGroup,
   SettingsRow,

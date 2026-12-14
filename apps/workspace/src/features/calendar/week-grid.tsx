@@ -17,7 +17,7 @@ import {
 } from "@skriuw/renderer-core/calendar/layout";
 import type { OccurrenceMoveChange } from "@skriuw/renderer-core/calendar/editing";
 import { shiftDay, type DateKey } from "@skriuw/renderer-core/journal/dates";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { CALENDAR_HOUR_PX } from "./calendar-context-menu";
 import { chipClass, inkClass } from "./colors";
 import type { NewEventRequest } from "./panel-controller";

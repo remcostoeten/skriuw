@@ -10,7 +10,7 @@ import {
   type TaskGroupKind,
   type TaskRow,
 } from "@skriuw/renderer-core/tasks/rows";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { settingsPress, settingsTransition } from "@/shared/ui/settings-controls";
 import type { TaskGroupActions } from "./task-group";
 import { TaskListItem, type TaskRowActions } from "./task-row";

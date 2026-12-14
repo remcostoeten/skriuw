@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { NoteProperty, NotePropertyValue } from "@skriuw/renderer-core/contracts/workspace";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { replaceStringValue } from "./editor-model";
 import { PropertyPopover } from "./popover";
 

@@ -13,7 +13,7 @@ import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-se
 import { productSchema } from "@/features/editor/schema";
 import { isNoteSealed } from "@/features/lock/lock";
 import { useToday } from "@/shared/format/use-today";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,

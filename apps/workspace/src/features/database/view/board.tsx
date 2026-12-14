@@ -9,7 +9,7 @@ import { EMPTY_STATE_COLORS } from "@/shared/empty-state/app-theme";
 import { EmptyState } from "@/shared/empty-state/empty-state";
 import { ProjectIllustration } from "@/shared/empty-state/illustrations";
 import { PlusIcon } from "@/shared/icons/static";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { CheckGlyph, StarGlyph } from "./glyphs";
 import { nextCardPosition } from "./grid-keys";
 import { OptionDot, OptionLabel } from "./option-pill";

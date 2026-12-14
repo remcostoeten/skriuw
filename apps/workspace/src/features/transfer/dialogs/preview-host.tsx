@@ -9,7 +9,7 @@ import {
   type ImportPreviewSelection,
 } from "./preview-controller";
 import type { ImportDuplicateMode } from "@/features/transfer/import/planning/bundle";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { sectionLabelClass } from "@/shared/ui/section-header";
 
 type ActiveRequest = ImportPreviewRequest & {

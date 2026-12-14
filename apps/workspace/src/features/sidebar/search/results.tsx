@@ -8,7 +8,7 @@ import { planWorkspaceSearch } from "@skriuw/renderer-core/search/search-plan";
 import { activeSpaceId, spaceIds } from "@skriuw/renderer-core/store/tree-view";
 import type { NodeRecord, RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { searchSidebarNodes, searchSpaces, type SidebarSearchResults as Matches } from "./match";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import { sectionLabelClass } from "@/shared/ui/section-header";
 
 const MAX_SEARCH_RESULTS_PER_TYPE = 10;

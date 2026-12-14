@@ -9,7 +9,7 @@ import {
 } from "@/features/editor/math";
 import type { SectionProps } from "../sections";
 import { settingsCopy } from "@/shared/ui/settings-copy";
-import { cn } from "@/shared/styling/class-names";
+import { cn } from "@skriuw/shared/helpers/cn";
 import {
   SettingsGroup,
   SettingsRow,
