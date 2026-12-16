@@ -3755,15 +3755,23 @@ fn remote_target_state(
         WorkspaceOperation::SetMediaMetadata { metadata } => {
             let existing = transaction
                 .query_row(
-                    "SELECT name, alt FROM media_metadata WHERE content_hash = ?1",
+                    "SELECT name, alt, folder FROM media_metadata WHERE content_hash = ?1",
                     [&metadata.content_hash],
-                    |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+                    |row| {
+                        Ok((
+                            row.get::<_, String>(0)?,
+                            row.get::<_, String>(1)?,
+                            row.get::<_, String>(2)?,
+                        ))
+                    },
                 )
                 .optional()
                 .map_err(backend)?;
-            if let Some((name, alt)) = existing {
+            if let Some((name, alt, folder)) = existing {
                 state.target_exists = true;
-                state.state_equivalent = name == metadata.name.trim() && alt == metadata.alt.trim();
+                state.state_equivalent = name == metadata.name.trim()
+                    && alt == metadata.alt.trim()
+                    && folder == metadata.folder.trim();
             }
         }
         WorkspaceOperation::SetMathMacros { macros } => {

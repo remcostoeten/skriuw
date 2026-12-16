@@ -197,6 +197,7 @@ pub const COVER_GRADIENT_IDS: [&str; 12] = [
 
 pub const MAX_MEDIA_NAME_BYTES: usize = 200;
 pub const MAX_MEDIA_ALT_BYTES: usize = 1_000;
+pub const MAX_MEDIA_FOLDER_BYTES: usize = 120;
 pub const MAX_NOTE_PROPERTIES: usize = 64;
 pub const MAX_PROPERTY_OPTIONS: usize = 64;
 pub const MAX_PROPERTY_NAME_BYTES: usize = 80;
@@ -579,6 +580,9 @@ pub struct MediaMetadata {
     pub content_hash: String,
     pub name: String,
     pub alt: String,
+    /// Library folder the file is filed under; blank means the library root.
+    #[serde(default)]
+    pub folder: String,
     pub updated_at: i64,
 }
 
@@ -587,6 +591,7 @@ impl MediaMetadata {
         validate_content_hash(&self.content_hash)?;
         validate_optional_bounded_text("media name", &self.name, MAX_MEDIA_NAME_BYTES)?;
         validate_optional_bounded_text("media alt text", &self.alt, MAX_MEDIA_ALT_BYTES)?;
+        validate_optional_bounded_text("media folder", &self.folder, MAX_MEDIA_FOLDER_BYTES)?;
         validate_timestamp(self.updated_at)
     }
 
@@ -594,7 +599,7 @@ impl MediaMetadata {
     /// instead of keeping an empty row alive.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.name.trim().is_empty() && self.alt.trim().is_empty()
+        self.name.trim().is_empty() && self.alt.trim().is_empty() && self.folder.trim().is_empty()
     }
 }
 

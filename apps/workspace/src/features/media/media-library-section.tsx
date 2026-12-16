@@ -1,5 +1,13 @@
 import { settingsCopy } from "@/shared/ui/settings-copy";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+} from "react";
 import {
   deleteMediaBlob,
   listMediaBlobs,
@@ -9,7 +17,14 @@ import {
   sweepUnusedMediaBlobs,
 } from "@/platform/runtime/commands";
 import type { MediaBlobPayload } from "@/platform/ports/media";
-import { FolderOpenIcon, PencilIcon, Trash2Icon, UploadIcon } from "@/shared/icons/static";
+import {
+  FolderInputIcon,
+  FolderOpenIcon,
+  PencilIcon,
+  SquareCheckIcon,
+  Trash2Icon,
+  UploadIcon,
+} from "@/shared/icons/static";
 import { resolveImageBlobUrl, resolveMediaPlaybackUrl } from "@/platform/runtime/media-urls";
 import { isBrowserRuntime } from "@/platform/runtime/runtime";
 import { cn } from "@skriuw/shared/helpers/cn";
@@ -22,8 +37,10 @@ import {
   imageFormatLabel,
   isUnusedMedia,
   isVideoMime,
+  listMediaFolders,
   mediaDisplayName,
   projectMediaLibrary,
+  selectMediaRange,
   MEDIA_ALT_MAX_BYTES,
   MEDIA_NAME_MAX_BYTES,
   type MediaLibraryEntry,
@@ -31,7 +48,29 @@ import {
 } from "@/features/media/media-library-model";
 import { formatSizeBytes } from "@/shared/format/bytes";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
-import { setMediaMetadata } from "@/features/media/media-metadata";
+import { moveMediaToFolder, setMediaMetadata } from "@/features/media/media-metadata";
+import {
+  MEDIA_DRAG_TYPE,
+  MediaFolderBar,
+  type FolderScope,
+} from "@/features/media/media-folder-bar";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
+  ContextMenuTrigger,
+} from "@/shared/ui/context-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/shared/ui/dropdown-menu";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { useNearViewport } from "@/shared/viewport/use-near-viewport";
 import {
@@ -79,6 +118,20 @@ function selectMediaMetadata(state: RendererState) {
   return state.mediaMetadata;
 }
 
+type MoveTarget = { kind: "folder"; name: string } | { kind: "new" };
+
+type ActivateModifiers = { toggle: boolean; range: boolean };
+
+function isDeletable(entry: MediaLibraryEntry): boolean {
+  return isUnusedMedia(entry) && !entry.missingBlob;
+}
+
+function inScope(entry: MediaLibraryEntry, scope: FolderScope): boolean {
+  if (scope.kind === "all") return true;
+  if (scope.kind === "unfiled") return entry.folder === "";
+  return entry.folder === scope.name;
+}
+
 type MediaFilter = "all" | "inline" | "cover" | "journal" | "unused";
 
 const MEDIA_FILTERS: readonly { id: MediaFilter; label: string }[] = [
@@ -103,6 +156,13 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
   const [sweepArmed, setSweepArmed] = useState(false);
   const [previewEntry, setPreviewEntry] = useState<MediaLibraryEntry | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [anchor, setAnchor] = useState<string | null>(null);
+  const [selectMode, setSelectMode] = useState(false);
+  const [scope, setScope] = useState<FolderScope>({ kind: "all" });
+  const [draftFolders, setDraftFolders] = useState<readonly string[]>([]);
+  const [creatingFolder, setCreatingFolder] = useState(false);
+  const [pendingMove, setPendingMove] = useState<readonly string[]>([]);
+  const [dragging, setDragging] = useState<readonly string[] | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const filterBeforeSweepRef = useRef<MediaFilter>("all");
   const mountedRef = useRef(true);
@@ -134,9 +194,21 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
     () => projectMediaLibrary(blobs ?? [], images, nodes, documents, metadata),
     [blobs, documents, images, metadata, nodes],
   );
+  const folders = useMemo(() => {
+    const listed = listMediaFolders(entries);
+    const drafts = draftFolders
+      .filter((name) => !listed.some((folder) => folder.name === name))
+      .map((name) => ({ name, count: 0 }));
+    return [...listed, ...drafts].sort((left, right) => left.name.localeCompare(right.name));
+  }, [draftFolders, entries]);
+  const unfiledCount = useMemo(
+    () => entries.filter((entry) => entry.folder === "").length,
+    [entries],
+  );
   const visibleEntries = useMemo(
     () =>
       entries.filter((entry) => {
+        if (!inScope(entry, scope)) return false;
         if (filter === "all") return true;
         if (filter === "unused") return isUnusedMedia(entry);
         if (filter === "journal") {
@@ -144,20 +216,17 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
         }
         return entry.usages.some((usage) => usage.placement === filter);
       }),
-    [entries, filter],
+    [entries, filter, scope],
   );
   const unusedCount = countUnusedMedia(entries);
-  const selectableHashes = useMemo(
-    () =>
-      visibleEntries
-        .filter((entry) => isUnusedMedia(entry) && !entry.missingBlob)
-        .map((entry) => entry.contentHash),
-    [visibleEntries],
-  );
+  const shownEntries = visibleEntries.slice(0, visibleLimit);
+  const shownHashes = shownEntries.map((entry) => entry.contentHash);
   const selectedEntries = useMemo(
     () => entries.filter((entry) => selected.has(entry.contentHash)),
     [entries, selected],
   );
+  const deletableSelected = selectedEntries.filter(isDeletable);
+  const selecting = selectMode || selectedEntries.length > 0;
 
   function finish(next: MediaStatus): void {
     if (mountedRef.current) {
@@ -207,6 +276,7 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
 
   function clearSelection(): void {
     setSelected(new Set());
+    setAnchor(null);
   }
 
   function toggleSelected(contentHash: string): void {
@@ -217,19 +287,95 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
       }
       return next;
     });
+    setAnchor(contentHash);
+  }
+
+  function selectRange(contentHash: string): void {
+    const range = selectMediaRange(shownHashes, anchor, contentHash);
+    setSelected((current) => new Set([...current, ...range]));
+    if (anchor === null) setAnchor(contentHash);
+  }
+
+  function activateEntry(entry: MediaLibraryEntry, modifiers: ActivateModifiers): void {
+    if (modifiers.range) {
+      selectRange(entry.contentHash);
+    } else if (modifiers.toggle || selecting) {
+      toggleSelected(entry.contentHash);
+    } else {
+      setPreviewEntry(entry);
+    }
   }
 
   function selectAllShown(): void {
-    setSelected(new Set(selectableHashes));
+    setSelected(new Set(shownHashes));
+  }
+
+  function toggleSelectMode(): void {
+    if (selectMode) clearSelection();
+    setSelectMode(!selectMode);
+  }
+
+  function targetsFor(entry: MediaLibraryEntry): string[] {
+    return selected.has(entry.contentHash) ? [...selected] : [entry.contentHash];
+  }
+
+  function moveTo(contentHashes: readonly string[], target: MoveTarget): void {
+    if (target.kind === "new") {
+      setPendingMove(contentHashes);
+      setCreatingFolder(true);
+      return;
+    }
+    clearSelection();
+    moveMediaToFolder(store, contentHashes, target.name).catch((error) => {
+      setStatus({ kind: "error", message: `Moving files failed: ${String(error)}` });
+    });
+  }
+
+  function createFolder(name: string): void {
+    setCreatingFolder(false);
+    if (pendingMove.length > 0) {
+      moveTo(pendingMove, { kind: "folder", name });
+      setPendingMove([]);
+      return;
+    }
+    setDraftFolders((current) => (current.includes(name) ? current : [...current, name]));
+    changeScope({ kind: "folder", name });
+  }
+
+  function changeCreatingFolder(creating: boolean): void {
+    setCreatingFolder(creating);
+    setPendingMove(creating && selected.size > 0 ? [...selected] : []);
+  }
+
+  function startDrag(entry: MediaLibraryEntry, event: DragEvent<HTMLElement>): void {
+    const hashes = targetsFor(entry);
+    setDragging(hashes);
+    event.dataTransfer.setData(MEDIA_DRAG_TYPE, hashes.join("\n"));
+    event.dataTransfer.effectAllowed = "move";
+  }
+
+  function dropOnFolder(folder: string, event: DragEvent<HTMLElement>): void {
+    const carried = event.dataTransfer.getData(MEDIA_DRAG_TYPE);
+    const hashes = dragging ?? (carried === "" ? [] : carried.split("\n"));
+    setDragging(null);
+    moveTo(hashes, { kind: "folder", name: folder });
+  }
+
+  function changeScope(next: FolderScope): void {
+    setScope(next);
+    setVisibleLimit(PAGE_SIZE);
+    clearSelection();
   }
 
   function deleteSelected(): void {
-    if (selectedEntries.length === 0) {
+    if (deletableSelected.length === 0) {
       return;
     }
     setBusy(true);
-    const count = selectedEntries.length;
-    Promise.all(selectedEntries.map((entry) => deleteMediaBlob(entry.contentHash, entry.mimeType)))
+    const count = deletableSelected.length;
+    Promise.all(
+      deletableSelected.map((entry) => deleteMediaBlob(entry.contentHash, entry.mimeType)),
+    )
       .then(() => {
         clearSelection();
         finish({
@@ -260,7 +406,7 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
   function changeFilter(next: MediaFilter): void {
     setFilter(next);
     setVisibleLimit(PAGE_SIZE);
-    setSelected(new Set());
+    clearSelection();
   }
 
   function armSweep(): void {
@@ -394,7 +540,19 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
             {status.message}
           </p>
         )}
-        <div className="mt-2.5 mb-3 flex items-center gap-2" aria-label="Filter media">
+        <MediaFolderBar
+          scope={scope}
+          folders={folders}
+          totalCount={entries.length}
+          unfiledCount={unfiledCount}
+          dragging={dragging !== null}
+          creating={creatingFolder}
+          onScopeChange={changeScope}
+          onDropOn={dropOnFolder}
+          onCreatingChange={changeCreatingFolder}
+          onCreate={createFolder}
+        />
+        <div className="mt-2 mb-3 flex items-center gap-2" aria-label="Filter media">
           <span className={cn(settingsSegmentGroup, "overflow-x-auto")}>
             {MEDIA_FILTERS.map((option) => (
               <button
@@ -414,19 +572,39 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
           <span className="ml-auto shrink-0 pl-2 text-[11px] tabular-nums text-theme-dim">
             {visibleEntries.length} of {entries.length}
           </span>
+          <button
+            type="button"
+            aria-pressed={selectMode}
+            className={cn(
+              settingsButton,
+              "aria-pressed:bg-theme-active pointer-coarse:h-11 pointer-coarse:px-3.5",
+            )}
+            disabled={visibleEntries.length === 0 && !selectMode}
+            onClick={toggleSelectMode}
+          >
+            <SquareCheckIcon size={14} />
+            {selectMode ? "Done" : "Select"}
+          </button>
         </div>
-        {selectableHashes.length > 0 && (
-          <div className="mb-3 flex flex-wrap items-center gap-2" aria-label="Media selection">
+        {selecting && (
+          <div
+            className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-theme-deep px-2.5 py-2"
+            aria-label="Media selection"
+          >
+            <span className="text-[12px] tabular-nums text-foreground" role="status">
+              {selectedEntries.length === 0
+                ? "Click files to select them"
+                : `${selectedEntries.length} selected`}
+            </span>
             <button
               type="button"
               className={settingsButton}
-              disabled={busy || selected.size === selectableHashes.length}
+              disabled={busy || shownHashes.every((hash) => selected.has(hash))}
               onClick={selectAllShown}
             >
-              {settingsCopy.media.selectAllDeletable}
-              {selectableHashes.length})
+              Select all ({shownHashes.length})
             </button>
-            {selected.size > 0 && (
+            {selectedEntries.length > 0 && (
               <>
                 <button
                   type="button"
@@ -434,22 +612,34 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
                   disabled={busy}
                   onClick={clearSelection}
                 >
-                  Clear selection
+                  Clear
                 </button>
+                <MoveMenu
+                  folders={folders}
+                  disabled={busy}
+                  onMove={(target) => moveTo([...selected], target)}
+                />
                 <InlineConfirm
                   size="sm"
-                  confirmLabel={`Delete ${selected.size}`}
+                  confirmLabel={`Delete ${deletableSelected.length}`}
                   message={settingsCopy.media.thisCannotBeUndone}
                   onConfirm={deleteSelected}
                   renderIdle={(arm) => (
                     <button
                       type="button"
                       className={cn(settingsButton, settingsButtonDanger)}
-                      disabled={busy}
+                      disabled={busy || deletableSelected.length === 0}
+                      title={
+                        deletableSelected.length < selectedEntries.length
+                          ? "Files used in a note are kept"
+                          : undefined
+                      }
                       onClick={arm}
                     >
                       <Trash2Icon size={13} />
-                      Delete {selected.size} selected
+                      {deletableSelected.length === selectedEntries.length
+                        ? `Delete ${deletableSelected.length}`
+                        : `Delete ${deletableSelected.length} unused`}
                     </button>
                   )}
                 />
@@ -458,22 +648,29 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
           </div>
         )}
         <MediaGrid
-          entries={visibleEntries.slice(0, visibleLimit)}
+          entries={shownEntries}
           loading={blobs === null && !listFailed}
           failed={listFailed}
           busy={busy}
           emptyMessage={
             entries.length === 0
               ? settingsCopy.media.noImagesStoredYetPasteOr
-              : settingsCopy.media.noMediaMatchesThisFilter
+              : scope.kind === "folder" && filter === "all"
+                ? "This folder is empty. Drag files onto it, or select files and use Move to."
+                : settingsCopy.media.noMediaMatchesThisFilter
           }
           onRetry={refresh}
           onOpenReference={onOpenReference}
-          onPreview={setPreviewEntry}
+          onActivate={activateEntry}
           onDelete={deleteEntry}
           onReveal={revealEntry}
           selected={selected}
-          onToggleSelected={toggleSelected}
+          selecting={selecting}
+          showFolder={scope.kind === "all"}
+          folders={folders}
+          onMove={(entry, target) => moveTo(targetsFor(entry), target)}
+          onDragStart={startDrag}
+          onDragEnd={() => setDragging(null)}
           onRename={renameEntry}
         />
         {visibleEntries.length > visibleLimit && (
@@ -500,6 +697,44 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
   );
 }
 
+type FolderOption = { name: string; count: number };
+
+function MoveMenu({
+  folders,
+  disabled,
+  onMove,
+}: {
+  folders: readonly FolderOption[];
+  disabled: boolean;
+  onMove: (target: MoveTarget) => void;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className={settingsButton} disabled={disabled}>
+          <FolderInputIcon size={13} />
+          Move to
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        {folders.map((folder) => (
+          <DropdownMenuItem
+            key={folder.name}
+            onSelect={() => onMove({ kind: "folder", name: folder.name })}
+          >
+            {folder.name}
+          </DropdownMenuItem>
+        ))}
+        {folders.length > 0 && <DropdownMenuSeparator />}
+        <DropdownMenuItem onSelect={() => onMove({ kind: "folder", name: "" })}>
+          Unfiled
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => onMove({ kind: "new" })}>New folder…</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 type MediaGridProps = {
   entries: MediaLibraryEntry[];
   loading: boolean;
@@ -508,11 +743,16 @@ type MediaGridProps = {
   emptyMessage: string;
   onRetry: () => void;
   onOpenReference: (usage: MediaUsage) => void;
-  onPreview: (entry: MediaLibraryEntry) => void;
+  onActivate: (entry: MediaLibraryEntry, modifiers: ActivateModifiers) => void;
   onDelete: (entry: MediaLibraryEntry) => void;
   onReveal: (entry: MediaLibraryEntry) => void;
   selected: ReadonlySet<string>;
-  onToggleSelected: (contentHash: string) => void;
+  selecting: boolean;
+  showFolder: boolean;
+  folders: readonly FolderOption[];
+  onMove: (entry: MediaLibraryEntry, target: MoveTarget) => void;
+  onDragStart: (entry: MediaLibraryEntry, event: DragEvent<HTMLElement>) => void;
+  onDragEnd: () => void;
   onRename: (entry: MediaLibraryEntry, fields: { name: string; alt: string }) => void;
 };
 
@@ -524,11 +764,16 @@ function MediaGrid({
   emptyMessage,
   onRetry,
   onOpenReference,
-  onPreview,
+  onActivate,
   onDelete,
   onReveal,
   selected,
-  onToggleSelected,
+  selecting,
+  showFolder,
+  folders,
+  onMove,
+  onDragStart,
+  onDragEnd,
   onRename,
 }: MediaGridProps) {
   if (failed) {
@@ -566,11 +811,17 @@ function MediaGrid({
           entry={entry}
           busy={busy}
           selected={selected.has(entry.contentHash)}
+          selectedCount={selected.size}
+          selecting={selecting}
+          showFolder={showFolder}
+          folders={folders}
           onOpenReference={onOpenReference}
-          onPreview={onPreview}
+          onActivate={onActivate}
           onDelete={onDelete}
           onReveal={onReveal}
-          onToggleSelected={onToggleSelected}
+          onMove={onMove}
+          onDragStart={onDragStart}
+          onDragEnd={onDragEnd}
           onRename={onRename}
         />
       ))}
@@ -582,151 +833,238 @@ type MediaCardProps = {
   entry: MediaLibraryEntry;
   busy: boolean;
   selected: boolean;
+  selectedCount: number;
+  selecting: boolean;
+  showFolder: boolean;
+  folders: readonly FolderOption[];
   onOpenReference: (usage: MediaUsage) => void;
-  onPreview: (entry: MediaLibraryEntry) => void;
+  onActivate: (entry: MediaLibraryEntry, modifiers: ActivateModifiers) => void;
   onDelete: (entry: MediaLibraryEntry) => void;
   onReveal: (entry: MediaLibraryEntry) => void;
-  onToggleSelected: (contentHash: string) => void;
+  onMove: (entry: MediaLibraryEntry, target: MoveTarget) => void;
+  onDragStart: (entry: MediaLibraryEntry, event: DragEvent<HTMLElement>) => void;
+  onDragEnd: () => void;
   onRename: (entry: MediaLibraryEntry, fields: { name: string; alt: string }) => void;
 };
+
+function modifiersOf(event: MouseEvent): ActivateModifiers {
+  return { toggle: event.metaKey || event.ctrlKey, range: event.shiftKey };
+}
+
+function openCardMenu(event: KeyboardEvent<HTMLElement>): void {
+  if (event.key !== "." || !(event.metaKey || event.ctrlKey)) return;
+  event.preventDefault();
+  const rect = event.currentTarget.getBoundingClientRect();
+  event.currentTarget.dispatchEvent(
+    new globalThis.MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+      clientX: rect.left + 24,
+      clientY: rect.top + 24,
+    }),
+  );
+}
 
 function MediaCard({
   entry,
   busy,
   selected,
+  selectedCount,
+  selecting,
+  showFolder,
+  folders,
   onOpenReference,
-  onPreview,
+  onActivate,
   onDelete,
   onReveal,
-  onToggleSelected,
+  onMove,
+  onDragStart,
+  onDragEnd,
   onRename,
 }: MediaCardProps) {
   const [editing, setEditing] = useState(false);
   const unused = isUnusedMedia(entry);
-  const selectable = unused && !entry.missingBlob;
   const dimensions =
     entry.width !== null && entry.height !== null
       ? `${entry.width}×${entry.height}`
       : "Dimensions unavailable";
+  const moveCount = selected ? selectedCount : 1;
   return (
-    <li
-      className={cn(
-        "flex flex-col overflow-hidden rounded-lg border transition-[border-color,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
-        "has-[[data-media-preview]:focus-visible]:border-foreground/70 has-[[data-media-preview]:focus-visible]:bg-accent/30",
-        selected ? "border-foreground/60" : "border-border hover:border-foreground/25",
-      )}
-    >
-      <MediaPreview entry={entry} onOpen={() => onPreview(entry)} />
-      <div className="flex flex-1 flex-col gap-1.5 px-2.5 py-2">
-        <span className="flex items-start gap-2">
-          {selectable && (
-            <Checkbox
-              className="mt-0.5 shrink-0 pointer-coarse:size-5 focus-visible:outline-none focus-visible:border-foreground focus-visible:bg-accent checked:focus-visible:border-success checked:focus-visible:bg-success/80"
-              checked={selected}
-              disabled={busy}
-              aria-label={`Select ${mediaDisplayName(entry)}`}
-              onChange={() => onToggleSelected(entry.contentHash)}
-            />
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <li
+          draggable={!editing}
+          onDragStart={(event) => onDragStart(entry, event)}
+          onDragEnd={onDragEnd}
+          onKeyDown={openCardMenu}
+          className={cn(
+            "group/card flex flex-col overflow-hidden rounded-lg border transition-[border-color,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
+            "has-[[data-media-preview]:focus-visible]:border-foreground/70 has-[[data-media-preview]:focus-visible]:bg-accent/30",
+            selected
+              ? "border-foreground/60 bg-theme-active"
+              : "border-border hover:border-foreground/25",
           )}
-          <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-foreground">
-            {mediaDisplayName(entry)}
-          </span>
-          <button
-            type="button"
-            className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground pointer-coarse:-my-2.5 pointer-coarse:grid pointer-coarse:size-11 pointer-coarse:place-items-center"
-            aria-label={
-              entry.name === ""
-                ? settingsCopy.media.nameThisFile
-                : settingsCopy.media.renameThisFile
-            }
-            aria-expanded={editing}
-            onClick={() => setEditing((open) => !open)}
-          >
-            <PencilIcon size={13} />
-          </button>
-          {!isBrowserRuntime() && !entry.missingBlob && (
-            <button
-              type="button"
-              className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground pointer-coarse:-my-2.5 pointer-coarse:grid pointer-coarse:size-11 pointer-coarse:place-items-center"
-              aria-label={`Show ${mediaDisplayName(entry)} in the file manager`}
-              onClick={() => onReveal(entry)}
-            >
-              <FolderOpenIcon size={13} />
-            </button>
-          )}
-        </span>
-        {editing && (
-          <MediaDetailsForm
-            entry={entry}
-            onCancel={() => setEditing(false)}
-            onSubmit={(fields) => {
-              onRename(entry, fields);
-              setEditing(false);
-            }}
-          />
-        )}
-        {!editing && entry.alt !== "" && (
-          <span className={settingsRowDescription}>{entry.alt}</span>
-        )}
-        <span className="font-mono text-[11px] text-muted-foreground">
-          {imageFormatLabel(entry.mimeType)} · {formatSizeBytes(entry.byteSize)} · {dimensions}
-          {entry.missingBlob ? settingsCopy.media.FileMissing : ""}
-        </span>
-        <span
-          className="truncate font-mono text-[10px] text-muted-foreground/70"
-          title={entry.contentHash}
         >
-          {entry.contentHash.slice(0, 12)} ·{" "}
-          {entry.createdAt === null
-            ? "Not attached"
-            : new Date(entry.createdAt).toLocaleDateString()}
-        </span>
-        <span className={settingsRowDescription}>{describeMediaUsage(entry)}</span>
-        {entry.usages.length > 0 && (
-          <span className="flex flex-wrap gap-1 pointer-coarse:gap-2">
-            {entry.usages.map((usage) => (
-              <button
-                key={`${usage.noteId}-${usage.surface}-${usage.placement}`}
-                type="button"
-                className="inline-flex cursor-pointer items-center gap-1 rounded border border-border bg-muted px-1.5 py-0.5 text-[11px] text-foreground hover:bg-accent hover:text-accent-foreground pointer-coarse:min-h-11 pointer-coarse:px-2.5 pointer-coarse:text-[13px]"
-                title={`Open “${usage.title}”`}
-                onClick={() => onOpenReference(usage)}
-              >
-                {usage.title}
-                <span className="text-[9px] uppercase tracking-wide text-muted-foreground">
-                  {usage.surface === "journal" ? `Journal ${usage.placement}` : usage.placement}
-                </span>
-                {usage.count > 1 && (
-                  <span className="text-[9px] tabular-nums text-muted-foreground">
-                    ×{usage.count}
-                  </span>
+          <MediaPreview
+            entry={entry}
+            selecting={selecting}
+            onOpen={(event) => onActivate(entry, modifiersOf(event))}
+          />
+          <div className="flex flex-1 flex-col gap-1.5 px-2.5 py-2">
+            <span className="flex items-start gap-2">
+              <Checkbox
+                className={cn(
+                  "mt-0.5 shrink-0 pointer-coarse:size-5 focus-visible:outline-none focus-visible:border-foreground focus-visible:bg-accent checked:focus-visible:border-success checked:focus-visible:bg-success/80",
+                  !selecting &&
+                    "opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 pointer-coarse:hidden",
                 )}
+                checked={selected}
+                disabled={busy}
+                aria-label={`Select ${mediaDisplayName(entry)}`}
+                onClick={(event) => {
+                  if (event.shiftKey) {
+                    event.preventDefault();
+                    onActivate(entry, { toggle: false, range: true });
+                  }
+                }}
+                onChange={() => onActivate(entry, { toggle: true, range: false })}
+              />
+              <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-foreground">
+                {mediaDisplayName(entry)}
+              </span>
+              <button
+                type="button"
+                className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground pointer-coarse:-my-2.5 pointer-coarse:grid pointer-coarse:size-11 pointer-coarse:place-items-center"
+                aria-label={
+                  entry.name === ""
+                    ? settingsCopy.media.nameThisFile
+                    : settingsCopy.media.renameThisFile
+                }
+                aria-expanded={editing}
+                onClick={() => setEditing((open) => !open)}
+              >
+                <PencilIcon size={13} />
               </button>
-            ))}
-          </span>
-        )}
-        {unused && !entry.missingBlob && (
-          <span className="mt-auto pt-1">
-            <InlineConfirm
-              size="sm"
-              confirmLabel="Delete image"
-              onConfirm={() => onDelete(entry)}
-              renderIdle={(arm) => (
+              {!isBrowserRuntime() && !entry.missingBlob && (
                 <button
                   type="button"
-                  className={cn(settingsButton, settingsButtonDanger)}
-                  disabled={busy}
-                  onClick={arm}
+                  className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground pointer-coarse:-my-2.5 pointer-coarse:grid pointer-coarse:size-11 pointer-coarse:place-items-center"
+                  aria-label={`Show ${mediaDisplayName(entry)} in the file manager`}
+                  onClick={() => onReveal(entry)}
                 >
-                  <Trash2Icon size={13} />
-                  Delete
+                  <FolderOpenIcon size={13} />
                 </button>
               )}
-            />
-          </span>
-        )}
-      </div>
-    </li>
+            </span>
+            {editing && (
+              <MediaDetailsForm
+                entry={entry}
+                onCancel={() => setEditing(false)}
+                onSubmit={(fields) => {
+                  onRename(entry, fields);
+                  setEditing(false);
+                }}
+              />
+            )}
+            {!editing && entry.alt !== "" && (
+              <span className={settingsRowDescription}>{entry.alt}</span>
+            )}
+            <span className="font-mono text-[11px] text-muted-foreground">
+              {imageFormatLabel(entry.mimeType)} · {formatSizeBytes(entry.byteSize)} · {dimensions}
+              {entry.missingBlob ? settingsCopy.media.FileMissing : ""}
+            </span>
+            <span
+              className="truncate font-mono text-[10px] text-muted-foreground/70"
+              title={entry.contentHash}
+            >
+              {entry.contentHash.slice(0, 12)} ·{" "}
+              {entry.createdAt === null
+                ? "Not attached"
+                : new Date(entry.createdAt).toLocaleDateString()}
+              {showFolder && entry.folder !== "" ? ` · ${entry.folder}` : ""}
+            </span>
+            <span className={settingsRowDescription}>{describeMediaUsage(entry)}</span>
+            {entry.usages.length > 0 && (
+              <span className="flex flex-wrap gap-1 pointer-coarse:gap-2">
+                {entry.usages.map((usage) => (
+                  <button
+                    key={`${usage.noteId}-${usage.surface}-${usage.placement}`}
+                    type="button"
+                    className="inline-flex cursor-pointer items-center gap-1 rounded border border-border bg-muted px-1.5 py-0.5 text-[11px] text-foreground hover:bg-accent hover:text-accent-foreground pointer-coarse:min-h-11 pointer-coarse:px-2.5 pointer-coarse:text-[13px]"
+                    title={`Open “${usage.title}”`}
+                    onClick={() => onOpenReference(usage)}
+                  >
+                    {usage.title}
+                    <span className="text-[9px] uppercase tracking-wide text-muted-foreground">
+                      {usage.surface === "journal" ? `Journal ${usage.placement}` : usage.placement}
+                    </span>
+                    {usage.count > 1 && (
+                      <span className="text-[9px] tabular-nums text-muted-foreground">
+                        ×{usage.count}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </span>
+            )}
+            {unused && !entry.missingBlob && (
+              <span className="mt-auto pt-1">
+                <InlineConfirm
+                  size="sm"
+                  confirmLabel="Delete image"
+                  onConfirm={() => onDelete(entry)}
+                  renderIdle={(arm) => (
+                    <button
+                      type="button"
+                      className={cn(settingsButton, settingsButtonDanger)}
+                      disabled={busy}
+                      onClick={arm}
+                    >
+                      <Trash2Icon size={13} />
+                      Delete
+                    </button>
+                  )}
+                />
+              </span>
+            )}
+          </div>
+        </li>
+      </ContextMenuTrigger>
+      <ContextMenuContent>
+        <ContextMenuItem onSelect={() => onActivate(entry, { toggle: true, range: false })}>
+          {selected ? "Deselect" : "Select"}
+        </ContextMenuItem>
+        <ContextMenuSub>
+          <ContextMenuSubTrigger>
+            {moveCount > 1 ? `Move ${moveCount} files to` : "Move to"}
+          </ContextMenuSubTrigger>
+          <ContextMenuSubContent>
+            {folders.map((folder) => (
+              <ContextMenuItem
+                key={folder.name}
+                disabled={moveCount === 1 && entry.folder === folder.name}
+                onSelect={() => onMove(entry, { kind: "folder", name: folder.name })}
+              >
+                {folder.name}
+              </ContextMenuItem>
+            ))}
+            {folders.length > 0 && <ContextMenuSeparator />}
+            <ContextMenuItem
+              disabled={moveCount === 1 && entry.folder === ""}
+              onSelect={() => onMove(entry, { kind: "folder", name: "" })}
+            >
+              Unfiled
+            </ContextMenuItem>
+            <ContextMenuItem onSelect={() => onMove(entry, { kind: "new" })}>
+              New folder…
+            </ContextMenuItem>
+          </ContextMenuSubContent>
+        </ContextMenuSub>
+        <ContextMenuItem onSelect={() => setEditing(true)}>
+          {entry.name === "" ? "Name" : "Rename"}
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }
 
@@ -795,7 +1133,13 @@ function MediaDetailsForm({ entry, onCancel, onSubmit }: MediaDetailsFormProps) 
 
 const previewClass = "block h-28 w-full border-b border-border bg-muted object-cover";
 
-function MediaPreview({ entry, onOpen }: { entry: MediaLibraryEntry; onOpen: () => void }) {
+type MediaPreviewProps = {
+  entry: MediaLibraryEntry;
+  selecting: boolean;
+  onOpen: (event: MouseEvent) => void;
+};
+
+function MediaPreview({ entry, selecting, onOpen }: MediaPreviewProps) {
   const [url, setUrl] = useState<string | null>(null);
   const [placeholderRef, nearViewport] = useNearViewport<HTMLSpanElement>("300px");
   const [useBlobFallback, setUseBlobFallback] = useState(false);
@@ -832,11 +1176,18 @@ function MediaPreview({ entry, onOpen }: { entry: MediaLibraryEntry; onOpen: () 
         <MediaPreviewButton
           entry={entry}
           url={url}
+          selecting={selecting}
           onOpen={onOpen}
           onVideoError={() => setUseBlobFallback(true)}
         />
       ) : (
-        <span className={previewClass} aria-hidden="true" />
+        <span
+          className={previewClass}
+          aria-hidden="true"
+          onClick={(event) => {
+            if (selecting || event.metaKey || event.ctrlKey || event.shiftKey) onOpen(event);
+          }}
+        />
       )}
     </span>
   );
@@ -845,17 +1196,31 @@ function MediaPreview({ entry, onOpen }: { entry: MediaLibraryEntry; onOpen: () 
 type MediaPreviewButtonProps = {
   entry: MediaLibraryEntry;
   url: string;
-  onOpen: () => void;
+  selecting: boolean;
+  onOpen: (event: MouseEvent) => void;
   onVideoError: () => void;
 };
 
-function MediaPreviewButton({ entry, url, onOpen, onVideoError }: MediaPreviewButtonProps) {
+function MediaPreviewButton({
+  entry,
+  url,
+  selecting,
+  onOpen,
+  onVideoError,
+}: MediaPreviewButtonProps) {
+  const kind = isVideoMime(entry.mimeType) ? "video" : "image";
   return (
     <button
       type="button"
       data-media-preview
-      className="block w-full cursor-zoom-in outline-none"
-      aria-label={isVideoMime(entry.mimeType) ? "Preview video" : "Preview image"}
+      className={cn(
+        "block w-full outline-none select-none",
+        selecting ? "cursor-pointer" : "cursor-zoom-in",
+      )}
+      aria-label={selecting ? `Select ${mediaDisplayName(entry)}` : `Preview ${kind}`}
+      onMouseDown={(event) => {
+        if (event.shiftKey) event.preventDefault();
+      }}
       onClick={onOpen}
     >
       {isVideoMime(entry.mimeType) ? (
@@ -866,6 +1231,7 @@ function MediaPreviewButton({ entry, url, onOpen, onVideoError }: MediaPreviewBu
           // decoded frame. WebKitGTK consequently leaves gallery cards blank.
           // This is intersection-gated, so only nearby cards fetch a frame.
           preload="auto"
+          draggable={false}
           muted
           playsInline
           onLoadedData={(event) => {
@@ -876,7 +1242,7 @@ function MediaPreviewButton({ entry, url, onOpen, onVideoError }: MediaPreviewBu
           onError={onVideoError}
         />
       ) : (
-        <img className={previewClass} src={url} alt={entry.alt} loading="lazy" />
+        <img className={previewClass} src={url} alt={entry.alt} loading="lazy" draggable={false} />
       )}
     </button>
   );

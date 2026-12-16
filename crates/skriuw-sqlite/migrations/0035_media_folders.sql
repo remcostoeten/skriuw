@@ -1,0 +1,1 @@
+ALTER TABLE media_metadata ADD COLUMN folder TEXT NOT NULL DEFAULT '';

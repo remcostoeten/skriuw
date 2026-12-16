@@ -822,6 +822,7 @@ mod tests {
                 content_hash: "a".repeat(64),
                 name: "Roadmap hero".into(),
                 alt: "A wide shot of the team wall".into(),
+                folder: "Launch".into(),
                 updated_at: 9,
             }
         }
@@ -837,10 +838,17 @@ mod tests {
             "a".repeat(64)
         );
         assert_eq!(value["operation"]["metadata"]["name"], "Roadmap hero");
+        assert_eq!(value["operation"]["metadata"]["folder"], "Launch");
+
+        let mut legacy = value["operation"]["metadata"].clone();
+        legacy.as_object_mut().expect("object").remove("folder");
+        let legacy: MediaMetadata = serde_json::from_value(legacy).expect("pre-folder record");
+        assert_eq!(legacy.folder, "");
 
         let mut blank = metadata();
         blank.name = "  ".into();
         blank.alt = String::new();
+        blank.folder = String::new();
         blank
             .validate()
             .expect("a blank record is valid; storage drops it");

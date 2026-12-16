@@ -25,6 +25,7 @@ function entry(contentHash: string, usages: MediaUsage[] = []): MediaLibraryEntr
     contentHash,
     name: "",
     alt: "",
+    folder: "",
     mimeType: "image/png",
     byteSize: 2048,
     modifiedAt: 0,

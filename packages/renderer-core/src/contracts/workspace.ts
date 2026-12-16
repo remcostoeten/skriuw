@@ -106,6 +106,7 @@ export type MediaMetadata = {
   contentHash: string;
   name: string;
   alt: string;
+  folder?: string;
   updatedAt: number;
 };
 

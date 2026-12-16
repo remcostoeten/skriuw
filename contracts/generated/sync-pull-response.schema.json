@@ -573,6 +573,11 @@
         "contentHash": {
           "type": "string"
         },
+        "folder": {
+          "description": "Library folder the file is filed under; blank means the library root.",
+          "type": "string",
+          "default": ""
+        },
         "name": {
           "type": "string"
         },

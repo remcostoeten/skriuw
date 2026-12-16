@@ -708,7 +708,10 @@ function reduceState(current: RendererState, operation: WorkspaceOperation): Ren
   if (operation.type === "set_media_metadata") {
     const { metadata } = operation;
     const existing = current.mediaMetadata.get(metadata.contentHash);
-    const blank = metadata.name.trim() === "" && metadata.alt.trim() === "";
+    const blank =
+      metadata.name.trim() === "" &&
+      metadata.alt.trim() === "" &&
+      (metadata.folder ?? "").trim() === "";
     if (blank && !existing) {
       return current;
     }
@@ -720,6 +723,7 @@ function reduceState(current: RendererState, operation: WorkspaceOperation): Ren
         ...metadata,
         name: metadata.name.trim(),
         alt: metadata.alt.trim(),
+        folder: (metadata.folder ?? "").trim(),
       });
     }
     return { ...current, mediaMetadata };

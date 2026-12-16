@@ -571,7 +571,7 @@ pub(crate) fn read_media_metadata(
 ) -> Result<Vec<MediaMetadata>, StorageError> {
     let mut statement = connection
         .prepare(
-            "SELECT content_hash, name, alt, updated_at \
+            "SELECT content_hash, name, alt, folder, updated_at \
              FROM media_metadata ORDER BY content_hash",
         )
         .map_err(backend)?;
@@ -581,7 +581,8 @@ pub(crate) fn read_media_metadata(
                 content_hash: row.get(0)?,
                 name: row.get(1)?,
                 alt: row.get(2)?,
-                updated_at: row.get(3)?,
+                folder: row.get(3)?,
+                updated_at: row.get(4)?,
             })
         })
         .map_err(backend)?

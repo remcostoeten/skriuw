@@ -907,14 +907,16 @@ fn apply_operation(
             } else {
                 transaction
                     .execute(
-                        "INSERT INTO media_metadata (content_hash, name, alt, updated_at) \
-                         VALUES (?1, ?2, ?3, ?4) \
+                        "INSERT INTO media_metadata (content_hash, name, alt, folder, updated_at) \
+                         VALUES (?1, ?2, ?3, ?4, ?5) \
                          ON CONFLICT(content_hash) DO UPDATE SET \
-                         name = excluded.name, alt = excluded.alt, updated_at = excluded.updated_at",
+                         name = excluded.name, alt = excluded.alt, folder = excluded.folder, \
+                         updated_at = excluded.updated_at",
                         params![
                             metadata.content_hash,
                             metadata.name.trim(),
                             metadata.alt.trim(),
+                            metadata.folder.trim(),
                             metadata.updated_at
                         ],
                     )

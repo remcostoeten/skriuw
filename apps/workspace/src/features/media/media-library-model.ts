@@ -8,6 +8,9 @@ export const MEDIA_NAME_MAX_BYTES = 200;
 /** Mirrors `MAX_MEDIA_ALT_BYTES` in `skriuw-domain`. */
 export const MEDIA_ALT_MAX_BYTES = 1000;
 
+/** Mirrors `MAX_MEDIA_FOLDER_BYTES` in `skriuw-domain`. */
+export const MEDIA_FOLDER_MAX_BYTES = 120;
+
 export type MediaUsage = {
   noteId: string;
   title: string;
@@ -20,6 +23,7 @@ export type MediaLibraryEntry = {
   contentHash: string;
   name: string;
   alt: string;
+  folder: string;
   mimeType: string;
   byteSize: number;
   modifiedAt: number;
@@ -133,6 +137,7 @@ export function projectMediaLibrary(
       contentHash: blob.contentHash,
       name: metadata.get(blob.contentHash)?.name ?? "",
       alt: metadata.get(blob.contentHash)?.alt ?? "",
+      folder: metadata.get(blob.contentHash)?.folder ?? "",
       mimeType: blob.mimeType,
       byteSize: blob.byteSize,
       modifiedAt: Math.max(blob.modifiedAtMs, meta?.createdAt ?? 0),
@@ -153,6 +158,7 @@ export function projectMediaLibrary(
       contentHash,
       name: metadata.get(contentHash)?.name ?? "",
       alt: metadata.get(contentHash)?.alt ?? "",
+      folder: metadata.get(contentHash)?.folder ?? "",
       mimeType: meta.mimeType,
       byteSize: meta.byteSize,
       modifiedAt: meta.createdAt,
@@ -224,6 +230,47 @@ export function describeMediaUsage(entry: MediaLibraryEntry): string {
   const more = entry.usages.length > 3 ? ` and ${entry.usages.length - 3} more` : "";
   const times = references === 1 ? "once" : `${references} times`;
   return `Used ${times} in ${shown}${more}`;
+}
+
+/**
+ * @name listMediaFolders
+ * @description Returns every folder that holds at least one file, with its
+ * file count, sorted by name.
+ *
+ * @example
+ * listMediaFolders(entries); // [{ name: "Cars", count: 4 }]
+ */
+export function listMediaFolders(
+  entries: readonly MediaLibraryEntry[],
+): { name: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const entry of entries) {
+    if (entry.folder !== "") counts.set(entry.folder, (counts.get(entry.folder) ?? 0) + 1);
+  }
+  return [...counts]
+    .map(([name, count]) => ({ name, count }))
+    .sort((left, right) => left.name.localeCompare(right.name));
+}
+
+/**
+ * @name selectMediaRange
+ * @description Returns the content hashes from `anchor` to `target` inclusive,
+ * in the order shown. Falls back to the target alone when the anchor is not
+ * shown.
+ *
+ * @example
+ * selectMediaRange(["a", "b", "c", "d"], "b", "d"); // ["b", "c", "d"]
+ */
+export function selectMediaRange(
+  ordered: readonly string[],
+  anchor: string | null,
+  target: string,
+): string[] {
+  const end = ordered.indexOf(target);
+  const start = anchor === null ? -1 : ordered.indexOf(anchor);
+  if (end === -1) return [];
+  if (start === -1) return [target];
+  return ordered.slice(Math.min(start, end), Math.max(start, end) + 1);
 }
 
 /**

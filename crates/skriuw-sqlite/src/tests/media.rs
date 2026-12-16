@@ -43,6 +43,7 @@ fn media_metadata_survives_image_detachment_and_clears_when_blanked() {
                 content_hash: content_hash.clone(),
                 name: "  Roadmap hero  ".into(),
                 alt: "  Team wall  ".into(),
+                folder: "  Launch  ".into(),
                 updated_at: 4,
             },
         })])
@@ -53,6 +54,7 @@ fn media_metadata_survives_image_detachment_and_clears_when_blanked() {
     assert_eq!(stored[0].content_hash, content_hash);
     assert_eq!(stored[0].name, "Roadmap hero");
     assert_eq!(stored[0].alt, "Team wall");
+    assert_eq!(stored[0].folder, "Launch");
 
     storage
         .apply_operations(&[op(WorkspaceOperation::SaveDocument {
@@ -78,6 +80,7 @@ fn media_metadata_survives_image_detachment_and_clears_when_blanked() {
                 content_hash: content_hash.clone(),
                 name: "   ".into(),
                 alt: String::new(),
+                folder: String::new(),
                 updated_at: 6,
             },
         })])

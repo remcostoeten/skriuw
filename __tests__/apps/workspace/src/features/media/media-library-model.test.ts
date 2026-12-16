@@ -8,8 +8,10 @@ import {
   describeMediaUsage,
   imageFormatLabel,
   isUnusedMedia,
+  listMediaFolders,
   mediaDisplayName,
   projectMediaLibrary,
+  selectMediaRange,
 } from "@/features/media/media-library-model";
 
 function image(overrides: Partial<WorkspaceImage>): WorkspaceImage {
@@ -142,6 +144,7 @@ test("describes usage including the unused case", () => {
     contentHash: "a".repeat(64),
     name: "",
     alt: "",
+    folder: "",
     mimeType: "image/png",
     byteSize: 1,
     modifiedAt: 1,
@@ -313,4 +316,34 @@ test("clamps typed text to the domain byte budget without splitting characters",
   assert.equal(clamped, "😀😀");
   assert.ok(new TextEncoder().encode(clamped).length <= 9);
   assert.equal(clampMediaText("ab cd", 3), "ab");
+});
+
+test("selects the shown range between the anchor and the target in either direction", () => {
+  const shown = ["a", "b", "c", "d", "e"];
+  assert.deepEqual(selectMediaRange(shown, "b", "d"), ["b", "c", "d"]);
+  assert.deepEqual(selectMediaRange(shown, "d", "b"), ["b", "c", "d"]);
+  assert.deepEqual(selectMediaRange(shown, null, "c"), ["c"]);
+  assert.deepEqual(selectMediaRange(shown, "gone", "c"), ["c"]);
+  assert.deepEqual(selectMediaRange(shown, "a", "gone"), []);
+});
+
+test("lists folders that hold files with their counts, sorted by name", () => {
+  const entries = projectMediaLibrary(
+    ["a", "b", "c"].map((letter) => blob({ contentHash: letter.repeat(64) })),
+    new Map(),
+    new Map(),
+    new Map(),
+    new Map([
+      [
+        "a".repeat(64),
+        { contentHash: "a".repeat(64), name: "", alt: "", folder: "Cars", updatedAt: 1 },
+      ],
+      [
+        "b".repeat(64),
+        { contentHash: "b".repeat(64), name: "", alt: "", folder: "Cars", updatedAt: 1 },
+      ],
+    ]),
+  );
+  assert.deepEqual(listMediaFolders(entries), [{ name: "Cars", count: 2 }]);
+  assert.equal(entries.find((entry) => entry.contentHash === "c".repeat(64))?.folder, "");
 });
