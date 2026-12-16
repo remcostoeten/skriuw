@@ -137,6 +137,7 @@ export type ShortcutActionId =
   | "searchRegex"
   | "toggleAnnotateMode"
   | "repeatAiAction"
+  | "dictate"
   | "drawPen"
   | "drawHighlighter"
   | "drawLine"
@@ -442,6 +443,17 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
     label: "AI: Repeat last action",
     description:
       "Run the last AI action again with the same instruction: selection actions against the current selection, note actions against the current note. Disabled until an action has run this session, and while AI is off.",
+    group: "Editor",
+    worksWhileTyping: true,
+    guards: ["modal"],
+    scopes: "notes-route",
+  },
+  {
+    id: "dictate",
+    keys: "mod+shift+space",
+    label: "Dictate",
+    description:
+      "Start dictating at the caret. Space pauses, Enter inserts the text, 1 to 5 pick a style, and Escape cancels.",
     group: "Editor",
     worksWhileTyping: true,
     guards: ["modal"],

@@ -11,12 +11,12 @@ use skriuw_domain::{
 use tauri::ipc::Channel;
 
 #[derive(Default)]
-struct OperationRegistry {
+pub(crate) struct OperationRegistry {
     active: Mutex<HashMap<String, AiCancellation>>,
 }
 
 impl OperationRegistry {
-    fn begin(&self, operation_id: &str) -> Result<AiCancellation, LocalAiError> {
+    pub(crate) fn begin(&self, operation_id: &str) -> Result<AiCancellation, LocalAiError> {
         let mut active = lock(&self.active);
         if active.contains_key(operation_id) {
             return Err(LocalAiError::new(
@@ -29,11 +29,11 @@ impl OperationRegistry {
         Ok(cancellation)
     }
 
-    fn end(&self, operation_id: &str) {
+    pub(crate) fn end(&self, operation_id: &str) {
         lock(&self.active).remove(operation_id);
     }
 
-    fn cancel(&self, operation_id: &str) -> bool {
+    pub(crate) fn cancel(&self, operation_id: &str) -> bool {
         let active = lock(&self.active);
         let Some(cancellation) = active.get(operation_id) else {
             return false;
@@ -136,7 +136,10 @@ impl OllamaManager {
     }
 }
 
-struct TauriProgressSink(Channel<LocalAiProgress>, AiCancellation);
+pub(crate) struct TauriProgressSink(
+    pub(crate) Channel<LocalAiProgress>,
+    pub(crate) AiCancellation,
+);
 
 impl LocalAiProgressSink for TauriProgressSink {
     fn send(&mut self, progress: LocalAiProgress) -> Result<(), LocalAiError> {

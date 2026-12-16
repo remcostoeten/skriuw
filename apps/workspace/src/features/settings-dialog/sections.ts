@@ -5,6 +5,7 @@ import {
   InfoIcon,
   KeyboardIcon,
   LockIcon,
+  MicIcon,
   SettingsIcon,
   StarIcon,
   UserIcon,
@@ -46,6 +47,16 @@ export const SECTIONS = [
     searchText:
       "artificial intelligence providers models writing tools prompts prompt library built-in custom system prompt rewrite improve grammar shorten lengthen tone simplify translate summarize title outline continue duplicate reset modified default model switcher ollama anthropic claude openai gpt openrouter gemini groq local remote playground prompt test stream usage history runs tokens token count cost spend estimate estimated retention prune clear history metadata only voice dictation dictate speech microphone transcribe transcription whisper",
     icon: StarIcon,
+    desktopOnly: true,
+  },
+  {
+    id: "dictation",
+    summary: settingsCopy.dictation.speakIntoANoteAndChoose,
+    label: "Dictation",
+    description: "Voice to text, models and output style",
+    searchText:
+      "voice dictation dictate speech to text stt microphone mic talk speak audio record transcribe transcription whisper parakeet offline local model download output style spelling to-do todo list prompt",
+    icon: MicIcon,
     desktopOnly: true,
   },
   {

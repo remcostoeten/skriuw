@@ -26,6 +26,8 @@ import { endAiRun, registerAiRun } from "@/features/ai/run/registry";
 import { useRegisteredAiRun } from "@/features/ai/run/use-run";
 import { requestModelSwitcher } from "@/features/ai/models/switcher-controller";
 import { requestAiSettings } from "@/features/ai/settings/controller";
+import { requestVoiceDictation } from "@/features/ai/voice/dictation-controller";
+import { hasTauriRuntime } from "@/platform/runtime/runtime";
 import { appRouteHash } from "@skriuw/renderer-core/route/app-route";
 import { promptLibraryEntries, selectWorkspacePrompts } from "@/features/ai/prompts/library";
 import {
@@ -249,6 +251,15 @@ export function AiEditorActionHost({
             setStage({ kind: "closed" });
             window.location.hash = appRouteHash("prompt-playground");
           }}
+          onDictate={
+            hasTauriRuntime()
+              ? () => {
+                  setStage({ kind: "closed" });
+                  getView()?.focus();
+                  requestVoiceDictation();
+                }
+              : undefined
+          }
           onClose={() => setStage({ kind: "closed" })}
         />
       )}

@@ -17,6 +17,7 @@ import {
   transcriptionMimeType,
   voiceDictationMode,
   voiceDictationOrigin,
+  voiceStyleRows,
 } from "@/features/ai/voice/dictation";
 
 const CATALOGUE = [
@@ -123,4 +124,32 @@ test("the reformat request carries the transcript as the whole user prompt", () 
   assert.equal(request.providerId, "ollama");
   assert.equal(request.parameters.maxOutputBytes, 1024);
   assert.equal(request.parameters.retryCount, 0);
+});
+
+test("style rows keep the stored order, drop deleted prompts, and never hide raw", () => {
+  const entries = [{ key: "prompt:mail", name: "Mail", origin: "user" as const }];
+  const rows = voiceStyleRows(
+    [
+      { id: "todo", enabled: true },
+      { id: "prompt:mail", enabled: true },
+      { id: "prompt:gone", enabled: true },
+      { id: "raw", enabled: false },
+      { id: "prompt", enabled: false },
+    ],
+    entries,
+  );
+  assert.deepEqual(
+    rows.map((row) => [row.mode.id, row.enabled]),
+    [
+      ["todo", true],
+      ["prompt:mail", true],
+      ["raw", true],
+      ["prompt", false],
+      ["spelling", true],
+      ["clean", true],
+      ["structure", true],
+    ],
+  );
+  assert.equal(rows[1]?.mode.promptKey, "prompt:mail");
+  assert.equal(rows[1]?.mode.label, "Mail");
 });

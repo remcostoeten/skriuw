@@ -1,0 +1,19 @@
+[package]
+name = "skriuw-transcribe-local"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+reqwest = { version = "0.13.4", default-features = false, features = ["blocking", "rustls"] }
+sha2.workspace = true
+skriuw-domain = { path = "../skriuw-domain" }
+
+# CPU-only everywhere but Apple Silicon keeps the shipped binary small; models
+# are downloaded by the user, never bundled (ADR-0076).
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
+transcribe-cpp = { version = "0.6.0", default-features = false, features = ["metal"] }
+
+[target.'cfg(not(all(target_os = "macos", target_arch = "aarch64")))'.dependencies]
+transcribe-cpp = { version = "0.6.0", default-features = false }

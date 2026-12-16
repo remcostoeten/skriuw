@@ -1,7 +1,8 @@
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import type { AppCommand } from "@/commands/registry";
 import { updateSetting } from "@/features/settings/update-settings";
-import { PaletteIcon, SettingsIcon } from "@/shared/icons/static";
+import { MicIcon, PaletteIcon, SettingsIcon } from "@/shared/icons/static";
+import { hasTauriRuntime } from "@/platform/runtime/runtime";
 import type { SectionId } from "./sections";
 import { BUILTIN_THEMES, builtinThemeLabel } from "@skriuw/theme";
 
@@ -68,6 +69,26 @@ export function settingsCommands(
       icon: <PaletteIcon size={15} />,
       run: () => openSettingsAt("appearance"),
     },
+    ...(hasTauriRuntime()
+      ? [
+          {
+            id: "open-dictation-settings",
+            label: "Dictation settings",
+            group: "General",
+            keywords: [
+              "voice",
+              "speech to text",
+              "audio",
+              "microphone",
+              "transcription model",
+              "whisper",
+              "download model",
+            ],
+            icon: <MicIcon size={15} />,
+            run: () => openSettingsAt("dictation"),
+          },
+        ]
+      : []),
     ...themeCommands(store),
   ];
 }

@@ -1,1 +1,1 @@
-export { clearPendingVoiceDictation, voiceDictationCommands } from "./voice/dictation-controller";
+export { voiceDictationCommands } from "./voice/dictation-controller";

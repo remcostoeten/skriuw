@@ -101,6 +101,7 @@ import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-se
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { startCalendarReminders } from "@/features/calendar/reminders";
 import { AiOptInGate, selectAiEnabled } from "@/features/ai/opt-in-gate";
+import { registerDictationSettingsOpener } from "@/features/ai/voice/dictation-controller";
 
 type Props = {
   store: RendererStore;
@@ -323,6 +324,10 @@ function WorkspaceShell({ store }: Props) {
     setSettingsOpen(true);
   }, []);
   const openAiSettings = useCallback(() => openSettingsAt("ai"), [openSettingsAt]);
+  useEffect(
+    () => registerDictationSettingsOpener(() => openSettingsAt("dictation")),
+    [openSettingsAt],
+  );
   const { signInOpen, signInMounted, openSignIn, onSignInOpenChange } = useSignIn(
     store,
     setSettingsOpen,

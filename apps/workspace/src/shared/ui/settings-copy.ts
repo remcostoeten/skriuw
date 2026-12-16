@@ -134,6 +134,9 @@ export const settingsCopy = {
     maximumRunAgeInDays: "Maximum run age in days",
     deleteEveryRun: "Delete every run",
   },
+  dictation: {
+    speakIntoANoteAndChoose: "Speak into a note and choose how the text comes out.",
+  },
   agents: {
     letCodingAgentsReadAndOrganise: "Let coding agents read and organise this workspace over MCP.",
   },

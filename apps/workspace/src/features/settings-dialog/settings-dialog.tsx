@@ -67,6 +67,11 @@ const AiSection = lazy(async () => {
   return { default: module.AiSection };
 });
 
+const DictationSection = lazy(async () => {
+  const module = await import("@/features/settings-dialog/dictation/section");
+  return { default: module.DictationSection };
+});
+
 const BROWSER_RUNTIME = isBrowserRuntime();
 const REVEAL_ATTEMPTS = 40;
 const FOCUSABLE =
@@ -288,6 +293,12 @@ export function SettingsDialog({
               </Suspense>
             )}
           </AiOptInGate>
+        );
+      case "dictation":
+        return (
+          <Suspense fallback={null}>
+            <DictationSection store={store} />
+          </Suspense>
         );
       case "agents":
         return <AgentsSection />;

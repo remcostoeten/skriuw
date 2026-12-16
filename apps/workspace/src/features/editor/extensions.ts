@@ -24,6 +24,7 @@ export type EditorAssistantHostProps = EditorHostProps & { enabled: boolean };
 export type EditorAssistant = {
   selectEnabled: (state: RendererState) => boolean;
   ask: () => void;
+  dictate?: () => void;
   Host: ComponentType<EditorAssistantHostProps>;
 };
 

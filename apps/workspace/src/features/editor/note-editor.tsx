@@ -1416,6 +1416,10 @@ export function NoteEditor({
       view.focus();
       return;
     }
+    if (action === "dictate") {
+      assistant?.dictate?.();
+      return;
+    }
     if (action === "import-excalidraw") {
       pickExcalidrawFile()
         .then((scene) => {
