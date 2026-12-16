@@ -12,6 +12,7 @@ mod opened_files;
 mod remote_media;
 #[cfg(test)]
 mod smoke_tests;
+mod speech_models;
 mod state;
 mod sync;
 mod updates;
@@ -113,6 +114,9 @@ pub fn run() {
             )?);
             let ollama = Arc::new(ollama::OllamaManager::new(Arc::clone(&ollama_runtime)));
             let ai_credentials = Arc::new(ai_credentials::AiCredentialStore::new(&app_data_dir));
+            let speech_model_store = Arc::new(skriuw_transcribe_local::LocalSpeechModelStore::new(
+                app_data_dir.join("speech-models"),
+            ));
             let ai_models = Arc::new(ai_models::FetchedModelStore::new(&app_data_dir));
             let workspace_events = Arc::new(WorkspaceEventEpoch::default());
             let repository_path = history_repository_path(&path);
@@ -230,7 +234,11 @@ pub fn run() {
                     Arc::new(ai_history::AiHistoryRecorder::new(&path, now_millis)),
                     Arc::clone(&ai_models),
                 ),
-                transcription: Arc::new(ai::LazyAiTranscription::new(Arc::clone(&ai_credentials))),
+                transcription: Arc::new(ai::LazyAiTranscription::new(
+                    Arc::clone(&ai_credentials),
+                    Arc::clone(&speech_model_store),
+                )),
+                speech_models: Arc::new(speech_models::SpeechModelManager::new(speech_model_store)),
                 ai_credentials,
                 ai_models,
                 ollama,
@@ -295,6 +303,10 @@ pub fn run() {
             commands::ai::ai_transcription_catalogue,
             commands::ai::stage_transcription_audio,
             commands::ai::transcribe_staged_audio,
+            commands::ai::installed_speech_models,
+            commands::ai::install_speech_model,
+            commands::ai::cancel_speech_model_install,
+            commands::ai::delete_speech_model,
             commands::ai::ai_run_history,
             commands::ai::ai_history_settings,
             commands::ai::set_ai_history_settings,

@@ -1,5 +1,5 @@
 import type { AppCommand } from "@/commands/registry";
-import { guardAiRegistrations } from "@/features/ai/opt-in-gate";
+import { hasTauriRuntime } from "@/platform/runtime/runtime";
 
 type Props = {
   /** Whether this listener's editor currently holds the caret. */
@@ -9,6 +9,20 @@ type Props = {
 
 const listeners: Props[] = [];
 let pending = false;
+let settingsOpener: (() => void) | null = null;
+
+export function registerDictationSettingsOpener(open: () => void): () => void {
+  settingsOpener = open;
+  return () => {
+    if (settingsOpener === open) {
+      settingsOpener = null;
+    }
+  };
+}
+
+export function openDictationSettings(): void {
+  settingsOpener?.();
+}
 
 export function registerVoiceDictationListener(next: Props): () => void {
   listeners.push(next);
@@ -33,7 +47,7 @@ function activeListener(): Props | null {
 /**
  * Opens the dictation surface over the active editor. A request made before a
  * host mounts is queued and replayed once one registers, so the first
- * invocation after the AI gate turns on is not lost to a lazy chunk loading.
+ * invocation is not lost to a lazy chunk loading.
  */
 export function requestVoiceDictation(): void {
   const listener = activeListener();
@@ -44,20 +58,35 @@ export function requestVoiceDictation(): void {
   listener.open();
 }
 
-/** Drops a queued request when the gate closes before the host ever mounted. */
-export function clearPendingVoiceDictation(): void {
-  pending = false;
-}
-
-export function voiceDictationCommands(enabled: boolean): readonly AppCommand[] {
-  return guardAiRegistrations(enabled, () => [
+export function voiceDictationCommands(): readonly AppCommand[] {
+  if (!hasTauriRuntime()) {
+    return [];
+  }
+  return [
     {
       id: "voice-dictate",
-      label: "AI: Dictate into note",
-      group: "AI",
-      keywords: ["voice", "dictation", "speech", "microphone", "record", "transcribe"],
+      label: "Dictate (speech to text)",
+      group: "Editor",
+      keywords: [
+        "voice",
+        "audio",
+        "speech",
+        "speech to text",
+        "voice to text",
+        "stt",
+        "talk",
+        "speak",
+        "dictation",
+        "microphone",
+        "mic",
+        "record",
+        "transcribe",
+        "prompt",
+        "todo",
+      ],
+      shortcut: "dictate",
       enabled: (state, ui) => ui.route === "notes" && state.activeNoteId !== null,
       run: () => requestVoiceDictation(),
     },
-  ]);
+  ];
 }

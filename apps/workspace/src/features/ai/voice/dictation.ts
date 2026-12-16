@@ -1,6 +1,7 @@
 import type { AiCompletionRequest, AiTranscriptionModel } from "@/contracts/ai";
 import type { WorkspaceSettings } from "@skriuw/renderer-core/contracts/workspace";
 import type { BuiltInPrompt } from "@/features/ai/prompts/built-in";
+import type { PromptLibraryEntry } from "@/features/ai/prompts/library";
 import { parseAiModelSelection, type AiModelSelection } from "@/features/ai/models/selection";
 
 /**
@@ -12,6 +13,8 @@ import { parseAiModelSelection, type AiModelSelection } from "@/features/ai/mode
 export type VoiceDictationMode = {
   id: string;
   promptId: string | null;
+  /** The prompt library entry key the style runs, null for raw. */
+  promptKey: string | null;
   label: string;
   description: string;
 };
@@ -20,22 +23,48 @@ export const VOICE_DICTATION_MODES: readonly VoiceDictationMode[] = [
   {
     id: "raw",
     promptId: null,
+    promptKey: null,
     label: "Raw",
     description: "The transcript as transcribed, unchanged.",
   },
   {
+    id: "spelling",
+    promptId: "spelling-transcript",
+    promptKey: "built-in:spelling-transcript",
+    label: "Correct spelling",
+    description: "Every word as spoken, with spelling and punctuation fixed.",
+  },
+  {
     id: "clean",
     promptId: "clean-transcript",
+    promptKey: "built-in:clean-transcript",
     label: "Cleaned up",
     description: "Fillers and false starts removed, punctuation fixed.",
   },
   {
     id: "structure",
     promptId: "structure-transcript",
+    promptKey: "built-in:structure-transcript",
     label: "Structured",
     description: "Organized into headings, bullets, and task items.",
   },
+  {
+    id: "todo",
+    promptId: "todo-transcript",
+    promptKey: "built-in:todo-transcript",
+    label: "To-do list",
+    description: "An intro paragraph, then one task per action with details nested.",
+  },
+  {
+    id: "prompt",
+    promptId: "prompt-transcript",
+    promptKey: "built-in:prompt-transcript",
+    label: "Prompt",
+    description: "A clear prompt to paste into an AI assistant.",
+  },
 ];
+
+export const RAW_VOICE_MODE: VoiceDictationMode = VOICE_DICTATION_MODES[0]!;
 
 export function voiceDictationMode(id: string): VoiceDictationMode | null {
   return VOICE_DICTATION_MODES.find((mode) => mode.id === id) ?? null;
@@ -113,12 +142,112 @@ export function selectRawVoiceModeSetting(state: { settings: WorkspaceSettings }
   return state.settings["voiceDictationMode"];
 }
 
-export function parseVoiceMode(stored: unknown): VoiceDictationMode {
-  const fallback = VOICE_DICTATION_MODES[0]!;
+export function parseVoiceMode(
+  stored: unknown,
+  styles: readonly VoiceDictationMode[] = VOICE_DICTATION_MODES,
+): VoiceDictationMode {
+  const fallback = styles[0] ?? RAW_VOICE_MODE;
   if (typeof stored !== "string") {
     return fallback;
   }
-  return voiceDictationMode(stored) ?? fallback;
+  return styles.find((mode) => mode.id === stored) ?? fallback;
+}
+
+export type VoiceStyleRow = {
+  mode: VoiceDictationMode;
+  enabled: boolean;
+  custom: boolean;
+};
+
+type StoredVoiceStyle = { id: string; enabled: boolean };
+
+type StyleSource = Pick<PromptLibraryEntry, "key" | "name" | "origin">;
+
+export function selectRawVoiceStylesSetting(state: { settings: WorkspaceSettings }): unknown {
+  return state.settings["voiceDictationStyles"];
+}
+
+function parseStoredVoiceStyles(stored: unknown): StoredVoiceStyle[] {
+  if (!Array.isArray(stored)) {
+    return [];
+  }
+  return stored.flatMap((item: unknown) => {
+    if (typeof item !== "object" || item === null) {
+      return [];
+    }
+    const { id, enabled } = item as { id?: unknown; enabled?: unknown };
+    return typeof id === "string" ? [{ id, enabled: enabled !== false }] : [];
+  });
+}
+
+/**
+ * Builds a dictation style from one of the writer's own library prompts. The
+ * library key doubles as the style id, so renaming the prompt renames the style.
+ */
+export function customVoiceStyle(entry: StyleSource): VoiceDictationMode {
+  return {
+    id: entry.key,
+    promptId: entry.key,
+    promptKey: entry.key,
+    label: entry.name,
+    description: "Runs your own prompt from the prompt library.",
+  };
+}
+
+/**
+ * The styles in the writer's order. Stored ids that no longer resolve (a
+ * deleted prompt) are dropped, built-in styles missing from storage are
+ * appended switched on, and raw can never be switched off because it is what
+ * dictation falls back to when AI is off.
+ */
+export function voiceStyleRows(
+  stored: unknown,
+  entries: readonly StyleSource[],
+): readonly VoiceStyleRow[] {
+  const own = new Map(
+    entries.filter((entry) => entry.origin === "user").map((entry) => [entry.key, entry]),
+  );
+  const rows: VoiceStyleRow[] = [];
+  const seen = new Set<string>();
+  for (const { id, enabled } of parseStoredVoiceStyles(stored)) {
+    if (seen.has(id)) {
+      continue;
+    }
+    const builtIn = voiceDictationMode(id);
+    const entry = own.get(id);
+    if (builtIn !== null) {
+      rows.push({
+        mode: builtIn,
+        enabled: enabled || builtIn.id === RAW_VOICE_MODE.id,
+        custom: false,
+      });
+    } else if (entry !== undefined) {
+      rows.push({ mode: customVoiceStyle(entry), enabled, custom: true });
+    } else {
+      continue;
+    }
+    seen.add(id);
+  }
+  for (const mode of VOICE_DICTATION_MODES) {
+    if (!seen.has(mode.id)) {
+      rows.push({ mode, enabled: true, custom: false });
+    }
+  }
+  return rows;
+}
+
+export function enabledVoiceStyles(rows: readonly VoiceStyleRow[]): readonly VoiceDictationMode[] {
+  return rows.filter((row) => row.enabled).map((row) => row.mode);
+}
+
+export function changeVoiceStyles(
+  settings: WorkspaceSettings,
+  rows: readonly VoiceStyleRow[],
+): WorkspaceSettings {
+  return {
+    ...settings,
+    voiceDictationStyles: rows.map((row) => ({ id: row.mode.id, enabled: row.enabled })),
+  };
 }
 
 export function readVoiceModeSelection(settings: WorkspaceSettings): VoiceDictationMode {

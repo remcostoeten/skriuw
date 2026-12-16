@@ -13,13 +13,12 @@ export type VoiceRecording = {
 
 type VoiceRecorderState = {
   recording: boolean;
-  /** Smoothed microphone level in `[0, 1]` for the level meter. */
-  level: number;
+  paused: boolean;
   seconds: number;
   error: string | null;
 };
 
-const LEVEL_INTERVAL_MS = 80;
+const CLOCK_INTERVAL_MS = 250;
 
 function supportedRecorderMimeType(): string | null {
   if (typeof MediaRecorder === "undefined") {
@@ -50,7 +49,7 @@ function recorderError(reason: unknown): string {
 export function useVoiceRecorder(onAutoStop: (recording: VoiceRecording) => void) {
   const [state, setState] = useState<VoiceRecorderState>({
     recording: false,
-    level: 0,
+    paused: false,
     seconds: 0,
     error: null,
   });
@@ -61,11 +60,18 @@ export function useVoiceRecorder(onAutoStop: (recording: VoiceRecording) => void
   const analyserRef = useRef<AnalyserNode | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const startedAtRef = useRef(0);
+  const elapsedBeforeRef = useRef(0);
+  const pausedRef = useRef(false);
+  const samplesRef = useRef<Uint8Array<ArrayBuffer> | null>(null);
   const levelTimerRef = useRef<number | null>(null);
   const stopResolveRef = useRef<((recording: VoiceRecording) => void) | null>(null);
   const mimeTypeRef = useRef("audio/webm");
   const onAutoStopRef = useRef(onAutoStop);
   onAutoStopRef.current = onAutoStop;
+
+  function elapsedMs(): number {
+    return elapsedBeforeRef.current + (pausedRef.current ? 0 : Date.now() - startedAtRef.current);
+  }
 
   const releaseMedia = useCallback(() => {
     if (levelTimerRef.current !== null) {
@@ -85,9 +91,9 @@ export function useVoiceRecorder(onAutoStop: (recording: VoiceRecording) => void
   const finishRecording = useCallback(async () => {
     const blob = new Blob(chunksRef.current, { type: mimeTypeRef.current });
     chunksRef.current = [];
-    const seconds = Math.round((Date.now() - startedAtRef.current) / 1000);
+    const seconds = Math.round(elapsedMs() / 1000);
     releaseMedia();
-    setState({ recording: false, level: 0, seconds, error: null });
+    setState({ recording: false, paused: false, seconds, error: null });
     const audio = new Uint8Array(await blob.arrayBuffer());
     const recording: VoiceRecording = {
       audio,
@@ -111,7 +117,7 @@ export function useVoiceRecorder(onAutoStop: (recording: VoiceRecording) => void
     if (mimeType === null) {
       setState({
         recording: false,
-        level: 0,
+        paused: false,
         seconds: 0,
         error: "Audio recording is not supported in this environment.",
       });
@@ -123,14 +129,17 @@ export function useVoiceRecorder(onAutoStop: (recording: VoiceRecording) => void
       mimeTypeRef.current = mimeType;
       chunksRef.current = [];
       startedAtRef.current = Date.now();
+      elapsedBeforeRef.current = 0;
+      pausedRef.current = false;
 
       const audioContext = new AudioContext();
       audioContextRef.current = audioContext;
       const analyser = audioContext.createAnalyser();
-      analyser.fftSize = 64;
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = 0.6;
       audioContext.createMediaStreamSource(stream).connect(analyser);
       analyserRef.current = analyser;
-      const samples = new Uint8Array(analyser.frequencyBinCount);
+      samplesRef.current = new Uint8Array(analyser.fftSize);
 
       const recorder = new MediaRecorder(stream, { mimeType });
       recorder.ondataavailable = (event) => {
@@ -145,29 +154,52 @@ export function useVoiceRecorder(onAutoStop: (recording: VoiceRecording) => void
       recorderRef.current = recorder;
 
       levelTimerRef.current = window.setInterval(() => {
-        const active = analyserRef.current;
-        if (active === null) {
-          return;
-        }
-        active.getByteFrequencyData(samples);
-        let sum = 0;
-        for (const sample of samples) {
-          sum += sample;
-        }
-        const level = Math.min(1, sum / samples.length / 128);
-        const seconds = Math.round((Date.now() - startedAtRef.current) / 1000);
-        setState({ recording: true, level, seconds, error: null });
+        const seconds = Math.floor(elapsedMs() / 1000);
+        setState((current) => (current.seconds === seconds ? current : { ...current, seconds }));
         if (seconds >= MAX_RECORDING_SECONDS) {
           recorderRef.current?.stop();
         }
-      }, LEVEL_INTERVAL_MS);
+      }, CLOCK_INTERVAL_MS);
 
-      setState({ recording: true, level: 0, seconds: 0, error: null });
+      setState({ recording: true, paused: false, seconds: 0, error: null });
     } catch (reason) {
       releaseMedia();
-      setState({ recording: false, level: 0, seconds: 0, error: recorderError(reason) });
+      setState({ recording: false, paused: false, seconds: 0, error: recorderError(reason) });
     }
   }, [finishRecording, releaseMedia]);
+
+  const togglePause = useCallback(() => {
+    const recorder = recorderRef.current;
+    if (recorder === null || recorder.state === "inactive") {
+      return;
+    }
+    if (recorder.state === "recording") {
+      recorder.pause();
+      elapsedBeforeRef.current += Date.now() - startedAtRef.current;
+      pausedRef.current = true;
+      setState((current) => ({ ...current, paused: true }));
+      return;
+    }
+    recorder.resume();
+    startedAtRef.current = Date.now();
+    pausedRef.current = false;
+    setState((current) => ({ ...current, paused: false }));
+  }, []);
+
+  const sampleLevel = useCallback((): number => {
+    const analyser = analyserRef.current;
+    const samples = samplesRef.current;
+    if (analyser === null || samples === null || pausedRef.current) {
+      return 0;
+    }
+    analyser.getByteTimeDomainData(samples);
+    let sum = 0;
+    for (const sample of samples) {
+      const centered = (sample - 128) / 128;
+      sum += centered * centered;
+    }
+    return Math.min(1, Math.sqrt(sum / samples.length) * 4);
+  }, []);
 
   const stop = useCallback((): Promise<VoiceRecording> | null => {
     const recorder = recorderRef.current;
@@ -190,10 +222,10 @@ export function useVoiceRecorder(onAutoStop: (recording: VoiceRecording) => void
     chunksRef.current = [];
     stopResolveRef.current = null;
     releaseMedia();
-    setState({ recording: false, level: 0, seconds: 0, error: null });
+    setState({ recording: false, paused: false, seconds: 0, error: null });
   }, [releaseMedia]);
 
   useEffect(() => discard, [discard]);
 
-  return { state, start, stop, discard };
+  return { state, start, stop, discard, togglePause, sampleLevel };
 }

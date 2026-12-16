@@ -1,5 +1,9 @@
-import type { AiTranscriptionModel, AiTranscriptionResult } from "@/contracts/ai";
+import { Channel } from "@tauri-apps/api/core";
+import type { AiTranscriptionModel, AiTranscriptionResult, LocalAiProgress } from "@/contracts/ai";
 import { invoke, requireDesktopRuntime } from "@/platform/runtime/runtime";
+import { noop } from "@skriuw/shared/helpers/noop";
+
+export const LOCAL_SPEECH_PROVIDER_ID = "local";
 
 type Props = {
   requestId: string;
@@ -34,4 +38,42 @@ export async function transcribeAudio(
     mimeType: call.mimeType,
     language: call.language,
   });
+}
+
+export function installedSpeechModels(): Promise<string[]> {
+  requireDesktopRuntime("On-device transcription");
+  return invoke<string[]>("installed_speech_models");
+}
+
+export function deleteSpeechModel(modelId: string): Promise<void> {
+  requireDesktopRuntime("On-device transcription");
+  return invoke<void>("delete_speech_model", { modelId });
+}
+
+export async function installSpeechModel(
+  modelId: string,
+  onProgress: (progress: LocalAiProgress) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  requireDesktopRuntime("On-device transcription");
+  signal.throwIfAborted();
+  const operationId = crypto.randomUUID();
+  const channel = new Channel<LocalAiProgress>();
+  let active = true;
+  channel.onmessage = (progress) => {
+    if (active && progress.operationId === operationId) {
+      onProgress(progress);
+    }
+  };
+  function abort() {
+    active = false;
+    void invoke<boolean>("cancel_speech_model_install", { operationId }).catch(noop);
+  }
+  signal.addEventListener("abort", abort, { once: true });
+  try {
+    await invoke<void>("install_speech_model", { operationId, modelId, onEvent: channel });
+  } finally {
+    active = false;
+    signal.removeEventListener("abort", abort);
+  }
 }

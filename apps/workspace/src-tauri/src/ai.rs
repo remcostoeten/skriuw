@@ -14,6 +14,7 @@ use skriuw_domain::{
     AiProviderErrorCategory, AiRecoveryAction, AiRunRecorder, AiSinkError, AiTranscribe,
     AiTranscriptionRequest, AiTranscriptionTerminal, MAX_AI_AUDIO_BYTES,
 };
+use skriuw_transcribe_local::{LOCAL_SPEECH_PROVIDER_ID, LocalSpeechModelStore, LocalTranscriber};
 use tauri::ipc::Channel;
 
 use crate::ai_credentials::{AiCredentialStore, REMOTE_PROVIDERS};
@@ -133,14 +134,19 @@ const MAX_STAGED_RECORDINGS: usize = 2;
 pub(crate) struct LazyAiTranscription {
     providers: OnceLock<BTreeMap<String, Arc<dyn AiTranscribe>>>,
     credentials: Arc<AiCredentialStore>,
+    speech_models: Arc<LocalSpeechModelStore>,
     staged: Mutex<VecDeque<(String, Vec<u8>)>>,
 }
 
 impl LazyAiTranscription {
-    pub(crate) fn new(credentials: Arc<AiCredentialStore>) -> Self {
+    pub(crate) fn new(
+        credentials: Arc<AiCredentialStore>,
+        speech_models: Arc<LocalSpeechModelStore>,
+    ) -> Self {
         Self {
             providers: OnceLock::new(),
             credentials,
+            speech_models,
             staged: Mutex::new(VecDeque::new()),
         }
     }
@@ -178,6 +184,10 @@ impl LazyAiTranscription {
     fn providers(&self) -> &BTreeMap<String, Arc<dyn AiTranscribe>> {
         self.providers.get_or_init(|| {
             let mut providers: BTreeMap<String, Arc<dyn AiTranscribe>> = BTreeMap::new();
+            providers.insert(
+                LOCAL_SPEECH_PROVIDER_ID.to_owned(),
+                Arc::new(LocalTranscriber::new(Arc::clone(&self.speech_models))),
+            );
             for kind in REMOTE_PROVIDERS {
                 // The transcription catalogue is the SDK's, not the completion
                 // catalogue, so the authority passed here never gates a
@@ -328,8 +338,12 @@ mod tests {
         use skriuw_domain::{AiTranscriptionRequest, AiTranscriptionTerminal};
 
         let directory = tempdir().expect("tempdir");
-        let transcription =
-            super::LazyAiTranscription::new(Arc::new(AiCredentialStore::new(directory.path())));
+        let transcription = super::LazyAiTranscription::new(
+            Arc::new(AiCredentialStore::new(directory.path())),
+            Arc::new(skriuw_transcribe_local::LocalSpeechModelStore::new(
+                directory.path().join("speech-models"),
+            )),
+        );
 
         for provider_id in ["gemini", "groq"] {
             let model_id = ai_transcription_models()
@@ -361,8 +375,12 @@ mod tests {
     #[test]
     fn staging_is_bounded_and_single_use() {
         let directory = tempdir().expect("tempdir");
-        let transcription =
-            super::LazyAiTranscription::new(Arc::new(AiCredentialStore::new(directory.path())));
+        let transcription = super::LazyAiTranscription::new(
+            Arc::new(AiCredentialStore::new(directory.path())),
+            Arc::new(skriuw_transcribe_local::LocalSpeechModelStore::new(
+                directory.path().join("speech-models"),
+            )),
+        );
 
         assert!(transcription.stage(Vec::new()).is_err());
 

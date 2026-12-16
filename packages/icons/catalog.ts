@@ -78,6 +78,7 @@ export const GLYPH_NAMES = [
   "math_formula",
   "maximize",
   "more_horizontal",
+  "mic",
   "music_note_2",
   "navigation",
   "note_edit",

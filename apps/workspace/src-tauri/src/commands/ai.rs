@@ -11,6 +11,7 @@ use skriuw_domain::{
     LocalAiStatus, MAX_AI_IDENTIFIER_BYTES, RemoteAiCatalog, RemoteAiKeyTier,
     RemoteAiModelDirectory, RemoteAiProviderState,
 };
+use skriuw_transcribe_local::local_transcription_models;
 use tauri::{
     AppHandle, Manager, State,
     ipc::{Channel, InvokeBody, Request},
@@ -97,7 +98,42 @@ pub fn cancel_ai_completion(request_id: String, state: State<'_, AppState>) -> b
 /// repository-owned document: an entry exists exactly when an adapter ships.
 #[tauri::command]
 pub fn ai_transcription_catalogue() -> Vec<AiTranscriptionModel> {
-    ai_transcription_models()
+    let mut models = local_transcription_models();
+    models.extend(ai_transcription_models());
+    models
+}
+
+#[tauri::command]
+pub async fn installed_speech_models(
+    state: State<'_, AppState>,
+) -> Result<Vec<String>, LocalAiError> {
+    let speech_models = Arc::clone(&state.speech_models);
+    run(move || Ok(speech_models.installed())).await
+}
+
+#[tauri::command]
+pub async fn install_speech_model(
+    operation_id: String,
+    model_id: String,
+    on_event: Channel<LocalAiProgress>,
+    state: State<'_, AppState>,
+) -> Result<(), LocalAiError> {
+    let speech_models = Arc::clone(&state.speech_models);
+    run(move || speech_models.install(operation_id, model_id, on_event)).await
+}
+
+#[tauri::command]
+pub fn cancel_speech_model_install(operation_id: String, state: State<'_, AppState>) -> bool {
+    state.speech_models.cancel(&operation_id)
+}
+
+#[tauri::command]
+pub async fn delete_speech_model(
+    model_id: String,
+    state: State<'_, AppState>,
+) -> Result<(), LocalAiError> {
+    let speech_models = Arc::clone(&state.speech_models);
+    run(move || speech_models.remove(&model_id)).await
 }
 
 /// Parks one recording's raw bytes for the async transcription command.

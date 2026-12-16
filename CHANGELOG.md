@@ -11,6 +11,15 @@ repository root, tagged `v2-v*`), which continues the version line the v1 deskto
 
 ### Added
 
+- **Dictation:** free on-device speech to text. Download a model once in
+  Settings, Dictation and the recording never leaves the computer. Start it
+  with `/dictate`, `Mod+Shift+Space`, the palette or the AI menu. A bar at the
+  caret shows a live waveform; `Space` pauses, `Enter` inserts and `Esc`
+  cancels. Number keys switch between styles such as Correct spelling, To-do
+  list and Prompt, earlier versions stay one key away, and with AI on you can
+  ask for a change to the inserted text. Styles can be reordered, hidden or
+  added from your own prompts
+  ([ADR-0076](docs/adr/0076-on-device-dictation.md)).
 - **Drawings:** an Excalidraw block for shapes, arrows, freehand lines, text
   and images. Insert it with `/excalidraw`, import a `.excalidraw` file or a
   PNG or SVG exported with its scene embedded, or drop a file on a note. Save

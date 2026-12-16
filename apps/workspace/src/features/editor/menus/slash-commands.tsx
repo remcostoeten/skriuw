@@ -19,6 +19,7 @@ import {
   ListOrderedIcon,
   ListTodoIcon,
   MathFormulaIcon,
+  MicIcon,
   MinusIcon,
   MusicIcon,
   PaperclipIcon,
@@ -43,8 +44,14 @@ import {
 } from "../schema";
 import { insertTask } from "../tasks/promotion";
 import { insertInlineMath, insertMathBlock } from "../math/commands";
+import { hasTauriRuntime } from "@/platform/runtime/runtime";
 
-export type SlashAction = "pick-image" | "pick-video" | "open-emoji" | "import-excalidraw";
+export type SlashAction =
+  | "pick-image"
+  | "pick-video"
+  | "open-emoji"
+  | "import-excalidraw"
+  | "dictate";
 
 export type SlashCommand = {
   id: string;
@@ -342,7 +349,38 @@ export const slashCommands: SlashCommand[] = [
     action: "pick-image",
   },
   ...mediaCommands(),
+  ...dictationCommands(),
 ];
+
+function dictationCommands(): SlashCommand[] {
+  if (!hasTauriRuntime()) return [];
+  return [
+    {
+      id: "dictate",
+      label: "Dictate",
+      subtext: "Speak and insert the text, as a to-do list or a prompt",
+      group: "Media",
+      aliases: [
+        "voice",
+        "audio",
+        "speech",
+        "speech to text",
+        "stt",
+        "talk",
+        "speak",
+        "dictation",
+        "microphone",
+        "mic",
+        "record",
+        "transcribe",
+        "prompt",
+      ],
+      icon: <MicIcon size={16} />,
+      command: () => true,
+      action: "dictate",
+    },
+  ];
+}
 
 export const emojiCommands: SlashCommand[] = emojiEntries.map((entry) => ({
   id: `emoji-${entry.shortcode}`,

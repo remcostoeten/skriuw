@@ -26,6 +26,6 @@ export function aiCommands(
     },
     ...aiSettingsCommands(enabled, openSettings, openPlayground),
     ...aiEditorActionCommands(enabled),
-    ...voiceDictationCommands(enabled),
+    ...voiceDictationCommands(),
   ];
 }

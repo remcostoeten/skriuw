@@ -114,6 +114,7 @@ export const MaximizeIcon = glyphIcon("maximize");
 export const MessageSquareIcon = glyphIcon("comment");
 export const MinusIcon = glyphIcon("subtract");
 export const MoreHorizontalIcon = glyphIcon("more_horizontal");
+export const MicIcon = glyphIcon("mic");
 export const MusicIcon = glyphIcon("music_note_2");
 export const NewNoteIcon = glyphIcon("note_edit");
 export const PaintBucketIcon = glyphIcon("paint_bucket");

@@ -1,8 +1,9 @@
-import { Suspense, lazy, useEffect } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
+import { hasTauriRuntime } from "@/platform/runtime/runtime";
 import type { EditorAssistantHostProps, EditorExtension } from "@/features/editor/extensions";
 import { clearPendingAiAction, requestAiAction } from "./editor-actions";
 import { AiOptInGate, selectAiEnabled } from "./opt-in-gate";
-import { clearPendingVoiceDictation } from "./voice-dictation";
+import { requestVoiceDictation } from "./voice/dictation-controller";
 
 const AiEditorActionHost = lazy(async () => {
   const module = await import("./editor-action-host");
@@ -27,7 +28,6 @@ function AiEditorHost({
   useEffect(() => {
     if (!enabled) {
       clearPendingAiAction();
-      clearPendingVoiceDictation();
     }
   }, [enabled]);
   return (
@@ -42,15 +42,41 @@ function AiEditorHost({
             getNoteId={getNoteId}
             getNoteTarget={getNoteTarget}
           />
-          <VoiceDictationHost
-            store={store}
-            signal={signal}
-            getView={getView}
-            getNoteId={getNoteId}
-          />
         </Suspense>
       )}
     </AiOptInGate>
+  );
+}
+
+function DictationHost({ store, enabled, getView, getNoteId }: EditorAssistantHostProps) {
+  const [signal, setSignal] = useState<AbortSignal | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    setSignal(controller.signal);
+    return () => controller.abort();
+  }, []);
+  if (signal === null || !hasTauriRuntime()) {
+    return null;
+  }
+  return (
+    <Suspense fallback={null}>
+      <VoiceDictationHost
+        store={store}
+        signal={signal}
+        aiEnabled={enabled}
+        getView={getView}
+        getNoteId={getNoteId}
+      />
+    </Suspense>
+  );
+}
+
+function EditorAssistantHost(props: EditorAssistantHostProps) {
+  return (
+    <>
+      <AiEditorHost {...props} />
+      <DictationHost {...props} />
+    </>
   );
 }
 
@@ -58,6 +84,7 @@ export const aiEditorExtension: EditorExtension = {
   assistant: {
     selectEnabled: selectAiEnabled,
     ask: () => requestAiAction(null),
-    Host: AiEditorHost,
+    dictate: requestVoiceDictation,
+    Host: EditorAssistantHost,
   },
 };

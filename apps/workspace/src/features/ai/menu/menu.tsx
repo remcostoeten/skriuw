@@ -10,7 +10,9 @@ import {
 } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { EditorView } from "prosemirror-view";
-import { ChevronRightIcon, SettingsIcon, SparklesIcon } from "@/shared/icons/static";
+import { detectPlatform } from "@remcostoeten/use-shortcut/constants";
+import { ChevronRightIcon, MicIcon, SettingsIcon, SparklesIcon } from "@/shared/icons/static";
+import { KeyCaps } from "@/shared/ui/key-caps";
 import { useListboxNavigation } from "@/shared/ui/use-listbox-navigation";
 import { placeAiMenu, type AiMenuGeometry, type Box } from "./placement";
 import { aiMenuRows, filterAiMenuRows, type AiMenuRow } from "./model";
@@ -128,6 +130,8 @@ type AiMenuProps = {
   onChangeModel: () => void;
   onOpenSettings: () => void;
   onOpenPrompts: () => void;
+  /** Starts dictation at the caret; absent where dictation is unavailable. */
+  onDictate?: () => void;
   onClose: () => void;
 };
 
@@ -152,6 +156,7 @@ export function AiMenu({
   onChangeModel,
   onOpenSettings,
   onOpenPrompts,
+  onDictate,
   onClose,
 }: AiMenuProps) {
   const geometry = useRangeGeometry(getView, from, to);
@@ -238,6 +243,7 @@ export function AiMenu({
                 onChangeModel={onChangeModel}
                 onOpenSettings={onOpenSettings}
                 onOpenPrompts={onOpenPrompts}
+                onDictate={onDictate}
                 onPick={(row) => {
                   if (row.action.instruction !== null) {
                     setPending(row.action);
@@ -281,8 +287,13 @@ type ListProps = {
   onChangeModel: () => void;
   onOpenSettings: () => void;
   onOpenPrompts: () => void;
+  onDictate?: () => void;
   onPick: (row: AiMenuRow) => void;
 };
+
+function dictateKeys(): string[] {
+  return detectPlatform() === "mac" ? ["⌘", "⇧", "Space"] : ["Ctrl", "⇧", "Space"];
+}
 
 function AiMenuList({
   hasSelection,
@@ -291,6 +302,7 @@ function AiMenuList({
   onChangeModel,
   onOpenSettings,
   onOpenPrompts,
+  onDictate,
   onPick,
 }: ListProps) {
   const [query, setQuery] = useState("");
@@ -329,6 +341,17 @@ function AiMenuList({
           aria-activedescendant={rows[activeIndex] ? `${listboxId}-item-${activeIndex}` : undefined}
         />
       </div>
+      {onDictate !== undefined && (
+        <button
+          type="button"
+          className="mx-[5px] mt-[5px] flex cursor-pointer items-center gap-2 rounded-lg px-[9px] py-1.5 text-left text-[13px] text-sidebar-foreground transition-colors duration-[110ms] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:bg-sidebar-accent focus-visible:text-sidebar-accent-foreground focus-visible:outline-none"
+          onClick={onDictate}
+        >
+          <MicIcon size={14} className="flex-none text-muted-foreground" aria-hidden="true" />
+          <span className="flex-auto">Dictate</span>
+          <KeyCaps keys={dictateKeys()} />
+        </button>
+      )}
       <div
         ref={listRef}
         id={listboxId}

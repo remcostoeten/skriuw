@@ -16,6 +16,7 @@ use crate::{
     ai_models::FetchedModelStore,
     maintenance::{BackupRotationHandle, MaintenanceCoordinator},
     ollama::OllamaManager,
+    speech_models::SpeechModelManager,
 };
 use skriuw_history_git::GitHistoryMaterializer;
 use skriuw_images::ImageStore;
@@ -28,6 +29,7 @@ pub(crate) struct AppState {
     pub(crate) ai_credentials: Arc<AiCredentialStore>,
     pub(crate) ai_models: Arc<FetchedModelStore>,
     pub(crate) ollama: Arc<OllamaManager>,
+    pub(crate) speech_models: Arc<SpeechModelManager>,
     pub(crate) maintenance: Arc<MaintenanceCoordinator>,
     pub(crate) rotation: BackupRotationHandle,
     pub(crate) storage_path: PathBuf,
