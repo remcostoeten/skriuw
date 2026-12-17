@@ -1,11 +1,10 @@
 import { settingsCopy } from "@/shared/ui/settings-copy";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { MutableRefObject, KeyboardEvent as ReactKeyboardEvent } from "react";
 import { formatShortcut } from "@remcostoeten/use-shortcut/formatter";
 import {
+  applyShortcutOverrides,
   clearAllShortcutOverrides,
-  clearShortcutOverride,
-  setShortcutOverride,
 } from "@/features/settings/update-settings";
 import { SearchIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
@@ -14,14 +13,22 @@ import type { ShortcutRecorderHandle } from "@/shared/ui/shortcut-recorder";
 import {
   QUIT_ACTION_ID,
   effectiveShortcutKeys,
-  findShortcutConflict,
   isDefaultBinding,
   sameCombo,
   sameShortcutOverrides,
   selectShortcutOverrides,
-  shortcutShadowedByQuit,
+  shortcutDefinition,
 } from "@/commands/bindings";
-import type { ShortcutDefinition } from "@/commands/definitions";
+import { SHORTCUT_DEFINITIONS } from "@/commands/definitions";
+import type { ShortcutActionId, ShortcutDefinition } from "@/commands/definitions";
+import {
+  analyzeShortcutUsage,
+  findShortcutConflict,
+  findShortcutShares,
+  shortcutsUsingCombo,
+} from "@/commands/shortcut-analysis";
+import type { ShortcutUsage } from "@/commands/shortcut-analysis";
+import { sameShortcutConditions, selectShortcutConditions } from "@/commands/shortcut-conditions";
 import {
   filterShortcutSettings,
   shortcutSearchSuggestions,
@@ -34,6 +41,7 @@ import {
   selectStoredShortcutOverrides,
 } from "@/features/settings/selectors";
 import {
+  SegmentedControl,
   SettingsGroup,
   SettingsRow,
   settingsButton,
@@ -46,11 +54,25 @@ import { useSettingsLedger } from "@/shared/ui/settings-ledger";
 import type { SectionProps } from "@/features/settings-dialog/sections";
 import { shortcutGroupId } from "@/features/settings-dialog/navigation";
 import { QuitSettings } from "./quit-settings";
+import { ShortcutRow } from "./shortcut-row";
+import type { PendingAssignment } from "./shortcut-row";
 
 const LISTBOX_ID = "shortcut-search-listbox";
 
+const NO_USAGES: readonly ShortcutUsage[] = [];
+
+type ShortcutView = "all" | "changed" | "conflicts" | "shared" | "unbound";
+
 function suggestionOptionId(index: number): string {
   return `shortcut-search-option-${index}`;
+}
+
+function hasConflict(usages: readonly ShortcutUsage[] | undefined): boolean {
+  return (usages ?? []).some((usage) => usage.overlap === "conflict" || usage.overlap === "prefix");
+}
+
+function hasShare(usages: readonly ShortcutUsage[] | undefined): boolean {
+  return (usages ?? []).some((usage) => usage.overlap !== "conflict" && usage.overlap !== "prefix");
 }
 
 export function ShortcutsSection({
@@ -63,6 +85,7 @@ export function ShortcutsSection({
     selectStoredShortcutOverrides,
     sameShortcutOverrides,
   );
+  const conditions = useRendererSelector(store, selectShortcutConditions, sameShortcutConditions);
   const holdEnabled = useRendererSelector(store, selectQuitHoldEnabled);
   const storedHoldKey = useRendererSelector(store, selectStoredQuitHoldKey);
   const holdKey = holdEnabled ? storedHoldKey : null;
@@ -70,12 +93,62 @@ export function ShortcutsSection({
   const [query, setQuery] = useState("");
   const [listboxOpen, setListboxOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
+  const [view, setView] = useState<ShortcutView>("all");
+  const [keyFilter, setKeyFilter] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<ShortcutActionId | null>(null);
+  const [pending, setPending] = useState<PendingAssignment | null>(null);
+  const [refusal, setRefusal] = useState<{ actionId: ShortcutActionId; message: string } | null>(
+    null,
+  );
+  const [history, setHistory] = useState<readonly ShortcutActionId[]>([]);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const recorderHandles = useRef(new Map<string, ShortcutRecorderHandle>());
+  const pendingFocusRef = useRef<ShortcutActionId | null>(null);
   const searching = Boolean(ledger?.search);
+
+  const usage = useMemo(() => analyzeShortcutUsage(overrides, conditions), [overrides, conditions]);
+  const keyMatches = useMemo(
+    () => (keyFilter === null ? null : shortcutsUsingCombo(overrides, keyFilter)),
+    [keyFilter, overrides],
+  );
+  const counts = useMemo(() => {
+    const editable = SHORTCUT_DEFINITIONS.filter((definition) => definition.id !== QUIT_ACTION_ID);
+    return {
+      changed: editable.filter(
+        (definition) =>
+          !isDefaultBinding(definition, storedOverrides) || conditions[definition.id] !== undefined,
+      ).length,
+      conflicts: editable.filter((definition) => hasConflict(usage.get(definition.id))).length,
+      shared: editable.filter((definition) => hasShare(usage.get(definition.id))).length,
+      unbound: editable.filter((definition) => storedOverrides[definition.id] === null).length,
+    };
+  }, [conditions, storedOverrides, usage]);
+
+  function inView(definition: ShortcutDefinition): boolean {
+    if (keyMatches !== null && !keyMatches.has(definition.id)) {
+      return false;
+    }
+    switch (view) {
+      case "all":
+        return true;
+      case "changed":
+        return (
+          !isDefaultBinding(definition, storedOverrides) || conditions[definition.id] !== undefined
+        );
+      case "conflicts":
+        return hasConflict(usage.get(definition.id));
+      case "shared":
+        return hasShare(usage.get(definition.id));
+      case "unbound":
+        return storedOverrides[definition.id] === null;
+    }
+  }
+
+  const narrowed = view !== "all" || keyMatches !== null;
   const matchedGroups = filterShortcutSettings(
     storedOverrides,
     ledger?.search ? ledger.query : query,
+    narrowed ? SHORTCUT_DEFINITIONS.filter(inView) : SHORTCUT_DEFINITIONS,
   );
   const quitMatches = matchedGroups.some((entry) =>
     entry.definitions.some((definition) => definition.id === QUIT_ACTION_ID),
@@ -90,8 +163,9 @@ export function ShortcutsSection({
   const suggestions = shortcutSearchSuggestions(storedOverrides, query);
   const expanded = listboxOpen && suggestions.length > 0;
   const trimmedQuery = query.trim();
-  const overrideCount = Object.keys(storedOverrides).length;
+  const overrideCount = Object.keys(storedOverrides).length + Object.keys(conditions).length;
   const hasOverrides = overrideCount > 0;
+  const previous = history.at(-1) ?? null;
 
   useEffect(() => {
     function handleWindowKeyDown(event: KeyboardEvent): void {
@@ -109,31 +183,116 @@ export function ShortcutsSection({
     return () => window.removeEventListener("keydown", handleWindowKeyDown);
   }, [recordingCountRef, searching]);
 
-  function recordShortcut(definition: ShortcutDefinition, combo: string): string | null {
-    const conflict = findShortcutConflict(overrides, definition.id, combo, holdKey);
-    if (conflict?.slot === "hold") {
-      return settingsCopy.shortcuts.reservedForHoldToQuit;
+  useEffect(() => {
+    const target = pendingFocusRef.current;
+    if (target === null) {
+      return;
     }
-    if (conflict?.actionId === QUIT_ACTION_ID) {
-      return settingsCopy.shortcuts.reservedForQuit;
+    const handle = recorderHandles.current.get(target);
+    if (handle) {
+      pendingFocusRef.current = null;
+      handle.focus();
     }
-    if (conflict) {
-      return conflict.slot === "secondary"
-        ? `Already an alternate for “${conflict.label}”`
-        : `Already used by “${conflict.label}”`;
+  }, [expandedId, query, view, keyFilter]);
+
+  function reveal(target: ShortcutActionId): void {
+    pendingFocusRef.current = target;
+    setExpandedId(target);
+    setPending(null);
+    setRefusal(null);
+    const visible = groups.some((entry) =>
+      entry.definitions.some((definition) => definition.id === target),
+    );
+    if (!visible) {
+      setView("all");
+      setKeyFilter(null);
+      setQuery("");
     }
-    if (sameCombo(combo, effectiveShortcutKeys(definition, storedOverrides))) {
+  }
+
+  function jumpTo(target: ShortcutActionId, from: ShortcutActionId): void {
+    setHistory((stack) => [...stack, from]);
+    reveal(target);
+  }
+
+  function jumpBack(): void {
+    if (previous === null) {
+      return;
+    }
+    setHistory((stack) => stack.slice(0, -1));
+    reveal(previous);
+  }
+
+  function toggleRow(id: ShortcutActionId): void {
+    setPending(null);
+    setRefusal(null);
+    setExpandedId((current) => (current === id ? null : id));
+  }
+
+  function recordShortcut(definition: ShortcutDefinition, combo: string): null {
+    setPending(null);
+    setRefusal(null);
+    const conflict = findShortcutConflict(overrides, definition.id, combo, holdKey, conditions);
+    if (conflict?.slot === "hold" || conflict?.actionId === QUIT_ACTION_ID) {
+      setRefusal({
+        actionId: definition.id,
+        message:
+          conflict.slot === "hold"
+            ? settingsCopy.shortcuts.reservedForHoldToQuit
+            : settingsCopy.shortcuts.reservedForQuit,
+      });
+      setExpandedId(definition.id);
       return null;
     }
-    setShortcutOverride(store, definition.id, combo);
+    if (conflict) {
+      const current = effectiveShortcutKeys(definition, storedOverrides);
+      setPending({
+        actionId: definition.id,
+        combo,
+        conflict,
+        canSwap:
+          conflict.slot === "primary" &&
+          storedOverrides[definition.id] !== null &&
+          findShortcutConflict(
+            { ...overrides, [definition.id]: combo },
+            conflict.actionId,
+            current,
+            holdKey,
+            conditions,
+          ) === null,
+      });
+      setExpandedId(definition.id);
+      return null;
+    }
+    if (findShortcutShares(overrides, definition.id, combo, conditions).length > 0) {
+      setExpandedId(definition.id);
+    }
+    if (
+      storedOverrides[definition.id] !== null &&
+      sameCombo(combo, effectiveShortcutKeys(definition, storedOverrides))
+    ) {
+      return null;
+    }
+    applyShortcutOverrides(store, [{ actionId: definition.id, combo }]);
     return null;
   }
 
-  function rowDescription(definition: ShortcutDefinition): string | null {
-    const keys = effectiveShortcutKeys(definition, overrides);
-    return shortcutShadowedByQuit(definition, keys, overrides)
-      ? settingsCopy.shortcuts.unboundWhileQuitUsesTheSame
-      : null;
+  function resolvePending(choice: "replace" | "swap" | "assign" | "cancel"): void {
+    const current = pending;
+    setPending(null);
+    if (!current || choice === "cancel") {
+      return;
+    }
+    const assign = { actionId: current.actionId, combo: current.combo };
+    if (choice === "assign") {
+      applyShortcutOverrides(store, [assign]);
+      return;
+    }
+    const theirs =
+      choice === "replace"
+        ? null
+        : effectiveShortcutKeys(shortcutDefinition(current.actionId), storedOverrides);
+    applyShortcutOverrides(store, [assign, { actionId: current.conflict.actionId, combo: theirs }]);
   }
 
   function closeListbox(): void {
@@ -190,13 +349,28 @@ export function ShortcutsSection({
     }
   }
 
+  function trackRecording(recording: boolean): void {
+    recordingCountRef.current += recording ? 1 : -1;
+  }
+
+  const viewOptions: readonly { value: ShortcutView; label: string }[] = [
+    { value: "all", label: "All" },
+    { value: "changed", label: counts.changed > 0 ? `Changed ${counts.changed}` : "Changed" },
+    {
+      value: "conflicts",
+      label: counts.conflicts > 0 ? `Conflicts ${counts.conflicts}` : "Conflicts",
+    },
+    { value: "shared", label: counts.shared > 0 ? `Shared ${counts.shared}` : "Shared" },
+    { value: "unbound", label: counts.unbound > 0 ? `Unbound ${counts.unbound}` : "Unbound" },
+  ];
+
   return (
     <section aria-label="Keyboard shortcuts" className={settingsSection}>
       <SettingsGroup
         id="all"
         title="All shortcuts"
         hint={settingsCopy.shortcuts.clickAShortcutThenPressA}
-        keywords="keys hotkeys remap commands bindings filter find"
+        keywords="keys hotkeys remap commands bindings filter find conflicts when conditions"
       >
         <SettingsRow
           label="Filter shortcuts"
@@ -271,10 +445,35 @@ export function ShortcutsSection({
             </ul>
           </div>
         </SettingsRow>
+        <SettingsRow
+          label="Find by keys"
+          detail="Press a combination to see every shortcut that uses it, including sequences that start with it."
+        >
+          <ShortcutRecorder
+            value={keyFilter ?? ""}
+            emptyLabel="Press keys"
+            isDefault={keyFilter === null}
+            aria-label="Find shortcuts by pressing keys"
+            onRecordingChange={trackRecording}
+            onRecord={(combo) => {
+              setKeyFilter(combo);
+              return null;
+            }}
+            onReset={() => setKeyFilter(null)}
+          />
+        </SettingsRow>
+        <SettingsRow label="Show" stack>
+          <SegmentedControl
+            label="Show shortcuts"
+            value={view}
+            options={viewOptions}
+            onChange={setView}
+          />
+        </SettingsRow>
         {hasOverrides && (
           <SettingsRow
             label={settingsCopy.shortcuts.resetAllShortcutsToDefaults}
-            detail={`${overrideCount} changed ${overrideCount === 1 ? "binding" : "bindings"}. Other preferences are not affected.`}
+            detail={`${overrideCount} ${overrideCount === 1 ? "change" : "changes"} to keys or when they fire. Other preferences are not affected.`}
             changed
           >
             <button
@@ -287,13 +486,37 @@ export function ShortcutsSection({
             </button>
           </SettingsRow>
         )}
-        {!searching && trimmedQuery.length > 0 && matchCount === 0 && (
+        {!searching && (trimmedQuery.length > 0 || narrowed) && matchCount === 0 && (
           <p className="m-0 py-3 text-xs text-theme-secondary">
-            {settingsCopy.shortcuts.noShortcutsMatch}
-            {trimmedQuery}”.
+            {trimmedQuery.length > 0
+              ? `${settingsCopy.shortcuts.noShortcutsMatch}${trimmedQuery}”.`
+              : "No shortcuts here."}
           </p>
         )}
       </SettingsGroup>
+      {previous !== null && (
+        <div className="sticky top-2 z-[2] mb-4 flex items-center justify-between gap-3 rounded-lg border border-border bg-popover px-3 py-1.5 text-xs shadow-sm">
+          <span className="text-theme-secondary">
+            Came from “{shortcutDefinition(previous).label}”
+          </span>
+          <span className="flex items-center gap-1">
+            <button
+              type="button"
+              className="cursor-pointer rounded-[5px] px-1.5 py-0.5 font-medium text-foreground hover:bg-theme-hover"
+              onClick={jumpBack}
+            >
+              Back
+            </button>
+            <button
+              type="button"
+              className="cursor-pointer rounded-[5px] px-1.5 py-0.5 text-theme-secondary hover:bg-theme-hover hover:text-foreground"
+              onClick={() => setHistory([])}
+            >
+              Done
+            </button>
+          </span>
+        </div>
+      )}
       {quitMatches && (
         <QuitSettings
           store={store}
@@ -305,33 +528,30 @@ export function ShortcutsSection({
       {groups.map(({ group, definitions }) => (
         <SettingsGroup key={group} id={shortcutGroupId(group)} title={group}>
           {definitions.map((definition) => (
-            <SettingsRow
+            <ShortcutRow
               key={definition.id}
-              label={definition.label}
-              detail={rowDescription(definition)}
-              changed={!isDefaultBinding(definition, storedOverrides)}
-              className="min-h-10 py-[7px]"
-            >
-              <span className="flex items-center gap-2.5">
-                <ShortcutRecorder
-                  value={effectiveShortcutKeys(definition, storedOverrides)}
-                  isDefault={isDefaultBinding(definition, storedOverrides)}
-                  aria-label={`Change shortcut for ${definition.label}`}
-                  handleRef={(handle) => {
-                    if (handle) {
-                      recorderHandles.current.set(definition.id, handle);
-                    } else {
-                      recorderHandles.current.delete(definition.id);
-                    }
-                  }}
-                  onRecordingChange={(recording) => {
-                    recordingCountRef.current += recording ? 1 : -1;
-                  }}
-                  onRecord={(combo) => recordShortcut(definition, combo)}
-                  onReset={() => clearShortcutOverride(store, definition.id)}
-                />
-              </span>
-            </SettingsRow>
+              store={store}
+              definition={definition}
+              storedOverrides={storedOverrides}
+              overrides={overrides}
+              conditions={conditions}
+              usages={usage.get(definition.id) ?? NO_USAGES}
+              expanded={expandedId === definition.id}
+              pending={pending?.actionId === definition.id ? pending : null}
+              refusal={refusal?.actionId === definition.id ? refusal.message : null}
+              handleRef={(handle) => {
+                if (handle) {
+                  recorderHandles.current.set(definition.id, handle);
+                } else {
+                  recorderHandles.current.delete(definition.id);
+                }
+              }}
+              onToggle={() => toggleRow(definition.id)}
+              onRecord={(combo) => recordShortcut(definition, combo)}
+              onRecordingChange={trackRecording}
+              onJump={(target) => jumpTo(target, definition.id)}
+              onResolve={resolvePending}
+            />
           ))}
         </SettingsGroup>
       ))}

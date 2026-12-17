@@ -11,8 +11,9 @@ import type {
 } from "./definitions";
 
 /**
- * Effective user rebinds keyed by action. `null` means the action is switched
- * off entirely; only Quit can be, through `quitShortcutEnabled`.
+ * Effective user rebinds keyed by action. `null` means the action is unbound:
+ * the user removed its key, or, for Quit, switched it off through
+ * `quitShortcutEnabled`.
  */
 export type ShortcutOverrides = Partial<Record<ShortcutActionId, string | null>>;
 
@@ -379,6 +380,10 @@ export function storedShortcutOverrides(settings: WorkspaceSettings): ShortcutOv
   const overrides: ShortcutOverrides = {};
   for (const definition of SHORTCUT_DEFINITIONS) {
     const value = (raw as Record<string, unknown>)[definition.id];
+    if (value === null && definition.id !== QUIT_ACTION_ID) {
+      overrides[definition.id] = null;
+      continue;
+    }
     if (typeof value !== "string" || value.length === 0) {
       continue;
     }
@@ -548,16 +553,17 @@ export type ShortcutConflict = {
 /**
  * Every combo an action answers to on `platform`: its effective primary plus
  * its alternate. Sequences are included, so rebinding onto the first chord of a
- * sequence is not mistaken for a free combo. A switched-off primary is left out.
+ * sequence is not mistaken for a free combo. An unbound action answers to none.
  */
 export function shortcutCombos(
   definition: ShortcutDefinition,
   overrides: ShortcutOverrides,
 ): readonly { keys: string; slot: "primary" | "secondary" }[] {
   const combos: { keys: string; slot: "primary" | "secondary" }[] = [];
-  if (overrides[definition.id] !== null) {
-    combos.push({ keys: effectiveShortcutKeys(definition, overrides), slot: "primary" });
+  if (overrides[definition.id] === null) {
+    return combos;
   }
+  combos.push({ keys: effectiveShortcutKeys(definition, overrides), slot: "primary" });
   if (definition.secondaryKeys) {
     combos.push({ keys: definition.secondaryKeys, slot: "secondary" });
   }
@@ -646,28 +652,6 @@ export function scopeSeparatedConflicts(
 }
 
 /**
- * The action whose effective binding already uses `combo`, excluding the
- * action being rebound. Null means the combo is free to assign. Alternates
- * count: an action that also answers to `mod+delete` owns that combo just as
- * firmly as its primary, so handing it to a second action would double-fire.
- *
- * Ownership is global, deliberately: a combo the user rebinds should mean one
- * thing everywhere, so a scope-disjoint holder still counts as taken even
- * though the two could never fire against each other.
- */
-export function findShortcutConflict(
-  overrides: ShortcutOverrides,
-  actionId: ShortcutActionId,
-  combo: string,
-  holdKey: string | null = null,
-): ShortcutConflict | null {
-  if (holdKey !== null && sameCombo(holdKey, combo)) {
-    return { actionId: QUIT_ACTION_ID, label: "Hold to quit", slot: "hold" };
-  }
-  return comboOwner(overrides, combo, actionId);
-}
-
-/**
  * @name findQuitHoldConflict
  * @description The action, Quit included, whose binding already uses `combo`,
  * so a hold key never doubles as a tap shortcut. Null means the key is free.
@@ -679,25 +663,35 @@ export function findQuitHoldConflict(
   overrides: ShortcutOverrides,
   combo: string,
 ): ShortcutConflict | null {
-  return comboOwner(overrides, combo, null);
+  return shortcutComboOwners(overrides, combo, null)[0] ?? null;
 }
 
-function comboOwner(
+/**
+ * @name shortcutComboOwners
+ * @description Every action whose effective primary or alternate is `combo`,
+ * skipping `skip`, regardless of when each one fires.
+ *
+ * @example
+ * const owners = shortcutComboOwners(overrides, "mod+p", "createNote");
+ */
+export function shortcutComboOwners(
   overrides: ShortcutOverrides,
   combo: string,
   skip: ShortcutActionId | null,
-): ShortcutConflict | null {
+): ShortcutConflict[] {
+  const owners: ShortcutConflict[] = [];
   for (const definition of SHORTCUT_DEFINITIONS) {
     if (definition.id === skip) {
       continue;
     }
-    for (const candidate of shortcutCombos(definition, overrides)) {
-      if (sameCombo(candidate.keys, combo)) {
-        return { actionId: definition.id, label: definition.label, slot: candidate.slot };
-      }
+    const candidate = shortcutCombos(definition, overrides).find((entry) =>
+      sameCombo(entry.keys, combo),
+    );
+    if (candidate) {
+      owners.push({ actionId: definition.id, label: definition.label, slot: candidate.slot });
     }
   }
-  return null;
+  return owners;
 }
 
 export function isDefaultBinding(
@@ -705,7 +699,8 @@ export function isDefaultBinding(
   overrides: ShortcutOverrides,
 ): boolean {
   const override = overrides[definition.id];
-  return (
-    override === undefined || override === null || sameCombo(override, defaultKeys(definition))
-  );
+  if (override === null) {
+    return definition.id === QUIT_ACTION_ID;
+  }
+  return override === undefined || sameCombo(override, defaultKeys(definition));
 }

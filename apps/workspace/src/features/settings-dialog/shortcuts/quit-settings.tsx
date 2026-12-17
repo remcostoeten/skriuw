@@ -8,7 +8,6 @@ import {
   QUIT_PRESETS,
   effectiveShortcutKeys,
   findQuitHoldConflict,
-  findShortcutConflict,
   holdWorksWhileTyping,
   isDefaultBinding,
   quitHoldKeyError,
@@ -17,6 +16,7 @@ import {
   shortcutDefinition,
 } from "@/commands/bindings";
 import type { ShortcutConflict, ShortcutOverrides } from "@/commands/bindings";
+import { findShortcutConflict } from "@/commands/shortcut-analysis";
 import {
   clearShortcutOverride,
   setQuitHold,

@@ -9,6 +9,8 @@ import { Tooltip } from "@skriuw/shared/ui/tooltip";
 export type ShortcutRecorderHandle = {
   /** Focuses the recorder button and opens capture, as if it was clicked. */
   startRecording: () => void;
+  /** Scrolls the recorder button into view and focuses it without opening capture. */
+  focus: () => void;
 };
 
 type Props = {
@@ -24,6 +26,8 @@ type Props = {
   onRecordingChange?: (recording: boolean) => void;
   /** Receives an imperative handle so a search flow can open capture directly. */
   handleRef?: Ref<ShortcutRecorderHandle>;
+  /** Shown instead of key caps when `value` is empty, e.g. for an unbound action. */
+  emptyLabel?: string;
   /** Accessible name for the recorder button. */
   "aria-label"?: string;
 };
@@ -58,6 +62,7 @@ export function ShortcutRecorder({
   isDefault,
   onRecordingChange,
   handleRef,
+  emptyLabel = "Not set",
   ...aria
 }: Props) {
   const $ = useShortcut();
@@ -133,7 +138,12 @@ export function ShortcutRecorder({
       });
   }
 
-  useImperativeHandle(handleRef, () => ({ startRecording }));
+  function focus(): void {
+    buttonRef.current?.scrollIntoView({ block: "center" });
+    buttonRef.current?.focus({ preventScroll: true });
+  }
+
+  useImperativeHandle(handleRef, () => ({ startRecording, focus }));
 
   return (
     <span ref={rootRef} className="flex items-center gap-1.5">
@@ -152,8 +162,10 @@ export function ShortcutRecorder({
             <span className="shortcut-recorder-dot" aria-hidden="true" />
             <span className="shortcut-recorder-label">Press keys…</span>
           </span>
-        ) : (
+        ) : value.trim().length > 0 ? (
           <kbd className="font-mono text-[11px]">{formatShortcut(value)}</kbd>
+        ) : (
+          <span className="text-[11px] text-theme-dim">{emptyLabel}</span>
         )}
       </button>
       {onReset && !isDefault && (

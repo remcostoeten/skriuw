@@ -4,7 +4,6 @@ import { matchesShortcut, parseShortcut } from "@remcostoeten/use-shortcut/parse
 import type { WorkspaceSettings } from "@skriuw/renderer-core/contracts/workspace";
 import {
   effectiveShortcutKeys,
-  findShortcutConflict,
   isDefaultBinding,
   isKeySequence,
   normalizeRegistryCombo,
@@ -20,10 +19,11 @@ import {
   shortcutMatchesPhysicalKey,
   shortcutOverridesFromSettings,
 } from "@/commands/bindings";
+import { findShortcutConflict, findShortcutShares } from "@/commands/shortcut-analysis";
 import { SHORTCUT_DEFINITIONS, TAB_INDEX_ACTION_IDS } from "@/commands/definitions";
 import type { ShortcutGuard } from "@/commands/definitions";
 import { RAIL_ITEMS } from "@/commands/rail-items";
-import { activeShortcutScopes } from "@/commands/workspace-shortcuts";
+import { activeShortcutScopes } from "@/commands/shortcut-scopes";
 import type { AppRoute } from "@skriuw/renderer-core/route/app-route";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
 
@@ -123,6 +123,35 @@ test("conflicts are detected against effective bindings, not just defaults", () 
   assert.equal(
     findShortcutConflict({ createFolder: "mod+alt+f" }, "createNote", "mod+alt+f")?.actionId,
     "createFolder",
+  );
+});
+
+test("a drawing key layers over a window binding instead of conflicting with it", () => {
+  assert.equal(findShortcutConflict({}, "collapseAllFolders", "e"), null);
+  assert.deepEqual(
+    findShortcutShares({}, "collapseAllFolders", "e").map((share) => [
+      share.actionId,
+      share.overlap,
+    ]),
+    [["drawEraser", "layered"]],
+  );
+  assert.equal(findShortcutConflict({}, "drawEraser", "mod+p"), null);
+  assert.equal(findShortcutConflict({}, "drawEraser", "p")?.actionId, "drawPen");
+  assert.equal(findShortcutConflict({}, "collapseAllFolders", "mod+p")?.actionId, "togglePinNote");
+});
+
+test("keys on screens that are never open together can share a combo", () => {
+  const journalKey = SHORTCUT_DEFINITIONS.find((entry) => entry.scopes === "journal");
+  const mediaKey = SHORTCUT_DEFINITIONS.find((entry) => entry.scopes === "media");
+  assert.ok(journalKey);
+  assert.ok(mediaKey);
+  const mediaCombo = effectiveShortcutKeys(mediaKey, {});
+  assert.equal(findShortcutConflict({}, journalKey.id, mediaCombo), null);
+  assert.equal(
+    findShortcutShares({}, journalKey.id, mediaCombo).find(
+      (share) => share.actionId === mediaKey.id,
+    )?.overlap,
+    "separate",
   );
 });
 
@@ -557,11 +586,18 @@ test("tab management binds reopen and the two move keys, scoped to the tabbed wo
   }
 });
 
-test("reopen closed tab stays off ctrl+shift+t because New tag owns it", () => {
+test("reopen closed tab may share ctrl+shift+t with New tag, which only fires in tags", () => {
   const createTag = SHORTCUT_DEFINITIONS.find((entry) => entry.id === "createTag");
   assert.ok(createTag);
   assert.equal(effectiveShortcutKeys(createTag, {}), "mod+shift+t");
-  assert.equal(findShortcutConflict({}, "reopenClosedTab", "mod+shift+t")?.actionId, "createTag");
+  assert.equal(findShortcutConflict({}, "reopenClosedTab", "mod+shift+t"), null);
+  assert.deepEqual(
+    findShortcutShares({}, "reopenClosedTab", "mod+shift+t").map((share) => [
+      share.actionId,
+      share.overlap,
+    ]),
+    [["createTag", "separate"]],
+  );
   const closeTab = SHORTCUT_DEFINITIONS.find((entry) => entry.id === "closeTab");
   assert.ok(closeTab);
   assert.equal(sameCombo(effectiveShortcutKeys(closeTab, {}), "mod+shift+w"), false);
@@ -961,8 +997,9 @@ test("rebinding onto a journal key names the journal action that owns it", () =>
     findShortcutConflict({}, "journalNextMonth", "bracketright")?.actionId,
     "journalNextDay",
   );
+  assert.equal(findShortcutConflict({}, "createNote", "alt+bracketright"), null);
   assert.equal(
-    findShortcutConflict({}, "createNote", "alt+bracketright")?.actionId,
+    findShortcutConflict({}, "toggleCommandPalette", "alt+bracketright")?.actionId,
     "journalNextMonth",
   );
   assert.equal(findShortcutConflict({}, "journalGoToDate", "t")?.actionId, "journalToday");
@@ -973,7 +1010,8 @@ test("rebinding onto a journal key names the journal action that owns it", () =>
     null,
   );
   assert.equal(
-    findShortcutConflict({ journalNextWeek: "alt+shift+n" }, "createNote", "alt+shift+n")?.actionId,
+    findShortcutConflict({ journalNextWeek: "alt+shift+n" }, "toggleCommandPalette", "alt+shift+n")
+      ?.actionId,
     "journalNextWeek",
   );
 });

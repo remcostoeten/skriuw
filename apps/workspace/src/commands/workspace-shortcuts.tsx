@@ -4,7 +4,8 @@ import type {
   ShortcutConflict as RegistryShortcutConflict,
   ShortcutMap,
 } from "@remcostoeten/use-shortcut/react";
-import { routeHasSidebar, type AppRoute } from "@skriuw/renderer-core/route/app-route";
+import type { AppRoute } from "@skriuw/renderer-core/route/app-route";
+import { activeShortcutScopes } from "./shortcut-scopes";
 import { trackSequencePresses } from "./sequence-pending";
 import { opensNotesInTabs } from "@skriuw/renderer-core/settings/open-notes-in-tabs";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
@@ -26,9 +27,42 @@ import {
   shortcutScopesActive,
 } from "./bindings";
 import { SHORTCUT_DEFINITIONS } from "./definitions";
-import type { ShortcutActionId } from "./definitions";
+import type { ShortcutActionId, ShortcutDefinition } from "./definitions";
+import {
+  sameShortcutConditions,
+  selectShortcutConditions,
+  shortcutRouteGate,
+  shortcutWorksWhileTyping,
+} from "./shortcut-conditions";
+import type { ShortcutConditions } from "./shortcut-conditions";
 
 type ShortcutActions = Record<ShortcutActionId, () => void>;
+
+type BindingGate = (event: KeyboardEvent) => boolean;
+
+function bindingExcept(
+  definition: ShortcutDefinition,
+  worksWhileTyping: boolean,
+  conditions: ShortcutConditions,
+  routeRef: { current: AppRoute },
+): BindingGate | undefined {
+  const guard = shortcutExcept(definition, worksWhileTyping);
+  const silentOn = shortcutRouteGate(definition, conditions);
+  if (silentOn === null) {
+    return guard;
+  }
+  return (event) => silentOn(routeRef.current) || (guard?.(event) ?? false);
+}
+
+function secondaryWorksWhileTyping(
+  definition: ShortcutDefinition,
+  conditions: ShortcutConditions,
+): boolean {
+  return (
+    definition.secondaryWorksWhileTyping === true &&
+    conditions[definition.id]?.whileTyping !== false
+  );
+}
 
 function selectTabsEnabled(state: RendererState): boolean {
   return opensNotesInTabs(state.settings);
@@ -54,66 +88,6 @@ type Props = {
   suspended?: boolean;
   activeWhileSuspended?: ShortcutActionId;
 };
-
-/**
- * Scopes active for a route. Each mirrors the route gate on the command behind
- * the binding, so a key never fires into a command that would refuse it:
- * `notes-route` and `sidebar-route` match `onNotesRoute` and `onSidebarRoute`
- * in the command table, `tags-route` gates keys that only make sense inside the
- * tag manager, and `journal`, `calendar` and `media` gate their plain keys so
- * they never steal a character anywhere else. The calendar keeps the journal's
- * stepping keys.
- */
-function activeScopesForRoute(route: AppRoute): string[] {
-  const scopes: string[] = [];
-  if (route === "notes") {
-    scopes.push("notes-route");
-  }
-  if (routeHasSidebar(route)) {
-    scopes.push("sidebar-route");
-  }
-  if (route === "tags") {
-    scopes.push("tags-route");
-  }
-  if (route === "journal") {
-    scopes.push("journal");
-  }
-  if (route === "calendar") {
-    scopes.push("calendar", "journal");
-  }
-  if (route === "media") {
-    scopes.push("media");
-  }
-  return scopes;
-}
-
-/**
- * Every scope active right now. `tabs` gates the tab-strip management keys on the
- * tabbed workspace being on and `split` gates the directional pane keys on a
- * split existing, so with either off those keypresses never match and fall
- * through to whatever else claims them.
- */
-export function activeShortcutScopes(
-  route: AppRoute,
-  noteFocused: boolean,
-  tabsEnabled: boolean,
-  splitActive: boolean,
-): string[] {
-  const scopes = activeScopesForRoute(route);
-  if (noteFocused) {
-    scopes.push("note-focus");
-  }
-  if (route !== "notes") {
-    return scopes;
-  }
-  if (tabsEnabled) {
-    scopes.push("tabs");
-  }
-  if (splitActive) {
-    scopes.push("split");
-  }
-  return scopes;
-}
 
 /**
  * Tracks whether keyboard focus sits inside the editor pane, which holds both
@@ -173,7 +147,10 @@ export function WorkspaceShortcuts({
   const actionsRef = useRef(actions);
   actionsRef.current = actions;
   const overrides = useRendererSelector(store, selectShortcutOverrides, sameShortcutOverrides);
+  const conditions = useRendererSelector(store, selectShortcutConditions, sameShortcutConditions);
   const holdKey = useRendererSelector(store, selectQuitHoldKey);
+  const routeRef = useRef(route);
+  routeRef.current = route;
 
   const shortcutMap = useMemo(() => {
     const map: ShortcutMap = {};
@@ -206,13 +183,19 @@ export function WorkspaceShortcuts({
           options: {
             description: definition.description ?? definition.label,
             preventDefault: true,
-            except: shortcutExcept(definition, definition.worksWhileTyping === true),
+            except: bindingExcept(
+              definition,
+              shortcutWorksWhileTyping(definition, conditions, keys),
+              conditions,
+              routeRef,
+            ),
             scopes: definition.scopes,
           },
         };
       }
       if (
         definition.secondaryKeys &&
+        overrides[definition.id] !== null &&
         !shortcutShadowedByQuit(definition, definition.secondaryKeys, overrides)
       ) {
         map[`${definition.id}:secondary`] = {
@@ -221,7 +204,12 @@ export function WorkspaceShortcuts({
           options: {
             description: definition.description ?? definition.label,
             preventDefault: true,
-            except: shortcutExcept(definition, definition.secondaryWorksWhileTyping === true),
+            except: bindingExcept(
+              definition,
+              secondaryWorksWhileTyping(definition, conditions),
+              conditions,
+              routeRef,
+            ),
             scopes: definition.scopes,
             ...sequenceHandlerOptions(definition.secondaryKeys),
           },
@@ -229,7 +217,7 @@ export function WorkspaceShortcuts({
       }
     }
     return map;
-  }, [holdKey, overrides]);
+  }, [conditions, holdKey, overrides]);
 
   useEffect(() => cancelQuitHold, [holdKey]);
 
@@ -270,25 +258,33 @@ export function WorkspaceShortcuts({
           shortcutShadowedByQuit(definition, keys, overrides) ||
           !shortcutScopesActive(definition, activeScopeSet)
           ? []
-          : [{ definition, keys }];
+          : [
+              {
+                keys,
+                except: bindingExcept(
+                  definition,
+                  shortcutWorksWhileTyping(definition, conditions, keys),
+                  conditions,
+                  routeRef,
+                ),
+                id: definition.id,
+              },
+            ];
       },
     );
     function handlePhysicalShortcut(event: KeyboardEvent) {
-      for (const { definition, keys } of candidates) {
-        if (
-          !shortcutMatchesPhysicalKey(event, keys) ||
-          shortcutExcept(definition, definition.worksWhileTyping === true)?.(event)
-        ) {
+      for (const { id, keys, except } of candidates) {
+        if (!shortcutMatchesPhysicalKey(event, keys) || except?.(event)) {
           continue;
         }
         event.preventDefault();
-        actionsRef.current[definition.id]();
+        actionsRef.current[id]();
         return;
       }
     }
     window.addEventListener("keydown", handlePhysicalShortcut);
     return () => window.removeEventListener("keydown", handlePhysicalShortcut);
-  }, [activeScopes, activeWhileSuspended, overrides, suspended]);
+  }, [activeScopes, activeWhileSuspended, conditions, overrides, suspended]);
 
   useEffect(() => {
     const activeScopeSet = new Set(activeScopes);

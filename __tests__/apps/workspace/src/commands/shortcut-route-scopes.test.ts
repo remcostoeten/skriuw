@@ -5,7 +5,7 @@ import { createCommandRegistry, type CommandUiState } from "@/commands/registry"
 import { createAppCommands, type AppCommandControls } from "@/app-commands";
 import { SHORTCUT_DEFINITIONS } from "@/commands/definitions";
 import { shortcutScopesActive } from "@/commands/bindings";
-import { activeShortcutScopes } from "@/commands/workspace-shortcuts";
+import { activeShortcutScopes } from "@/commands/shortcut-scopes";
 import type { AppRoute } from "@skriuw/renderer-core/route/app-route";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { rememberAiAction } from "@/features/ai/actions/controller";

@@ -424,7 +424,7 @@ function rawShortcutOverrides(settings: WorkspaceSettings): Record<string, unkno
 export function changeShortcutOverride(
   settings: WorkspaceSettings,
   actionId: ShortcutActionId,
-  combo: string,
+  combo: string | null,
 ): WorkspaceSettings {
   return {
     ...settings,

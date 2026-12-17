@@ -10,6 +10,7 @@ import {
   selectShortcutOverrides,
   shortcutDefinition,
 } from "@/commands/bindings";
+import { shortcutTakesPrecedence } from "@/commands/shortcut-conditions";
 import type { ShortcutActionId, ShortcutPlatform } from "@/commands/definitions";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
@@ -75,6 +76,7 @@ export function useEditorBoundShortcuts(
         description: definition.description ?? definition.label,
         preventDefault: true,
         scopes: definition.scopes,
+        stopPropagation: shortcutTakesPrecedence(definition),
         ...(claim ? { except: () => !claim.claims(), stopPropagation: true } : {}),
       };
       const keys = effectiveShortcutKeys(definition, overrides);

@@ -6,7 +6,6 @@ import {
   changeQuitHold,
   changeQuitShortcutEnabled,
   findQuitHoldConflict,
-  findShortcutConflict,
   holdWorksWhileTyping,
   quitCombo,
   quitComboError,
@@ -21,6 +20,7 @@ import {
   shortcutShadowedByQuit,
   storedShortcutOverrides,
 } from "@/commands/bindings";
+import { findShortcutConflict } from "@/commands/shortcut-analysis";
 import { shortcutHelpCombos } from "@/commands/help-model";
 import { shortcutHint } from "@/commands/hints";
 

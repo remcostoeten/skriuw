@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { activeShortcutScopes, shortcutDefinitionsForState } from "@/commands/workspace-shortcuts";
+import { activeShortcutScopes } from "@/commands/shortcut-scopes";
+import { shortcutDefinitionsForState } from "@/commands/workspace-shortcuts";
 import { SHORTCUT_DEFINITIONS } from "@/commands/definitions";
 import { notePress, sequenceKeyPending } from "@/commands/sequence-pending";
 
