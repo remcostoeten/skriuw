@@ -299,13 +299,15 @@ export function AccountMenu({
               disabled={sync.pending || syncAction === null}
               onClick={syncAction ?? undefined}
             >
-              <span className="flex min-w-0 items-center gap-2">
+              <span className="flex min-w-0 items-start gap-2">
                 <StatusIcon
                   size={13}
-                  className={cn("shrink-0", tone === "syncing" && "motion-safe:animate-spin")}
+                  className={cn("mt-px shrink-0", tone === "syncing" && "motion-safe:animate-spin")}
                   aria-hidden="true"
                 />
-                <span className="truncate">{sync.error ?? syncSummary(sync.status)}</span>
+                <span className="min-w-0 break-words leading-snug">
+                  {sync.error ?? syncSummary(sync.status)}
+                </span>
               </span>
               {syncAction ? (
                 <span className="shrink-0 text-foreground/45">{syncActionLabel}</span>
