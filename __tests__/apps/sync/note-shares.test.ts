@@ -11,6 +11,7 @@ import {
   handlePublicShareRequest,
   newShareId,
 } from "../../../apps/sync/src/note-shares";
+import { handleShareTakedownRequest } from "../../../apps/sync/src/note-share-takedown";
 import {
   MAX_SHARED_IMAGES,
   MAX_SHARED_IMAGE_BYTES,
@@ -438,5 +439,47 @@ describe("public note share expiry and removal", () => {
     const keys = await storedImageKeys();
     expect(keys.length).toBe(1);
     expect(keys[0]).toContain(foreign.id);
+  });
+});
+
+describe("public note takedown", () => {
+  const OPERATOR = "o".repeat(40);
+
+  function takedown(id: string, token: string, operatorToken: string | undefined = OPERATOR) {
+    return handleShareTakedownRequest(
+      new Request(`https://cloud.test/v1/operator/shares/${id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      }),
+      {
+        database: env.AUTH_DB,
+        images: env.SYNC_CONTENT,
+        operatorToken,
+        nowEpochSeconds: () => NOW,
+      },
+    );
+  }
+
+  it("removes the page and images, and the owner cannot publish the note again", async () => {
+    const body = { ...note(), images: [upload("a")] };
+    const share = await (
+      await ownerRoute("/v1/shares", { method: "POST", token: OWNER_TOKEN, body })
+    ).json<{ id: string }>();
+
+    expect((await takedown(share.id, "x".repeat(40))).status).toBe(401);
+    expect((await takedown(share.id, OPERATOR)).status).toBe(200);
+
+    expect((await publicRead(share.id)).status).toBe(410);
+    expect(await storedImageKeys()).toEqual([]);
+    const again = await ownerRoute("/v1/shares", { method: "POST", token: OWNER_TOKEN, body });
+    expect(again.status).toBe(403);
+    await ownerRoute(`/v1/shares/${share.id}`, { method: "DELETE", token: OWNER_TOKEN });
+    await ownerRoute("/v1/shares", { method: "DELETE", token: OWNER_TOKEN });
+    expect((await publicRead(share.id)).status).toBe(410);
+  });
+
+  it("does not exist on a deployment without an operator secret", async () => {
+    const response = await takedown("a".repeat(22), OPERATOR, "");
+    expect(response.status).toBe(404);
   });
 });

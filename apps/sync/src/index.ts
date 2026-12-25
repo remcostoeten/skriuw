@@ -22,6 +22,7 @@ import { handleSyncProvisionRequest, handleSyncWorkspaceStateRequest } from "./p
 import { handleDesktopSignInRequest } from "./desktop-sign-in";
 import { handleProviderLinkRequest } from "./provider-link";
 import { handleAccountDeletionRequest } from "./account-deletion";
+import { handleShareTakedownRequest } from "./note-share-takedown";
 import { handleNoteShareRequest, handlePublicShareRequest, newShareId } from "./note-shares";
 import {
   type PushEnv,
@@ -70,6 +71,14 @@ export default {
     }
     if (url.pathname.startsWith("/shares/")) {
       return handlePublicShareRequest(request, env.AUTH_DB, env.SYNC_CONTENT);
+    }
+    if (url.pathname.startsWith("/v1/operator/")) {
+      return handleShareTakedownRequest(request, {
+        database: env.AUTH_DB,
+        images: env.SYNC_CONTENT,
+        operatorToken: (env as Env & { OPERATOR_TOKEN?: string }).OPERATOR_TOKEN,
+        nowEpochSeconds: () => Math.floor(Date.now() / 1_000),
+      });
     }
     if (url.pathname.startsWith("/api/auth/")) {
       return handleAuthRequest(request, env);

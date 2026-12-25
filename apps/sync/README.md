@@ -122,3 +122,17 @@ architecture, completed work, and remaining delivery sequence. The
 [authentication and authorization contract](../../docs/specs/cloud-sync-authentication.md)
 documents route shapes, roles, stable errors, revocation behavior, and local
 setup.
+
+## Removing a shared page
+
+A report that breaks [the terms](https://skriuw.com/terms/) is handled with one
+command. It deletes the page's text and images at once, keeps an empty record so
+the same note cannot be published again, and leaves the account alone.
+
+```bash
+OPERATOR_TOKEN=... apps/sync/scripts/disable-share.sh https://skriuw.com/s/<id>/
+```
+
+Set the secret once with `wrangler secret put OPERATOR_TOKEN`, using at least 32
+random characters. Without it the operator route answers 404. Apply migration
+`0007_note_share_takedown.sql` before deploying.

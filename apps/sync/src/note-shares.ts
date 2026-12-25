@@ -50,6 +50,7 @@ type ShareRow = {
   created_at: number;
   updated_at: number;
   expires_at: number | null;
+  disabled_at: number | null;
 };
 
 type ShareBodyResult<Content> =
@@ -118,10 +119,13 @@ export async function handlePublicShareRequest(
     return publicShareImage(request, shareId, imageId, database, images, nowEpochSeconds);
   }
   const row = await database
-    .prepare(`SELECT title, markdown, updated_at, expires_at FROM note_share WHERE id = ?1`)
+    .prepare(
+      `SELECT title, markdown, updated_at, expires_at, disabled_at FROM note_share WHERE id = ?1`,
+    )
     .bind(shareId)
-    .first<Pick<ShareRow, "title" | "markdown" | "updated_at" | "expires_at">>();
+    .first<Pick<ShareRow, "title" | "markdown" | "updated_at" | "expires_at" | "disabled_at">>();
   if (!row) return errorResponse(404, "share_not_found");
+  if (row.disabled_at !== null) return errorResponse(410, "share_removed");
   if (isExpired(row.expires_at, nowEpochSeconds)) return errorResponse(410, "share_expired");
   return Response.json(
     {
@@ -150,10 +154,11 @@ async function publicShareImage(
 ): Promise<Response> {
   if (!isSharedImageId(imageId)) return errorResponse(404, "image_not_found");
   const share = await database
-    .prepare(`SELECT expires_at FROM note_share WHERE id = ?1`)
+    .prepare(`SELECT expires_at, disabled_at FROM note_share WHERE id = ?1`)
     .bind(shareId)
-    .first<Pick<ShareRow, "expires_at">>();
+    .first<Pick<ShareRow, "expires_at" | "disabled_at">>();
   if (!share) return errorResponse(404, "share_not_found");
+  if (share.disabled_at !== null) return errorResponse(410, "share_removed");
   if (isExpired(share.expires_at, nowEpochSeconds)) return errorResponse(410, "share_expired");
   return (
     (await readSharedImage(images, shareId, imageId, request.method)) ??
@@ -165,7 +170,7 @@ async function listShares(owner: string, dependencies: ShareDependencies): Promi
   const rows = await dependencies.database
     .prepare(
       `SELECT id, note_id, live, updated_at, expires_at FROM note_share
-       WHERE owner_user_id = ?1 ORDER BY updated_at DESC`,
+       WHERE owner_user_id = ?1 AND disabled_at IS NULL ORDER BY updated_at DESC`,
     )
     .bind(owner)
     .all<ShareSummaryRow>();
@@ -188,9 +193,10 @@ async function publishShare(
   }
   const database = dependencies.database;
   const existing = await database
-    .prepare(`SELECT id FROM note_share WHERE owner_user_id = ?1 AND note_id = ?2`)
+    .prepare(`SELECT id, disabled_at FROM note_share WHERE owner_user_id = ?1 AND note_id = ?2`)
     .bind(owner, content.noteId)
-    .first<{ id: string }>();
+    .first<Pick<ShareRow, "id" | "disabled_at">>();
+  if (existing && existing.disabled_at !== null) return errorResponse(403, "share_disabled");
   if (!existing) {
     const count = await database
       .prepare(`SELECT COUNT(*) AS total FROM note_share WHERE owner_user_id = ?1`)
@@ -261,10 +267,11 @@ async function updateShare(
   const body = await readShareBody(request, "update");
   if (!body.ok) return errorResponse(body.status, body.code);
   const owned = await dependencies.database
-    .prepare(`SELECT id FROM note_share WHERE id = ?1 AND owner_user_id = ?2`)
+    .prepare(`SELECT disabled_at FROM note_share WHERE id = ?1 AND owner_user_id = ?2`)
     .bind(shareId, owner)
-    .first<{ id: string }>();
+    .first<Pick<ShareRow, "disabled_at">>();
   if (!owned) return errorResponse(404, "share_not_found");
+  if (owned.disabled_at !== null) return errorResponse(403, "share_disabled");
   const stored = await storeSharedImages(dependencies.images, shareId, body.content.images);
   if (!stored.ok) return errorResponse(stored.status, stored.code);
   const row = await dependencies.database
@@ -294,7 +301,7 @@ async function revokeShare(
   dependencies: ShareDependencies,
 ): Promise<Response> {
   const result = await dependencies.database
-    .prepare(`DELETE FROM note_share WHERE id = ?1 AND owner_user_id = ?2`)
+    .prepare(`DELETE FROM note_share WHERE id = ?1 AND owner_user_id = ?2 AND disabled_at IS NULL`)
     .bind(shareId, owner)
     .run();
   if (result.meta.changes === 0) return errorResponse(404, "share_not_found");
@@ -334,7 +341,7 @@ async function expireShare(
  */
 async function revokeAllShares(owner: string, dependencies: ShareDependencies): Promise<Response> {
   const rows = await dependencies.database
-    .prepare(`SELECT id FROM note_share WHERE owner_user_id = ?1 LIMIT ?2`)
+    .prepare(`SELECT id FROM note_share WHERE owner_user_id = ?1 AND disabled_at IS NULL LIMIT ?2`)
     .bind(owner, UNSHARE_BATCH + 1)
     .all<Pick<ShareRow, "id">>();
   const batch = rows.results.slice(0, UNSHARE_BATCH);

@@ -41,6 +41,8 @@ const SHARE_ERROR_MESSAGES: Record<string, string> = {
   share_limit_reached: "You have reached the limit of 500 shared notes. Stop sharing one first.",
   share_not_found: "This link no longer exists.",
   invalid_expiry: "Pick an expiry date in the future.",
+  share_disabled:
+    "This note's public link was removed for breaking the terms. See skriuw.com/terms.",
   images_too_large:
     "This note's images are too large to share. Shared images are limited to 12 MB.",
   too_many_images: "This note has too many images to share. Shared notes hold up to 20 images.",
