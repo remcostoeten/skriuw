@@ -53,6 +53,13 @@ export const docPages: DocPage[] = [
     source: "docs/shortcuts.md",
   },
   {
+    slug: "cli",
+    title: "Command line",
+    metaTitle: "skriuw-cli: inspect, search, back up and export a Skriuw workspace",
+    description: "Every skriuw-cli command and the JSON fields scripts can rely on.",
+    source: "docs/cli.md",
+  },
+  {
     slug: "architecture",
     title: "Architecture",
     metaTitle: "Architecture: Rust core, SQLite storage and the operation pipeline",

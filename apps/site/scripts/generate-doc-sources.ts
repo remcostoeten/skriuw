@@ -11,6 +11,7 @@ const fixedSources = [
   "docs/performance-contract.md",
   "docs/provider-import.md",
   "docs/shortcuts.md",
+  "docs/cli.md",
   "CHANGELOG.md",
 ];
 
