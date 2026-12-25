@@ -1,3 +1,10 @@
+import { todayKey } from "@skriuw/renderer-core/journal/dates";
+import { selectJournalEntries } from "@skriuw/renderer-core/journal/entries";
+import { buildReviewMarkdown, type ReviewPeriod } from "@skriuw/renderer-core/journal/review";
+import { appRouteHash } from "@skriuw/renderer-core/route/app-route";
+import type { RendererStore } from "@skriuw/renderer-core/store/types";
+import { createNoteFromTemplate } from "@/features/templates/create-note";
+import { showToast } from "@/shared/ui/toast";
 import { shortcutDefinition } from "@/commands/bindings";
 import { onRoute, type AppCommand } from "@/commands/registry";
 import {
@@ -30,8 +37,39 @@ const VIEW_LABELS: Record<JournalViewMode, string> = {
   month: "Journal month",
 };
 
-export function journalCommands(): AppCommand[] {
+async function createReview(store: RendererStore, period: ReviewPeriod): Promise<void> {
+  const state = store.getState();
+  const markdown = buildReviewMarkdown({
+    period,
+    today: todayKey(),
+    entries: selectJournalEntries(state),
+    tasks: [...state.tasks.values()],
+  });
+  const template = {
+    id: "review",
+    name: "Review",
+    description: "",
+    propertyTemplateId: null,
+    buildMarkdown: () => markdown,
+  };
+  await createNoteFromTemplate(store, template, null);
+  window.location.hash = appRouteHash("notes");
+}
+
+export function journalCommands(store: RendererStore): AppCommand[] {
   return [
+    ...(["week", "month"] as const).map((period): AppCommand => ({
+      id: `journal-review-${period}`,
+      label: period === "week" ? "Create weekly review" : "Create monthly review",
+      group: "Journal",
+      keywords: ["journal", "review", "summary", "reflection", period],
+      icon: <CalendarDaysIcon size={15} />,
+      run: () => {
+        createReview(store, period).catch((error: unknown) =>
+          showToast({ message: error instanceof Error ? error.message : String(error) }),
+        );
+      },
+    })),
     ...JOURNAL_VIEW_MODES.map((mode): AppCommand => ({
       id: `journal-view-${mode}`,
       label: VIEW_LABELS[mode],

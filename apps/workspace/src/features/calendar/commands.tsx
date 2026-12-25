@@ -70,7 +70,7 @@ function calendarAware(store: RendererStore, command: AppCommand): AppCommand {
  */
 export function calendarCommands(store: RendererStore): AppCommand[] {
   return [
-    ...journalCommands().map((command) => calendarAware(store, command)),
+    ...journalCommands(store).map((command) => calendarAware(store, command)),
     ...VIEW_COMMANDS.map(({ view, label, shortcut }): AppCommand => ({
       id: `calendar-view-${view}`,
       label,

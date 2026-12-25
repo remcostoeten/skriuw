@@ -90,6 +90,8 @@ const REGISTERED_COMMAND_IDS = [
   "journal-previous-month",
   "journal-previous-week",
   "journal-previous-year",
+  "journal-review-month",
+  "journal-review-week",
   "journal-today",
   "journal-view-month",
   "journal-view-page",
