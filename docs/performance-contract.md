@@ -85,7 +85,13 @@ Long Animation Frame observations capture blocking work. React profiling records
 
 The benchmark harness runs a production build on fixed reference hardware. Its fixtures, options and informational scenarios are described in [`apps/workspace/performance/README.md`](../apps/workspace/performance/README.md). Chrome is the reference browser; a WebKitGTK run reports the budgets it cannot measure as N/A. It stores raw samples, P50, P95, P99, maximum duration, dropped frames, long tasks, React commit counts, and editor-host mount counts. Raw samples are every individual timing, kept next to the summaries so a result can be checked later. The editor-host mount count shows whether the editor was rebuilt.
 
-CI (continuous integration) is the set of automated checks that runs on every proposed change. CI uses a stable dedicated performance runner to judge timing. Ordinary shared CI runs functional checks only, because the speed of its machines varies from run to run.
+CI (continuous integration) is the set of automated checks that runs on every proposed change. Shared CI machines vary too much in speed to judge timing, so CI gates only what does not depend on the machine, on the `wide-1000` fixture at 50 and 150 blocks:
+
+- every correctness check of the harness
+- the editor working set stays within its limit, evicts, and switching inside it makes no bridge call
+- reference suggestions make no bridge call
+
+CI also runs the `wide-5000` fixture at 500 and 2,000 blocks and uploads both sets of samples without gating. There is no dedicated performance runner yet, so the timing budgets above are judged on the reference hardware with `--gate all`, the harness default.
 
 An architecture change that fails a budget does not merge without an explicit ADR and a replacement measurement. An ADR (architecture decision record) is a short document in [`docs/adr`](adr) that records a design decision and the reasons for it.
 

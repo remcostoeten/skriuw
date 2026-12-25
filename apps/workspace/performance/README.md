@@ -10,6 +10,7 @@ node apps/workspace/performance/run.mjs --content plain --output docs/benchmarks
 
 | Option | Default | Meaning |
 | --- | --- | --- |
+| `--gate all\|deterministic\|none` | `all` | What makes the run exit 1: every budget, only the ones independent of machine speed (CI), or nothing |
 | `--browser chrome\|webkit` | `chrome` | Chrome over the DevTools protocol, or the system WebKitGTK over WebKitWebDriver |
 | `--content varied\|plain` | `varied` | Fixture content version, see below |
 | `--context <fixture>/<blocks>` | all four | Repeatable or comma separated, for example `wide-1000/50,wide-5000/2000` |

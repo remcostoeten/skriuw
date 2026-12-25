@@ -4,7 +4,7 @@ import { cpus, freemem, hostname, platform, release, totalmem } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { budgetStatus, failedBudgets } from "./budgets.ts";
+import { budgetStatus, failedBudgets, gateFailures } from "./budgets.ts";
 import { launchChromeDriver, launchWebKitDriver, sleep } from "./browser-drivers.mjs";
 import { scenarioTrace, summarizeTraceEvents, traceSummary } from "./trace.mjs";
 
@@ -20,6 +20,7 @@ const { values: options } = parseArgs({
     browser: { type: "string", default: "chrome" },
     content: { type: "string", default: "varied" },
     context: { type: "string", multiple: true },
+    gate: { type: "string", default: "all" },
   },
 });
 const output = resolve(root, options.output);
@@ -29,6 +30,9 @@ if (!["chrome", "webkit"].includes(options.browser)) {
 }
 if (!["varied", "plain"].includes(options.content)) {
   throw new Error(`--content must be varied or plain, got ${options.content}`);
+}
+if (!["all", "deterministic", "none"].includes(options.gate)) {
+  throw new Error(`--gate must be all, deterministic or none, got ${options.gate}`);
 }
 const contexts = (options.context ?? defaultContexts)
   .flatMap((value) => value.split(","))
@@ -403,10 +407,22 @@ try {
   await mkdir(dirname(output), { recursive: true });
   await writeFile(output, `${JSON.stringify(result, null, 2)}\n`);
   process.stdout.write(`raw product renderer samples: ${output}\n`);
+  const missed = records.flatMap((record, index) =>
+    failedBudgets(record.budgets).map(
+      (name) => `${contexts[index].fixture}/${contexts[index].blocks}: ${name}`,
+    ),
+  );
+  if (options.gate !== "all" && missed.length > 0) {
+    process.stdout.write(`timing budgets missed, not gated here:\n${missed.join("\n")}\n`);
+  }
   failures = records.flatMap((record, index) => {
     const label = `${contexts[index].fixture}/${contexts[index].blocks}`;
+    if (options.gate === "none") {
+      return [];
+    }
+    const budgets = options.gate === "all" ? failedBudgets(record.budgets) : gateFailures(record);
     return [
-      ...failedBudgets(record.budgets).map((name) => `${label}: ${name}`),
+      ...budgets.map((name) => `${label}: ${name}`),
       ...record.correctness
         .filter((check) => !check.pass)
         .map((check) => `${label}: correctness ${check.name}`),

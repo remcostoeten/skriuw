@@ -29,7 +29,7 @@ env:
 jobs:
     portable-wasm:
         runs-on: ubuntu-latest
-        timeout-minutes: 10
+        timeout-minutes: 40
         steps:
             - uses: actions/checkout@v5
               with:
@@ -64,6 +64,20 @@ jobs:
 
             - name: Verify portable Rust crates and browser e2e
               run: ./bin/check browser
+
+            - name: Report the 5,000-note numbers
+              continue-on-error: true
+              timeout-minutes: 20
+              run: node apps/workspace/performance/run.mjs --context wide-5000/500,wide-5000/2000 --gate none --output .build/perf/wide-5000.json
+
+            - name: Upload performance samples
+              if: always()
+              uses: actions/upload-artifact@v5
+              with:
+                  name: performance-samples
+                  if-no-files-found: ignore
+                  path: .build/perf
+                  include-hidden-files: true
 
     rust:
         runs-on: ubuntu-latest
