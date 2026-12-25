@@ -46,6 +46,13 @@ export const docPages: DocPage[] = [
   featuresPage,
   importGuidePage,
   {
+    slug: "shortcuts",
+    title: "Keyboard shortcuts",
+    metaTitle: "Skriuw keyboard shortcuts: a printable sheet",
+    description: "Every default Skriuw shortcut on Windows, Linux and macOS, ready to print.",
+    source: "docs/shortcuts.md",
+  },
+  {
     slug: "architecture",
     title: "Architecture",
     metaTitle: "Architecture: Rust core, SQLite storage and the operation pipeline",
