@@ -14,7 +14,7 @@ import {
 } from "@/shared/ui/settings-controls";
 import { updateSettings } from "@/store/settings";
 import { selectAiEnabled } from "@/features/ai/opt-in-gate";
-import { parseAiModelSelection } from "@/features/ai/models/selection";
+import { parseAiModelSelection } from "@/features/ai/models";
 import {
   RAW_VOICE_MODE,
   changeVoiceModeSelection,
@@ -29,16 +29,14 @@ import {
   selectRawVoiceStylesSetting,
   voiceStyleRows,
   type VoiceStyleRow,
-} from "@/features/ai/voice/dictation";
-import { promptLibraryEntries, selectWorkspacePrompts } from "@/features/ai/prompts/library";
-import { appRouteHash } from "@skriuw/renderer-core/route/app-route";
-import {
   LOCAL_SPEECH_PROVIDER_ID,
   aiTranscriptionCatalogue,
   deleteSpeechModel,
   installSpeechModel,
   installedSpeechModels,
-} from "@/features/ai/voice/transcription-bridge";
+} from "@/features/ai/voice-settings";
+import { promptLibraryEntries, selectWorkspacePrompts } from "@/features/ai/prompts";
+import { appRouteHash } from "@skriuw/renderer-core/route/app-route";
 
 type Props = {
   store: RendererStore;

@@ -1,1 +1,4 @@
-export { voiceDictationCommands } from "./voice/dictation-controller";
+export {
+  registerDictationSettingsOpener,
+  voiceDictationCommands,
+} from "./voice/dictation-controller";
