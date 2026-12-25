@@ -8,6 +8,7 @@ commit and exercise the same parser paths as local exports.
   an attachment reference.
 - `notion/` models a Markdown & CSV export with UUID-suffixed page names and a
   database CSV.
+- `day-one/` models a Day One JSON export with its `photos` folder.
 - `bear/` models an unencrypted TextBundle export with `info.json`.
 - `simplenote/` models the `notes.json` bulk export.
 - `apple-notes/` models Markdown files produced by Notes on macOS.

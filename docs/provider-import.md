@@ -82,6 +82,12 @@ become placeholders listed in the report.
 Export as **RAW** (a folder), not JEX, and choose that folder. Notebooks become
 nested folders, and resource links resolve to the exported `resources` files.
 
+### Day One
+
+In Day One, export a journal as JSON, then import the extracted folder or the
+ZIP. Each entry becomes a journal entry on the day it was written, with its
+tags, photos and place. Videos, recordings, PDFs and weather are not imported.
+
 ### Google Keep
 
 In Google Takeout, export Keep and import the extracted `Keep` folder. Checklists

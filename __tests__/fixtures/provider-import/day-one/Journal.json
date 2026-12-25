@@ -1,0 +1,35 @@
+{
+  "metadata": {
+    "version": "1.0"
+  },
+  "entries": [
+    {
+      "uuid": "AAAAAAAA11112222",
+      "creationDate": "2026-10-07T22:30:00Z",
+      "modifiedDate": "2026-10-08T07:00:00Z",
+      "timeZone": "Europe/Amsterdam",
+      "text": "# A late walk\n\n![](dayone-moment://PHOTO1)\n\nQuiet streets.",
+      "tags": [
+        "walking"
+      ],
+      "starred": true,
+      "location": {
+        "placeName": "Harbour",
+        "localityName": "Harlingen",
+        "country": "Netherlands"
+      },
+      "photos": [
+        {
+          "identifier": "PHOTO1",
+          "md5": "0123456789abcdef",
+          "type": "jpeg"
+        }
+      ]
+    },
+    {
+      "uuid": "BBBBBBBB33334444",
+      "creationDate": "2026-10-06T09:00:00Z",
+      "text": "Short entry.\n\n![](dayone-moment:/video/VIDEO1)"
+    }
+  ]
+}
