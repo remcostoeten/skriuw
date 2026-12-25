@@ -80,7 +80,7 @@ Do not rebuild any of this.
   `TaskPriority` in `apps/workspace/src/contracts/workspace.ts:115-145`.
 - Backend handlers for `create_task`, `update_task`, `delete_task`,
   `detach_task`, `promote_checklist_task`, plus `reconcile_note_tasks`, in
-  `crates/skriuw-sqlite/src/operations.rs`.
+  `crates/skriuw-sqlite/src/operations/tasks.rs`.
 - The editor gesture, `/task` slash command, and `task-linking.ts` promotion
   reconciler.
 
@@ -92,7 +92,7 @@ toggle/navigation actions.
 ## The rule that shapes this feature
 
 From ADR 0031's Consequences, and enforced in
-`crates/skriuw-sqlite/src/operations.rs`:
+`crates/skriuw-sqlite/src/operations/tasks.rs`:
 
 > Editing the title or status of a linked task from a task surface must submit
 > the rewritten source document alongside the record. Without it the next
@@ -108,7 +108,7 @@ Therefore **every mutation from this view is a paired write**: the
 one transaction.
 
 `UpdateTask` additionally rejects any record whose `source` or `detachedAt`
-differs from what is stored (`operations.rs:837-846`). This view must never
+differs from what is stored (`operations/tasks.rs`). This view must never
 attempt to move or clear a link — that happens only through promotion or
 detachment.
 
