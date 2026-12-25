@@ -79,11 +79,11 @@ case "$mode" in
 esac
 
 case "$mode" in
-  check) total_steps=19 ;;
-  ci) total_steps=21 ;;
+  check) total_steps=22 ;;
+  ci) total_steps=24 ;;
   ci:rust) total_steps=4 ;;
-  ci:desktop) total_steps=1 ;;
-  ci:renderer) total_steps=14 ;;
+  ci:desktop) total_steps=2 ;;
+  ci:renderer) total_steps=16 ;;
   ci:release) total_steps=3 ;;
   *) total_steps=20 ;;
 esac
