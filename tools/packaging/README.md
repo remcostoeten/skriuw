@@ -22,40 +22,29 @@ a v1 release cannot replace the current v2 channels.
 
 The iOS and Android client is a separate channel on its own version line and
 is **not published**; its store metadata, privacy and export-compliance
-answers, and submission checklist live in [`apps/mobile/`](../apps/mobile/README.md).
+answers, and submission checklist live in [`mobile/`](mobile/README.md).
 
 Snap and Chocolatey publish as soon as `SNAPCRAFT_STORE_CREDENTIALS` and
 `CHOCOLATEY_API_KEY` exist. Until then their jobs build and test the package and
 skip the upload, so do not advertise either channel before its first successful
 publish. Winget installs the MSI, which is a per-machine install.
 
-The release builds (`.deb` / `.rpm` / `.AppImage` / universal `.dmg` / NSIS
-`-setup.exe`) are produced by
-[`release-v2.yml`](../.github/workflows/release-v2.yml). Publishing the drafted
-release then triggers
-[`publish-linux-repos.yml`](../.github/workflows/publish-linux-repos.yml)
-("Publish Channels"), which updates the available channels above and attempts
-the optional store submissions.
+The release builds (`.deb` / `.rpm` / `.AppImage` / `.dmg` per architecture /
+NSIS `-setup.exe` / `.msi`) are produced and published by
+[`release-v2.yml`](../../.github/workflows/release-v2.yml).
 
 ## Release flow
 
-1. Tag a v2 desktop release: `git tag v2-v0.27.0 && git push origin v2-v0.27.0`.
-2. `release-v2.yml` creates a **draft** GitHub release, then builds Linux,
-   macOS, and Windows in parallel and attaches the artifacts.
-3. Review and **publish** the release in the GitHub UI.
-4. Publishing fires `publish-linux-repos.yml`:
-    - downloads the `.deb` + `.rpm`, regenerates the signed apt and dnf repos
-      (keeping the newest three versions), and force-pushes them as a single
-      commit to `skriuw/packages`;
-    - bumps the PKGBUILD `pkgver` and pushes `skriuw-bin` to the AUR;
-    - rewrites `Casks/skriuw.rb` on `skriuw/homebrew-tap` (from the `.dmg`) and
-      `bucket/skriuw.json` on `skriuw/scoop-bucket` (from the `-setup.exe`);
-    - submits a winget version PR only when `WINGET_TOKEN` is configured;
-    - repacks the `.deb` as a snap and uploads it only when
-      `SNAPCRAFT_STORE_CREDENTIALS` is configured.
+The steps, supported platforms and hotfix path are in
+[`.github/RELEASING.md`](../../.github/RELEASING.md). `release-v2.yml` publishes
+the release itself and then starts `publish-linux-repos.yml` ("Publish
+Channels"), which regenerates the signed apt and dnf repos (keeping the newest
+three versions), bumps the AUR package, rewrites the Homebrew cask and Scoop
+manifest, submits the winget pull request when `WINGET_TOKEN` is set, and
+uploads the snap when `SNAPCRAFT_STORE_CREDENTIALS` is set.
 
-Publishing the release also fires four independent workflows, each with its own
-pull-request build and a `workflow_dispatch` that takes a tag:
+It also starts four independent workflows, each with a `workflow_dispatch` that
+takes a tag:
 
 - `publish-flatpak.yml` builds the Flatpak from the `.deb` and publishes the
   signed OSTree repo to `skriuw/flatpak`;
@@ -65,9 +54,6 @@ pull-request build and a `workflow_dispatch` that takes a tag:
   when `CHOCOLATEY_API_KEY` is set;
 - `publish-container.yml` builds the browser app into a multi-arch image and
   pushes it to GHCR.
-
-You can also run the main workflow manually: **Actions → Publish Channels → Run
-workflow**, passing the tag (e.g. `v2-v0.27.0`).
 
 ## One-time setup
 

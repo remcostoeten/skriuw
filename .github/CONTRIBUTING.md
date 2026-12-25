@@ -100,3 +100,5 @@ Architecture decisions for v2 live in [docs/adr](../docs/adr). Changes that cont
 Write concise, imperative commit messages. Reviewers may ask for smaller modules, clearer tests, accessibility fixes, migration evidence, or documentation before merging.
 
 By contributing, you agree that your contribution is licensed under the repository's [MIT License](../LICENSE).
+
+Maintainers release with [RELEASING.md](RELEASING.md).
