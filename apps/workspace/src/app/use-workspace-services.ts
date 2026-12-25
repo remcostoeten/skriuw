@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { loadPromptPlayground, loadSignInDrawer, warmEditorRenderers } from "@/app/lazy-surfaces";
-import { registerAiSettings } from "@/features/ai/settings";
+import { registerAiSettings, setAiRunGuard } from "@/features/ai/settings";
+import { warnOverSpendLimit } from "@/features/ai/spend-limit";
 import { installBackNavigation } from "@/features/references/shell";
 import { scheduleSearchIndexReconciliation } from "@/features/search/index-maintenance";
 import { scheduleStartupUpdateCheck } from "@/features/updates/startup-check";
@@ -53,5 +54,6 @@ export function useWorkspaceServices({
     }
   }, [aiEnabled, route]);
   useEffect(() => registerAiSettings(openAiSettings), [openAiSettings]);
+  useEffect(() => setAiRunGuard((providerId) => warnOverSpendLimit(store, providerId)), [store]);
   useEffect(() => scheduleStartupUpdateCheck(), []);
 }

@@ -48,11 +48,12 @@ import {
   savePrompt,
 } from "@/features/ai/prompts";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
-import type { RendererStore } from "@skriuw/renderer-core/store/types";
+import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { DefaultModelPicker } from "./model-picker";
 import { PromptLibraryPanel } from "./prompt-library";
 import { AiUsagePanel } from "./usage";
 import { JOURNAL_AUTO_TITLE_SETTING, selectJournalAutoTitles } from "@/features/journal/auto-title";
+import { setSpendLimit, spendLimit } from "@/features/ai/spend-limit";
 import { updateSettings } from "@/store/settings";
 
 type Props = {
@@ -60,6 +61,10 @@ type Props = {
   signal: AbortSignal;
   onOpenPlayground: () => void;
 };
+
+function selectWorkspaceSettings(state: RendererState) {
+  return state.settings;
+}
 
 export function AiSection({ store, signal, onOpenPlayground }: Props) {
   signal.throwIfAborted();
@@ -82,6 +87,7 @@ export function AiSection({ store, signal, onOpenPlayground }: Props) {
   const prompts = useRendererSelector(store, selectWorkspacePrompts);
   const promptEntries = useMemo(() => promptLibraryEntries(prompts), [prompts]);
   const rawDefaultModel = useRendererSelector(store, selectRawAiModelSetting);
+  const settings = useRendererSelector(store, selectWorkspaceSettings);
   const defaultModel = useMemo(() => parseAiModelSelection(rawDefaultModel), [rawDefaultModel]);
   const journalAutoTitles = useRendererSelector(store, selectJournalAutoTitles);
   const modelGroups = useMemo(
@@ -440,6 +446,8 @@ export function AiSection({ store, signal, onOpenPlayground }: Props) {
             onRemoveKey={remote.removeKey}
             onRevoke={remote.revoke}
             onRefreshModels={remote.refreshModels}
+            spendLimitFor={(providerId) => spendLimit(settings, providerId)}
+            onSpendLimitChange={(providerId, dollars) => setSpendLimit(store, providerId, dollars)}
           />
           {remote.error ? (
             <p role="alert" className="text-xs text-destructive">

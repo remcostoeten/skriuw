@@ -42,6 +42,8 @@ type PanelProps = {
   onRemoveKey: (providerId: string) => void;
   onRevoke: (providerId: string) => void;
   onRefreshModels: (providerId: string) => void;
+  spendLimitFor: (providerId: string) => number | null;
+  onSpendLimitChange: (providerId: string, dollars: number | null) => void;
 };
 
 type CardProps = Pick<
@@ -54,6 +56,8 @@ type CardProps = Pick<
   | "onRemoveKey"
   | "onRevoke"
   | "onRefreshModels"
+  | "spendLimitFor"
+  | "onSpendLimitChange"
 > & {
   provider: RemoteAiProviderState;
   draft: RemoteProviderDraft;
@@ -72,6 +76,8 @@ export function RemoteProvidersPanel({
   onRemoveKey,
   onRevoke,
   onRefreshModels,
+  spendLimitFor,
+  onSpendLimitChange,
 }: PanelProps) {
   const vaultNote = vaultMessage(vault);
   const vaultAvailable = vaultAcceptsNewKeys(vault);
@@ -98,6 +104,8 @@ export function RemoteProvidersPanel({
             onRemoveKey={onRemoveKey}
             onRevoke={onRevoke}
             onRefreshModels={onRefreshModels}
+            spendLimitFor={spendLimitFor}
+            onSpendLimitChange={onSpendLimitChange}
           />
         ))}
       </div>
@@ -118,6 +126,8 @@ function RemoteProviderCard({
   onRemoveKey,
   onRevoke,
   onRefreshModels,
+  spendLimitFor,
+  onSpendLimitChange,
 }: CardProps) {
   const providerModels = remoteAiModelsFor(models, provider.providerId);
   const consented = remoteAiConsentIsCurrent(provider);
@@ -273,6 +283,29 @@ function RemoteProviderCard({
               </button>
             ) : null}
           </div>
+
+          <label className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-theme-secondary">
+            Warn me after $
+            <input
+              key={spendLimitFor(provider.providerId) ?? "none"}
+              className={cn(settingsTextInput, "w-20 tabular-nums")}
+              type="number"
+              min="0"
+              step="any"
+              inputMode="decimal"
+              placeholder="No limit"
+              aria-label={`${provider.label} spending warning in dollars over 30 days`}
+              defaultValue={spendLimitFor(provider.providerId) ?? ""}
+              onBlur={(event) => {
+                const value = Number(event.currentTarget.value);
+                onSpendLimitChange(provider.providerId, value > 0 ? value : null);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") event.currentTarget.blur();
+              }}
+            />
+            spent in 30 days
+          </label>
 
           {draft.status ? (
             <p className="mt-2.5 text-[11px] text-theme-secondary" aria-live="polite">
