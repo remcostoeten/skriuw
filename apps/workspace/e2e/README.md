@@ -30,7 +30,7 @@ worker, and `vite.config.ts` pins `VITE_SKRIUW_CLOUD_URL` to an untrusted host
 so cloud sign-in resolves to the unavailable adapter and never reaches the
 network. `apps/workspace/performance` uses the same two seams.
 
-## Native import E2E (`run-native.mjs`)
+## Native E2E (`run-native.mjs`)
 
 Drives the real debug Tauri binary through `tauri-driver` and WebKitWebDriver.
 Nothing is mocked: the run exercises real file intake and ZIP extraction in
@@ -40,6 +40,19 @@ a temporary workspace, asserts the preview counts, confirms, asserts the
 sidebar and the completion report, re-imports the same archive in skip mode
 and asserts nothing changes, then closes the app and queries the workspace
 SQLite file directly to prove the commit is durable.
+
+It then covers the three flows a release must never break: writing a first own
+note on a new workspace, editing and finding the edit after a restart, and
+restoring a backup over newer changes.
+
+Run it on a virtual display with its own D-Bus session and XDG directories, so
+it cannot open a window on your desktop or read your app data:
+
+```bash
+env -u WAYLAND_DISPLAY -u DISPLAY GDK_BACKEND=x11 XDG_DATA_HOME=/tmp/e2e/data \
+  XDG_CONFIG_HOME=/tmp/e2e/config XDG_CACHE_HOME=/tmp/e2e/cache \
+  xvfb-run --auto-servernum dbus-run-session -- node apps/workspace/e2e/run-native.mjs
+```
 
 ```bash
 node apps/workspace/e2e/run-native.mjs [--skip-build] [--output <path>]
