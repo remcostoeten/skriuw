@@ -43,7 +43,7 @@ export type AccountRuntimeOptions = {
 
 export type AccountRuntime = Pick<
   AccountController,
-  "signIn" | "signUp" | "signOut" | "retryConnection"
+  "signIn" | "signUp" | "signOut" | "retryConnection" | "deleteAccount"
 > & {
   state: () => AccountState;
   /** Returns an unsubscribe. */
@@ -188,6 +188,7 @@ export function createAccountRuntime(options: AccountRuntimeOptions): AccountRun
     signIn: (credentials) => controller.signIn(credentials),
     signUp: (registration) => controller.signUp(registration),
     signOut: () => controller.signOut(),
+    deleteAccount: () => controller.deleteAccount(),
     retryConnection: () => controller.retryConnection(),
 
     backgroundRefresh() {

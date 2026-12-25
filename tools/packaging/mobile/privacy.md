@@ -68,9 +68,9 @@ collect; **no sharing with third parties**.
 Security practices to declare:
 
 - **Is all user data encrypted in transit?** Yes (HTTPS).
-- **Do you provide a way for users to request data deletion?** Yes — deleting
-  the account removes the server-side workspace; local data is removed by
-  uninstalling. Deletion request URL: the support address in the listing.
+- **Do you provide a way for users to request data deletion?** Yes — the
+  account sheet has Delete account, which removes the server-side workspace and
+  public links; local data is removed by uninstalling. Deletion request URL: the support address in the listing.
 - **Has your app been independently validated against a security standard?**
   No.
 - **Committed to Play Families policy?** No, the app is not directed at

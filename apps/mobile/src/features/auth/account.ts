@@ -40,6 +40,11 @@ export type AccountController = {
   /** Retries routing and connecting without asking for the password again. */
   retryConnection: () => Promise<void>;
   signOut: () => Promise<void>;
+  /**
+   * Deletes the cloud account. Notes on this device stay; a refusal leaves the
+   * account signed in with the reason as its warning.
+   */
+  deleteAccount: () => Promise<void>;
 };
 
 export type AccountControllerOptions = {
@@ -153,6 +158,24 @@ export function createAccountController(options: AccountControllerOptions): Acco
       }
       await options.client.signOut();
       publish({ kind: "signed-out", failure: null, busy: false }, forGeneration);
+    },
+
+    async deleteAccount() {
+      if (view.kind !== "signed-in") return;
+      const { account } = view;
+      generation += 1;
+      const forGeneration = generation;
+      try {
+        await options.pause();
+      } catch (error) {
+        options.reportError?.(error);
+      }
+      const result = await options.client.deleteAccount();
+      if (result.ok) {
+        publish({ kind: "signed-out", failure: null, busy: false }, forGeneration);
+        return;
+      }
+      await connect(account, result.error.message);
     },
   };
 }
