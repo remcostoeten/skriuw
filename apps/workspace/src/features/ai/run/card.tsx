@@ -147,7 +147,8 @@ export function AiRunCard({
   onClose,
 }: Props) {
   const run = useRunSession(session);
-  const { retry, cancel } = session;
+  const { retry, cancel, reply } = session;
+  const [replyText, setReplyText] = useState("");
 
   function liveTarget(): NoteTarget | null {
     return action.scope === "note" ? getNoteTarget() : getView();
@@ -496,6 +497,11 @@ export function AiRunCard({
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && event.target instanceof HTMLInputElement && replyText !== "") {
+        event.preventDefault();
+        setReplyText("");
+        return;
+      }
       if (event.key === "Escape") {
         event.preventDefault();
         discard();
@@ -638,6 +644,25 @@ export function AiRunCard({
           <span>{applyError ?? failure ?? planMessage}</span>
           {hint !== null && <span className="skriuw-run-hint">{hint}</span>}
         </div>
+      )}
+
+      {showResult && !isPlan && (
+        <form
+          className="border-t border-[hsl(var(--border)/0.45)] px-2.5 py-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            reply(replyText);
+            setReplyText("");
+          }}
+        >
+          <input
+            className="w-full rounded-md border border-border bg-transparent px-2 py-1 text-[12px] text-foreground placeholder:text-theme-secondary focus-visible:border-accent-ink focus-visible:outline-none"
+            aria-label="Reply to adjust the result"
+            placeholder="Reply to adjust, for example: less formal"
+            value={replyText}
+            onChange={(event) => setReplyText(event.currentTarget.value)}
+          />
+        </form>
       )}
 
       <div className="skriuw-suggestion-actions">
