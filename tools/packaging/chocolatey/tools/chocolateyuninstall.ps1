@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 
-$keys = Get-UninstallRegistryKey -SoftwareName 'Skriuw*'
+[array]$keys = Get-UninstallRegistryKey -SoftwareName 'Skriuw*'
 
 if ($keys.Count -eq 1) {
   $key = $keys[0]
