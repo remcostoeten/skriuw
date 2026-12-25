@@ -112,6 +112,7 @@ A nested tree of notes and folders, with tabs, split view, search, pins, locks, 
 - **Drag and drop**: pointer-based move and reorder in the sidebar.
 - **Sidebar search**: filters the tree and reveals matches in place.
 - **Full-text content search**: the command palette searches note bodies as well as titles. Matches come back ranked with a snippet whose matched words are highlighted, listed under "Content" below the title matches. See [ADR-0041](adr/0041-full-text-search-index.md).
+- **Search operators**: `#tag`, `$person`, `created:2026-10`, `updated:>2026-10-01`, `created:today` and `prop:status=done` narrow results in the sidebar and palette.
   - Indexed text is the note's prose. Markdown syntax, link targets, HTML, and drawing payloads are stripped. Link labels and the plain names behind `#tag`, `$person`, and `[[wikilink]]` chips stay searchable.
   - Tokenization folds diacritics in both directions, so `cafe` finds `café` and `geerfde` finds `geërfde`.
   - Queries are debounced and asynchronous, so typing does not block navigation.
