@@ -93,6 +93,8 @@ CI (continuous integration) is the set of automated checks that runs on every pr
 
 CI also runs the `wide-5000` fixture at 500 and 2,000 blocks and uploads both sets of samples without gating. There is no dedicated performance runner yet, so the timing budgets above are judged on the reference hardware with `--gate all`, the harness default.
 
+CI also fails when the startup path grows: the files the shell cannot start without, excluding the SQLite WASM module, may not exceed the recorded count in [`apps/workspace/startup-budget.json`](../apps/workspace/startup-budget.json) by more than 3 files or its gzip size by more than 3 percent. `node tools/scripts/check-startup-size.mjs --update` records an accepted new size, and the change to the file is the record of why it grew.
+
 An architecture change that fails a budget does not merge without an explicit ADR and a replacement measurement. An ADR (architecture decision record) is a short document in [`docs/adr`](adr) that records a design decision and the reasons for it.
 
 ## Render invariants
