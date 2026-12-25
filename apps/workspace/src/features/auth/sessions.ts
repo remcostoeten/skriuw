@@ -15,6 +15,13 @@ type WireSession = {
   updatedAt?: unknown;
 };
 
+// The server lists and ends sessions only for a recent sign-in.
+export function sessionError(code: unknown): string {
+  return code === "SESSION_NOT_FRESH"
+    ? "For your security, sign out and sign back in to manage devices."
+    : "The device list could not be reached. Try again.";
+}
+
 async function authRequest(path: string, body?: { token?: string }): Promise<unknown> {
   if (!authConfiguration.available) throw new Error(authConfiguration.reason);
   const token = await currentSessionToken();
@@ -28,7 +35,8 @@ async function authRequest(path: string, body?: { token?: string }): Promise<unk
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
   if (!response.ok) {
-    throw new Error("The device list could not be reached. Try again.");
+    const code = ((await response.json().catch(() => null)) as { code?: unknown } | null)?.code;
+    throw new Error(sessionError(code));
   }
   return response.json();
 }

@@ -43,7 +43,7 @@ export function Devices() {
     <SettingsGroup id="devices" title="Signed-in devices">
       {error !== null && (
         <SettingsRow
-          label="Devices could not be loaded"
+          label="Devices are not available"
           detail={
             <span className="text-destructive" role="alert">
               {error}

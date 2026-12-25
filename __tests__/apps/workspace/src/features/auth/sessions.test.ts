@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { deviceLabel, parseSessions } from "@/features/auth/sessions";
+import { deviceLabel, parseSessions, sessionError } from "@/features/auth/sessions";
 
 test("a user agent reads as a browser on a system", () => {
   assert.equal(
@@ -27,4 +27,9 @@ test("this device comes first, then the most recently used", () => {
       ["t-c", false],
     ],
   );
+});
+
+test("an old sign-in is told to sign in again, not that the network failed", () => {
+  assert.match(sessionError("SESSION_NOT_FRESH"), /sign back in/);
+  assert.match(sessionError(undefined), /Try again/);
 });
