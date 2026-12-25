@@ -53,7 +53,8 @@ import { accountDisplayName, accountInitials } from "@/features/auth/account-ide
 import { railActiveClass, railIconButtonClass, railInactiveClass } from "../rail";
 import { selectFacehashAvatar, selectTheme } from "@/features/settings/selectors";
 import type { SectionId } from "@/features/settings-dialog/sections";
-import { syncSummary, syncTone } from "@/features/sync/status";
+import { syncSummary } from "@/features/sync/status";
+import { syncTone } from "@skriuw/renderer-core/sync/status";
 import { SYNC_POLL_AMBIENT_MS, useWorkspaceSync } from "@/features/sync/use-workspace-sync";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 

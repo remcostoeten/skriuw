@@ -10,7 +10,8 @@ import type { LifecyclePort } from "@/features/sync/lifecycle";
 import type { MobileSyncPort, SyncRecoveryView, WorkspaceSyncStatus } from "@/features/sync/port";
 import { createRecoverySurface, DISCARD_CONFIRMATION } from "@/features/sync/recovery";
 import type { RecoveryView } from "@/features/sync/recovery";
-import { describeSyncStatus, syncEnabled } from "@/features/sync/status";
+import { describeSyncStatus } from "@/features/sync/status";
+import { syncEnabled } from "@skriuw/renderer-core/sync/status";
 import { createWakeChannel, isWorkspaceChanged } from "@/features/sync/wake-channel";
 import type { WakeSocketHandlers } from "@/features/sync/wake-channel";
 

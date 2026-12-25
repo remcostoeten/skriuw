@@ -22,11 +22,6 @@ export function sameSyncStatus(left: WorkspaceSyncStatus, right: WorkspaceSyncSt
   return left.state === right.state;
 }
 
-/** Whether sync is currently linked, so the row offers no reconnect action. */
-export function syncEnabled(status: WorkspaceSyncStatus): boolean {
-  return status.state !== "localOnly" && status.state !== "authenticationRequired";
-}
-
 /** One-line human description of the workspace sync state for the settings row. */
 export function syncDescription(status: WorkspaceSyncStatus, browser: boolean): string {
   switch (status.state) {
@@ -61,30 +56,6 @@ export function syncDetail(status: WorkspaceSyncStatus): string | null {
   if (status.state !== "blocked") return null;
   const detail = status.detail?.trim() ?? "";
   return detail.length > 0 ? detail : null;
-}
-
-export type SyncTone = "synced" | "syncing" | "offline" | "attention";
-
-/**
- * Coarse state the compact surfaces render as a status dot and icon. The
- * settings row keeps using `syncDescription` for the full explanation.
- */
-export function syncTone(status: WorkspaceSyncStatus): SyncTone {
-  switch (status.state) {
-    case "upToDate":
-      return "synced";
-    case "connecting":
-    case "pending":
-    case "rehydrating":
-      return "syncing";
-    case "localOnly":
-    case "offline":
-      return "offline";
-    case "authenticationRequired":
-    case "retrying":
-    case "blocked":
-      return "attention";
-  }
 }
 
 /** Short status label for the account menu, where the settings prose is too long. */

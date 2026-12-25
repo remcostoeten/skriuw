@@ -1,28 +1,9 @@
 import type { WorkspaceSettings } from "@skriuw/renderer-core/contracts/workspace";
+import { savedQueries, withSavedQuery } from "@skriuw/renderer-core/search/saved-queries";
 import { commitOperations, type WorkspaceSession } from "../../../bridge/commit";
 
-export const SAVED_SEARCH_LIMIT = 100;
-
-export const SAVED_SEARCH_MAX_LENGTH = 512;
-
 export function savedSearches(settings: WorkspaceSettings): readonly string[] {
-  const value = settings.savedSearches;
-  if (value === undefined) {
-    return [];
-  }
-  if (
-    !Array.isArray(value) ||
-    value.length > SAVED_SEARCH_LIMIT ||
-    value.some(
-      (query) =>
-        typeof query !== "string" ||
-        query.trim().length === 0 ||
-        query.length > SAVED_SEARCH_MAX_LENGTH,
-    )
-  ) {
-    throw new Error("Saved searches are invalid. Restore a verified workspace backup.");
-  }
-  return value as string[];
+  return savedQueries(settings, "savedSearches");
 }
 
 export type SavedSearchView = {
@@ -51,19 +32,9 @@ export async function setSearchSaved(
   query: string,
   saved: boolean,
 ): Promise<void> {
-  const normalized = query.trim();
-  if (normalized.length === 0 || normalized.length > SAVED_SEARCH_MAX_LENGTH) {
-    throw new Error(`Search must contain 1-${SAVED_SEARCH_MAX_LENGTH} characters.`);
-  }
   const settings = session.store.getState().settings;
-  const current = savedSearches(settings);
-  if (current.includes(normalized) === saved) {
-    return;
-  }
-  const next = saved ? [...current, normalized] : current.filter((entry) => entry !== normalized);
-  if (next.length > SAVED_SEARCH_LIMIT) {
-    throw new Error(`Remove a saved search before adding another (limit: ${SAVED_SEARCH_LIMIT}).`);
-  }
+  const next = withSavedQuery(savedSearches(settings), query, saved);
+  if (next === null) return;
   await commitOperations(session, [
     { type: "update_settings", settings: { ...settings, savedSearches: next } },
   ]);

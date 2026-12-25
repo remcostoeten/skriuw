@@ -1,3 +1,4 @@
+import { syncTone, type SyncTone } from "@skriuw/renderer-core/sync/status";
 import type { WorkspaceSyncStatus } from "./port";
 
 /**
@@ -10,8 +11,6 @@ import type { WorkspaceSyncStatus } from "./port";
  * codes are the shared contract and are not reinterpreted.
  */
 
-export type SyncTone = "synced" | "syncing" | "offline" | "attention";
-
 /** What the account row offers next. Exactly one, never a list to choose from. */
 export type SyncAction = "none" | "sign-in" | "resume" | "retry" | "review-blocked";
 
@@ -22,69 +21,60 @@ export type SyncPresentation = {
   action: SyncAction;
 };
 
-/** Whether sync is linked, so the row offers pause rather than enable. */
-export function syncEnabled(status: WorkspaceSyncStatus): boolean {
-  return status.state !== "localOnly" && status.state !== "authenticationRequired";
+export function describeSyncStatus(status: WorkspaceSyncStatus): SyncPresentation {
+  return { ...statusWords(status), tone: syncTone(status) };
 }
 
-export function describeSyncStatus(status: WorkspaceSyncStatus): SyncPresentation {
+function statusWords(status: WorkspaceSyncStatus): Omit<SyncPresentation, "tone"> {
   switch (status.state) {
     case "localOnly":
       return {
         summary: "Sync paused",
         detail: "Notes stay on this device until you resume sync.",
-        tone: "offline",
         action: "resume",
       };
     case "connecting":
       return {
         summary: "Connecting…",
         detail: "Linking this device to your private cloud workspace.",
-        tone: "syncing",
         action: "none",
       };
     case "upToDate":
-      return { summary: "All changes synced", detail: null, tone: "synced", action: "none" };
+      return { summary: "All changes synced", detail: null, action: "none" };
     case "pending":
       return {
         summary: "Uploading changes…",
         detail: "Local edits are waiting to upload.",
-        tone: "syncing",
         action: "none",
       };
     case "offline":
       return {
         summary: "Offline",
         detail: "Changes stay on this device and upload when you are back online.",
-        tone: "offline",
         action: "none",
       };
     case "authenticationRequired":
       return {
         summary: "Sign in again to sync",
         detail: "Your cloud session ended. Nothing on this device was removed.",
-        tone: "attention",
         action: "sign-in",
       };
     case "rehydrating":
       return {
         summary: "Rebuilding from the cloud…",
         detail: "Downloading this account's workspace onto this device.",
-        tone: "syncing",
         action: "none",
       };
     case "retrying":
       return {
         summary: "Cloud unavailable, retrying…",
         detail: "Changes stay on this device. The next attempt runs automatically.",
-        tone: "attention",
         action: "retry",
       };
     case "blocked":
       return {
         summary: "Sync stopped",
         detail: blockedStateText(status.reason, status.detail),
-        tone: "attention",
         action: "review-blocked",
       };
   }

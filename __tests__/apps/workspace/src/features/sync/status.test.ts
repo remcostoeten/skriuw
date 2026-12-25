@@ -1,15 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { WorkspaceSyncStatus } from "@skriuw/renderer-core/bridge/port";
+import { syncEnabled, syncTone } from "@skriuw/renderer-core/sync/status";
 import {
   sameSyncStatus,
   syncDescription,
   syncDetail,
-  syncEnabled,
   syncProgressText,
   syncProgressVisible,
   syncSummary,
-  syncTone,
 } from "@/features/sync/status";
 
 const EVERY_STATE: WorkspaceSyncStatus[] = [
