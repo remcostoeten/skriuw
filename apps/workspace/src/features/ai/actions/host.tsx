@@ -7,9 +7,8 @@ import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/t
 import { showToast } from "@/shared/ui/toast";
 import { showsToasts } from "@/features/settings/settings-model";
 import {
-  aiActionInputError,
-  aiActionInstructionError,
   aiActionOrigin,
+  aiActionRefusal,
   aiEditorAction,
   buildAiActionRequest,
   type AiEditorAction,
@@ -17,6 +16,7 @@ import {
 import { actionInputRange, actionInputText } from "./apply";
 import { registerAiActionListener, rememberAiAction } from "./controller";
 import { aiModelLabel } from "@/features/ai/menu/model";
+import { LOCKED_NOTE_AI_REFUSAL, isWithheldFromAi } from "@/features/ai/locked-note";
 import { AiLauncher } from "@/features/ai/menu/launcher";
 import { AiMenu } from "@/features/ai/menu/menu";
 import { AiRunCard } from "@/features/ai/run/card";
@@ -84,6 +84,10 @@ export function AiEditorActionHost({
   const [runLive, setRunLive] = useState(false);
 
   const noteId = useRendererSelector(store, selectNoteId);
+  const withheld = useRendererSelector(store, (state) => {
+    const id = selectNoteId(state);
+    return id !== null && isWithheldFromAi(state, id);
+  });
   const registered = useRegisteredAiRun(noteId);
   const storedPrompts = useRendererSelector(store, selectWorkspacePrompts);
   const rawModel = useRendererSelector(store, selectRawAiModelSetting);
@@ -120,7 +124,7 @@ export function AiEditorActionHost({
     if (capture === null) {
       return;
     }
-    setBlocked(null);
+    setBlocked(isWithheldFromAi(store.getState(), capture.noteId) ? LOCKED_NOTE_AI_REFUSAL : null);
     setStage({
       kind: "menu",
       capture,
@@ -143,6 +147,12 @@ export function AiEditorActionHost({
     }
   }
 
+  useEffect(() => {
+    if (withheld && noteId !== null) {
+      endAiRun(noteId);
+    }
+  }, [withheld, noteId, registered]);
+
   useEffect(() =>
     registerAiActionListener({
       isFocused: () => getView()?.hasFocus() === true,
@@ -159,10 +169,14 @@ export function AiEditorActionHost({
   function startRun(capture: EditorCapture, action: AiEditorAction, instruction: string): boolean {
     const source = action.scope === "note" ? capture.note : capture.state;
     const input = actionInputText(source, action.scope);
-    const failure =
-      aiActionInputError(action, input) ??
-      aiActionInstructionError(action, instruction) ??
-      (model === null ? "Choose an AI model first." : null);
+    const failure = aiActionRefusal({
+      state: store.getState(),
+      noteId: capture.noteId,
+      action,
+      input,
+      instruction,
+      hasModel: model !== null,
+    });
     if (failure !== null || model === null) {
       setBlocked(failure);
       return false;

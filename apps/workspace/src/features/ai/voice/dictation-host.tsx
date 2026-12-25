@@ -7,6 +7,11 @@ import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-se
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { updateSettings } from "@/store/settings";
 import { replaceRangeTransaction } from "@/features/ai/actions/apply";
+import {
+  LOCKED_NOTE_AI_REFUSAL,
+  isWithheldFromAi,
+  transcriptionRefusal,
+} from "@/features/ai/locked-note";
 import { openDictationSettings, registerVoiceDictationListener } from "./dictation-controller";
 import {
   LOCAL_SPEECH_PROVIDER_ID,
@@ -104,12 +109,14 @@ function isTextField(target: EventTarget | null): boolean {
 function DictationBar({
   store,
   signal,
-  aiEnabled,
+  aiEnabled: aiSettingEnabled,
   getView,
   getNoteId,
   session,
   onClose,
 }: BarProps) {
+  const locked = useRendererSelector(store, (state) => isWithheldFromAi(state, session.noteId));
+  const aiEnabled = aiSettingEnabled && !locked;
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const [voiceModel, setVoiceModel] = useState<AiTranscriptionModel | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -169,6 +176,11 @@ function DictationBar({
           return;
         }
         setVoiceModel(model);
+        const refusal = transcriptionRefusal(store.getState(), session.noteId, model.providerId);
+        if (refusal !== null) {
+          setPhase({ kind: "failed", message: refusal });
+          return;
+        }
         if (model.providerId === LOCAL_SPEECH_PROVIDER_ID && !installed.includes(model.modelId)) {
           setPhase({ kind: "missing-model", label: model.label });
           return;
@@ -184,7 +196,7 @@ function DictationBar({
     return () => {
       live = false;
     };
-  }, [start]);
+  }, [session.noteId, start, store]);
 
   useEffect(() => {
     barRef.current?.focus({ preventScroll: true });
@@ -347,6 +359,11 @@ function DictationBar({
   async function transcribe(recording: VoiceRecording): Promise<void> {
     lastRecordingRef.current = recording;
     if (voiceModel === null) {
+      return;
+    }
+    const refusal = transcriptionRefusal(store.getState(), session.noteId, voiceModel.providerId);
+    if (refusal !== null) {
+      setPhase({ kind: "failed", message: refusal });
       return;
     }
     setPhase({ kind: "transcribing" });
@@ -707,7 +724,7 @@ function DictationBar({
         {showStyles && (
           <div className="flex flex-wrap items-center gap-1" role="radiogroup" aria-label="Style">
             {styles.map((candidate, index) => {
-              const locked = !aiEnabled && candidate.promptId !== null;
+              const unavailable = !aiEnabled && candidate.promptId !== null;
               return (
                 <button
                   key={candidate.id}
@@ -715,9 +732,13 @@ function DictationBar({
                   role="radio"
                   aria-checked={candidate.id === mode.id}
                   aria-keyshortcuts={String(index + 1)}
-                  disabled={locked}
+                  disabled={unavailable}
                   title={
-                    locked ? "Turn on AI in settings to use this style" : candidate.description
+                    !unavailable
+                      ? candidate.description
+                      : locked
+                        ? LOCKED_NOTE_AI_REFUSAL
+                        : "Turn on AI in settings to use this style"
                   }
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => chooseMode(candidate)}

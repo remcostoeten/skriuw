@@ -136,3 +136,7 @@ Apple Notes rather than on a phone PIN.
 - The lock does not protect against an attacker who reads memory while the
   session is unlocked, nor does it make the encrypted-sync gaps of ADR-0043
   smaller. It is one secret against a lost or shared device.
+- AI actions and agent tools refuse a locked note even while the session is
+  unlocked. Dictation into a locked note runs only on an on-device model and
+  skips text styles. AI run history recorded **before** a note locked keeps its
+  prompts until it is cleared in settings.
