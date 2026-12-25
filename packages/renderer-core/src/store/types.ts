@@ -124,6 +124,11 @@ export type SelectorBinding<T> = {
   subscribe: (listener: Listener) => () => void;
 };
 
+export type ReplaceOptions = {
+  /** False when the workspace itself was swapped, so an older revision is the right one. */
+  keepNewerDocuments?: boolean;
+};
+
 export type RendererStore = {
   getState: () => RendererState;
   select: <T>(selector: Selector<T>) => T;
@@ -148,7 +153,7 @@ export type RendererStore = {
   applyReferenceOperations: (operations: readonly ReferenceOperation[]) => boolean;
   applyAck: (ack: OperationAck) => boolean;
   publishHistoryHeader: (header: HistoryHeader) => boolean;
-  replaceFromSnapshot: (snapshot: WorkspaceSnapshot) => boolean;
+  replaceFromSnapshot: (snapshot: WorkspaceSnapshot, options?: ReplaceOptions) => boolean;
   /**
    * Adopts remotely changed documents and their node records without a full
    * snapshot. A record only moves forward: a current revision above the

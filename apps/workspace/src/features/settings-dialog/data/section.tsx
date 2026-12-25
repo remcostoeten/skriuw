@@ -191,7 +191,7 @@ export function DataSection({ store }: SectionProps) {
     if (confirmation.kind === "import") {
       importWorkspaceArchive(confirmation.archivePath)
         .then((report) => {
-          store.replaceFromSnapshot(report.snapshot);
+          store.replaceFromSnapshot(report.snapshot, { keepNewerDocuments: false });
           finish((current) => completeOperation(current, describeImportReport(report)));
           setImportPath("");
           refreshInventory();
@@ -210,7 +210,7 @@ export function DataSection({ store }: SectionProps) {
     restoreWorkspaceBackup(confirmation.artifactFileName)
       .then((report) => {
         const outcome = describeSwapReport(report);
-        store.replaceFromSnapshot(report.snapshot);
+        store.replaceFromSnapshot(report.snapshot, { keepNewerDocuments: false });
         finish((current) =>
           outcome.restored
             ? completeOperation(current, outcome.detail)

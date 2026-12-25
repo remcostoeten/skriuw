@@ -68,6 +68,7 @@ import type {
   RendererStore,
   Selector,
   TreeSelectionMode,
+  ReplaceOptions,
 } from "./types";
 
 type Subscriber<T = unknown> = {
@@ -1573,7 +1574,10 @@ export function createRendererStore(initialState: RendererState): RendererStore 
     });
   }
 
-  function replaceFromSnapshot(snapshot: WorkspaceSnapshot): boolean {
+  function replaceFromSnapshot(
+    snapshot: WorkspaceSnapshot,
+    { keepNewerDocuments = true }: ReplaceOptions = {},
+  ): boolean {
     return update((current) => {
       const fresh = createInitialState(snapshot, undefined, {
         tags: snapshot.tags ?? [...current.tags.values()],
@@ -1588,7 +1592,9 @@ export function createRendererStore(initialState: RendererState): RendererStore 
       let documentsChanged = fresh.documents.size !== current.documents.size;
       const documents = new Map<string, DocumentRecord>();
       for (const document of snapshot.documents) {
-        const retained = retainedDocument(current.documents.get(document.noteId), document);
+        const retained = keepNewerDocuments
+          ? retainedDocument(current.documents.get(document.noteId), document)
+          : null;
         if (retained) {
           documents.set(document.noteId, retained);
         } else {
