@@ -16,12 +16,11 @@ Established from the source rather than from intent:
   database inside the app's own container. Nothing is uploaded until a user
   signs in and turns sync on.
 - **Sync, when enabled**, replicates versioned operations to the Skriuw cloud
-  Worker over HTTPS. Content is sealed on the device first: Argon2id
-  (19 MiB, t = 2) derives a workspace content key from a recovery code, and
-  XChaCha20-Poly1305 seals note bodies, titles, tags, people, media, and
-  checkpoints ([ADR-0043](../../docs/adr/0043-end-to-end-encrypted-sync.md)).
-  The service stores opaque bytes plus what ordering needs: identifiers,
-  sequence numbers, sizes, and timestamps. The recovery code is never sent.
+  Worker over HTTPS. End-to-end encryption
+  ([ADR-0043](../../docs/adr/0043-end-to-end-encrypted-sync.md)) is a setting
+  the mobile app cannot turn on or unlock yet, so content synced from a phone
+  is readable by the service. The published policy is
+  [skriuw.com/privacy](https://skriuw.com/privacy/).
 - **The account** is an email address and a password, held by Better Auth on
   the Skriuw cloud. The session credential is written only to the platform
   keystore (`apps/mobile/src/features/auth/keystore.ts`), never to
@@ -46,8 +45,8 @@ neither used for tracking.
 Notes for the reviewer-facing description:
 
 - Both are optional: the app is fully functional with no account and no sync.
-- Synced user content is end-to-end encrypted on the device; the service
-  cannot read it.
+- Synced user content is encrypted in transit. The mobile app does not offer
+  end-to-end encryption yet, so do not declare it.
 - **Tracking: No.** No data is shared with third parties, and the app contains
   no advertising or analytics SDK, so App Tracking Transparency does not apply
   and no `NSUserTrackingUsageDescription` is needed.
@@ -68,8 +67,7 @@ collect; **no sharing with third parties**.
 
 Security practices to declare:
 
-- **Is all user data encrypted in transit?** Yes (HTTPS, plus end-to-end
-  encryption of the payload).
+- **Is all user data encrypted in transit?** Yes (HTTPS).
 - **Do you provide a way for users to request data deletion?** Yes — deleting
   the account removes the server-side workspace; local data is removed by
   uninstalling. Deletion request URL: the support address in the listing.
