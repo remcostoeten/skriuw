@@ -3,6 +3,8 @@
 The maintainer (the repository owner) is the only person who cuts releases. The
 version tag publishes: there is no draft to approve by hand.
 
+Signing key custody and rotation are in [UPDATER-KEY.md](UPDATER-KEY.md).
+
 ## Before the tag
 
 - [ ] CI v2 is green on `daddy`. `release-v2.yml` refuses a red commit.
