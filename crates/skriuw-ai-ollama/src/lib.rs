@@ -1,29 +1,25 @@
-use std::{
-    env, fs,
-    io::{BufRead, BufReader, Read, Write},
-    path::{Path, PathBuf},
-    process::{Child, Command, Stdio},
-    sync::Mutex,
-    thread,
-    time::{Duration, Instant},
-};
-
-use flate2::read::GzDecoder;
-use reqwest::{StatusCode, Url, blocking::Client};
-use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
+use models::{ModelRequest, TagsResponse, validate_model, validate_model_name};
+use reqwest::blocking::Client;
+use reqwest::{StatusCode, Url};
+use serde::Deserialize;
 use skriuw_domain::{
     AiCancellation, LocalAiError, LocalAiErrorCategory, LocalAiModel, LocalAiOperation,
     LocalAiProgress, LocalAiProgressSink, LocalAiRuntime, LocalAiRuntimeState, LocalAiStatus,
 };
-use tempfile::TempDir;
+use std::io::Read;
+use std::path::PathBuf;
+use std::process::{Child, Command, Stdio};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+use std::{env, thread};
+
+mod install;
+mod models;
 
 const DEFAULT_ENDPOINT: &str = "http://127.0.0.1:11434";
-const RELEASE_API: &str = "https://api.github.com/repos/ollama/ollama/releases/latest";
+
 const MAX_API_RESPONSE_BYTES: u64 = 16 * 1024 * 1024;
-const MAX_RELEASE_RESPONSE_BYTES: u64 = 2 * 1024 * 1024;
-const MAX_STREAM_EVENT_BYTES: u64 = 64 * 1024;
-const MAX_PULL_STREAM_BYTES: u64 = 256 * 1024 * 1024;
+
 const START_TIMEOUT: Duration = Duration::from_secs(15);
 
 pub struct OllamaRuntime {
@@ -203,112 +199,6 @@ impl OllamaRuntime {
             }
         })
     }
-
-    fn install_archive(
-        &self,
-        operation_id: &str,
-        cancellation: &AiCancellation,
-        sink: &mut dyn LocalAiProgressSink,
-    ) -> Result<(), LocalAiError> {
-        let asset_name = release_asset_name()?;
-        Self::emit(
-            sink,
-            operation_id,
-            LocalAiOperation::Install,
-            "Checking release",
-            0,
-            None,
-        )?;
-        let release = read_json_capped::<ReleaseResponse>(
-            self.client.get(RELEASE_API).send(),
-            MAX_RELEASE_RESPONSE_BYTES,
-        )?;
-        let asset = release
-            .assets
-            .into_iter()
-            .find(|asset| asset.name == asset_name)
-            .ok_or_else(|| {
-                LocalAiError::new(
-                    LocalAiErrorCategory::Unsupported,
-                    format!(
-                        "Ollama release {} has no {asset_name} asset",
-                        release.tag_name
-                    ),
-                )
-            })?;
-        let expected_digest = asset
-            .digest
-            .as_deref()
-            .and_then(|digest| digest.strip_prefix("sha256:"))
-            .filter(|digest| valid_sha256(digest))
-            .ok_or_else(|| {
-                LocalAiError::new(
-                    LocalAiErrorCategory::ChecksumMismatch,
-                    "Ollama release asset has no valid SHA-256 digest",
-                )
-            })?;
-        let temporary = TempDir::new_in(
-            self.install_root
-                .parent()
-                .unwrap_or(self.install_root.as_path()),
-        )
-        .map_err(|error| local_error(LocalAiErrorCategory::InstallFailed, error))?;
-        let archive_path = temporary.path().join(&asset.name);
-        download(
-            &self.client,
-            &asset.browser_download_url,
-            &archive_path,
-            operation_id,
-            cancellation,
-            sink,
-        )?;
-        if cancellation.is_cancelled() {
-            Self::terminal(sink, operation_id, LocalAiOperation::Install, true)?;
-            return Err(LocalAiError::new(
-                LocalAiErrorCategory::Cancelled,
-                "Ollama installation cancelled",
-            ));
-        }
-        Self::emit(
-            sink,
-            operation_id,
-            LocalAiOperation::Install,
-            "Verifying download",
-            0,
-            None,
-        )?;
-        verify_sha256(&archive_path, expected_digest)?;
-        let extracted = temporary.path().join("extracted");
-        fs::create_dir_all(&extracted)
-            .map_err(|error| local_error(LocalAiErrorCategory::InstallFailed, error))?;
-        extract_archive(&archive_path, &extracted)?;
-        let source = find_binary_bounded(&extracted, 5).ok_or_else(|| {
-            LocalAiError::new(
-                LocalAiErrorCategory::InstallFailed,
-                "Ollama archive contained no executable",
-            )
-        })?;
-        let destination = self.app_binary();
-        let bin_dir = destination.parent().ok_or_else(|| {
-            LocalAiError::new(
-                LocalAiErrorCategory::InstallFailed,
-                "Ollama install path is invalid",
-            )
-        })?;
-        fs::create_dir_all(bin_dir)
-            .map_err(|error| local_error(LocalAiErrorCategory::InstallFailed, error))?;
-        let pending = bin_dir.join(if cfg!(windows) {
-            "ollama.pending.exe"
-        } else {
-            "ollama.pending"
-        });
-        fs::copy(source, &pending)
-            .map_err(|error| local_error(LocalAiErrorCategory::InstallFailed, error))?;
-        set_executable(&pending)?;
-        fs::rename(&pending, &destination)
-            .map_err(|error| local_error(LocalAiErrorCategory::InstallFailed, error))?;
-        Self::terminal(sink, operation_id, LocalAiOperation::Install, false)
-    }
 }
 
 impl LocalAiRuntime for OllamaRuntime {
@@ -416,58 +306,7 @@ impl LocalAiRuntime for OllamaRuntime {
     ) -> Result<(), LocalAiError> {
         validate_operation_id(operation_id)?;
         validate_model_name(model)?;
-        let response = self
-            .client
-            .post(self.api_url("/api/pull")?)
-            .json(&ModelRequest {
-                model,
-                stream: true,
-            })
-            .send()
-            .map_err(|error| local_error(LocalAiErrorCategory::Unavailable, error))?;
-        ensure_success(response.status())?;
-        let mut reader = BufReader::new(response.take(MAX_PULL_STREAM_BYTES + 1));
-        let mut line = String::new();
-        let mut consumed = 0u64;
-        loop {
-            if cancellation.is_cancelled() {
-                Self::terminal(sink, operation_id, LocalAiOperation::Pull, true)?;
-                return Err(LocalAiError::new(
-                    LocalAiErrorCategory::Cancelled,
-                    "Model pull cancelled",
-                ));
-            }
-            let read = read_stream_event(&mut reader, &mut line)?;
-            if read == 0 {
-                break;
-            }
-            consumed = consumed.saturating_add(read as u64);
-            if consumed > MAX_PULL_STREAM_BYTES {
-                return Err(LocalAiError::new(
-                    LocalAiErrorCategory::MalformedResponse,
-                    "Ollama pull response was too large",
-                ));
-            }
-            let event = line.trim();
-            if event.is_empty() {
-                continue;
-            }
-            let update: PullResponse = serde_json::from_str(event).map_err(|_| {
-                LocalAiError::new(
-                    LocalAiErrorCategory::MalformedResponse,
-                    "Ollama returned invalid pull progress",
-                )
-            })?;
-            Self::emit(
-                sink,
-                operation_id,
-                LocalAiOperation::Pull,
-                update.status,
-                update.completed.unwrap_or(0),
-                update.total,
-            )?;
-        }
-        Self::terminal(sink, operation_id, LocalAiOperation::Pull, false)
+        self.pull_stream(operation_id, model, cancellation, sink)
     }
 
     fn remove_model(&self, model: &str) -> Result<(), LocalAiError> {
@@ -495,95 +334,6 @@ impl LocalAiRuntime for OllamaRuntime {
 #[derive(Deserialize)]
 struct VersionResponse {
     version: String,
-}
-
-#[derive(Deserialize)]
-struct ReleaseResponse {
-    tag_name: String,
-    assets: Vec<ReleaseAsset>,
-}
-
-#[derive(Deserialize)]
-struct ReleaseAsset {
-    name: String,
-    browser_download_url: String,
-    digest: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct TagsResponse {
-    models: Vec<OllamaModelResponse>,
-}
-
-#[derive(Deserialize)]
-struct OllamaModelResponse {
-    name: String,
-    modified_at: String,
-    size: u64,
-    digest: String,
-    details: Option<OllamaModelDetails>,
-}
-
-#[derive(Deserialize)]
-struct OllamaModelDetails {
-    parameter_size: Option<String>,
-    quantization_level: Option<String>,
-}
-
-#[derive(Serialize)]
-struct ModelRequest<'a> {
-    model: &'a str,
-    stream: bool,
-}
-
-#[derive(Deserialize)]
-struct PullResponse {
-    status: String,
-    completed: Option<u64>,
-    total: Option<u64>,
-}
-
-fn validate_model(response: OllamaModelResponse) -> Result<LocalAiModel, LocalAiError> {
-    validate_model_name(&response.name)?;
-    if !valid_sha256(&response.digest) || !valid_short_text(&response.modified_at) {
-        return Err(LocalAiError::new(
-            LocalAiErrorCategory::MalformedResponse,
-            "Ollama returned invalid model metadata",
-        ));
-    }
-    let details = response.details;
-    Ok(LocalAiModel {
-        name: response.name,
-        size_bytes: response.size,
-        modified_at: response.modified_at,
-        digest: response.digest,
-        parameter_size: details
-            .as_ref()
-            .and_then(|details| details.parameter_size.clone())
-            .filter(|value| valid_short_text(value)),
-        quantization_level: details
-            .and_then(|details| details.quantization_level)
-            .filter(|value| valid_short_text(value)),
-    })
-}
-
-fn validate_model_name(model: &str) -> Result<(), LocalAiError> {
-    if model.is_empty()
-        || model.len() > 256
-        || model.starts_with('/')
-        || model
-            .split('/')
-            .any(|segment| segment.is_empty() || matches!(segment, "." | ".."))
-        || !model.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-' | b':' | b'/')
-        })
-    {
-        return Err(LocalAiError::new(
-            LocalAiErrorCategory::InvalidRequest,
-            "Ollama model name is invalid",
-        ));
-    }
-    Ok(())
 }
 
 fn validate_operation_id(operation_id: &str) -> Result<(), LocalAiError> {
@@ -639,22 +389,6 @@ fn read_json_capped<T: for<'de> Deserialize<'de>>(
     })
 }
 
-fn read_stream_event<R: BufRead>(reader: &mut R, line: &mut String) -> Result<usize, LocalAiError> {
-    line.clear();
-    let read = reader
-        .by_ref()
-        .take(MAX_STREAM_EVENT_BYTES + 1)
-        .read_line(line)
-        .map_err(|error| local_error(LocalAiErrorCategory::DownloadFailed, error))?;
-    if read as u64 > MAX_STREAM_EVENT_BYTES {
-        return Err(LocalAiError::new(
-            LocalAiErrorCategory::MalformedResponse,
-            "Ollama returned an oversized stream event",
-        ));
-    }
-    Ok(read)
-}
-
 fn ensure_success(status: StatusCode) -> Result<(), LocalAiError> {
     if status.is_success() {
         Ok(())
@@ -666,155 +400,10 @@ fn ensure_success(status: StatusCode) -> Result<(), LocalAiError> {
     }
 }
 
-fn download(
-    client: &Client,
-    url: &str,
-    destination: &Path,
-    operation_id: &str,
-    cancellation: &AiCancellation,
-    sink: &mut dyn LocalAiProgressSink,
-) -> Result<(), LocalAiError> {
-    let mut response = client
-        .get(url)
-        .send()
-        .map_err(|error| local_error(LocalAiErrorCategory::DownloadFailed, error))?;
-    ensure_success(response.status())?;
-    let total = response.content_length();
-    let mut file = fs::File::create(destination)
-        .map_err(|error| local_error(LocalAiErrorCategory::DownloadFailed, error))?;
-    let mut buffer = [0u8; 64 * 1024];
-    let mut completed = 0u64;
-    loop {
-        if cancellation.is_cancelled() {
-            return Ok(());
-        }
-        let read = response
-            .read(&mut buffer)
-            .map_err(|error| local_error(LocalAiErrorCategory::DownloadFailed, error))?;
-        if read == 0 {
-            break;
-        }
-        file.write_all(&buffer[..read])
-            .map_err(|error| local_error(LocalAiErrorCategory::DownloadFailed, error))?;
-        completed = completed.saturating_add(read as u64);
-        OllamaRuntime::emit(
-            sink,
-            operation_id,
-            LocalAiOperation::Install,
-            "Downloading Ollama",
-            completed,
-            total,
-        )?;
-    }
-    file.sync_all()
-        .map_err(|error| local_error(LocalAiErrorCategory::DownloadFailed, error))
-}
-
-fn release_asset_name() -> Result<&'static str, LocalAiError> {
-    match (env::consts::OS, env::consts::ARCH) {
-        ("linux", "x86_64") => Ok("ollama-linux-amd64.tar.zst"),
-        ("linux", "aarch64") => Ok("ollama-linux-arm64.tar.zst"),
-        ("macos", _) => Ok("ollama-darwin.tgz"),
-        _ => Err(LocalAiError::new(
-            LocalAiErrorCategory::Unsupported,
-            "This platform has no supported Ollama app-owned archive",
-        )),
-    }
-}
-
-fn extract_archive(archive: &Path, destination: &Path) -> Result<(), LocalAiError> {
-    let file = fs::File::open(archive)
-        .map_err(|error| local_error(LocalAiErrorCategory::InstallFailed, error))?;
-    if archive
-        .extension()
-        .is_some_and(|extension| extension == "zst")
-    {
-        let decoder = zstd::Decoder::new(file)
-            .map_err(|error| local_error(LocalAiErrorCategory::InstallFailed, error))?;
-        tar::Archive::new(decoder)
-            .unpack(destination)
-            .map_err(|error| local_error(LocalAiErrorCategory::InstallFailed, error))
-    } else {
-        tar::Archive::new(GzDecoder::new(file))
-            .unpack(destination)
-            .map_err(|error| local_error(LocalAiErrorCategory::InstallFailed, error))
-    }
-}
-
-fn find_binary_bounded(root: &Path, remaining_depth: usize) -> Option<PathBuf> {
-    if remaining_depth == 0 {
-        return None;
-    }
-    for entry in fs::read_dir(root).ok()?.flatten() {
-        let path = entry.path();
-        if path.is_file()
-            && entry
-                .file_name()
-                .to_string_lossy()
-                .eq_ignore_ascii_case(if cfg!(windows) {
-                    "ollama.exe"
-                } else {
-                    "ollama"
-                })
-        {
-            return Some(path);
-        }
-        if path.is_dir()
-            && let Some(found) = find_binary_bounded(&path, remaining_depth - 1)
-        {
-            return Some(found);
-        }
-    }
-    None
-}
-
 fn find_on_path(binary: &str) -> Option<PathBuf> {
     env::split_paths(&env::var_os("PATH")?)
         .map(|directory| directory.join(binary))
         .find(|candidate| candidate.is_file())
-}
-
-#[cfg(unix)]
-fn set_executable(path: &Path) -> Result<(), LocalAiError> {
-    use std::os::unix::fs::PermissionsExt;
-    let mut permissions = fs::metadata(path)
-        .map_err(|error| local_error(LocalAiErrorCategory::InstallFailed, error))?
-        .permissions();
-    permissions.set_mode(0o700);
-    fs::set_permissions(path, permissions)
-        .map_err(|error| local_error(LocalAiErrorCategory::InstallFailed, error))
-}
-
-#[cfg(not(unix))]
-fn set_executable(_path: &Path) -> Result<(), LocalAiError> {
-    Ok(())
-}
-
-fn file_sha256(path: &Path) -> Result<String, LocalAiError> {
-    let mut file = fs::File::open(path)
-        .map_err(|error| local_error(LocalAiErrorCategory::ChecksumMismatch, error))?;
-    let mut digest = Sha256::new();
-    let mut buffer = [0u8; 64 * 1024];
-    loop {
-        let read = file
-            .read(&mut buffer)
-            .map_err(|error| local_error(LocalAiErrorCategory::ChecksumMismatch, error))?;
-        if read == 0 {
-            break;
-        }
-        digest.update(&buffer[..read]);
-    }
-    Ok(format!("{:x}", digest.finalize()))
-}
-
-fn verify_sha256(path: &Path, expected: &str) -> Result<(), LocalAiError> {
-    if !valid_sha256(expected) || file_sha256(path)? != expected {
-        return Err(LocalAiError::new(
-            LocalAiErrorCategory::ChecksumMismatch,
-            "Ollama download checksum did not match the signed release metadata",
-        ));
-    }
-    Ok(())
 }
 
 fn valid_sha256(value: &str) -> bool {
@@ -848,8 +437,11 @@ mod tests {
     };
 
     use super::{
-        MAX_STREAM_EVENT_BYTES, OllamaRuntime, endpoint_is_loopback, extract_archive,
-        find_binary_bounded, lock, valid_sha256, validate_model_name, verify_sha256,
+        OllamaRuntime, endpoint_is_loopback,
+        install::{extract_archive, find_binary_bounded, verify_sha256},
+        lock,
+        models::{MAX_STREAM_EVENT_BYTES, validate_model_name},
+        valid_sha256,
     };
     use reqwest::Url;
     use sha2::{Digest, Sha256};
