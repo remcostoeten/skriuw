@@ -144,6 +144,7 @@ const REGISTERED_COMMAND_IDS = [
   "toggle-focus-dim",
   "toggle-focus-mode",
   "toggle-line-numbers",
+  "toggle-lock-journal",
   "toggle-lock-note",
   "toggle-maximize",
   "toggle-metadata",

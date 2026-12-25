@@ -2,7 +2,7 @@ import { memo, useCallback, useDeferredValue, useMemo, useRef, useState } from "
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { ChevronRightIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
-import { projectVersionList } from "@/features/history/versions";
+import { projectVersionList, readableHistoryHeaders } from "@/features/history/versions";
 import { noteHistoryHash } from "@skriuw/renderer-core/route/app-route";
 import {
   noteUnlinkedMentionTerm,
@@ -81,10 +81,6 @@ function selectNoteMetadata(state: RendererState, noteId: string | null) {
   return noteId === null ? null : (state.metadata.get(noteId) ?? null);
 }
 
-function selectNoteHistory(state: RendererState, noteId: string | null) {
-  return noteId === null ? null : (state.historyHeaders.get(noteId) ?? null);
-}
-
 function selectNoteCreatedAt(state: RendererState, noteId: string | null): number | null {
   return noteId === null ? null : (state.sourceNodes.get(noteId)?.createdAt ?? null);
 }
@@ -143,7 +139,10 @@ const MetadataPanelContent = memo(function MetadataPanelContent({
   );
   const historyHeaders = useRendererSelector(
     store,
-    useCallback((state: RendererState) => selectNoteHistory(state, activeNoteId), [activeNoteId]),
+    useCallback(
+      (state: RendererState) => readableHistoryHeaders(state, activeNoteId),
+      [activeNoteId],
+    ),
   );
   const versions = useMemo(() => projectVersionList(historyHeaders), [historyHeaders]);
   const createdAt = useRendererSelector(

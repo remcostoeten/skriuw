@@ -1,3 +1,4 @@
+import { JOURNAL_ROOT_ID } from "@skriuw/renderer-core/journal/constants";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import type { AppCommand } from "@/commands/registry";
 import { targetNoteId } from "@/features/notes/target-note";
@@ -21,6 +22,15 @@ export function lockCommands(store: RendererStore): AppCommand[] {
           toggleNodeLock(store, noteId);
         }
       },
+    },
+    {
+      id: "toggle-lock-journal",
+      label: "Lock or unlock journal",
+      group: "Actions",
+      keywords: ["lock", "unlock", "journal", "diary", "private", "protect", "encrypt"],
+      icon: <LockIcon size={15} />,
+      enabled: (state) => state.sourceNodes.has(JOURNAL_ROOT_ID),
+      run: () => toggleNodeLock(store, JOURNAL_ROOT_ID),
     },
     {
       id: "lock-notes-now",

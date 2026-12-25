@@ -7,7 +7,9 @@ import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-se
 import { rendersRawEditor } from "@/features/editor/editor-mode";
 import { NoteEditor } from "@/features/editor/note-editor";
 import { LazyRawMarkdownEditor } from "@/features/editor/raw-markdown-editor-loader";
+import { isNodeLocked, withUnlockedSession } from "@/features/lock/lock";
 import { UnlockPane } from "@/features/lock/unlock-pane";
+import { JOURNAL_ROOT_ID } from "@skriuw/renderer-core/journal/constants";
 import { usesVimMode } from "@/features/settings/settings-model";
 import { ensureJournalEntry } from "../actions";
 import { takeJournalWriting } from "../navigation";
@@ -46,9 +48,14 @@ export function EntryEditor({ store, dateKey, onLeave }: Props) {
   );
   const isRawMode = useRendererSelector(store, selectRawMode);
 
-  function write(): void {
+  function startEntry(): void {
     flushSync(() => ensureJournalEntry(store, dateKey));
     rootRef.current?.querySelector<HTMLElement>(EDITABLE)?.focus();
+  }
+
+  function write(): void {
+    if (isNodeLocked(store.getState(), JOURNAL_ROOT_ID)) withUnlockedSession(store, startEntry);
+    else startEntry();
   }
 
   useEffect(() => {

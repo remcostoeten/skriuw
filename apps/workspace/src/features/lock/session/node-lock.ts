@@ -1,5 +1,6 @@
 import { commitOperations } from "@/store/commit";
 import { showToast } from "@/shared/ui/toast";
+import { JOURNAL_ROOT_ID } from "@skriuw/renderer-core/journal/constants";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { isNodeLocked } from "../state/model";
 import { relockNotes } from "./backend";
@@ -10,6 +11,11 @@ function reportFailure(action: string) {
     console.error(`${action} failed`, error);
     showToast({ message: `${action} failed. ${String(error)}` });
   };
+}
+
+function lockedName(node: { id: string; kind: string }): string {
+  if (node.id === JOURNAL_ROOT_ID) return "Journal";
+  return node.kind === "folder" ? "Folder" : "Note";
 }
 
 /**
@@ -38,7 +44,7 @@ export function lockNode(store: RendererStore, id: string): void {
     void commitOperations(store, [{ type: "set_node_locked", id, locked: true, at: Date.now() }])
       .then(() => relockNotes(store))
       .then(() => {
-        showToast({ message: node.kind === "folder" ? "Folder locked" : "Note locked" });
+        showToast({ message: `${lockedName(node)} locked` });
       })
       .catch(reportFailure("Locking"));
   });
@@ -52,7 +58,7 @@ export function unlockNodeForever(store: RendererStore, id: string): void {
     }
     void commitOperations(store, [{ type: "set_node_locked", id, locked: false, at: Date.now() }])
       .then(() => {
-        showToast({ message: node.kind === "folder" ? "Folder unlocked" : "Note unlocked" });
+        showToast({ message: `${lockedName(node)} unlocked` });
       })
       .catch(reportFailure("Unlocking"));
   });

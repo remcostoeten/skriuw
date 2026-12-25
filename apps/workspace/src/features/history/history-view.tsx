@@ -1,8 +1,9 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import "./history.css";
 import { useRouteFocus, useRouteHistoryVersion } from "@/shared/routing/app-route";
 import { appRouteHash } from "@skriuw/renderer-core/route/app-route";
 import { activateNote } from "@/features/notes/navigation";
+import { isNoteSealed } from "@/features/lock/lock";
 import { EMPTY_STATE_COLORS } from "@/shared/empty-state/app-theme";
 import { EmptyState } from "@/shared/empty-state/empty-state";
 import { ActivityIllustration } from "@/shared/empty-state/illustrations";
@@ -14,15 +15,11 @@ import { WindowControlsSlot } from "@/shared/ui/window-controls-slot";
 import { settingsPress, settingsTransition } from "@/shared/ui/settings-controls";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { VersionHistoryPanel } from "./version-history-panel";
-import { projectVersionList } from "./versions/model";
+import { projectVersionList, readableHistoryHeaders } from "./versions/model";
 
 type Props = {
   store: RendererStore;
 };
-
-function selectHistoryHeaders(state: RendererState) {
-  return state.historyHeaders;
-}
 
 function selectSourceNodes(state: RendererState) {
   return state.sourceNodes;
@@ -31,9 +28,15 @@ function selectSourceNodes(state: RendererState) {
 export function HistoryView({ store }: Props) {
   const noteId = useRouteFocus();
   const requestedVersionId = useRouteHistoryVersion();
-  const historyHeaders = useRendererSelector(store, selectHistoryHeaders);
   const sourceNodes = useRendererSelector(store, selectSourceNodes);
-  const headers = noteId === null ? null : (historyHeaders.get(noteId) ?? null);
+  const headers = useRendererSelector(
+    store,
+    useCallback((state: RendererState) => readableHistoryHeaders(state, noteId), [noteId]),
+  );
+  const sealed = useRendererSelector(
+    store,
+    useCallback((state: RendererState) => noteId !== null && isNoteSealed(state, noteId), [noteId]),
+  );
   const versions = useMemo(() => projectVersionList(headers), [headers]);
   const title = noteId === null ? null : (sourceNodes.get(noteId)?.title ?? "Untitled");
   const latest = versions[0];
@@ -82,7 +85,9 @@ export function HistoryView({ store }: Props) {
         <p className="m-0 min-w-0 flex-1 truncate text-[12.5px] tabular-nums text-theme-dim max-[720px]:hidden">
           {latest
             ? `${versions.length} ${versions.length === 1 ? "revision" : "revisions"}, latest ${formatRelativeTime(latest.createdAt)}`
-            : "No revisions yet"}
+            : sealed
+              ? "Locked"
+              : "No revisions yet"}
         </p>
         <WindowControlsSlot className="ml-auto" />
       </header>
@@ -101,8 +106,12 @@ export function HistoryView({ store }: Props) {
           <EmptyState
             colors={EMPTY_STATE_COLORS}
             illustration={<ActivityIllustration />}
-            title="No revisions yet"
-            description="Skriuw captures a revision after each pause in typing. Keep writing and the first one shows up here, ready to compare or restore."
+            title={sealed ? "This note is locked" : "No revisions yet"}
+            description={
+              sealed
+                ? "Unlock it to see its history."
+                : "Skriuw captures a revision after each pause in typing. Keep writing and the first one shows up here, ready to compare or restore."
+            }
           />
         </div>
       )}

@@ -122,7 +122,8 @@ Apple Notes rather than on a phone PIN.
   and attached media stay visible by design; the sidebar shows a lock badge.
 - History recorded **before** a note locked stays in the Git repository. The
   lock discards captures that have not been materialized yet, but it does not
-  rewrite history. This is documented rather than solved.
+  rewrite history. The history view and the revision list show nothing for a
+  sealed note, so those revisions are only readable from the repository itself.
 - Tasks derived from a locked note's checklist are deleted when it locks and
   recreated from the document when it unlocks, so the task view cannot leak
   checklist text. Standalone tasks are untouched.

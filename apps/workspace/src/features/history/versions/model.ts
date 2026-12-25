@@ -1,3 +1,4 @@
+import type { RendererState } from "@skriuw/renderer-core/store/types";
 import type { HistoryHeader } from "@skriuw/renderer-core/contracts/workspace";
 
 export type VersionListItem = {
@@ -131,4 +132,17 @@ export function groupVersionRows(
   });
 
   return rows;
+}
+
+/**
+ * @name readableHistoryHeaders
+ * @description The versions of a note this session may show. A sealed note has
+ * none: revisions recorded before it was locked hold its text in plain form.
+ *
+ * @example
+ * projectVersionList(readableHistoryHeaders(state, noteId));
+ */
+export function readableHistoryHeaders(state: RendererState, noteId: string | null) {
+  if (noteId === null || (state.documents.get(noteId)?.sealed ?? null) !== null) return null;
+  return state.historyHeaders.get(noteId) ?? null;
 }

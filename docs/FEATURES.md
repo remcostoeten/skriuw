@@ -90,7 +90,8 @@ A nested tree of notes and folders, with tabs, split view, search, pins, locks, 
   - Which folders are spaces syncs to your other devices. The open space is remembered per device.
 - **Long folders**: a folder with more than 20 notes lists the first 12 and a row for the rest, so the folders below it stay in view. Opening a hidden note adds it to the list.
 - **Locked notes and folders**: lock any note, or a folder and everything in it, behind one PIN or passphrase (context menu, palette, or `mod+shift+l`). See [ADR-0044](adr/0044-locked-notes.md).
-  - Locked bodies are encrypted on disk with a key that only your secret or a one-time recovery code can open. They leave search, backlinks, tasks, and new history until unlocked.
+  - Locked bodies are encrypted on disk with a key that only your secret or a one-time recovery code can open. They leave search, backlinks, tasks, and history until unlocked.
+  - "Lock or unlock journal" in the command palette locks every journal entry at once.
   - Locking a note closes it right away, along with every other locked note.
   - Unlock once per session. Notes relock after a configurable idle time or when the window loses focus.
   - Wrong attempts slow down instead of locking you out for good.
