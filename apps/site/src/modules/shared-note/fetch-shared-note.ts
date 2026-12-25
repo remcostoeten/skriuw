@@ -22,13 +22,14 @@ const sharedNoteResponse = z.object({
     .default([]),
 });
 
-export async function fetchSharedNote(id: string): Promise<SharedNote | null> {
+export async function fetchSharedNote(id: string): Promise<SharedNote | "expired" | null> {
   if (!SHARE_ID.test(id)) return null;
   const shareUrl = `${cloudUrl(process.env.SKRIUW_CLOUD_URL)}/shares/${id}`;
   const response = await fetch(shareUrl, {
     cache: "no-store",
   });
   if (response.status === 404) return null;
+  if (response.status === 410) return "expired";
   if (!response.ok) throw new Error(`Shared note request failed with ${response.status}`);
   const body = sharedNoteResponse.parse(await response.json());
   const { html, headings } = renderSharedNote(

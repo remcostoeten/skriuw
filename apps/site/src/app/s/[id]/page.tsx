@@ -66,6 +66,17 @@ async function SharedNoteBody({ params }: Props) {
     notFound();
   }
 
+  if (note === "expired") {
+    return (
+      <div className="mx-auto w-full max-w-3xl px-4 py-16 sm:px-5">
+        <h1 className="font-serif text-[28px] leading-[34px] font-normal text-ink-900">
+          This link has expired
+        </h1>
+        <p className="mt-3 text-ink-500">Ask the person who shared it for a new link.</p>
+      </div>
+    );
+  }
+
   const outline = showsOutline(note.headings);
   const width = outline ? "max-w-3xl lg:max-w-5xl" : "max-w-3xl";
 

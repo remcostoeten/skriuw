@@ -33,6 +33,12 @@ import {
   blockedItemLabel,
   blockedItemRetryable,
 } from "@/features/sync/blocked-operations";
+import { revokeAllNoteShares } from "@/features/sharing/share-api";
+import {
+  forgetAllNoteShares,
+  loadNoteShares,
+  useNoteShares,
+} from "@/features/sharing/share-registry";
 import {
   syncDescription,
   syncDetail,
@@ -233,6 +239,7 @@ export function AccountSection({ store, onRequestSignIn }: AccountSectionProps) 
           onDiscard={(blockedId) => void resolveBlocked(discardBlockedSyncOperation, blockedId)}
         />
       ) : null}
+      {user ? <PublicLinks /> : null}
       {user ? (
         <SettingsGroup id="delete" title="Delete account" tone="danger">
           <SettingsRow
@@ -267,6 +274,62 @@ export function AccountSection({ store, onRequestSignIn }: AccountSectionProps) 
         </SettingsGroup>
       ) : null}
     </section>
+  );
+}
+
+function PublicLinks() {
+  const shares = useNoteShares();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const count = shares.status === "ready" ? shares.shares.size : 0;
+  if (count === 0) return null;
+
+  async function unshareAll() {
+    setBusy(true);
+    setError(null);
+    try {
+      await revokeAllNoteShares();
+      forgetAllNoteShares();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+      void loadNoteShares();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <SettingsGroup id="links" title="Public links" tone="danger">
+      <SettingsRow
+        label={count === 1 ? "1 shared note" : `${count} shared notes`}
+        detail="Removing all links deletes the published text and images."
+        notes={
+          error ? (
+            <span className="text-[11px] text-destructive" role="alert">
+              {error}
+            </span>
+          ) : null
+        }
+      >
+        <InlineConfirm
+          className="shrink-0"
+          confirmLabel={busy ? "Removing…" : "Remove all links"}
+          message="Every public link stops working."
+          messagePlacement="stacked"
+          onConfirm={() => void unshareAll()}
+          renderIdle={(arm) => (
+            <button
+              type="button"
+              className={`${settingsButton} ${settingsButtonDanger}`}
+              disabled={busy}
+              onClick={arm}
+            >
+              Remove all…
+            </button>
+          )}
+        />
+      </SettingsRow>
+    </SettingsGroup>
   );
 }
 

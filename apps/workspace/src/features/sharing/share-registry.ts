@@ -67,3 +67,8 @@ export function forgetNoteShare(noteId: string): void {
   shares.delete(noteId);
   setState({ status: "ready", shares });
 }
+
+export function forgetAllNoteShares(): void {
+  loadGeneration += 1;
+  setState({ status: "ready", shares: new Map() });
+}

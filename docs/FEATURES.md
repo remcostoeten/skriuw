@@ -98,6 +98,7 @@ A nested tree of notes and folders, with tabs, split view, search, pins, locks, 
   - Shared text and images are stored on Skriuw's server without end-to-end encryption.
   - PNG, JPEG, GIF, and WebP images up to 4 MB each (20 images, 12 MB per note) are published with the note. Drawings, videos, and larger images are left out.
   - Locked notes cannot be shared. "Stop sharing", or moving the note (or its folder) to the trash, removes the page and its images. Restoring a note from the trash does not share it again.
+  - A link can expire after 1, 7, or 30 days. An expired link says so instead of showing the note. Settings, Account removes every public link at once.
   - Every heading on the page has a linkable anchor, and notes with three or more sections get a table of contents.
 - **Pinned notes and folders**: pin any node to a fixed shelf at the top of the sidebar (context menu, palette, or `mod+p`). Pins are workspace content. They travel with archives, survive trash round trips, and order most-recently-pinned-first.
 - **Tabs and split view**: open notes in tabs (`ctrl+tab` to cycle, `mod+w` to close) or in a second pane side by side (`mod+\`). Closing prioritizes the split before the active tab, regardless of which pane has focus. Only visible panes hold live editors, so background tabs hold none. Open tabs survive restarts. See [ADR-0021](adr/0021-tabs-and-split-view.md).

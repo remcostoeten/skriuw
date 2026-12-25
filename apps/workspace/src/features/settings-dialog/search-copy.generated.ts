@@ -272,6 +272,11 @@ export const SETTINGS_SEARCH_COPY = {
     "Retry sync",
     "Delete account",
     "Deleting…",
+    "Public links",
+    "1 shared note",
+    "Removing all links deletes the published text and images.",
+    "Removing…",
+    "Remove all links",
     "Avatar",
     "Facehash avatar",
     "Waiting for an update",
@@ -656,6 +661,14 @@ export const SETTINGS_SEARCH_GROUPS = {
     {
       id: "discarded",
       title: "Discarded changes",
+      hint: "",
+      keywords: "",
+      rows: [
+      ],
+    },
+    {
+      id: "links",
+      title: "Public links",
       hint: "",
       keywords: "",
       rows: [

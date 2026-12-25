@@ -8,6 +8,7 @@ export type NoteShare = {
   url: string;
   live: boolean;
   updatedAt: number;
+  expiresAt?: number | null;
   imageIds?: string[];
 };
 
@@ -17,6 +18,8 @@ export type PublishNoteShare = {
   markdown: string;
   live: boolean;
   images: ShareImageUpload[];
+  /** Epoch seconds. Left out, the link keeps its current expiry. */
+  expiresAt?: number | null;
 };
 
 export class ShareRequestError extends Error {
@@ -37,6 +40,7 @@ const SHARE_ERROR_MESSAGES: Record<string, string> = {
   note_too_large: "This note is too large to share. Shared notes are limited to 512 KB of text.",
   share_limit_reached: "You have reached the limit of 500 shared notes. Stop sharing one first.",
   share_not_found: "This link no longer exists.",
+  invalid_expiry: "Pick an expiry date in the future.",
   images_too_large:
     "This note's images are too large to share. Shared images are limited to 12 MB.",
   too_many_images: "This note has too many images to share. Shared notes hold up to 20 images.",
@@ -104,6 +108,9 @@ function parseShare(value: unknown): NoteShare {
       live: value.live,
       updatedAt: value.updatedAt,
     };
+    if ("expiresAt" in value && typeof value.expiresAt === "number") {
+      share.expiresAt = value.expiresAt;
+    }
     if ("imageIds" in value && Array.isArray(value.imageIds)) {
       share.imageIds = value.imageIds.filter((id): id is string => typeof id === "string");
     }
@@ -153,5 +160,28 @@ export async function revokeNoteShare(shareId: string): Promise<void> {
   } catch (error) {
     if (error instanceof ShareRequestError && error.code === "share_not_found") return;
     throw error;
+  }
+}
+
+export async function setNoteShareExpiry(
+  shareId: string,
+  expiresAt: number | null,
+): Promise<NoteShare> {
+  const response = await shareRequest(`/v1/shares/${encodeURIComponent(shareId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ expiresAt }),
+  });
+  return parseShare(await response.json());
+}
+
+/** Removes every public link on the account. The server works in batches. */
+export async function revokeAllNoteShares(): Promise<void> {
+  let remaining = true;
+  while (remaining) {
+    const response = await shareRequest("/v1/shares", { method: "DELETE" });
+    const body: unknown = await response.json();
+    remaining =
+      typeof body === "object" && body !== null && "remaining" in body && body.remaining === true;
   }
 }

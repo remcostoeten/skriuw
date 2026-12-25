@@ -73,19 +73,21 @@ function ownerRoute(
   );
 }
 
-function publicRead(id: string): Promise<Response> {
+function publicRead(id: string, now = NOW): Promise<Response> {
   return handlePublicShareRequest(
     new Request(`https://cloud.test/shares/${id}`),
     env.AUTH_DB,
     env.SYNC_CONTENT,
+    now,
   );
 }
 
-function publicImage(id: string, imageId: string): Promise<Response> {
+function publicImage(id: string, imageId: string, now = NOW): Promise<Response> {
   return handlePublicShareRequest(
     new Request(`https://cloud.test/shares/${id}/images/${imageId}`),
     env.AUTH_DB,
     env.SYNC_CONTENT,
+    now,
   );
 }
 
@@ -387,3 +389,54 @@ function bytesToBase64(bytes: Uint8Array): string {
   }
   return btoa(binary);
 }
+
+describe("public note share expiry and removal", () => {
+  async function publish(noteId: string, extra: { expiresAt?: number } = {}, token = OWNER_TOKEN) {
+    const response = await ownerRoute("/v1/shares", {
+      method: "POST",
+      token,
+      body: { ...note({ noteId }), images: [upload("a")], ...extra },
+    });
+    return response.json<{ id: string; expiresAt: number | null }>();
+  }
+
+  it("answers 410 for the page and its images once a link expires", async () => {
+    const share = await publish("note-1", { expiresAt: NOW + 60 });
+    expect((await publicRead(share.id)).status).toBe(200);
+    expect((await publicRead(share.id, NOW + 60)).status).toBe(410);
+    expect((await publicImage(share.id, "a", NOW + 60)).status).toBe(410);
+  });
+
+  it("keeps the expiry across a republish and lets the owner change it", async () => {
+    const share = await publish("note-1", { expiresAt: NOW + 60 });
+    expect(await publish("note-1")).toMatchObject({ expiresAt: NOW + 60 });
+
+    const cleared = await ownerRoute(`/v1/shares/${share.id}`, {
+      method: "PATCH",
+      token: OWNER_TOKEN,
+      body: { expiresAt: null },
+    });
+    expect(await cleared.json()).toMatchObject({ expiresAt: null });
+
+    const past = await ownerRoute(`/v1/shares/${share.id}`, {
+      method: "PATCH",
+      token: OWNER_TOKEN,
+      body: { expiresAt: NOW - 1 },
+    });
+    expect(past.status).toBe(400);
+  });
+
+  it("removes every page and image of one account and no other", async () => {
+    const first = await publish("note-1");
+    await publish("note-2");
+    const foreign = await publish("note-3", {}, OTHER_TOKEN);
+
+    const response = await ownerRoute("/v1/shares", { method: "DELETE", token: OWNER_TOKEN });
+    expect(await response.json()).toEqual({ remaining: false });
+    expect((await publicRead(first.id)).status).toBe(404);
+    expect((await publicRead(foreign.id)).status).toBe(200);
+    const keys = await storedImageKeys();
+    expect(keys.length).toBe(1);
+    expect(keys[0]).toContain(foreign.id);
+  });
+});

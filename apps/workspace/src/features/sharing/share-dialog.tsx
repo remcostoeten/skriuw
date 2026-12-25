@@ -6,6 +6,7 @@ import { CopyIcon, ExternalLinkIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { Dialog, useDialogClose } from "@/shared/ui/dialog";
 import {
+  SegmentedControl,
   SettingToggle,
   SettingsGroup,
   SettingsRow,
@@ -17,7 +18,8 @@ import {
 import { showToast } from "@/shared/ui/toast";
 import { startLiveSharePublisher } from "./live-shares";
 import { registerNoteShareDialog } from "./share-dialog-controller";
-import { publishNoteShare, revokeNoteShare, type NoteShare } from "./share-api";
+import { publishNoteShare, revokeNoteShare, setNoteShareExpiry, type NoteShare } from "./share-api";
+import { SHARE_EXPIRY_OPTIONS, shareExpiresAt, type ShareExpiryChoice } from "./share-expiry";
 import { shareableNote } from "./share-content";
 import { sendWithShareImages } from "./share-images";
 import {
@@ -219,16 +221,34 @@ function useReclaimedFocus<TElement extends HTMLElement>() {
   return ref;
 }
 
-async function publishCurrent(store: RendererStore, noteId: string, live: boolean) {
+async function publishCurrent(
+  store: RendererStore,
+  noteId: string,
+  live: boolean,
+  expiresAt?: number | null,
+) {
   const note = shareableNote(store.getState(), noteId);
   if (!note.ok) throw new Error(note.reason);
   const shares = noteSharesState();
   const existing = shares.status === "ready" ? shares.shares.get(noteId) : undefined;
   rememberNoteShare(
     await sendWithShareImages(note.images, new Set(existing?.imageIds), (images) =>
-      publishNoteShare({ noteId, title: note.title, markdown: note.markdown, live, images }),
+      publishNoteShare({
+        noteId,
+        title: note.title,
+        markdown: note.markdown,
+        live,
+        images,
+        ...(expiresAt ? { expiresAt } : {}),
+      }),
     ),
   );
+}
+
+function expiryDetail(expiresAt: number | null | undefined): string {
+  if (!expiresAt) return "Stays up until you remove it.";
+  const when = updatedFormat.format(new Date(expiresAt * 1_000));
+  return expiresAt * 1_000 <= Date.now() ? `Expired ${when}.` : `Stops working ${when}.`;
 }
 
 type TitleProps = {
@@ -266,6 +286,7 @@ function PrivacyGroup() {
 
 function UnsharedState({ store, noteId, title }: StateProps) {
   const [live, setLive] = useState(true);
+  const [expiry, setExpiry] = useState<ShareExpiryChoice>("never");
   const { busy, error, run } = useShareAction();
   const groupRef = useReclaimedFocus<HTMLDivElement>();
   return (
@@ -281,12 +302,24 @@ function UnsharedState({ store, noteId, title }: StateProps) {
               type="button"
               className={cn(settingsButton, settingsButtonPrimary)}
               disabled={busy}
-              onClick={() => void run(() => publishCurrent(store, noteId, live))}
+              onClick={() =>
+                void run(() =>
+                  publishCurrent(store, noteId, live, shareExpiresAt(expiry, Date.now())),
+                )
+              }
             >
               {busy ? "Creating link…" : "Create link"}
             </button>
           </SettingsRow>
           <SettingToggle label={liveLabel} detail={liveDetail} checked={live} onChange={setLive} />
+          <SettingsRow label="Expires">
+            <SegmentedControl
+              label="Expires"
+              value={expiry}
+              options={SHARE_EXPIRY_OPTIONS}
+              onChange={setExpiry}
+            />
+          </SettingsRow>
         </SettingsGroup>
       </div>
       <PrivacyGroup />
@@ -350,6 +383,24 @@ function SharedState({ store, noteId, title, share }: SharedStateProps) {
           disabled={busy}
           onChange={(live) => void run(() => publishCurrent(store, noteId, live))}
         />
+        <SettingsRow label="Expires" detail={expiryDetail(share.expiresAt)}>
+          {SHARE_EXPIRY_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              className={settingsButton}
+              disabled={busy || (option.days === null && !share.expiresAt)}
+              onClick={() =>
+                void run(async () => {
+                  const expiresAt = shareExpiresAt(option.value, Date.now());
+                  rememberNoteShare(await setNoteShareExpiry(share.id, expiresAt));
+                })
+              }
+            >
+              {option.label}
+            </button>
+          ))}
+        </SettingsRow>
         <SettingsRow
           label="Last published"
           detail={updatedFormat.format(new Date(share.updatedAt * 1_000))}
