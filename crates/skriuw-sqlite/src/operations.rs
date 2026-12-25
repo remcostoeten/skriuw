@@ -281,6 +281,7 @@ fn apply_operation(
                     [id],
                 )
                 .map_err(backend)?;
+            drop_dangling_task_links(transaction)?;
             insert_terminal_tombstone(transaction, "tag", id, "", None)?;
         }
         WorkspaceOperation::RecordProviderImport { receipt } => {
@@ -370,6 +371,7 @@ fn apply_operation(
                     [id],
                 )
                 .map_err(backend)?;
+            drop_dangling_task_links(transaction)?;
             insert_terminal_tombstone(transaction, "person", id, "", None)?;
         }
         WorkspaceOperation::CreateFolder {
@@ -1471,6 +1473,31 @@ fn insert_task(
             ],
         )
         .map_err(|error| StorageError::AlreadyExists(error.to_string()))?;
+    Ok(())
+}
+
+/// Removes task tags and assignees whose entity no longer exists. A dangling
+/// ID fails snapshot validation, which stops the whole workspace from loading.
+pub(crate) fn drop_dangling_task_links(connection: &Connection) -> Result<(), StorageError> {
+    for (column, entities) in [
+        ("tag_ids_json", "workspace_tags"),
+        ("assignee_ids_json", "workspace_people"),
+    ] {
+        connection
+            .execute(
+                &format!(
+                    "UPDATE workspace_tasks SET {column} = (\
+                         SELECT json_group_array(link.value) \
+                         FROM json_each(workspace_tasks.{column}) link \
+                         WHERE link.value IN (SELECT id FROM {entities})) \
+                     WHERE EXISTS (\
+                         SELECT 1 FROM json_each(workspace_tasks.{column}) link \
+                         WHERE link.value NOT IN (SELECT id FROM {entities}))"
+                ),
+                [],
+            )
+            .map_err(backend)?;
+    }
     Ok(())
 }
 

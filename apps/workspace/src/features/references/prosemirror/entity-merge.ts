@@ -99,5 +99,17 @@ export function buildMergeSaveDocuments(
       at,
     });
   }
+  const field = kind === "tag" ? "tagIds" : "assigneeIds";
+  for (const task of state.tasks.values()) {
+    if (!task[field].includes(sourceId)) {
+      continue;
+    }
+    const ids = new Set(task[field].map((id) => (id === sourceId ? targetId : id)));
+    operations.push({
+      type: "update_task",
+      task: { ...task, [field]: [...ids], updatedAt: at },
+      document: null,
+    });
+  }
   return operations;
 }

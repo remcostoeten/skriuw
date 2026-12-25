@@ -282,6 +282,7 @@ impl SqliteWorkspace {
         crate::sync_heads::backfill_outbox_targets(&transaction)?;
         crate::sync::replicate_legacy_database_views(&transaction)?;
         crate::calendar::build_references_once(&transaction)?;
+        crate::operations::drop_dangling_task_links(&transaction)?;
         transaction.commit().map_err(backend)
     }
 

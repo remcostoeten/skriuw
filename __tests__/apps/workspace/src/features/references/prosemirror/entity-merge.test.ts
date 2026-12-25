@@ -55,3 +55,27 @@ test("merge leaves unrelated references in the document untouched", () => {
   assert.ok(references.some((reference) => reference.targetId === "note-a"));
   assert.ok(references.some((reference) => reference.targetId === "person-ada"));
 });
+
+test("merge moves tasks onto the target tag without duplicating it", () => {
+  const base = fixtureState();
+  const task = {
+    id: "task-1",
+    title: "Tagged",
+    status: "todo" as const,
+    priority: "medium" as const,
+    dueDate: null,
+    description: "",
+    tagIds: ["tag-alpha", "tag-beta"],
+    assigneeIds: [],
+    source: null,
+    detachedAt: null,
+    createdAt: 1,
+    updatedAt: 1,
+  };
+  const state = { ...base, tasks: new Map([[task.id, task]]) };
+  const update = buildMergeSaveDocuments(state, "tag", "tag-alpha", "tag-beta").find(
+    (operation) => operation.type === "update_task",
+  );
+  assert.ok(update && update.type === "update_task");
+  assert.deepEqual(update.task.tagIds, ["tag-beta"]);
+});

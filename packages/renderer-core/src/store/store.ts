@@ -590,6 +590,22 @@ function detachTasksForNotes(
   return next;
 }
 
+function unlinkFromTasks(
+  tasks: ReadonlyMap<string, WorkspaceTask>,
+  field: "tagIds" | "assigneeIds",
+  id: string,
+): ReadonlyMap<string, WorkspaceTask> {
+  const linked = [...tasks.values()].filter((task) => task[field].includes(id));
+  if (linked.length === 0) {
+    return tasks;
+  }
+  const next = new Map(tasks);
+  for (const task of linked) {
+    next.set(task.id, { ...task, [field]: task[field].filter((entry) => entry !== id) });
+  }
+  return next;
+}
+
 function nodeRows(state: RendererState): readonly string[] {
   return state.visibleIds.filter((id) => !isVirtualRow(id));
 }
@@ -1168,6 +1184,7 @@ function reduceReferenceOperation(
     return {
       ...current,
       tags,
+      tasks: unlinkFromTasks(current.tasks, "tagIds", operation.id),
       incomingReferences: removeTarget(
         current.incomingReferences,
         referenceKey("tag", operation.id),
@@ -1208,6 +1225,7 @@ function reduceReferenceOperation(
   return {
     ...current,
     people,
+    tasks: unlinkFromTasks(current.tasks, "assigneeIds", operation.id),
     incomingReferences: removeTarget(
       current.incomingReferences,
       referenceKey("person", operation.id),
