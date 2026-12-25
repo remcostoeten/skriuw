@@ -79,3 +79,23 @@ test("merge moves tasks onto the target tag without duplicating it", () => {
   assert.ok(update && update.type === "update_task");
   assert.deepEqual(update.task.tagIds, ["tag-beta"]);
 });
+
+test("merge moves person properties so the old person can be deleted", () => {
+  const base = fixtureState();
+  const [sourceId, targetId] = [...base.people.keys()];
+  assert.ok(sourceId && targetId);
+  const property = {
+    id: "property-1",
+    noteId: "note-b",
+    name: "Owner",
+    position: 0,
+    options: [],
+    value: { type: "person" as const, valueVersion: 1 as const, value: [sourceId, targetId] },
+  };
+  const state = { ...base, propertiesByNoteId: new Map([["note-b", [property]]]) };
+  const update = buildMergeSaveDocuments(state, "person", sourceId, targetId).find(
+    (operation) => operation.type === "set_note_property",
+  );
+  assert.ok(update && update.type === "set_note_property");
+  assert.deepEqual(update.property.value.value, [targetId]);
+});
