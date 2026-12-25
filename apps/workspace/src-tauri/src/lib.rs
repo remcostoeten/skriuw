@@ -63,6 +63,8 @@ fn register_sign_in_scheme(app: &tauri::AppHandle) {
 pub fn run() {
     // reqwest and tungstenite enable both ring and aws-lc-rs, so rustls cannot
     // pick a process-wide provider on its own and panics on the first handshake.
+    // TODO: move to aws_lc_rs; ring is deprecated but switching changes the TLS stack.
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let builder = tauri::Builder::default();
     // Two processes on one workspace would race the serialized SQLite writer,

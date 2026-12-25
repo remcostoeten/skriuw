@@ -48,6 +48,13 @@ the last seven days.
 Run Bun test suites as `bun test --parallel=2 --max-concurrency=2`, one run at a
 time and never beside a build.
 
+## Dependency checks
+
+`tools/scripts/audit-dependencies.sh` runs `bun audit` on shipped packages and
+`cargo deny` on both cargo workspaces, and CI runs it on every pull request and
+weekly. An accepted advisory is listed there or in `deny.toml` with its reason.
+`bun tools/scripts/third-party-notices.ts` prints the notices file.
+
 ## Layout
 
 ```text
