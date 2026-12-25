@@ -254,6 +254,13 @@ export const SETTINGS_SEARCH_COPY = {
     "Cancel",
   ],
   account: [
+    "Signed-in devices",
+    "Devices could not be loaded",
+    "Try again",
+    "Sign out",
+    "Every other device",
+    "They stop syncing until signed in again. Their notes stay on them.",
+    "Sign out all",
     "End-to-end encryption",
     "Encrypted",
     "Not encrypted",
@@ -264,7 +271,6 @@ export const SETTINGS_SEARCH_COPY = {
     "Unlock",
     "Account",
     "Skriuw cloud",
-    "Sign out",
     "Checking…",
     "Sign in",
     "Workspace sync",
@@ -664,6 +670,16 @@ export const SETTINGS_SEARCH_GROUPS = {
       hint: "",
       keywords: "",
       rows: [
+      ],
+    },
+    {
+      id: "devices",
+      title: "Signed-in devices",
+      hint: "",
+      keywords: "",
+      rows: [
+        { label: "Devices could not be loaded", detail: "" },
+        { label: "Every other device", detail: "They stop syncing until signed in again. Their notes stay on them." },
       ],
     },
     {

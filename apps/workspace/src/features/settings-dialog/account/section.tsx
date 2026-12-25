@@ -33,6 +33,7 @@ import {
   blockedItemLabel,
   blockedItemRetryable,
 } from "@/features/sync/blocked-operations";
+import { Devices } from "./devices";
 import { revokeAllNoteShares } from "@/features/sharing/share-api";
 import {
   forgetAllNoteShares,
@@ -239,6 +240,7 @@ export function AccountSection({ store, onRequestSignIn }: AccountSectionProps) 
           onDiscard={(blockedId) => void resolveBlocked(discardBlockedSyncOperation, blockedId)}
         />
       ) : null}
+      {user ? <Devices /> : null}
       {user ? <PublicLinks /> : null}
       {user ? (
         <SettingsGroup id="delete" title="Delete account" tone="danger">
