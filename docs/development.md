@@ -37,6 +37,17 @@ The suite needs a complete Ollama release (binary plus `lib/ollama` runners) rea
 
 The provider seam also covers a real mid-stream abort with `cargo test -p skriuw-ai-ollama cancels_a_real_completion_mid_stream -- --ignored`.
 
+## Worktrees and test limits
+
+Give every git worktree its own cargo target directory, which is the default.
+Never point two worktrees at one `CARGO_TARGET_DIR`: crate names match, so one
+worktree links another worktree's code. Each target grows to 5 to 14 GB;
+`bin/clean-targets` lists them and offers to remove the ones not written to in
+the last seven days.
+
+Run Bun test suites as `bun test --parallel=2 --max-concurrency=2`, one run at a
+time and never beside a build.
+
 ## Layout
 
 ```text
