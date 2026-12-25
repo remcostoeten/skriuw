@@ -1,69 +1,31 @@
 import {
-  Fragment,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import type { ComponentProps, CSSProperties, KeyboardEvent as ReactKeyboardEvent } from "react";
-import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "motion/react";
-import { DOMSerializer, type Node as ProseMirrorNode } from "prosemirror-model";
-import {
-  AllSelection,
-  EditorState,
-  NodeSelection,
-  TextSelection,
-  type Command,
-  type Plugin,
-  type Transaction,
-} from "prosemirror-state";
-import { EditorView } from "prosemirror-view";
-import {
-  codeBlockAtSelection,
-  createCodeBlockNodeView,
-  formatCodeBlockAtSelection,
-  openCodeBlockLanguageMenu,
-  toggleMermaidSource,
-} from "./code-blocks/nodeview";
-import { insertInlineMath, insertMathBlock } from "./math/commands";
-import { createMathBlockNodeView, createMathInlineNodeView } from "./math/nodeview";
-import { workspaceMathRendering } from "./math/workspace-render";
-import { createDiagramNodeView } from "./diagrams/nodeview";
-import { insertExcalidrawScene } from "./excalidraw/insert";
-import { excalidrawSceneFiles, pickExcalidrawFile, readExcalidrawImport } from "./excalidraw/files";
-import { createExcalidrawNodeView, openExcalidrawNode } from "./excalidraw/nodeview";
-import {
-  activateProvidedNode,
-  providedAssistant,
-  providedImageDialogs,
-  providedNodeViews,
-  providedPlugins,
-  type ImageDialog,
-} from "./extensions";
-import { createImageNodeViews, type ImageTouchActions } from "./media/image-nodeview";
-import {
-  collectImageFiles,
-  collectVideoFiles,
-  insertImages,
-  insertLibraryMedia,
-  insertVideos,
-  persistMediaFile,
-  pickImageFiles,
-  pickVideoFiles,
-} from "./media/image-input";
-import { noteImageIds, readImageAlt, renameImageNode } from "./media/image-actions";
-import { pasteMarkdown } from "./markdown/paste";
-import { deriveTitle } from "./note-title";
-import { STARTER_TITLE } from "@/features/notes/title";
-import { registerPendingWork } from "@/store/pending-work";
-import { openExternalUrl } from "@/platform/runtime/external-links";
-import { defaultLinkTarget, openLinkAt, type LinkTarget } from "./links/open";
+  type EditorBoundHandlersFor,
+  useEditorBoundShortcuts,
+} from "@/commands/editor-bound-shortcuts";
 import { useShortcutHints } from "@/commands/hints";
+import { DrawingOverlay } from "@/features/drawing/overlay";
+import { closeAnnotateMode } from "@/features/editor/annotate-mode";
+import { STARTER_TITLE } from "@/features/notes/title";
+import { cssStringLiteral } from "@/features/settings/apply-settings";
+import {
+  dimsFocusParagraphs,
+  projectSettings,
+  showsEditorLineNumbers,
+  usesTypewriterScrolling,
+  usesVimMode,
+} from "@/features/settings/settings-model";
+import { closeTab } from "@/features/workspace-layout/panes";
 import type { MediaBlobPayload } from "@/platform/ports/media";
+import { openExternalUrl } from "@/platform/runtime/external-links";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  CopyIcon,
+  InfoIcon,
+  PencilIcon,
+  Trash2Icon,
+  ZoomInIcon,
+} from "@/shared/icons/static";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -74,29 +36,56 @@ import {
   ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@/shared/ui/context-menu";
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  CopyIcon,
-  InfoIcon,
-  PencilIcon,
-  Trash2Icon,
-  ZoomInIcon,
-} from "@/shared/icons/static";
-import { commitOperations, isRevisionConflict } from "@/store/commit";
-import { cssStringLiteral } from "@/features/settings/apply-settings";
-import {
-  dimsFocusParagraphs,
-  projectSettings,
-  usesTypewriterScrolling,
-  showsEditorLineNumbers,
-  usesVimMode,
-} from "@/features/settings/settings-model";
-import { opensNotesInTabs } from "@skriuw/renderer-core/settings/open-notes-in-tabs";
-import { closeTab } from "@/features/workspace-layout/panes";
-import { noop } from "@skriuw/shared/helpers/noop";
 import { showToast, toastActionIsAvailable } from "@/shared/ui/toast";
+import { commitOperations, isRevisionConflict } from "@/store/commit";
+import { registerPendingWork } from "@/store/pending-work";
+import type { WorkspaceOperation } from "@skriuw/renderer-core/contracts/workspace";
+import { opensNotesInTabs } from "@skriuw/renderer-core/settings/open-notes-in-tabs";
+import type {
+  DocumentRecord,
+  RendererState,
+  RendererStore,
+} from "@skriuw/renderer-core/store/types";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
+import { noop } from "@skriuw/shared/helpers/noop";
+import { AnimatePresence, motion } from "motion/react";
+import type { Node as ProseMirrorNode } from "prosemirror-model";
+import type { EditorState } from "prosemirror-state";
+import {
+  AllSelection,
+  type Command,
+  NodeSelection,
+  type Plugin,
+  TextSelection,
+  type Transaction,
+} from "prosemirror-state";
+import { EditorView } from "prosemirror-view";
+import {
+  type CSSProperties,
+  Fragment,
+  type KeyboardEvent as ReactKeyboardEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
+import {
+  type NoteAnnotationDecorationInputs,
+  resolvedThreadIdsForNote,
+  setNoteAnnotationDecorations,
+} from "./annotations/decorations";
+import {
+  type AnnotationMenuState,
+  type AnnotationRange,
+  annotationAtCursor,
+  annotationMenuAnchor,
+  annotationRanges,
+  closedAnnotationMenu,
+} from "./annotations/menu";
 import {
   addAnnotationComment,
   createAnnotation,
@@ -105,49 +94,6 @@ import {
   setAnnotationResolved,
   updateAnnotationComment,
 } from "./annotations/threads";
-import type {
-  DocumentRecord,
-  RendererState,
-  RendererStore,
-} from "@skriuw/renderer-core/store/types";
-import type { WorkspaceOperation } from "@skriuw/renderer-core/contracts/workspace";
-import {
-  BOUNDED_BLOCK_LIMIT,
-  createBoundedDocument,
-  shouldUseBoundedEditor,
-  topLevelBlockAtPosition,
-  topLevelTextPosition,
-  type BoundedDocument,
-} from "./document/bounded";
-import { captureViewport, createWindowGrowth, restoreViewport } from "./document/window-growth";
-import {
-  countWords,
-  createProductPlugins,
-  linkPastedText,
-  productSchema,
-  serializeProductMarkdown,
-  slashMenuState,
-  toggleCheckItemAtSelection,
-  type SlashTrigger,
-} from "./schema";
-import {
-  createSearchPlugin,
-  followSearchDocument,
-  getSearchState,
-  searchPluginKey,
-  setSearch,
-  type EditorSearchTarget,
-} from "./search/plugin";
-import {
-  applySlashCommand,
-  filterSlashItems,
-  insertMedia,
-  type SlashAction,
-  type SlashCommand,
-} from "./menus/slash-commands";
-import { MediaLibraryPicker } from "./media/library-picker";
-import type { LibraryMediaKind } from "./media/library-picker";
-import { createMediaNodeView } from "./media/nodeview";
 import {
   deleteBlock,
   duplicateBlock,
@@ -156,142 +102,200 @@ import {
   topLevelBlockAt,
 } from "./blocks/commands";
 import {
+  type BlockMenuTarget,
+  type DragHandleController,
+  createDragHandle,
+} from "./blocks/drag-handle";
+import { blockRangePositions, findAnnotationLocation, findBlockLocation } from "./blocks/locations";
+import {
+  type TableCommand,
   firstTableCellTextPosition,
   isTableCommandAvailable,
   tableCommands,
-  type TableCommand,
 } from "./blocks/table-commands";
 import {
-  createDragHandle,
-  type BlockMenuTarget,
-  type DragHandleController,
-} from "./blocks/drag-handle";
-import { BubbleMenu, closedBubbleMenu, computeBubbleMenu } from "./menus/bubble";
+  codeBlockAtSelection,
+  createCodeBlockNodeView,
+  formatCodeBlockAtSelection,
+  openCodeBlockLanguageMenu,
+  toggleMermaidSource,
+} from "./code-blocks/nodeview";
+import { createDiagramNodeView } from "./diagrams/nodeview";
 import {
-  createEditorMenuStore,
-  useEditorMenu,
-  useEditorMenuValue,
-  type EditorMenuStore,
-} from "./menus/menu-store";
-import { DrawingOverlay } from "@/features/drawing/overlay";
-import { closeAnnotateMode } from "@/features/editor/annotate-mode";
+  BOUNDED_BLOCK_LIMIT,
+  type BoundedDocument,
+  createBoundedDocument,
+  shouldUseBoundedEditor,
+  topLevelBlockAtPosition,
+  topLevelTextPosition,
+} from "./document/bounded";
 import {
-  AnnotationMenu,
-  annotationAtCursor,
-  annotationRanges,
-  annotationMenuAnchor,
-  closedAnnotationMenu,
-  type AnnotationMenuState,
-  type AnnotationRange,
-} from "./annotations/menu";
+  type CachedNote,
+  createCachedNote,
+  createEditorState,
+  createSearchState,
+  emptyDocument,
+  fullDocumentHtml,
+  fullDocumentText,
+  selectStarterTitle,
+} from "./document/cached-note";
+import { preparedEditorDocuments } from "./document/prepared";
+import { REMOTE_APPLY_META, buildRemoteTr, mergeDocuments } from "./document/remote-merge";
+import { captureViewport, createWindowGrowth, restoreViewport } from "./document/window-growth";
+import { EDITOR_WORKING_SET_LIMIT, EditorWorkingSet } from "./document/working-set";
+import { drawingDocumentFor } from "./drawing-integration";
+import { excalidrawSceneFiles, pickExcalidrawFile, readExcalidrawImport } from "./excalidraw/files";
+import { insertExcalidrawScene } from "./excalidraw/insert";
+import { createExcalidrawNodeView, openExcalidrawNode } from "./excalidraw/nodeview";
 import {
+  type ImageDialog,
+  activateProvidedNode,
+  providedAssistant,
+  providedImageDialogs,
+  providedNodeViews,
+  providedPlugins,
+} from "./extensions";
+import { createFocusDimPlugin, refreshFocusDim } from "./focus/dim";
+import { createTypewriterPlugin } from "./focus/typewriter-scroll";
+import { createLineNumbersPlugin, refreshLineNumbers } from "./line-numbers/gutter";
+import { linesBefore } from "./line-numbers/model";
+import {
+  type LinkMenuSource,
   closedLinkMenu,
-  LinkMenu,
   linkAtCursor,
   linkAtPos,
   linkInRange,
   linkMenuAnchor,
-  type LinkMenuSource,
 } from "./links/menu";
+import { type LinkTarget, defaultLinkTarget, openLinkAt } from "./links/open";
+import { pasteMarkdown } from "./markdown/paste";
+import { insertInlineMath, insertMathBlock } from "./math/commands";
+import { createMathBlockNodeView, createMathInlineNodeView } from "./math/nodeview";
+import { workspaceMathRendering } from "./math/workspace-render";
+import { noteImageIds, readImageAlt, renameImageNode } from "./media/image-actions";
 import {
-  documentEdgeSelection,
-  documentEdgeWindowStart,
-  type DocumentEdge,
-} from "./navigation/document-edges";
-import { SearchWidget } from "./search/widget";
-import { JumpToLinePanel } from "./navigation/jump-to-line-panel";
+  collectImageFiles,
+  collectVideoFiles,
+  insertImages,
+  insertLibraryMedia,
+  insertVideos,
+  persistMediaFile,
+  pickImageFiles,
+  pickVideoFiles,
+} from "./media/image-input";
+import { type ImageTouchActions, createImageNodeViews } from "./media/image-nodeview";
+import { type LibraryMediaKind, MediaLibraryPicker } from "./media/library-picker";
+import { createMediaNodeView } from "./media/nodeview";
+import { closedBubbleMenu, computeBubbleMenu } from "./menus/bubble";
+import { ConnectedAnnotationMenu, ConnectedBubbleMenu, ConnectedLinkMenu } from "./menus/connected";
 import {
-  buildDocumentLineIndex,
-  documentLineAt,
-  documentLineTarget,
-  type DocumentLineIndex,
-} from "./navigation/document-lines";
+  type EditorMenuStore,
+  createEditorMenuStore,
+  useEditorMenuValue,
+} from "./menus/menu-store";
+import {
+  type SlashAction,
+  type SlashCommand,
+  applySlashCommand,
+  filterSlashItems,
+  insertMedia,
+} from "./menus/slash-commands";
+import {
+  SLASH_MENU_MAX_HEIGHT,
+  SLASH_MENU_WIDTH,
+  type SlashMenu,
+  closedSlashMenu,
+  slashMenuEqual,
+} from "./menus/slash-state";
 import {
   createDisplayRowLayoutCache,
   displayRowAt,
   displayRowPosition,
   viewDisplayRowLayout,
 } from "./navigation/display-rows";
+import {
+  type DocumentEdge,
+  documentEdgeSelection,
+  documentEdgeWindowStart,
+} from "./navigation/document-edges";
+import { documentLineAt, documentLineTarget } from "./navigation/document-lines";
+import {
+  DISPLAY_ROWS_TARGET,
+  type JumpTarget,
+  boundedJumpTarget,
+  readSelection,
+} from "./navigation/jump-target";
+import { JumpToLinePanel } from "./navigation/jump-to-line-panel";
+import { type NoteTarget, boundedNoteTarget } from "./note-target";
+import { deriveTitle } from "./note-title";
+import { SaveFailureBanner } from "./persistence/save-failure-banner";
+import { saveWithConflictRetry } from "./persistence/save-retry";
+import { SaveSequencer } from "./persistence/save-sequencer";
+import {
+  SAVE_CONFLICT_RETRIES,
+  SAVE_DEBOUNCE_MS,
+  SaveAttemptError,
+  afterNextPaint,
+} from "./persistence/save-timing";
 import { parseJumpToLineInput } from "./raw-markdown/model";
-import { drawingDocumentFor } from "./drawing-integration";
-import { useEditorBoundShortcuts } from "@/commands/editor-bound-shortcuts";
-import type { EditorBoundHandlersFor } from "@/commands/editor-bound-shortcuts";
-import type { NoteEditorShortcutId } from "./shortcuts/bound-ids";
-import { useEditorSearch } from "./search/use-search";
-import { documentSaveOperations } from "./tasks/linking";
-import { withFreshPastedTaskIdentities } from "./tasks/paste";
 import {
-  resolvedThreadIdsForNote,
-  setNoteAnnotationDecorations,
-  type NoteAnnotationDecorationInputs,
-} from "./annotations/decorations";
-import { blockRangePositions, findAnnotationLocation, findBlockLocation } from "./blocks/locations";
-import {
+  type RangeRevealRequest,
   registerBlockReveal,
   registerThreadReveal,
   takePendingBlockReveal,
   takePendingRangeReveal,
   takePendingThreadReveal,
-  type RangeRevealRequest,
 } from "./reveal-controller";
-import { SaveFailureBanner } from "./persistence/save-failure-banner";
-import { SaveSequencer } from "./persistence/save-sequencer";
-import { EDITOR_WORKING_SET_LIMIT, EditorWorkingSet } from "./document/working-set";
-import { preparedEditorDocuments } from "./document/prepared";
-import { boundedNoteTarget, type NoteTarget } from "./note-target";
-import { REMOTE_APPLY_META, buildRemoteTr, mergeDocuments } from "./document/remote-merge";
-import { saveWithConflictRetry } from "./persistence/save-retry";
-import { createTypewriterPlugin } from "./focus/typewriter-scroll";
-import { createFocusDimPlugin, refreshFocusDim } from "./focus/dim";
-import { createLineNumbersPlugin, refreshLineNumbers } from "./line-numbers/gutter";
-import { linesBefore } from "./line-numbers/model";
 import {
+  countWords,
+  createProductPlugins,
+  linkPastedText,
+  productSchema,
+  serializeProductMarkdown,
+  slashMenuState,
+  toggleCheckItemAtSelection,
+} from "./schema";
+import {
+  type EditorSearchTarget,
+  followSearchDocument,
+  getSearchState,
+  searchPluginKey,
+  setSearch,
+} from "./search/plugin";
+import { useEditorSearch } from "./search/use-search";
+import { SearchWidget } from "./search/widget";
+import type { NoteEditorShortcutId } from "./shortcuts/bound-ids";
+import { documentSaveOperations } from "./tasks/linking";
+import { withFreshPastedTaskIdentities } from "./tasks/paste";
+import {
+  UTILITY_JUMP_WIDTH,
+  UTILITY_MORPH_TRANSITION,
+  UTILITY_SEARCH_WIDTH,
+  UTILITY_SWAP_ENTER,
+  UTILITY_SWAP_EXIT,
+  UTILITY_SWAP_INITIAL,
+} from "./utility-motion";
+import {
+  type VimHost,
   carryVimState,
   createVimPlugin,
   isVimVisual,
   setVimEnabled,
-  type VimHost,
 } from "./vim/plugin";
 
 function selectAnnotations(state: RendererState) {
   return state.annotations;
 }
 
-const SAVE_DEBOUNCE_MS = 500;
-/** Animation frames stop in a hidden window, so a deferred save also has a plain timeout. */
-const AFTER_PAINT_FALLBACK_MS = 100;
 const BOUNDED_SEARCH_REFRESH_MS = 150;
-/**
- * A save that loses the revision race merges against the winner and tries
- * again; after this many losses the sequencer records the failure so the user
- * gets the retry banner instead of a silent loop.
- */
-const SAVE_CONFLICT_RETRIES = 3;
+
 const ANNOTATION_HOVER_CLOSE_MS = 160;
+
 const LINK_HOVER_CLOSE_MS = 200;
+
 const VIRTUAL_BLOCK_HEIGHT = 32;
+
 const WINDOW_SHIFT = Math.floor(BOUNDED_BLOCK_LIMIT / 2);
-const EASE_IN_OUT = [0.77, 0, 0.175, 1] as [number, number, number, number];
-const EASE_OUT = [0.23, 1, 0.32, 1] as [number, number, number, number];
-const UTILITY_SEARCH_WIDTH = 380;
-const UTILITY_JUMP_WIDTH = 196;
-const UTILITY_MORPH_TRANSITION = { duration: 0.22, ease: EASE_IN_OUT };
-/**
- * The outgoing panel leaves faster than the incoming one arrives, and the
- * arrival is held back until the box has started resizing. Without that gap
- * the crossfade lands inside the morph and the swap reads as instant.
- */
-const UTILITY_SWAP_ENTER = {
-  opacity: 1,
-  filter: "blur(0px)",
-  transition: { duration: 0.18, delay: 0.06, ease: EASE_OUT },
-};
-const UTILITY_SWAP_EXIT = {
-  opacity: 0,
-  filter: "blur(6px)",
-  transition: { duration: 0.1, ease: EASE_OUT },
-};
-const UTILITY_SWAP_INITIAL = { opacity: 0, filter: "blur(6px)" };
 
 type Props = {
   store: RendererStore;
@@ -301,40 +305,6 @@ type Props = {
    */
   selectNoteId?: (state: RendererState) => string | null;
   focusOnOpen?: boolean;
-};
-
-type CachedNote = {
-  state: EditorState;
-  revision: number;
-  /** The last document this device knew to be durable; the merge base for remote changes. */
-  baseDoc: ProseMirrorNode;
-  /** The store record identity this entry already reflects, so acks never read as remote edits. */
-  seenJson: unknown;
-  bounded: BoundedDocument | null;
-  searchState: EditorState | null;
-  scrollTop: number;
-  wholeSelected: boolean;
-  derivedTitle: string;
-};
-
-type SlashMenu = {
-  open: boolean;
-  trigger: SlashTrigger;
-  query: string;
-  index: number;
-  x: number;
-  y: number;
-  openUp: boolean;
-};
-
-const closedSlashMenu: SlashMenu = {
-  open: false,
-  trigger: "/",
-  query: "",
-  index: 0,
-  x: 0,
-  y: 0,
-  openUp: false,
 };
 
 function insertDroppedDrawings(
@@ -357,147 +327,6 @@ function insertDroppedDrawings(
     .catch((error: unknown) => console.error("excalidraw drop failed", error));
 }
 
-function slashMenuEqual(left: SlashMenu, right: SlashMenu): boolean {
-  return (
-    left.open === right.open &&
-    left.trigger === right.trigger &&
-    left.query === right.query &&
-    left.index === right.index &&
-    left.x === right.x &&
-    left.y === right.y &&
-    left.openUp === right.openUp
-  );
-}
-
-const SLASH_MENU_WIDTH = 264;
-const SLASH_MENU_MAX_HEIGHT = 324;
-
-/** Carries the revision a rejected save attempted, for the conflict retry. */
-class SaveAttemptError extends Error {
-  constructor(
-    override readonly cause: unknown,
-    readonly expectedRevision: number,
-  ) {
-    super("save attempt rejected");
-  }
-}
-
-function afterNextPaint(callback: () => void): () => void {
-  let frame: number | null = null;
-  let timeout: number | null = null;
-  function cancel() {
-    if (frame !== null) window.cancelAnimationFrame(frame);
-    if (timeout !== null) window.clearTimeout(timeout);
-    frame = null;
-    timeout = null;
-  }
-  function run() {
-    cancel();
-    callback();
-  }
-  frame = window.requestAnimationFrame(() => {
-    frame = null;
-    if (timeout !== null) window.clearTimeout(timeout);
-    timeout = window.setTimeout(run, 0);
-  });
-  timeout = window.setTimeout(run, AFTER_PAINT_FALLBACK_MS);
-  return cancel;
-}
-
-function emptyDocument(): ProseMirrorNode {
-  return productSchema.nodeFromJSON({ type: "doc", content: [{ type: "paragraph" }] });
-}
-
-function createEditorState(document: ProseMirrorNode, plugins: readonly Plugin[]): EditorState {
-  return EditorState.create({
-    doc: document,
-    plugins,
-  });
-}
-
-function createSearchState(document: ProseMirrorNode): EditorState {
-  return EditorState.create({ doc: document, plugins: [createSearchPlugin()] });
-}
-
-function createCachedNote(
-  record: DocumentRecord,
-  document: ProseMirrorNode,
-  extraPlugins: readonly Plugin[],
-  viewportHeight: number,
-): CachedNote {
-  const bounded = shouldUseBoundedEditor(document) ? createBoundedDocument(document) : null;
-  bounded?.narrowWindow(0, viewportHeight);
-  return {
-    state: createEditorState(bounded?.windowDocument() ?? document, extraPlugins),
-    revision: record.revision,
-    baseDoc: document,
-    seenJson: record.documentJson,
-    bounded,
-    searchState: null,
-    scrollTop: 0,
-    wholeSelected: false,
-    derivedTitle: deriveTitle(document),
-  };
-}
-
-function isStarterDocument(document: ProseMirrorNode): boolean {
-  const first = document.firstChild;
-  return (
-    first !== null &&
-    first.type.name === "heading" &&
-    document.childCount <= 2 &&
-    document.textContent === STARTER_TITLE
-  );
-}
-
-/**
- * A freshly created note opens with its "Untitled" heading selected so typing
- * immediately replaces the placeholder title. Applied outside
- * dispatchTransaction on purpose: the programmatic selection must not open the
- * bubble menu.
- */
-function selectStarterTitle(view: EditorView, entry: CachedNote): void {
-  const document = view.state.doc;
-  const first = document.firstChild;
-  if (!first || !isStarterDocument(document)) return;
-  const next = view.state.apply(
-    view.state.tr.setSelection(TextSelection.create(document, 1, 1 + first.content.size)),
-  );
-  view.updateState(next);
-  entry.state = next;
-}
-
-type JumpTarget =
-  | { kind: "display-rows" }
-  | { kind: "markdown-lines"; document: ProseMirrorNode; index: DocumentLineIndex };
-
-const DISPLAY_ROWS_TARGET: JumpTarget = { kind: "display-rows" };
-
-type MarkdownLineJumpTarget = Extract<JumpTarget, { kind: "markdown-lines" }>;
-
-function boundedJumpTarget(
-  entry: CachedNote | null,
-  storedMarkdown: (entry: CachedNote | null, document: ProseMirrorNode) => string | undefined,
-): MarkdownLineJumpTarget | null {
-  if (!entry?.bounded) {
-    return null;
-  }
-  const document = entry.bounded.fullDocument();
-  return {
-    kind: "markdown-lines",
-    document,
-    index: buildDocumentLineIndex(document, storedMarkdown(entry, document)),
-  };
-}
-
-function readSelection(state: EditorState, windowStart: number) {
-  const { $from } = state.selection;
-  return {
-    blockIndex: windowStart + $from.index(0),
-    offset: $from.depth === 0 ? 0 : $from.pos - $from.start(1),
-  };
-}
-
 function selectNoAssistant(): boolean {
   return false;
 }
@@ -512,52 +341,8 @@ function selectSettingsDocument(state: RendererState) {
   return state.settings;
 }
 
-function fullDocumentText(document: ProseMirrorNode): string {
-  return document.textBetween(0, document.content.size, "\n\n", (leaf) =>
-    leaf.type === productSchema.nodes.hard_break ? "\n" : "",
-  );
-}
-
-function fullDocumentHtml(document: ProseMirrorNode): string {
-  const container = window.document.createElement("div");
-  container.append(DOMSerializer.fromSchema(productSchema).serializeFragment(document.content));
-  return container.innerHTML;
-}
-
 function activeThreadOf(menu: AnnotationMenuState): string {
   return menu.open ? menu.threadId : "";
-}
-
-type ConnectedBubbleMenuProps = Omit<ComponentProps<typeof BubbleMenu>, "state"> & {
-  menus: EditorMenuStore;
-};
-
-function ConnectedBubbleMenu({ menus, ...props }: ConnectedBubbleMenuProps) {
-  const state = useEditorMenu(menus, "bubble");
-  return <BubbleMenu state={state} {...props} />;
-}
-
-type ConnectedLinkMenuProps = Omit<ComponentProps<typeof LinkMenu>, "state"> & {
-  menus: EditorMenuStore;
-};
-
-function ConnectedLinkMenu({ menus, ...props }: ConnectedLinkMenuProps) {
-  const state = useEditorMenu(menus, "link");
-  return <LinkMenu state={state} {...props} />;
-}
-
-type ConnectedAnnotationMenuProps = Omit<
-  ComponentProps<typeof AnnotationMenu>,
-  "state" | "thread"
-> & {
-  menus: EditorMenuStore;
-  annotations: RendererState["annotations"];
-};
-
-function ConnectedAnnotationMenu({ menus, annotations, ...props }: ConnectedAnnotationMenuProps) {
-  const state = useEditorMenu(menus, "annotation");
-  const thread = state.threadId ? (annotations.get(state.threadId) ?? null) : null;
-  return <AnnotationMenu state={state} thread={thread} {...props} />;
 }
 
 export function NoteEditor({
