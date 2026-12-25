@@ -81,7 +81,7 @@ export function AccountSection({ store, onRequestSignIn }: AccountSectionProps) 
   }, [user, sync.status.state]);
 
   useEffect(() => {
-    if (!user || browser) return;
+    if (!user) return;
     let mounted = true;
     function load() {
       listBlockedSyncOperations().then(
@@ -101,7 +101,7 @@ export function AccountSection({ store, onRequestSignIn }: AccountSectionProps) 
       mounted = false;
       window.clearInterval(interval);
     };
-  }, [browser, user]);
+  }, [user]);
 
   async function resolveBlocked(
     action: (blockedId: string) => Promise<SyncRecoveryView>,
@@ -224,7 +224,7 @@ export function AccountSection({ store, onRequestSignIn }: AccountSectionProps) 
       ) : null}
       {signedIn ? <SyncEncryptionPanel status={sync.status} /> : null}
       {signedIn ? <SyncUpdateNotice store={store} /> : null}
-      {user && !browser ? (
+      {user ? (
         <BlockedChanges
           recovery={recovery}
           error={recoveryError}

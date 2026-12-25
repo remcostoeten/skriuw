@@ -146,6 +146,16 @@ pub enum BrowserWorkerCommand {
     SyncEncryptionState,
     /// What this device can read and what its peers report.
     ReadSyncCapability,
+    /// The changes parked because they cannot upload, for the recovery list.
+    ListBlockedSyncOperations,
+    RetryBlockedSyncOperation {
+        blocked_id: String,
+        now_ms: i64,
+    },
+    DiscardBlockedSyncOperation {
+        blocked_id: String,
+        now_ms: i64,
+    },
     /// The user accepted that devices on an older release pause.
     AcceptOlderDevicePause {
         now_ms: i64,
@@ -289,6 +299,7 @@ pub enum BrowserWorkerValue {
     SyncEncryptionState(BrowserSyncEncryptionState),
     SyncRecoveryCode(String),
     SyncCapability(skriuw_domain::SyncCapabilityView),
+    SyncRecovery(skriuw_domain::SyncRecoveryView),
     NoteLockState(NoteLockState),
     NoteLockRecoveryCode(String),
     LockedDocuments(Vec<WorkspaceDocument>),

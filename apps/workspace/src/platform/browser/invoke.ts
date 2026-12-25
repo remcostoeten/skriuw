@@ -115,6 +115,17 @@ export async function invokeBrowser<T>(command: string, args: unknown): Promise<
   if (command === "read_sync_capability") {
     return requestExpecting("read_sync_capability", null, "sync_capability") as Promise<T>;
   }
+  if (command === "list_blocked_sync_operations") {
+    return requestExpecting("list_blocked_sync_operations", null, "sync_recovery") as Promise<T>;
+  }
+  if (command === "retry_blocked_sync_operation" || command === "discard_blocked_sync_operation") {
+    const { blockedId } = args as { blockedId: string };
+    return requestExpecting(
+      command,
+      { blockedId, nowMs: Date.now() },
+      "sync_recovery",
+    ) as Promise<T>;
+  }
   if (command === "accept_older_device_pause") {
     const { nowMs } = args as { nowMs: number };
     return requestExpecting(
