@@ -95,8 +95,7 @@ export default function DownloadPage() {
           <code className="font-mono text-[13px]">.msi</code>,{" "}
           <code className="font-mono text-[13px]">.deb</code>,{" "}
           <code className="font-mono text-[13px]">.rpm</code>, and AppImage files are attached to
-          each GitHub release. The AUR package can lag behind the latest release because upstream
-          publication is paused. Winget and Snap are not current install channels.
+          each GitHub release.
         </Note>
       </PageSection>
 

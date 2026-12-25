@@ -235,7 +235,7 @@ The desktop app around the editor: first run, encrypted sync, the command palett
 - **Storage settings**: settings show every stored image with its size and the notes that use it, and open the database or blobs folder in the file manager. They can also relocate the whole workspace (database, images, history, backups) to a new folder with a verified copy and an automatic restart.
 - **Agent access over MCP**: Settings → Agents turns on a local MCP server that Claude Code and other agents connect to with a copied command. While Skriuw is open, an agent can list and search the workspace, read and write notes in Markdown, create and move folders, trash and restore items, create and update tasks (standalone or as checklist lines inside a note), build databases shown as tables or boards with custom lanes, and create, read and update Excalidraw drawings. Every change goes through the same path as an edit in the window, so it syncs and appears live. The server listens on `127.0.0.1` only, needs a bearer token that can be rotated, and never reads or writes locked notes. See [ADR-0064](adr/0064-local-mcp-server-for-agents.md).
 - **Auto-updates**: the app has a built-in updater on top of a tag-driven, cross-platform release pipeline.
-- **Current install channels**: APT and dnf repositories, Homebrew, Scoop, and the AUR. macOS, Windows, and Linux release assets are available directly. Winget and Snap publication remain pending.
+- **Current install channels**: APT and dnf repositories, Homebrew, winget, Scoop, the AUR, Flatpak, and Nix, plus a container image of the browser app. macOS, Windows, and Linux release assets are available directly.
 
 ## AI
 
