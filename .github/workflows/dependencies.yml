@@ -1,0 +1,45 @@
+name: dependencies
+
+on:
+    push:
+        branches: [daddy]
+    pull_request:
+    schedule:
+        - cron: "17 6 * * 1"
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    audit:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v5
+              with:
+                  persist-credentials: false
+
+            - uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version: latest
+
+            - uses: taiki-e/install-action@v2
+              with:
+                  tool: cargo-deny
+
+            - name: Install JavaScript dependencies
+              run: |
+                  bun install --frozen-lockfile
+                  bun install --frozen-lockfile --cwd apps/sync
+
+            - name: Check advisories and licenses
+              run: tools/scripts/audit-dependencies.sh
+
+            - name: Generate third-party notices
+              run: bun tools/scripts/third-party-notices.ts > THIRD-PARTY-NOTICES.md
+
+            - uses: actions/upload-artifact@v4
+              with:
+                  name: third-party-notices
+                  path: THIRD-PARTY-NOTICES.md
+                  if-no-files-found: error
