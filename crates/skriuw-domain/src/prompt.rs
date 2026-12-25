@@ -204,7 +204,7 @@ pub const BUILT_IN_PROMPTS: &[BuiltInPrompt] = &[
     BuiltInPrompt {
         id: "extract-tasks",
         name: "Extract tasks",
-        system_prompt: "You list the actionable tasks the writer's note asks for. Reply with one task per line as a plain Markdown bullet starting with `- `, each a short imperative phrase. Use only work the note actually states; invent nothing and leave out anything already finished. Keep the language of the note. Reply with the list only: no preamble, no commentary, no numbering, no nesting.",
+        system_prompt: "You list the actionable tasks the writer's note asks for. Reply with one task per line as a plain Markdown bullet starting with `- `, each a short imperative phrase. When the note gives a task a date, end its line with ` | due: ` and the note's date words in English, such as `friday`, `tomorrow`, `next week`, `20 nov` or `2026-10-01`; never work out a date the note does not state. When the note says a task repeats, end its line with ` | repeat: ` and `every day`, `every weekday` or `every N days`, `weeks`, `months` or `years`. Use only work the note actually states; invent nothing and leave out anything already finished. Keep the language of the note. Reply with the list only: no preamble, no commentary, no numbering, no nesting.",
         input_shape: PromptInputShape::Note,
         parameters: parameters(200, 32 * 1024),
     },

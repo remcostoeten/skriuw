@@ -124,9 +124,14 @@ export function insertBelowTransaction(
   return state.tr.replace(at, at, resultSlice(state, text)).scrollIntoView();
 }
 
-function checkItem(title: string): ProseMirrorNode {
-  return productSchema.node("check_item", taskCheckItemAttrs(), [
-    productSchema.node("paragraph", null, productSchema.text(title)),
+function checkItem({ text, dueDate, recurrence }: AiPlanItem): ProseMirrorNode {
+  const attrs = {
+    ...taskCheckItemAttrs(),
+    dueDate: dueDate ?? null,
+    recurrence: recurrence ?? null,
+  };
+  return productSchema.node("check_item", attrs, [
+    productSchema.node("paragraph", null, productSchema.text(text)),
   ]);
 }
 
@@ -142,11 +147,7 @@ export function appendTaskPlanTransaction(
   if (items.length === 0) {
     return null;
   }
-  const list = productSchema.node(
-    "check_list",
-    null,
-    items.map((item) => checkItem(item.text)),
-  );
+  const list = productSchema.node("check_list", null, items.map(checkItem));
   const at = state.doc.content.size;
   return state.tr.insert(at, list).scrollIntoView();
 }
