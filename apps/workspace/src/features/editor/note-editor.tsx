@@ -50,10 +50,10 @@ import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-se
 import { noop } from "@skriuw/shared/helpers/noop";
 import { AnimatePresence, motion } from "motion/react";
 import type { Node as ProseMirrorNode } from "prosemirror-model";
-import type { EditorState } from "prosemirror-state";
 import {
   AllSelection,
   type Command,
+  type EditorState,
   NodeSelection,
   type Plugin,
   TextSelection,
