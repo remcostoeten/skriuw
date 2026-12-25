@@ -5,8 +5,8 @@ Skriuw imports local exports. Note content stays on the device.
 Open the command palette and choose:
 
 - **Import notes from folder…** for Markdown, text, Obsidian vaults, extracted
-  Notion exports, TextBundles, Joplin RAW exports, or Google Keep Takeout
-  folders.
+  Notion exports, TextBundles, Joplin RAW exports, Logseq graphs, or Google Keep
+  Takeout folders.
 - **Import provider export…** for ZIP, `.bear2bk`, `.enex`, Markdown, text,
   Simplenote JSON, Standard Notes backups, or Notion CSV files.
 
@@ -42,6 +42,13 @@ maps supported frontmatter, resolves unambiguous image embeds, and imports
 wikilinks when their target title is unique. Alias (`[[target|label]]`) and
 heading (`[[target#heading]]`) wikilinks stay as source text. Complex
 frontmatter remains exact raw Markdown.
+
+### Logseq
+
+Choose the graph folder, the one that holds `pages` and `journals`. Journal files
+become journal days, and `TODO` and `DONE` blocks become checklist items with
+their scheduled or deadline date. Page properties and tags carry over. Block
+references and queries stay as text.
 
 ### Notion
 

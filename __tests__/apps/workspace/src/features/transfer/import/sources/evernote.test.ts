@@ -181,7 +181,10 @@ test("image attachments are carried along and linked from the note", () => {
     ),
   );
   const bundle = evernoteSource.parse(tree({ files: [{ relativePath: "Export.enex", content }] }));
-  assert.equal(bundle.notes[0]?.markdown, `![chart 1.png](_attachments/${hash}.png)\n\n(attachment)`);
+  assert.equal(
+    bundle.notes[0]?.markdown,
+    `![chart 1.png](_attachments/${hash}.png)\n\n(attachment)`,
+  );
   assert.deepEqual(
     [...(bundle.embeddedFiles ?? [])].map(([path, stored]) => [
       path,

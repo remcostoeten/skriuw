@@ -89,6 +89,7 @@ export function transferCommands(
         "simplenote",
         "apple notes",
         "joplin",
+        "logseq",
       ],
       icon: <UploadIcon size={15} />,
       run: () => {

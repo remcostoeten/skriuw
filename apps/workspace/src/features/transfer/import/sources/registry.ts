@@ -5,6 +5,7 @@ import { dayOneSource } from "./day-one";
 import { evernoteSource } from "./evernote";
 import { joplinSource } from "./joplin";
 import { keepSource } from "./keep";
+import { logseqSource } from "./logseq";
 import { markdownSource } from "./markdown";
 import { notionSource } from "./notion";
 import { obsidianSource } from "./obsidian";
@@ -23,6 +24,7 @@ export const importSources: readonly ImportSourceAdapter[] = [
   simplenoteSource,
   bearSource,
   notionSource,
+  logseqSource,
   obsidianSource,
   appleNotesSource,
   plainTextSource,
