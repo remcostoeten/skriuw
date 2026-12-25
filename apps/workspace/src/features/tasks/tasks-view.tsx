@@ -1,3 +1,4 @@
+import { SavedTaskFilters } from "./saved-filters";
 import "./tasks.css";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -751,6 +752,9 @@ export function TasksView({ store }: Props) {
             /
           </kbd>
         </div>
+        <div className="mx-0.5 -mt-2 mb-2.5 flex-none empty:hidden">
+          <SavedTaskFilters store={store} query={query} onApply={setQuery} />
+        </div>
         <div className="px-[9px] pb-[5px] text-[11px] text-theme-dim">View</div>
         <div
           role="tablist"
@@ -904,6 +908,7 @@ export function TasksView({ store }: Props) {
                   </button>
                 ) : null}
               </div>
+              <SavedTaskFilters store={store} query={query} onApply={setQuery} />
             </div>
           ) : null}
           {notice ? (
