@@ -405,6 +405,7 @@ if gate_includes rust; then
   fi
 fi
 if gate_includes desktop; then
+  run_step "Desktop bridge lint" "desktop-clippy" cargo clippy --manifest-path apps/workspace/src-tauri/Cargo.toml --all-targets --all-features --locked -- -D warnings
   run_step "Desktop bridge test suite" "desktop-tests" cargo test --manifest-path apps/workspace/src-tauri/Cargo.toml --locked --no-fail-fast
   print_metric "$(rust_test_summary "$last_log")"
 fi

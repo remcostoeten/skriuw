@@ -49,10 +49,10 @@ fn register_sign_in_scheme(app: &tauri::AppHandle) {
     #[cfg(any(target_os = "linux", all(debug_assertions, windows)))]
     {
         use tauri_plugin_deep_link::DeepLinkExt;
-        if cfg!(debug_assertions) || std::env::var_os("APPIMAGE").is_some() {
-            if let Err(error) = app.deep_link().register("skriuw") {
-                eprintln!("skriuw:// scheme registration failed: {error}");
-            }
+        if (cfg!(debug_assertions) || std::env::var_os("APPIMAGE").is_some())
+            && let Err(error) = app.deep_link().register("skriuw")
+        {
+            eprintln!("skriuw:// scheme registration failed: {error}");
         }
     }
     #[cfg(not(any(target_os = "linux", all(debug_assertions, windows))))]
