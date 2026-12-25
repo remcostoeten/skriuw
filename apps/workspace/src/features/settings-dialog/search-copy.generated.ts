@@ -255,7 +255,7 @@ export const SETTINGS_SEARCH_COPY = {
   ],
   account: [
     "Signed-in devices",
-    "Devices could not be loaded",
+    "Devices are not available",
     "Try again",
     "Sign out",
     "Every other device",
@@ -678,7 +678,7 @@ export const SETTINGS_SEARCH_GROUPS = {
       hint: "",
       keywords: "",
       rows: [
-        { label: "Devices could not be loaded", detail: "" },
+        { label: "Devices are not available", detail: "" },
         { label: "Every other device", detail: "They stop syncing until signed in again. Their notes stay on them." },
       ],
     },
