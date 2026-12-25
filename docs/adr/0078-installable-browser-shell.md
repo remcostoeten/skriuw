@@ -1,4 +1,4 @@
-# ADR-0040: The browser build is an installable shell that never caches workspace data
+# ADR-0078: The browser build is an installable shell that never caches workspace data
 
 - Status: accepted
 - Date: 2026-09-10

@@ -66,7 +66,7 @@ A rich text editor that saves plain Markdown, with a raw source view, Vim mode, 
   - Unsupported Mermaid syntax remains editable source instead of being discarded.
   - Sequence, state, class, and ER fences, and flowcharts the editable block cannot parse, render a themed read-only preview inside the code block. The preview has a Source/Preview toggle and an Expand view, and `/sequence`, `/state`, `/class`, `/er` insert templates. The fence stays the only stored form.
 - **Excalidraw drawings**: `/excalidraw` inserts a drawing block for shapes, arrows, freehand lines, text and images, edited in a full-window Excalidraw editor and shown in the note as a themed preview. `/import` (Import Excalidraw file), or dropping a `.excalidraw` file on a note, brings in an official Excalidraw file or a PNG or SVG exported with the scene embedded; Save writes an official `.excalidraw` file that excalidraw.com opens unchanged. The drawing is stored in the note and round-trips through Markdown as an `excalidraw` fence. See [Excalidraw drawings](specs/excalidraw-drawings.md).
-- **Math**: `/math` or a line holding only `$$` followed by Enter inserts a display math block. Its TeX source sits above a live KaTeX preview while the caret is in it. `/inline` or `mod+alt+e` inserts inline math, or turns the selected text into it, and Enter or a click opens its TeX field. See [ADR-0053](adr/0053-math-blocks-and-the-dollar-trigger.md).
+- **Math**: `/math` or a line holding only `$$` followed by Enter inserts a display math block. Its TeX source sits above a live KaTeX preview while the caret is in it. `/inline` or `mod+alt+e` inserts inline math, or turns the selected text into it, and Enter or a click opens its TeX field. See [ADR-0082](adr/0082-math-blocks-and-the-dollar-trigger.md).
   - Arrow keys step into and out of both kinds. Escape returns to the text. TeX errors show as a short message instead of breaking the note. Rendered math exposes MathML to screen readers.
   - Math exports as standard `$...$` and `$$` fenced Markdown. Typing `$` still opens the people menu, and a lone `$name` never reads back as math. Pasted `\(...\)`, `\[...\]`, and dollar math become math nodes, while escaped delimiters and code remain literal.
   - Editor settings accept workspace macros with arguments and validate definitions before saving. Changes refresh existing previews and sync with the workspace. Markdown exports preserve macro commands, so other editors need the same definitions.
@@ -252,11 +252,11 @@ Every AI feature is off until you enable it, and nothing leaves the device witho
 
 The browser build installs on a phone or tablet and switches to a touch layout below 900px.
 
-- **Installable browser build**: the web build at `/app/` installs to a home screen with its own icon and the palette you chose. See [ADR-0040](adr/0040-installable-browser-shell.md).
+- **Installable browser build**: the web build at `/app/` installs to a home screen with its own icon and the palette you chose. See [ADR-0078](adr/0078-installable-browser-shell.md).
   - It starts from disk when offline, and asks the browser for persistent storage so the workspace is not evicted. The app states when the browser denies the request, and export remains possible.
   - The installed icon offers "New journal entry" and "New note" shortcuts.
   - The app appears in the system share sheet. Shared text or a link becomes a new note with the page title as its heading.
-- **Compact shell**: below 900px the rail becomes a bottom tab bar, and the tree and inspector become edge sheets over the note. See [ADR-0041](adr/0041-compact-shell-and-touch-gestures.md).
+- **Compact shell**: below 900px the rail becomes a bottom tab bar, and the tree and inspector become edge sheets over the note. See [ADR-0080](adr/0080-compact-shell-and-touch-gestures.md).
   - Open a sheet from the toolbar or with a pull from either screen edge. Close it with a tap outside, its own close control, Escape, a pull back toward the edge, or by picking a note.
   - The page behind a sheet is inert, and the split view stacks.
   - Everything is sized from the visual viewport, so an open keyboard shrinks the shell instead of hiding it.

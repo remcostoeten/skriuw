@@ -3,7 +3,7 @@
 - Status: accepted
 - Date: 2026-07-25
 
-> Superseded for the v2 filesystem layout by [ADR-0049](0049-v2-repository-layout.md). This record preserves the historical import decision and its original top-level `v2/` context.
+> Superseded for the v2 filesystem layout by [ADR-0081](0081-v2-repository-layout.md). This record preserves the historical import decision and its original top-level `v2/` context.
 
 ## Context
 

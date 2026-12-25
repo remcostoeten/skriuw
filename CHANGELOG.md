@@ -508,7 +508,7 @@ repository root, tagged `v2-v*`), which continues the version line the v1 deskto
 - **Full-text content search** over prose with SQLite FTS5, ranked and
   highlighted ([ADR-0041](docs/adr/0041-full-text-search-index.md), #362).
 - **Installable browser build** with a compact touch shell, edge drawers and
-  tab overflow ([ADR-0040](docs/adr/0040-installable-browser-shell.md), #366,
+  tab overflow ([ADR-0078](docs/adr/0078-installable-browser-shell.md), #366,
   #368).
 - **Journal:** daily templates, On this day, a phone day view, week, month and
   year steps, and a Go to date dialog (#370, #376).

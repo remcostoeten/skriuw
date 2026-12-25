@@ -1,4 +1,4 @@
-# ADR-0053: Math blocks and the dollar trigger
+# ADR-0082: Math blocks and the dollar trigger
 
 - Status: accepted
 - Date: 2026-09-29

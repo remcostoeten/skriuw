@@ -411,6 +411,7 @@ if gate_includes desktop; then
 fi
 if gate_includes renderer; then
   run_step "Test layout" "test-layout" "$repo_dir/tools/scripts/check-test-layout.sh"
+  run_step "Decision record index" "adr-index" "$repo_dir/tools/scripts/check-adr-index.sh"
   run_step "UI architecture regression suite" "ui-architecture-tests" bun --cwd="$repo_dir/apps/workspace/harnesses/ui-architecture" run test
   print_metric "$(vitest_summary "$last_log")"
   run_step "Renderer-store regression suite" "renderer-store-tests" bun --cwd="$repo_dir/apps/workspace/harnesses/renderer-store" run test

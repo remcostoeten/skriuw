@@ -1,4 +1,4 @@
-# ADR-0049: Group the v2 repository by product boundary
+# ADR-0081: Group the v2 repository by product boundary
 
 - Status: accepted
 - Date: 2026-09-21

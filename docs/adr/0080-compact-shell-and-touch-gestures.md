@@ -1,4 +1,4 @@
-# ADR-0041: The compact shell is one column with sheets, a tab bar, and touch-owned gestures
+# ADR-0080: The compact shell is one column with sheets, a tab bar, and touch-owned gestures
 
 - Status: accepted
 - Date: 2026-09-15
@@ -11,7 +11,7 @@ screen, with no way to dismiss either panel. Pointer affordances carry the same
 problem: reordering is a drag, the item menu is a right click, hover reveals
 close buttons, and 28px rows are below any touch target guideline.
 
-ADR-0040 made the browser build installable. Installed on a phone, it has to
+ADR-0078 made the browser build installable. Installed on a phone, it has to
 behave like an application on that phone, and the desktop layout cannot be
 squeezed into one.
 
