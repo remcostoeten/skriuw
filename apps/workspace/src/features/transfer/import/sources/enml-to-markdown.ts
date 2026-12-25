@@ -82,10 +82,13 @@ const INLINE_MARKERS: Record<string, string> = {
  * Converts an ENML (Evernote note markup) body to Markdown without a DOM.
  * Handles block structure (divs as lines, headings, lists, tables, code
  * blocks), the common inline marks, links, checkboxes, and horizontal rules.
- * `en-media` attachments and `en-crypt` blocks are counted for warnings and
- * replaced by short placeholders.
+ * `en-media` elements `resolveMedia` cannot turn into Markdown, and `en-crypt`
+ * blocks, are counted for warnings and replaced by short placeholders.
  */
-export function enmlToMarkdown(enml: string): EnmlConversion {
+export function enmlToMarkdown(
+  enml: string,
+  resolveMedia: (hash: string) => string | null = () => null,
+): EnmlConversion {
   const bodyMatch = /<en-note[^>]*>([\s\S]*?)<\/en-note>/i.exec(enml);
   const body = bodyMatch?.[1] ?? enml;
   const lines: string[] = [];
@@ -208,8 +211,11 @@ export function enmlToMarkdown(enml: string): EnmlConversion {
     const { name, closing, selfClosing, attributes } = tag;
     if (name === "en-media") {
       if (!closing) {
-        mediaCount += 1;
-        append("(attachment)");
+        const embedded = resolveMedia(attributeValue(attributes, "hash")?.toLowerCase() ?? "");
+        if (embedded === null) {
+          mediaCount += 1;
+        }
+        append(embedded ?? "(attachment)");
       }
       continue;
     }

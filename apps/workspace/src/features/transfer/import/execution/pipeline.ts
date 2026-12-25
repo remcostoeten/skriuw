@@ -225,6 +225,7 @@ export async function importNotesFromPath(
           total,
           cancellable: true,
         }),
+      new Map(candidates.flatMap((candidate) => [...(candidate.bundle.embeddedFiles ?? [])])),
     );
     for (const candidate of candidates) {
       for (const mode of duplicateModes) {

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { test } from "vitest";
+import { md5Hex } from "@/features/transfer/import/parsing/md5";
 import type { MarkdownTree } from "@/features/transfer/import/parsing/tree";
 import { detectImportSource } from "@/features/transfer/import/parsing/bundle";
 import { importSources } from "@/features/transfer/import/sources/registry";
@@ -156,4 +158,36 @@ test("empty inline marks collapse instead of leaving bare markers", () => {
     "<en-note><div>before <b> </b>after <b>kept </b>tail</div></en-note>",
   );
   assert.equal(markdown, "before after **kept** tail");
+});
+
+test("attachment digests match the md5 evernote links them by", () => {
+  assert.equal(md5Hex(new TextEncoder().encode("")), "d41d8cd98f00b204e9800998ecf8427e");
+  assert.equal(md5Hex(new TextEncoder().encode("abc")), "900150983cd24fb0d6963f7d28e17f72");
+  assert.equal(
+    md5Hex(new TextEncoder().encode("a".repeat(120))),
+    createHash("md5").update("a".repeat(120)).digest("hex"),
+  );
+});
+
+test("image attachments are carried along and linked from the note", () => {
+  const bytes = Buffer.from("pretend-png-bytes");
+  const hash = createHash("md5").update(bytes).digest("hex");
+  const resources = `<resource><data encoding="base64">\n${bytes.toString("base64")}\n</data><mime>image/png</mime><resource-attributes><file-name>chart [1].png</file-name></resource-attributes></resource><resource><data encoding="base64">${Buffer.from("pdf").toString("base64")}</data><mime>application/pdf</mime></resource>`;
+  const content = enex(
+    noteBlock(
+      "Report",
+      `<div><en-media type="image/png" hash="${hash.toUpperCase()}"/></div><div><en-media type="application/pdf" hash="${createHash("md5").update("pdf").digest("hex")}"/></div>`,
+      resources,
+    ),
+  );
+  const bundle = evernoteSource.parse(tree({ files: [{ relativePath: "Export.enex", content }] }));
+  assert.equal(bundle.notes[0]?.markdown, `![chart 1.png](_attachments/${hash}.png)\n\n(attachment)`);
+  assert.deepEqual(
+    [...(bundle.embeddedFiles ?? [])].map(([path, stored]) => [
+      path,
+      Buffer.from(stored).toString(),
+    ]),
+    [[`_attachments/${hash}.png`, "pretend-png-bytes"]],
+  );
+  assert.equal(bundle.warnings.length, 1);
 });

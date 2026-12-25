@@ -14,7 +14,11 @@ import {
 import type { MarkdownImportPlan } from "@/features/transfer/import/planning/markdown";
 import { requestRemoteImageChoice } from "@/features/transfer/dialogs/remote-images-controller";
 import { throwIfImportCancelled } from "@/features/transfer/dialogs/progress-controller";
-import { downloadRemoteMedia, importMarkdownImage } from "@/features/transfer/files/access";
+import {
+  downloadRemoteMedia,
+  importMarkdownImage,
+  storeNoteImage,
+} from "@/features/transfer/files/access";
 import type { CommitOperations } from "./pipeline";
 
 type ImportedImages = {
@@ -46,13 +50,18 @@ export async function preflightPlannedImages(
   sourceDir: string,
   signal: AbortSignal,
   onProgress: (completed: number, total: number) => void,
+  embeddedFiles: ReadonlyMap<string, Uint8Array> = new Map(),
 ): Promise<Map<string, StoredImagePayload | null>> {
   const paths = [...new Set(plans.flatMap(plannedImagePaths))];
   const cache = new Map<string, StoredImagePayload | null>();
   for (const [index, path] of paths.entries()) {
     throwIfImportCancelled(signal);
     try {
-      cache.set(path, await importMarkdownImage(sourceDir, path));
+      const bytes = embeddedFiles.get(path);
+      cache.set(
+        path,
+        bytes ? await storeNoteImage(bytes) : await importMarkdownImage(sourceDir, path),
+      );
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {
         throw error;

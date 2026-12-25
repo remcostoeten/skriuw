@@ -7,5 +7,6 @@ export {
   pickImportFile,
   pickImportFiles,
   prepareImportSources,
+  storeNoteImage,
   takeOpenedFiles,
 } from "@/platform/runtime/commands";
