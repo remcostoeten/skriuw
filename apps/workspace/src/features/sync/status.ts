@@ -49,7 +49,7 @@ export function syncDescription(status: WorkspaceSyncStatus, browser: boolean): 
     case "retrying":
       return "Cloud is temporarily unavailable. Sync retries automatically.";
     case "blocked":
-      return browser ? browserBlockedText(status.reason) : blockedStateText(status.reason);
+      return blockedStateText(status.reason);
   }
 }
 
@@ -108,18 +108,6 @@ export function syncSummary(status: WorkspaceSyncStatus): string {
       return "Cloud unavailable, retrying…";
     case "blocked":
       return "Sync stopped, changes blocked";
-  }
-}
-
-function browserBlockedText(reason: string): string {
-  switch (reason) {
-    case "push_conflict":
-    case "protocol_mismatch":
-    case "storage_failure":
-    case "server_too_old":
-      return blockedStateText(reason);
-    default:
-      return "Sync stopped because the cloud rejected a local change. Retry sync. Reviewing individual blocked changes needs the desktop app for now.";
   }
 }
 

@@ -9,11 +9,12 @@ use crate::{
     cycle::{
         BLOCKED_REASON_AUTHORIZATION_DENIED, BLOCKED_REASON_ENCRYPTION_DOWNGRADE_REFUSED,
         BLOCKED_REASON_ENCRYPTION_KEY_REQUIRED, BLOCKED_REASON_LOG_TRUNCATED,
-        BLOCKED_REASON_LOG_TRUNCATED_WITHOUT_CHECKPOINT, BLOCKED_REASON_REJECTED_CHECKPOINT,
-        BLOCKED_REASON_SERVER_TOO_OLD, SyncCycleConfig, SyncCycleOutcome, SyncStatus,
-        encryption_mismatch, refused_by_encrypted_workspace, storage_failure,
+        BLOCKED_REASON_LOG_TRUNCATED_WITHOUT_CHECKPOINT, BLOCKED_REASON_QUOTA_EXCEEDED,
+        BLOCKED_REASON_REJECTED_CHECKPOINT, BLOCKED_REASON_SERVER_TOO_OLD, SyncCycleConfig,
+        SyncCycleOutcome, SyncStatus, encryption_mismatch, refused_by_encrypted_workspace,
+        storage_failure,
     },
-    http::VALIDATION_DETAIL_WORKSPACE_ENCRYPTED,
+    http::{VALIDATION_DETAIL_QUOTA_EXCEEDED, VALIDATION_DETAIL_WORKSPACE_ENCRYPTED},
     seal::WorkspaceSealer,
     transport::{SyncCancellation, SyncClock, SyncTransport, TransportError},
 };
@@ -498,6 +499,14 @@ fn checkpoint_failure(
         TransportError::Validation(detail) if detail == VALIDATION_DETAIL_WORKSPACE_ENCRYPTED => {
             let (reason, detail) = refused_by_encrypted_workspace(false);
             blocked(clock, config, reason, detail)
+        }
+        TransportError::Validation(detail) if detail == VALIDATION_DETAIL_QUOTA_EXCEEDED => {
+            blocked(
+                clock,
+                config,
+                BLOCKED_REASON_QUOTA_EXCEEDED,
+                "cloud storage for this workspace is full",
+            )
         }
         TransportError::Validation(_)
         | TransportError::Conflict(_)

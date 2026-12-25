@@ -98,6 +98,8 @@ export function describeSyncStatus(status: WorkspaceSyncStatus): SyncPresentatio
  */
 export function blockedStateText(reason: string, detail: string | null): string {
   switch (reason) {
+    case "quota_exceeded":
+      return "Cloud storage for this workspace is full. Your changes are safe on this device, and sync retries on its own.";
     case "authorization_denied":
       return "The cloud denied access to this workspace. Review the blocked changes, then retry.";
     case "push_conflict":

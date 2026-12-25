@@ -58,6 +58,7 @@ test("maps whole-queue blocked reasons to actionable copy", () => {
     "rejected_acknowledgement",
     "rejected_checkpoint",
     "storage_failure",
+    "quota_exceeded",
   ].map(blockedStateText);
   for (const text of known) {
     assert.notEqual(text, fallback);

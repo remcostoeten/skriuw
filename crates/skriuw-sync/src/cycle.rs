@@ -18,13 +18,16 @@ use crate::{
         SyncAssetStore, externalize_asset_content, externalize_oversized_operations,
         resolve_asset_content, resolve_chunked_operations,
     },
-    http::VALIDATION_DETAIL_WORKSPACE_ENCRYPTED,
+    http::{VALIDATION_DETAIL_QUOTA_EXCEEDED, VALIDATION_DETAIL_WORKSPACE_ENCRYPTED},
     seal::{OpenFailure, WorkspaceSealer},
     transport::{SyncCancellation, SyncClock, SyncTransport, TransportError},
 };
 
 pub const BLOCKED_REASON_AUTHORIZATION_DENIED: &str = "authorization_denied";
 pub const BLOCKED_REASON_REJECTED_BATCH: &str = "rejected_batch";
+/// The cloud storage of this workspace is full. Nothing is parked or dropped:
+/// the batch stays queued and uploads once retention frees space.
+pub const BLOCKED_REASON_QUOTA_EXCEEDED: &str = "quota_exceeded";
 pub const BLOCKED_REASON_PUSH_CONFLICT: &str = "push_conflict";
 pub const BLOCKED_REASON_PROTOCOL_MISMATCH: &str = "protocol_mismatch";
 pub const BLOCKED_REASON_REJECTED_ACKNOWLEDGEMENT: &str = "rejected_acknowledgement";
@@ -852,6 +855,13 @@ impl Cycle<'_> {
             {
                 let (reason, detail) = refused_by_encrypted_workspace(self.sealer.is_some());
                 PushFailure::Return(self.release_blocked(operation_ids, reason, detail))
+            }
+            TransportError::Validation(detail) if detail == VALIDATION_DETAIL_QUOTA_EXCEEDED => {
+                PushFailure::Defer(self.release_blocked(
+                    operation_ids,
+                    BLOCKED_REASON_QUOTA_EXCEEDED,
+                    "cloud storage for this workspace is full",
+                ))
             }
             TransportError::Validation(detail) => {
                 let detail = detail.clone();

@@ -633,3 +633,32 @@ describe("public sync validation and ordered-log integration", () => {
     expect(logText).not.toContain("Folder");
   });
 });
+
+describe("public sync rate limit", () => {
+  it("answers 429 with a retry hint, only after the caller is authorized", async () => {
+    const context = createContext();
+    const keys: string[] = [];
+    const dependencies = {
+      ...context.dependencies,
+      rateLimiter: {
+        async limit({ key }: { key: string }) {
+          keys.push(key);
+          return { success: false };
+        },
+      },
+    };
+    const anonymous = await handlePublicSyncRequest(
+      pushRequest("workspace-limited", goldenPush, null),
+      dependencies,
+    );
+    expect(anonymous.status).toBe(401);
+    expect(keys).toEqual([]);
+
+    context.memberships.allow("workspace-limited");
+    const limited = await handlePublicSyncRequest(pushRequest("workspace-limited"), dependencies);
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get("Retry-After")).toBe("60");
+    expect(await responseBody(limited)).toEqual({ error: "rate_limited" });
+    expect(keys).toEqual(["workspace-limited"]);
+  });
+});

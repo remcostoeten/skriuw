@@ -147,6 +147,7 @@ export default {
                       contentStore: new WorkspaceContentStore(env.SYNC_CONTENT),
                       log: logSyncSecurityEvent,
                       nowEpochSeconds,
+                      rateLimiter: env.SYNC_RATE_LIMIT,
                     });
       if (response.status === 101) {
         return response;

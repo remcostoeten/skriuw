@@ -1,8 +1,10 @@
 import type { BetterAuthPlugin } from "better-auth";
 import { offerProviderLink, type ProviderIdentity } from "./provider-link";
+import { RATE_LIMIT_RETRY_SECONDS, type RateLimiter, withinRateLimit } from "./rate-limit";
 
 export type AuthEnv = Env & {
   AUTH_DB: D1Database;
+  AUTH_RATE_LIMIT?: RateLimiter;
   AUTH_TRUSTED_ORIGINS: string;
   BETTER_AUTH_API_KEY?: string;
   BETTER_AUTH_SECRET?: string;
@@ -87,6 +89,16 @@ export async function handleAuthRequest(request: Request, env: AuthEnv): Promise
   }
   if (!env.BETTER_AUTH_SECRET || env.BETTER_AUTH_SECRET.length < 32) {
     return withHeaders(Response.json({ error: "auth_not_configured" }, { status: 503 }), headers);
+  }
+  const clientAddress = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  if (request.method === "POST" && !(await withinRateLimit(env.AUTH_RATE_LIMIT, clientAddress))) {
+    return withHeaders(
+      Response.json(
+        { error: "rate_limited" },
+        { status: 429, headers: { "Retry-After": String(RATE_LIMIT_RETRY_SECONDS) } },
+      ),
+      headers,
+    );
   }
 
   let identity: ProviderIdentity | null = null;

@@ -75,6 +75,8 @@ export function blockedItemRetryable(reasonCode: string): boolean {
 /** Human explanation of a whole-queue blocked sync state. */
 export function blockedStateText(reason: string): string {
   switch (reason) {
+    case "quota_exceeded":
+      return "Cloud storage for this workspace is full. Your changes are safe on this device, and sync retries on its own.";
     case "authorization_denied":
       return "The cloud denied this workspace access. Check the blocked changes below, then retry sync.";
     case "push_conflict":

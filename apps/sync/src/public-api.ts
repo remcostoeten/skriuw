@@ -10,6 +10,7 @@ import {
 } from "./access";
 import { readBoundedBytes } from "./bounded-body";
 import { type WorkspaceContentStore, isContentDigest } from "./content-store";
+import { RATE_LIMIT_RETRY_SECONDS, type RateLimiter, withinRateLimit } from "./rate-limit";
 import {
   type AcknowledgementResult,
   MAX_CLIENT_CAPABILITY,
@@ -109,6 +110,7 @@ export type PublicSyncDependencies = {
   contentStore: WorkspaceContentStore;
   log(event: SyncSecurityLogEvent): void;
   nowEpochSeconds(): number;
+  rateLimiter?: RateLimiter;
 };
 
 type SyncRoute = {
@@ -132,6 +134,7 @@ type PublicErrorCode =
   | "checkpoint_not_found"
   | "log_truncated"
   | "quota_exceeded"
+  | "rate_limited"
   | "upgrade_required"
   | "internal_error";
 
@@ -168,6 +171,9 @@ export async function handlePublicSyncRequest(
       throw accessError(access.code);
     }
     requireMethod(request.method, route);
+    if (!(await withinRateLimit(dependencies.rateLimiter, route.workspaceId))) {
+      throw new PublicApiError(429, "rate_limited");
+    }
 
     if (route.name === "events") {
       return await handleEventsRequest(request, route, access.access, dependencies);
@@ -272,7 +278,13 @@ export async function handlePublicSyncRequest(
       method: request.method,
       ...(publicError.reason === undefined ? {} : { reason: publicError.reason }),
     });
-    return jsonError(publicError.status, publicError.code, authHeaders(publicError.code));
+    return jsonError(
+      publicError.status,
+      publicError.code,
+      publicError.status === 429
+        ? { "Retry-After": String(RATE_LIMIT_RETRY_SECONDS) }
+        : authHeaders(publicError.code),
+    );
   }
 }
 
