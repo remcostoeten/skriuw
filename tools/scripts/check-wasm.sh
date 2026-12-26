@@ -17,3 +17,6 @@ bun --cwd=apps/workspace run e2e:browser-storage
 bun --cwd=apps/workspace run e2e:browser-reset
 bun --cwd=apps/workspace run e2e:browser-account-switch
 bun --cwd=apps/workspace run e2e
+node apps/workspace/performance/run.mjs --context wide-1000/50,wide-1000/150 --gate deterministic --output .build/perf/wide-1000.json
+bun --cwd=apps/workspace run build:frontend
+node tools/scripts/check-startup-size.mjs

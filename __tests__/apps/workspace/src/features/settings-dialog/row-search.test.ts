@@ -107,7 +107,16 @@ test("shortcut group ids are stable slugs", () => {
 test("the generated index lists each section's groups in render order", () => {
   assert.deepEqual(
     SETTINGS_SEARCH_GROUPS.appearance.map((group) => group.id),
-    ["theme", "sidebar", "palette", "workspace", "optional", "preferences"],
+    [
+      "theme",
+      "sidebar",
+      "palette",
+      "workspace",
+      "optional",
+      "quick-add",
+      "semantic-search",
+      "preferences",
+    ],
   );
   assert.deepEqual(
     SETTINGS_SEARCH_GROUPS.editor.map((group) => group.id),

@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { AppRoute } from "@skriuw/renderer-core/route/app-route";
 import { noop } from "@skriuw/shared/helpers/noop";
 
@@ -103,5 +104,5 @@ export function escapeExitsFocusMode(
  * setAnnouncement(focusModeAnnouncement(true));
  */
 export function focusModeAnnouncement(enabled: boolean): string {
-  return enabled ? "Focus mode on" : "Focus mode off";
+  return enabled ? t("shell.focusModeOn") : t("shell.focusModeOff");
 }

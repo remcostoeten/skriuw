@@ -1,9 +1,4 @@
-import {
-  formatLongDate,
-  parseDateKey,
-  shiftDay,
-  type DateKey,
-} from "@skriuw/renderer-core/journal/dates";
+import { parseDateKey, shiftDay, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import {
   oldestLateness,
   type TaskGroup,
@@ -11,6 +6,10 @@ import {
   type TaskRow,
 } from "@skriuw/renderer-core/tasks/rows";
 import { cn } from "@skriuw/shared/helpers/cn";
+import { longDate } from "@/shared/i18n/dates";
+import { localDateFormat } from "@/shared/i18n/format";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { settingsPress, settingsTransition } from "@/shared/ui/settings-controls";
 import type { TaskGroupActions } from "./task-group";
 import { TaskListItem, type TaskRowActions } from "./task-row";
@@ -32,9 +31,9 @@ type Props = {
   onShowAll: () => void;
 };
 
-const WEEKDAY = new Intl.DateTimeFormat("en", { weekday: "long" });
-const SHORT_WEEKDAY = new Intl.DateTimeFormat("en", { weekday: "short" });
-const DAY_MONTH = new Intl.DateTimeFormat("en", { day: "numeric", month: "long" });
+const WEEKDAY = localDateFormat({ weekday: "long" }, "en");
+const SHORT_WEEKDAY = localDateFormat({ weekday: "short" }, "en");
+const DAY_MONTH = localDateFormat({ day: "numeric", month: "long" }, "en");
 
 const quietAction = cn(
   "inline-flex h-7 cursor-pointer items-center rounded-md border-0 px-2.5 text-xs",
@@ -42,14 +41,16 @@ const quietAction = cn(
   settingsPress,
 );
 
-function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? "" : "s"}`;
+function pickedLabel(peek: TodayPeek, today: DateKey): string {
+  if (peek === "none") return t("tasks.withoutDate");
+  if (peek === shiftDay(today, 1)) return t("tasks.dueTomorrow");
+  return t("tasks.dueOnDay", { day: WEEKDAY().format(parseDateKey(peek)) });
 }
 
-function dayLabel(peek: TodayPeek, today: DateKey): string {
-  if (peek === "none") return "without a date";
-  if (peek === shiftDay(today, 1)) return "tomorrow";
-  return `on ${WEEKDAY.format(parseDateKey(peek))}`;
+function nothingPickedText(peek: TodayPeek, today: DateKey): string {
+  if (peek === "none") return t("tasks.everyTaskDated");
+  if (peek === shiftDay(today, 1)) return t("tasks.nothingDueTomorrow");
+  return t("tasks.nothingDueOnDay", { day: WEEKDAY().format(parseDateKey(peek)) });
 }
 
 function RowList({
@@ -83,6 +84,7 @@ function RowList({
 }
 
 export function TodayView(props: Props) {
+  const t = useT();
   const { groups, offsets, rows, today, peek, groupActions, onPeek, onShowAll } = props;
   function find(kind: TaskGroupKind): { group: TaskGroup | undefined; start: number } {
     const index = groups.findIndex((entry) => entry.kind === kind);
@@ -104,14 +106,16 @@ export function TodayView(props: Props) {
   return (
     <div className="mx-auto max-w-[680px] pt-6 max-[860px]:pt-3">
       <header className="mb-8 px-1">
-        <p className="m-0 text-[12.5px] text-theme-dim">{DAY_MONTH.format(date)}</p>
+        <p className="m-0 text-[12.5px] text-theme-dim">{DAY_MONTH().format(date)}</p>
         <h2 className="m-0 mt-1 text-[28px] font-medium tracking-[-0.02em] text-foreground">
-          {WEEKDAY.format(date)}
+          {WEEKDAY().format(date)}
         </h2>
         <p className="m-0 mt-2 text-[13px] tabular-nums text-theme-secondary">
           {left === 0 && done > 0
-            ? "Everything for today is done."
-            : `${plural(left, "task")} left today${done > 0 ? `, ${done} done` : ""}`}
+            ? t("tasks.allDoneToday")
+            : done > 0
+              ? t("tasks.leftTodayDone", { count: left, done })
+              : t("tasks.leftToday", { count: left })}
         </p>
       </header>
 
@@ -128,10 +132,10 @@ export function TodayView(props: Props) {
             >
               <span className="inline-flex items-center gap-[7px]">
                 <i aria-hidden="true" className="size-1.5 rounded-full bg-destructive" />
-                {plural(overdue.group.rows.length, "task")} slipped
+                {t("tasks.slipped", { count: overdue.group.rows.length })}
               </span>
               <span className="font-normal text-theme-dim">
-                oldest {plural(oldestLateness(overdue.group.rows, today), "day")} late
+                {t("tasks.oldestLate", { count: oldestLateness(overdue.group.rows, today) })}
               </span>
             </h3>
             <button
@@ -142,20 +146,28 @@ export function TodayView(props: Props) {
               )}
               onClick={groupActions.moveOverdueToToday}
             >
-              Move all to today
+              {t("tasks.moveAllToToday")}
             </button>
           </header>
-          <RowList group={overdue.group} start={overdue.start} props={props} label="Overdue" />
+          <RowList
+            group={overdue.group}
+            start={overdue.start}
+            props={props}
+            label={t("tasks.overdueGroup")}
+          />
         </section>
       ) : null}
 
-      <section aria-label="Due today" data-task-group="today">
+      <section aria-label={t("tasks.dueToday")} data-task-group="today">
         {dueToday.group ? (
-          <RowList group={dueToday.group} start={dueToday.start} props={props} label="Today" />
+          <RowList
+            group={dueToday.group}
+            start={dueToday.start}
+            props={props}
+            label={t("tasks.today")}
+          />
         ) : (
-          <p className="m-0 px-1 py-3 text-[13px] text-theme-dim">
-            Nothing is due today. Pull something in from below.
-          </p>
+          <p className="m-0 px-1 py-3 text-[13px] text-theme-dim">{t("tasks.nothingDueToday")}</p>
         )}
       </section>
 
@@ -164,11 +176,11 @@ export function TodayView(props: Props) {
           id="tasks-coming-title"
           className="m-0 mb-2.5 px-1 text-xs font-medium text-theme-secondary"
         >
-          Coming up
+          {t("tasks.comingUp")}
         </h3>
         <div
           role="group"
-          aria-label="Pick a day"
+          aria-label={t("tasks.pickDay")}
           className="grid grid-cols-8 gap-1 max-[540px]:-mx-1 max-[540px]:flex max-[540px]:snap-x max-[540px]:snap-mandatory max-[540px]:gap-1.5 max-[540px]:overflow-x-auto max-[540px]:px-1 max-[540px]:pb-1 max-[540px]:[overscroll-behavior-x:contain] max-[540px]:scrollbar-none"
         >
           {days.map((day) => {
@@ -180,7 +192,7 @@ export function TodayView(props: Props) {
                 key={day}
                 type="button"
                 aria-pressed={active}
-                aria-label={`${formatLongDate(day)}, ${plural(count, "task")}`}
+                aria-label={t("tasks.dateTaskCount", { date: longDate(day), count })}
                 className={cn(
                   "flex min-w-0 cursor-pointer flex-col items-center gap-1 rounded-lg border-0 bg-transparent py-2 text-theme-secondary hover:bg-theme-hover/55 aria-pressed:bg-theme-hover aria-pressed:text-foreground max-[540px]:min-w-[54px] max-[540px]:shrink-0 max-[540px]:snap-start",
                   settingsTransition,
@@ -188,7 +200,9 @@ export function TodayView(props: Props) {
                 )}
                 onClick={() => onPeek(day)}
               >
-                <span className="text-[11px] text-theme-dim">{SHORT_WEEKDAY.format(dayDate)}</span>
+                <span className="text-[11px] text-theme-dim">
+                  {SHORT_WEEKDAY().format(dayDate)}
+                </span>
                 <span className="text-[15px] tabular-nums">{dayDate.getDate()}</span>
                 <span aria-hidden="true" className="flex h-1.5 gap-[3px]">
                   {Array.from({ length: Math.min(count, 3) }, (_, index) => (
@@ -207,7 +221,7 @@ export function TodayView(props: Props) {
           <button
             type="button"
             aria-pressed={peek === "none"}
-            aria-label={`No date, ${plural(undated, "task")}`}
+            aria-label={t("tasks.noDateCount", { count: undated })}
             className={cn(
               "flex min-w-0 cursor-pointer flex-col items-center gap-1 rounded-lg border-0 bg-transparent py-2 text-theme-secondary hover:bg-theme-hover/55 aria-pressed:bg-theme-hover aria-pressed:text-foreground max-[540px]:min-w-[60px] max-[540px]:shrink-0 max-[540px]:snap-start",
               settingsTransition,
@@ -215,7 +229,7 @@ export function TodayView(props: Props) {
             )}
             onClick={() => onPeek("none")}
           >
-            <span className="truncate text-[11px] text-theme-dim">No date</span>
+            <span className="truncate text-[11px] text-theme-dim">{t("tasks.noDate")}</span>
             <span className="text-[15px] tabular-nums">{undated}</span>
             <span aria-hidden="true" className="h-1.5" />
           </button>
@@ -226,13 +240,11 @@ export function TodayView(props: Props) {
               group={picked.group}
               start={picked.start}
               props={props}
-              label={`Due ${dayLabel(peek, today)}`}
+              label={pickedLabel(peek, today)}
             />
           ) : (
             <p className="m-0 px-1 py-3 text-[13px] text-theme-dim">
-              {peek === "none"
-                ? "Every open task has a date."
-                : `Nothing due ${dayLabel(peek, today)}.`}
+              {nothingPickedText(peek, today)}
             </p>
           )}
         </div>
@@ -245,7 +257,10 @@ export function TodayView(props: Props) {
             )}
             onClick={onShowAll}
           >
-            {plural(later, "more task")} after {SHORT_WEEKDAY.format(parseDateKey(lastDay))}
+            {t("tasks.moreAfter", {
+              count: later,
+              day: SHORT_WEEKDAY().format(parseDateKey(lastDay)),
+            })}
           </button>
         ) : null}
       </section>

@@ -20,6 +20,7 @@ import { Plugin, PluginKey, type EditorState, type Transaction } from "prosemirr
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { noop } from "@skriuw/shared/helpers/noop";
 import { changedRanges } from "../changed-ranges";
+import { t } from "@/shared/i18n/translate";
 
 export type CodeToken = {
   from: number;
@@ -71,7 +72,12 @@ lowlight.registerAlias({
 });
 
 export const CODE_LANGUAGES: readonly CodeLanguageOption[] = [
-  { value: "", label: "Plain text" },
+  {
+    value: "",
+    get label() {
+      return t("editor.plainText");
+    },
+  },
   { value: "bash", label: "Bash" },
   { value: "css", label: "CSS" },
   { value: "diff", label: "Diff" },
@@ -130,7 +136,7 @@ const INIT_BUDGET_MS = 4;
 export function codeLanguageLabel(params: string): string {
   const normalized = normalizeLanguage(params);
   const known = CODE_LANGUAGES.find((option) => option.value === normalized);
-  return known?.label ?? (normalized || "Plain text");
+  return known?.label ?? (normalized || t("editor.plainText"));
 }
 
 function normalizeLanguage(params: string): string {

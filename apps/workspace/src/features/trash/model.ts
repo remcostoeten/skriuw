@@ -1,4 +1,5 @@
-import type { TrashRow, TrashSortKey } from "@skriuw/renderer-core/store/trash";
+import type { TrashRoot, TrashRow, TrashSortKey } from "@skriuw/renderer-core/store/trash";
+import { t } from "@/shared/i18n/translate";
 
 export type TrashGroupId = "today" | "yesterday" | "week" | "month" | "older" | "all";
 
@@ -12,16 +13,22 @@ export type TrashGroup = {
 const DAY_MS = 86_400_000;
 
 const AGE_TITLES: Record<Exclude<TrashGroupId, "all">, string> = {
-  today: "Today",
-  yesterday: "Yesterday",
-  week: "Last 7 days",
-  month: "Last 30 days",
-  older: "Older",
+  get today() {
+    return t("trash.today");
+  },
+  get yesterday() {
+    return t("trash.yesterday");
+  },
+  get week() {
+    return t("trash.last7Days");
+  },
+  get month() {
+    return t("trash.last30Days");
+  },
+  get older() {
+    return t("trash.older");
+  },
 };
-
-function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? "" : "s"}`;
-}
 
 function ageGroup(deletedAt: number, startOfToday: number): Exclude<TrashGroupId, "all"> {
   if (deletedAt >= startOfToday) return "today";
@@ -42,9 +49,36 @@ function ageGroup(deletedAt: number, startOfToday: number): Exclude<TrashGroupId
 export function summarizeTrashKinds(rows: readonly TrashRow[]): string {
   const folders = rows.filter((row) => row.kind === "folder").length;
   const notes = rows.length - folders;
-  return [notes > 0 ? plural(notes, "note") : null, folders > 0 ? plural(folders, "folder") : null]
+  return [
+    notes > 0 ? t("trash.noteCount", { count: notes }) : null,
+    folders > 0 ? t("trash.folderCount", { count: folders }) : null,
+  ]
     .filter(Boolean)
     .join(", ");
+}
+
+/**
+ * @name localizeTrashRows
+ * @description The rows with their kind and counts line in the active
+ * language. The counts come from the trashed roots the rows were built from.
+ *
+ * @example
+ * localizeTrashRows(trashRows(nodes, documents), trashedRoots(nodes));
+ */
+export function localizeTrashRows(
+  rows: readonly TrashRow[],
+  roots: readonly TrashRoot[],
+): TrashRow[] {
+  const rootsById = new Map(roots.map((root) => [root.id, root]));
+  return rows.map((row) => {
+    const root = rootsById.get(row.id);
+    if (!root) return row;
+    const summary =
+      root.kind === "note"
+        ? t("trash.noteSummary")
+        : `${t("trash.folderCount", { count: root.folderCount })}, ${t("trash.noteCount", { count: root.noteCount })}`;
+    return { ...row, summary, snippet: row.kind === "note" ? row.snippet : summary };
+  });
 }
 
 /**
@@ -66,7 +100,7 @@ export function groupTrashRows(
     return [
       {
         id: "all",
-        title: sortKey === "az" ? "A to Z" : "Z to A",
+        title: sortKey === "az" ? t("trash.titleAToZ") : t("trash.titleZToA"),
         hint: summarizeTrashKinds(rows),
         rows,
       },
@@ -102,7 +136,7 @@ export function trashRowPreview(row: TrashRow): string {
     : row.snippet === row.title
       ? ""
       : row.snippet;
-  return body || "Empty note";
+  return body || t("trash.emptyNote");
 }
 
 /**

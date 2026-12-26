@@ -5,6 +5,8 @@ import { calendarStepUnit, calendarTitle } from "@skriuw/renderer-core/calendar/
 import type { DateKey } from "@skriuw/renderer-core/journal/dates";
 import { Tooltip } from "@skriuw/shared/ui/tooltip";
 import { useShortcutHints } from "@/commands/hints";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -16,6 +18,7 @@ import { cn } from "@skriuw/shared/helpers/cn";
 import { toolbarIconButtonClass } from "@/shared/ui/toolbar-button";
 import { WindowControlsSlot } from "@/shared/ui/window-controls-slot";
 import { openCalendarToday, openCalendarView, stepCalendar } from "./navigation";
+import { titleWording } from "./text";
 
 type Props = {
   store: RendererStore;
@@ -30,10 +33,57 @@ type Props = {
 };
 
 const VIEW_LABELS: Record<CalendarViewName, string> = {
-  day: "Day",
-  week: "Week",
-  month: "Month",
-  agenda: "Agenda",
+  get day() {
+    return t("calendar.day");
+  },
+  get week() {
+    return t("calendar.week");
+  },
+  get month() {
+    return t("calendar.month");
+  },
+  get agenda() {
+    return t("calendar.agenda");
+  },
+};
+
+const VIEW_TOOLTIPS: Record<CalendarViewName, string> = {
+  get day() {
+    return t("calendar.dayViewLabel");
+  },
+  get week() {
+    return t("calendar.weekViewLabel");
+  },
+  get month() {
+    return t("calendar.monthViewLabel");
+  },
+  get agenda() {
+    return t("calendar.agendaViewLabel");
+  },
+};
+
+const PREVIOUS_LABELS = {
+  get day() {
+    return t("calendar.previousDay");
+  },
+  get week() {
+    return t("calendar.previousWeek");
+  },
+  get month() {
+    return t("calendar.previousMonth");
+  },
+};
+
+const NEXT_LABELS = {
+  get day() {
+    return t("calendar.nextDay");
+  },
+  get week() {
+    return t("calendar.nextWeek");
+  },
+  get month() {
+    return t("calendar.nextMonth");
+  },
 };
 
 const FULL_VIEWS: readonly CalendarViewName[] = ["day", "week", "month", "agenda"];
@@ -75,8 +125,9 @@ export const CalendarToolbar = memo(function CalendarToolbar({
   onSlot,
   onNewEvent,
 }: Props) {
+  const t = useT();
   const hints = useShortcutHints(store, SHORTCUT_IDS);
-  const title = calendarTitle(view, date);
+  const title = calendarTitle(view, date, titleWording());
   const unit = calendarStepUnit(view);
   const views = compact ? COMPACT_VIEWS : FULL_VIEWS;
   return (
@@ -87,24 +138,24 @@ export const CalendarToolbar = memo(function CalendarToolbar({
         compact ? "flex-wrap gap-y-0 py-1" : "h-11",
       )}
     >
-      <Tooltip label="Toggle sidebar" side="bottom" shortcut={hints.toggleSidebar}>
+      <Tooltip label={t("calendar.toggleSidebar")} side="bottom" shortcut={hints.toggleSidebar}>
         <button
           type="button"
           onClick={onToggleSidebar}
           className={toolbarIconButtonClass}
-          aria-label="Toggle sidebar"
+          aria-label={t("calendar.toggleSidebar")}
           aria-expanded={sidebarOpen}
         >
           <PanelLeftIcon size={16} />
         </button>
       </Tooltip>
       {onOpenCommandPalette && (
-        <Tooltip label="Search" side="bottom" shortcut={hints.toggleCommandPalette}>
+        <Tooltip label={t("calendar.search")} side="bottom" shortcut={hints.toggleCommandPalette}>
           <button
             type="button"
             onClick={onOpenCommandPalette}
             className={toolbarIconButtonClass}
-            aria-label="Search"
+            aria-label={t("calendar.search")}
           >
             <SearchIcon size={16} />
           </button>
@@ -119,31 +170,31 @@ export const CalendarToolbar = memo(function CalendarToolbar({
         {title.main}
         <span className="ml-1.5 font-normal text-theme-secondary">{title.detail}</span>
       </h1>
-      <Tooltip label={`Previous ${unit}`} side="bottom" shortcut={hints.journalPreviousDay}>
+      <Tooltip label={PREVIOUS_LABELS[unit]} side="bottom" shortcut={hints.journalPreviousDay}>
         <button
           type="button"
           className={stepButton}
-          aria-label={`Previous ${unit}`}
+          aria-label={PREVIOUS_LABELS[unit]}
           onClick={() => stepCalendar(store, "view", -1)}
         >
           <ChevronLeftIcon size={15} />
         </button>
       </Tooltip>
-      <Tooltip label="Go to today" side="bottom" shortcut={hints.journalToday}>
+      <Tooltip label={t("calendar.goToToday")} side="bottom" shortcut={hints.journalToday}>
         <button
           type="button"
           className={stepButton}
-          aria-label="Go to today"
+          aria-label={t("calendar.goToToday")}
           onClick={() => openCalendarToday(store)}
         >
-          Today
+          {t("calendar.today")}
         </button>
       </Tooltip>
-      <Tooltip label={`Next ${unit}`} side="bottom" shortcut={hints.journalNextDay}>
+      <Tooltip label={NEXT_LABELS[unit]} side="bottom" shortcut={hints.journalNextDay}>
         <button
           type="button"
           className={stepButton}
-          aria-label={`Next ${unit}`}
+          aria-label={NEXT_LABELS[unit]}
           onClick={() => stepCalendar(store, "view", 1)}
         >
           <ChevronRightIcon size={15} />
@@ -152,7 +203,7 @@ export const CalendarToolbar = memo(function CalendarToolbar({
       {compact ? <div aria-hidden className="order-[90] basis-full" /> : null}
       <div
         role="group"
-        aria-label="Calendar view"
+        aria-label={t("calendar.calendarView")}
         className={cn(
           "flex h-7 shrink-0 items-center gap-0.5 rounded-md p-0.5 pointer-coarse:h-10",
           compact ? "order-[91] flex-1" : "ml-1",
@@ -161,7 +212,7 @@ export const CalendarToolbar = memo(function CalendarToolbar({
         {views.map((candidate) => (
           <Tooltip
             key={candidate}
-            label={`${VIEW_LABELS[candidate]} view`}
+            label={VIEW_TOOLTIPS[candidate]}
             side="bottom"
             shortcut={hints[VIEW_SHORTCUTS[candidate]]}
           >
@@ -177,11 +228,11 @@ export const CalendarToolbar = memo(function CalendarToolbar({
           </Tooltip>
         ))}
       </div>
-      <Tooltip label="New event" side="bottom">
+      <Tooltip label={t("calendar.newEvent")} side="bottom">
         <button
           type="button"
           className={cn(stepButton, compact && "order-[92]")}
-          aria-label="New event"
+          aria-label={t("calendar.newEvent")}
           onClick={onNewEvent}
         >
           <PlusIcon size={15} />

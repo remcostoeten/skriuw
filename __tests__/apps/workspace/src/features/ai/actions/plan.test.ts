@@ -92,3 +92,25 @@ test("unticked items leave the plan and an empty plan refuses to apply", () => {
   );
   assert.equal(planApplyError("tags", []), "Choose at least one tag to add.");
 });
+
+test("task lines keep a resolvable date and repeat rule, and lose nothing else", () => {
+  const plan = parseTaskPlan(
+    [
+      "- Call the garage | due: friday",
+      "- Water the plants | repeat: every 2 weeks",
+      "- Renew the pass | due: whenever it suits",
+      "- Compare A | B",
+    ].join("\n"),
+    "2026-10-07",
+  );
+  assert.ok(plan.ok);
+  assert.deepEqual(
+    plan.items.map(({ text, dueDate, recurrence }) => [text, dueDate, recurrence]),
+    [
+      ["Call the garage", "2026-10-09", undefined],
+      ["Water the plants", undefined, "every 2 weeks"],
+      ["Renew the pass whenever it suits", undefined, undefined],
+      ["Compare A | B", undefined, undefined],
+    ],
+  );
+});

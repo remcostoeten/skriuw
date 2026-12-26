@@ -1,4 +1,5 @@
 import { cn } from "@skriuw/shared/helpers/cn";
+import { useT } from "@/shared/i18n/use-t";
 
 type Props = {
   wordDelta: number | null;
@@ -10,12 +11,12 @@ type Props = {
  * against, and revisions captured before word counts were recorded carry none.
  */
 export function VersionStats({ wordDelta }: Props) {
+  const t = useT();
   if (wordDelta === null) {
     return null;
   }
 
   const magnitude = Math.abs(wordDelta);
-  const label = magnitude === 1 ? "word" : "words";
 
   return (
     <span
@@ -27,8 +28,10 @@ export function VersionStats({ wordDelta }: Props) {
       )}
       title={
         wordDelta === 0
-          ? "No change in length in this revision"
-          : `${magnitude} ${label} ${wordDelta > 0 ? "added" : "removed"} in this revision`
+          ? t("history.noLengthChange")
+          : t(wordDelta > 0 ? "history.wordsAdded" : "history.wordsRemoved", {
+              count: magnitude,
+            })
       }
     >
       {wordDelta > 0 ? `+${wordDelta}` : wordDelta < 0 ? `−${magnitude}` : "0"}

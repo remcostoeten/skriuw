@@ -1,5 +1,7 @@
+import { t } from "@/shared/i18n/translate";
 import type { Root } from "react-dom/client";
 import { openWorkspace } from "@/app/open-workspace";
+import { applyLanguage, rememberedLanguage } from "@/shared/i18n/language";
 import {
   createStartupFailureFlow,
   describeStartupFailure,
@@ -37,6 +39,7 @@ export function startWorkspace(root: Root): void {
   let opening = false;
   let abandoned = false;
   let handoverRefused = false;
+  const bootLanguage = applyLanguage(rememberedLanguage());
 
   // A page frozen into the back/forward cache runs nothing, so it can neither
   // answer a claim nor close its worker: it would hold the single-writer
@@ -113,29 +116,33 @@ export function startWorkspace(root: Root): void {
 
   function blockedHint(claiming: boolean): string {
     if (claiming) {
-      return "Asking the other tab to hand it over…";
+      return t("shell.askingOtherTab");
     }
     if (handoverRefused) {
-      return "The other tab is not answering. Close it, or keep using Skriuw there. This tab opens when the other one releases the workspace.";
+      return t("shell.otherTabSilent");
     }
-    return "This tab opens when the other one releases the workspace.";
+    return t("shell.opensOnRelease");
   }
 
   function renderBlocked(claiming: boolean): void {
     root.render(
       <StartupScreen
         icon={<AppWindowIcon size={24} />}
-        title="Skriuw is open in another tab"
-        detail="Your workspace is a single database on this device, so only one tab can hold it at a time."
+        title={t("shell.blockedTitle")}
+        detail={t("shell.blockedDetail")}
         hint={blockedHint(claiming)}
         actions={[
           {
-            label: "Use this tab instead",
+            label: t("shell.useThisTab"),
             variant: "primary",
             disabled: claiming,
             onSelect: () => void claimAndOpen(true),
           },
-          { label: "Retry", disabled: claiming, onSelect: () => void claimAndOpen(false) },
+          {
+            label: t("common.retry"),
+            disabled: claiming,
+            onSelect: () => void claimAndOpen(false),
+          },
         ]}
       />,
     );
@@ -145,11 +152,11 @@ export function startWorkspace(root: Root): void {
     root.render(
       <StartupScreen
         icon={<AppWindowIcon size={24} />}
-        title="Skriuw moved to another tab"
-        detail="This tab handed the workspace over and stopped saving. Everything you wrote here was stored first."
+        title={t("shell.movedTitle")}
+        detail={t("shell.movedDetail")}
         actions={[
           {
-            label: "Use this tab instead",
+            label: t("shell.useThisTab"),
             variant: "primary",
             onSelect: () => void reclaim(),
           },
@@ -215,6 +222,7 @@ export function startWorkspace(root: Root): void {
       }
     } catch (error) {
       console.error("workspace failed to open", error);
+      await bootLanguage;
       renderFailure(describeStartupFailure(error));
     } finally {
       opening = false;

@@ -1,9 +1,11 @@
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { useMemo } from "react";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { COMPACT_EMPTY_STATE_STYLE, EMPTY_STATE_COLORS } from "@/shared/empty-state/app-theme";
 import { EmptyState } from "@/shared/empty-state/empty-state";
 import { FileTextIcon, FolderIcon } from "@/shared/icons/static";
-import { describeSearchFilterProblem } from "@skriuw/renderer-core/search/filter-resolution";
+import { describeSearchFilterProblem } from "@/features/search/filter-problem";
 import { planWorkspaceSearch } from "@skriuw/renderer-core/search/search-plan";
 import { activeSpaceId, spaceIds } from "@skriuw/renderer-core/store/tree-view";
 import type { NodeRecord, RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
@@ -48,6 +50,7 @@ export function SidebarSearchResults({
   onFolderSelect,
   onNoteSelect,
 }: Props) {
+  const t = useT();
   const nodes = useRendererSelector(store, selectNodes);
   const nodeOrder = useRendererSelector(store, selectNodeOrder);
   const activeNoteId = useRendererSelector(store, selectActiveNoteId);
@@ -92,14 +95,14 @@ export function SidebarSearchResults({
       onKeyDown={onKeyDown}
       onBlur={onBlur}
       role="region"
-      aria-label="Sidebar search results"
+      aria-label={t("sidebar.searchResults")}
     >
       {hasResults ? (
         <div className="flex flex-col gap-3">
           {groups.map(({ spaceId, results }) => (
             <SpaceResults
               key={spaceId ?? "none"}
-              title={spaceId === null ? "No space" : (nodes.get(spaceId)?.title ?? "")}
+              title={spaceId === null ? t("sidebar.noSpace") : (nodes.get(spaceId)?.title ?? "")}
               homeTitle={(node) => folderTitle(nodes, node, spaceId)}
               results={results}
               activeNoteId={activeNoteId}
@@ -121,12 +124,8 @@ export function SidebarSearchResults({
           colors={EMPTY_STATE_COLORS}
           style={COMPACT_EMPTY_STATE_STYLE}
           role="status"
-          title={notice || "No matching titles"}
-          description={
-            notice
-              ? "Filters accept #tag, $person, tag:name, and person:name."
-              : "Try a different note or folder name."
-          }
+          title={notice || t("sidebar.noMatchingTitles")}
+          description={notice ? t("sidebar.filterHint") : t("sidebar.tryOtherName")}
         />
       )}
     </div>
@@ -142,7 +141,7 @@ function folderTitle(
   if (node.parentId !== null && node.parentId !== spaceId) {
     return nodes.get(node.parentId)?.title ?? "";
   }
-  return node.kind === "note" ? "Inbox" : "";
+  return node.kind === "note" ? t("sidebar.inbox") : "";
 }
 
 type RowsProps = {
@@ -170,9 +169,15 @@ function SpaceResults({ title, results, ...rows }: RowsProps & { title: string }
 }
 
 function PlainResults({ results, ...rows }: RowsProps) {
+  const t = useT();
   const sections = [
-    { label: "Folders", noun: "folders", nodes: results.folders, total: results.folderTotal },
-    { label: "Notes", noun: "notes", nodes: results.notes, total: results.noteTotal },
+    {
+      label: t("sidebar.folders"),
+      noun: "folders",
+      nodes: results.folders,
+      total: results.folderTotal,
+    },
+    { label: t("sidebar.notes"), noun: "notes", nodes: results.notes, total: results.noteTotal },
   ];
   return sections.map(
     ({ label, noun, nodes, total }) =>
@@ -191,9 +196,11 @@ function PlainResults({ results, ...rows }: RowsProps) {
 type MoreMatchesProps = { total: number; shown: number; noun: string };
 
 function MoreMatches({ total, shown, noun }: MoreMatchesProps) {
+  const t = useT();
+  const message = noun === "folders" ? "sidebar.moreFolders" : "sidebar.moreNotes";
   return total > shown ? (
     <p className="px-2 pt-1 text-[10px] text-muted-foreground">
-      +{total - shown} more {noun}
+      {t(message, { count: total - shown })}
     </p>
   ) : null;
 }

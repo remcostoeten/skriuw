@@ -74,12 +74,11 @@ queries the tables they create. Do not run `wrangler deploy` on its own.
 ## Deploy order
 
 **The Worker ships first.** Clients read routes the Worker serves before they
-can do anything with them, and the browser client deploys from `daddy` through
-Vercel on every merge, so a client change that needs a new route must not be
-merged before the Worker that serves it is deployed. The order is:
+can do anything with them, so a client change that needs a new route must not be
+released before the Worker that serves it is deployed. The order is:
 
 1. deploy the Worker (production), then
-2. merge the client change to `daddy`, then
+2. deploy the site and browser app, then
 3. tag the desktop release.
 
 `.github/workflows/deploy-cloud.yml` automates step 1 for pushes to `daddy`
@@ -122,3 +121,81 @@ architecture, completed work, and remaining delivery sequence. The
 [authentication and authorization contract](../../docs/specs/cloud-sync-authentication.md)
 documents route shapes, roles, stable errors, revocation behavior, and local
 setup.
+
+## Observability
+
+The Worker writes one structured line per request and per handled failure, with
+no identifiers in them. [OBSERVABILITY.md](OBSERVABILITY.md) lists the fields,
+the views and alerts to create, and what to do when one fires.
+
+## Self-hosting
+
+You run a Worker, a D1 database, an R2 bucket
+and a Durable Object per workspace in your own Cloudflare account. You take on
+backups, upgrades, abuse reports and the bill. R2 requires a payment method on
+the account.
+
+1. Clone the repository, then install this package:
+
+    ```bash
+    cd apps/sync && bun install --frozen-lockfile
+    bunx wrangler login
+    ```
+
+2. Create the database and the bucket:
+
+    ```bash
+    bunx wrangler d1 create my-skriuw-auth
+    bunx wrangler r2 bucket create my-skriuw-content
+    ```
+
+3. In `wrangler.jsonc`, set `name`, the `database_name` and `database_id` from
+   step 2, the `bucket_name`, and these `vars`:
+
+    | Variable | Value |
+    | --- | --- |
+    | `BETTER_AUTH_URL` | `https://<name>.<your-subdomain>.workers.dev` |
+    | `AUTH_TRUSTED_ORIGINS` | `http://tauri.localhost,tauri://localhost`, plus the origin of a browser app you host |
+    | `PUBLIC_SHARE_ORIGIN` | the origin that serves `/s/<id>/`, or your Worker address if you share nothing |
+
+4. Set the sign-in secret, at least 32 random characters:
+
+    ```bash
+    openssl rand -base64 48 | bunx wrangler secret put BETTER_AUTH_SECRET
+    ```
+
+5. Deploy, which applies the database migrations first:
+
+    ```bash
+    bun run deploy
+    node ../../tools/scripts/verify-cloud-capabilities.mjs https://<name>.<your-subdomain>.workers.dev
+    ```
+
+6. Build an app that uses your Worker. The address is fixed at build time:
+
+    ```bash
+    cd ../.. && ./bin/setup
+    VITE_SKRIUW_CLOUD_URL=https://<name>.<your-subdomain>.workers.dev ./bin/build desktop
+    ```
+
+A build sends your session only to the Worker it was compiled for and to the
+hosted Skriuw Workers. The released apps cannot be pointed at your Worker.
+
+If you also host the web app, build it with the same `VITE_SKRIUW_CLOUD_URL` and
+add your Worker's `https` and `wss` origins to `connect-src` in
+`apps/site/public/_headers` and `apps/site/next.config.ts`
+([ADR-0095](../../docs/adr/0095-content-policy-and-trusted-cloud-hosts.md)).
+
+## Removing a shared page
+
+A report that breaks [the terms](https://skriuw.com/terms/) is handled with one
+command. It deletes the page's text and images at once, keeps an empty record so
+the same note cannot be published again, and leaves the account alone.
+
+```bash
+OPERATOR_TOKEN=... apps/sync/scripts/disable-share.sh https://skriuw.com/s/<id>/
+```
+
+Set the secret once with `wrangler secret put OPERATOR_TOKEN`, using at least 32
+random characters. Without it the operator route answers 404. Apply migration
+`0007_note_share_takedown.sql` before deploying.

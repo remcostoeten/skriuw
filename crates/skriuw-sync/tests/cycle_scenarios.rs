@@ -1849,6 +1849,7 @@ fn shared_task(title: &str, at: i64) -> WorkspaceTask {
         assignee_ids: Vec::new(),
         source: None,
         detached_at: None,
+        reminder: None,
         created_at: 1,
         updated_at: at,
     }
@@ -2854,5 +2855,30 @@ fn a_locked_gate_refuses_calendar_writes_and_note_edits_still_sync() {
     );
     device.apply(vec![create_note("note-1", "Still syncing", 1)]);
     assert_eq!(device.settle(), SyncStatus::UpToDate);
+    assert_eq!(server.log_len(), 1);
+}
+
+#[test]
+fn a_full_cloud_keeps_changes_queued_and_uploads_them_once_there_is_room() {
+    let clock = FakeClock::at(1_000);
+    let server = FakeServer::new(WORKSPACE);
+    let mut device = Device::open(&server, "device-a", &clock);
+    device.connect("device-a");
+    device.apply(vec![create_note("note-1", "Waits for room", 1)]);
+
+    for _ in 0..6 {
+        device.transport.script_push_fault(PushFault::QuotaExceeded);
+        let outcome = device.cycle();
+        assert!(
+            matches!(&outcome.status, SyncStatus::Blocked { reason, .. } if reason == "quota_exceeded"),
+            "{:?}",
+            outcome.status
+        );
+        device.advance_past(&outcome);
+    }
+    assert_eq!(device.storage.blocked_sync_operations().unwrap().len(), 0);
+
+    let outcome = device.cycle();
+    assert_eq!(outcome.status, SyncStatus::UpToDate);
     assert_eq!(server.log_len(), 1);
 }

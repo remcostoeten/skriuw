@@ -1,6 +1,7 @@
 import path from "node:path";
 import { Marked, type Token, type Tokens } from "marked";
 import { docBranch, docHref, docPages, type DocPage } from "@/modules/docs/pages";
+import { importGuides } from "@/modules/docs/import-guides";
 import { repoUrl } from "@/data/content";
 import { createHeadingIds, headingText, type DocHeading } from "@/modules/docs/heading-ids";
 import { stripAdrMeta } from "@/modules/docs/adr";
@@ -37,7 +38,7 @@ function resolveDocHref(href: string, sourceDir: string) {
 
   const [target, hash] = href.split("#");
   const repoPath = path.posix.normalize(path.posix.join(sourceDir, target));
-  const internal = docPages.find((page) => page.source === repoPath);
+  const internal = [...docPages, ...importGuides].find((page) => page.source === repoPath);
 
   if (internal) {
     return hash ? `${docHref(internal.detail ?? internal)}#${hash}` : docHref(internal);

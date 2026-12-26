@@ -6,13 +6,11 @@ use std::sync::Arc;
 use ai_providers::OllamaProvider;
 use skriuw_ai::{AiCompletionChannel, AiCompletionService, FakeAiProvider, FakeCompletionScript};
 use skriuw_ai_ollama::OllamaRuntime;
-use skriuw_ai_remote::{
-    CatalogModelAuthority, RemoteAiTranscriber, remote_ai_catalog, remote_provider,
-};
+use skriuw_ai_remote::{CatalogModelAuthority, RemoteAiTranscriber, remote_provider};
 use skriuw_domain::{
-    AiComplete, AiCompletionEvent, AiCompletionRequest, AiModelPricing, AiProviderError,
-    AiProviderErrorCategory, AiRecoveryAction, AiRunRecorder, AiSinkError, AiTranscribe,
-    AiTranscriptionRequest, AiTranscriptionTerminal, MAX_AI_AUDIO_BYTES,
+    AiComplete, AiCompletionEvent, AiCompletionRequest, AiModelPrice, AiModelPricing,
+    AiProviderError, AiProviderErrorCategory, AiRecoveryAction, AiRunRecorder, AiSinkError,
+    AiTranscribe, AiTranscriptionRequest, AiTranscriptionTerminal, MAX_AI_AUDIO_BYTES,
 };
 use skriuw_transcribe_local::{LOCAL_SPEECH_PROVIDER_ID, LocalSpeechModelStore, LocalTranscriber};
 use tauri::ipc::Channel;
@@ -79,15 +77,8 @@ impl LazyAiCompletion {
                 }
             }
             let recorder: Arc<dyn AiRunRecorder> = self.history.clone();
-            // Remote cost is priced from the shipped catalogue. A catalogue
-            // that cannot be read leaves runs unpriced rather than guessed.
-            let pricing: Arc<dyn AiModelPricing> = match remote_ai_catalog() {
-                Ok(catalog) => Arc::new(catalog),
-                Err(error) => {
-                    eprintln!("remote model catalogue unavailable for pricing: {error}");
-                    Arc::new(UnpricedModels)
-                }
-            };
+            let pricing: Arc<dyn AiModelPricing> =
+                Arc::new(CatalogPricing(Arc::clone(&self.models)));
             AiCompletionService::new(providers).recording(recorder, pricing)
         })
     }
@@ -230,11 +221,11 @@ impl LazyAiTranscription {
 /// indistinguishable from the ones the extraction replaced.
 const OLLAMA_USER_AGENT: &str = "Skriuw local AI";
 
-struct UnpricedModels;
+struct CatalogPricing(Arc<FetchedModelStore>);
 
-impl AiModelPricing for UnpricedModels {
-    fn price(&self, _provider_id: &str, _model_id: &str) -> Option<skriuw_domain::AiModelPrice> {
-        None
+impl AiModelPricing for CatalogPricing {
+    fn price(&self, provider_id: &str, model_id: &str) -> Option<AiModelPrice> {
+        self.0.catalog().ok()?.price(provider_id, model_id)
     }
 }
 

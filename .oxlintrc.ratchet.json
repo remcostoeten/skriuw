@@ -1,0 +1,32 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "extends": ["./.oxlintrc.json"],
+  "jsPlugins": [{ "name": "anti-slop", "specifier": "./tools/oxlint/anti-slop/index.ts" }],
+  "categories": { "correctness": "off" },
+  "rules": {
+    "anti-slop/no-conditional-empty-object-spread": "error",
+    "anti-slop/no-known-value-widening": "error",
+    "anti-slop/no-runtime-typeof": "error",
+    "anti-slop/no-shape-in-symbol-names": "error",
+    "anti-slop/no-unknown-parameters": "error",
+    "anti-slop/no-unknown-returns": "error",
+    "anti-slop/no-unsafe-dictionary-type": "error",
+    "anti-slop/require-safety-comment-for-type-assertion": "error"
+  },
+  "ignorePatterns": [
+    "v1-final/**",
+    "target/**",
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.next/**",
+    "**/.expo/**",
+    "**/*.d.ts",
+    "**/__tests__/**",
+    "**/*.test.*",
+    "apps/workspace/harnesses/**",
+    "apps/workspace/e2e/**",
+    "apps/workspace/performance/**",
+    "packages/theme/tokens.ts",
+    "tools/oxlint/anti-slop/**"
+  ]
+}

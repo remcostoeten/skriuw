@@ -18,6 +18,7 @@ import {
   replicateMediaBlob,
   requestExpecting,
 } from "./storage";
+import { t } from "@/shared/i18n/translate";
 import type { GoogleCalendarWrite } from "@skriuw/renderer-core/calendar/google-writes";
 import {
   browserGoogleConnect,
@@ -115,6 +116,17 @@ export async function invokeBrowser<T>(command: string, args: unknown): Promise<
   if (command === "read_sync_capability") {
     return requestExpecting("read_sync_capability", null, "sync_capability") as Promise<T>;
   }
+  if (command === "list_blocked_sync_operations") {
+    return requestExpecting("list_blocked_sync_operations", null, "sync_recovery") as Promise<T>;
+  }
+  if (command === "retry_blocked_sync_operation" || command === "discard_blocked_sync_operation") {
+    const { blockedId } = args as { blockedId: string };
+    return requestExpecting(
+      command,
+      { blockedId, nowMs: Date.now() },
+      "sync_recovery",
+    ) as Promise<T>;
+  }
   if (command === "accept_older_device_pause") {
     const { nowMs } = args as { nowMs: number };
     return requestExpecting(
@@ -149,7 +161,7 @@ export async function invokeBrowser<T>(command: string, args: unknown): Promise<
     return stored as T;
   }
   if (command === "download_remote_media") {
-    throw new Error("Downloading an image from a web address needs the desktop app.");
+    throw new Error(t("shared.downloadNeedsDesktopApp"));
   }
   if (command === "read_note_image_blob") {
     const { contentHash, mimeType } = args as { contentHash: string; mimeType: string };
@@ -163,7 +175,7 @@ export async function invokeBrowser<T>(command: string, args: unknown): Promise<
     return deleteBrowserMediaBlob(contentHash, mimeType) as Promise<T>;
   }
   if (command === "reveal_media_blob") {
-    throw new Error("Showing a file in the file manager needs the desktop app.");
+    throw new Error(t("shared.revealNeedsDesktopApp"));
   }
   if (command === "sweep_unused_media_blobs") {
     const { liveContentHashes } = args as { liveContentHashes?: readonly string[] };
@@ -178,7 +190,7 @@ export async function invokeBrowser<T>(command: string, args: unknown): Promise<
         (args as { provider?: "google" | "outlook" } | null)?.provider,
       ) as Promise<T>;
     case "caldav_calendar_connect":
-      throw new Error("Apple Calendar works in the desktop app.");
+      throw new Error(t("shared.appleCalendarNeedsDesktopApp"));
     case "google_calendar_disconnect":
       return browserGoogleDisconnect((args as { id: string }).id) as Promise<T>;
     case "google_calendar_sync":
@@ -296,9 +308,6 @@ function browserCommand(command: string, args: unknown): BrowserCommand {
     case "remove_note_lock":
       return { kind: "remove_note_lock", payload: { nowMs: Date.now() }, expected: "operation" };
     default:
-      throw browserFailure(
-        "invalid_request",
-        `The ${command} capability is not available in the browser runtime.`,
-      );
+      throw browserFailure("invalid_request", t("shared.capabilityUnavailable", { command }));
   }
 }

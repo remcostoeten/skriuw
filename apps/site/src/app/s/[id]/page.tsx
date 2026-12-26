@@ -25,6 +25,14 @@ type ContentsProps = {
 
 const updatedFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 
+function ReportLink() {
+  return (
+    <p className="mt-12 font-mono text-[12px] text-ink-400">
+      <a href="/terms/#report">Report this page</a>
+    </p>
+  );
+}
+
 function SharedNoteContents({ headings }: ContentsProps) {
   return (
     <details className="group mb-10 border-y border-dashed border-line py-3 lg:hidden">
@@ -66,6 +74,22 @@ async function SharedNoteBody({ params }: Props) {
     notFound();
   }
 
+  if (note === "expired" || note === "removed") {
+    return (
+      <div className="mx-auto w-full max-w-3xl px-4 py-16 sm:px-5">
+        <h1 className="font-serif text-[28px] leading-[34px] font-normal text-ink-900">
+          {note === "expired" ? "This link has expired" : "This page was removed"}
+        </h1>
+        <p className="mt-3 text-ink-500">
+          {note === "expired"
+            ? "Ask the person who shared it for a new link."
+            : "It broke the terms for public links."}
+        </p>
+        <ReportLink />
+      </div>
+    );
+  }
+
   const outline = showsOutline(note.headings);
   const width = outline ? "max-w-3xl lg:max-w-5xl" : "max-w-3xl";
 
@@ -95,6 +119,7 @@ async function SharedNoteBody({ params }: Props) {
             dangerouslySetInnerHTML={{ __html: note.html }}
           />
           <ScrollToHash />
+          <ReportLink />
         </div>
         {outline ? (
           <aside className="hidden lg:block">

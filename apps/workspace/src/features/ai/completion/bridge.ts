@@ -1,6 +1,7 @@
 import { Channel } from "@tauri-apps/api/core";
 import type { AiCompletionEvent, AiCompletionRequest } from "@/contracts/ai";
 import { invoke, requireDesktopRuntime } from "@/platform/runtime/runtime";
+import { t } from "@/shared/i18n/translate";
 import { noop } from "@skriuw/shared/helpers/noop";
 
 export type AiCompletionHandle = {
@@ -15,13 +16,25 @@ export type AiCompletionHandle = {
  */
 export const PLAYGROUND_ORIGIN = "playground";
 
+type RunGuard = (providerId: string) => Promise<void>;
+
+let runGuard: RunGuard | null = null;
+
+/** Registers what runs before every completion request, such as the spend warning. */
+export function setAiRunGuard(guard: RunGuard): () => void {
+  runGuard = guard;
+  return () => {
+    if (runGuard === guard) runGuard = null;
+  };
+}
+
 export async function startAiCompletion(
   request: AiCompletionRequest,
   origin: string,
   onEvent: (event: AiCompletionEvent) => void,
   signal?: AbortSignal,
 ): Promise<AiCompletionHandle> {
-  requireDesktopRuntime("AI completion");
+  requireDesktopRuntime(t("shared.capabilityAiCompletion"));
   if (signal?.aborted) {
     throw new DOMException("AI completion was cancelled.", "AbortError");
   }
@@ -43,6 +56,7 @@ export async function startAiCompletion(
   signal?.addEventListener("abort", abort, { once: true });
 
   try {
+    await runGuard?.(request.providerId).catch(noop);
     await invoke<void>("start_ai_completion", { request, origin, onEvent: channel });
     if (signal?.aborted) await cancel();
   } catch (error) {

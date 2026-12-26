@@ -5,7 +5,7 @@
 
 ## Context
 
-ADR-0040 made the browser build installable and ADR-0041 gave it a phone
+ADR-0078 made the browser build installable and ADR-0080 gave it a phone
 layout. Installed on Android, three platform behaviours still read as a
 website:
 

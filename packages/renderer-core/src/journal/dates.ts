@@ -169,57 +169,72 @@ export function calendarKeyMove(key: DateKey, pressed: string): DateKey | null {
   }
 }
 
-const MONTH_TITLE = new Intl.DateTimeFormat("en", { month: "long", year: "numeric" });
-const LONG_DATE = new Intl.DateTimeFormat("en", {
-  weekday: "long",
-  month: "long",
-  day: "numeric",
-  year: "numeric",
-});
-const SHORT_DATE = new Intl.DateTimeFormat("en", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-});
-const LIST_DATE = new Intl.DateTimeFormat("en", {
+function localized(options: Intl.DateTimeFormatOptions): (locale: string) => Intl.DateTimeFormat {
+  const built = new Map<string, Intl.DateTimeFormat>();
+  return function formatter(locale) {
+    const existing = built.get(locale);
+    if (existing) return existing;
+    const created = new Intl.DateTimeFormat(locale, options);
+    built.set(locale, created);
+    return created;
+  };
+}
+
+const MONTH_TITLE = localized({ month: "long", year: "numeric" });
+const LONG_DATE = localized({ weekday: "long", month: "long", day: "numeric", year: "numeric" });
+const SHORT_DATE = localized({ day: "2-digit", month: "2-digit", year: "numeric" });
+const LIST_DATE = localized({
   weekday: "short",
   day: "2-digit",
   month: "2-digit",
   year: "numeric",
 });
-const WEEKDAY = new Intl.DateTimeFormat("en", { weekday: "long" });
+const WEEKDAY = localized({ weekday: "long" });
 
 /** Month heading, e.g. "September 2026". */
-export function formatMonthTitle(month: MonthKey): string {
-  return MONTH_TITLE.format(new Date(month.year, month.month, 1));
+export function formatMonthTitle(month: MonthKey, locale = "en"): string {
+  return MONTH_TITLE(locale).format(new Date(month.year, month.month, 1));
 }
 
 /** Full date, e.g. "Wednesday, September 23, 2026". */
-export function formatLongDate(key: DateKey): string {
-  return LONG_DATE.format(parseDateKey(key));
+export function formatLongDate(key: DateKey, locale = "en"): string {
+  return LONG_DATE(locale).format(parseDateKey(key));
 }
 
 /** Numeric date separated by spaces, e.g. "09 23 2026". */
-export function formatShortDate(key: DateKey): string {
-  return SHORT_DATE.format(parseDateKey(key)).replaceAll("/", " ");
+export function formatShortDate(key: DateKey, locale = "en"): string {
+  return SHORT_DATE(locale).format(parseDateKey(key)).replaceAll("/", " ");
 }
 
 /** Compact list date with the weekday, e.g. "Wed 09 23 2026". */
-export function formatListDate(key: DateKey): string {
-  return LIST_DATE.format(parseDateKey(key)).replace(",", "").replaceAll("/", " ");
+export function formatListDate(key: DateKey, locale = "en"): string {
+  return LIST_DATE(locale).format(parseDateKey(key)).replace(",", "").replaceAll("/", " ");
 }
 
+export type DayHeadingLabels = { today: string; yesterday: string; tomorrow: string };
+
+const ENGLISH_DAY_HEADINGS: DayHeadingLabels = {
+  today: "Today",
+  yesterday: "Yesterday",
+  tomorrow: "Tomorrow",
+};
+
 /** "Today", "Yesterday", "Tomorrow", or the weekday name, like the original. */
-export function formatDayHeading(key: DateKey, today: DateKey = todayKey()): string {
+export function formatDayHeading(
+  key: DateKey,
+  today: DateKey = todayKey(),
+  labels: DayHeadingLabels = ENGLISH_DAY_HEADINGS,
+  locale = "en",
+): string {
   const offset = dayDistance(today, key);
   if (offset === 0) {
-    return "Today";
+    return labels.today;
   }
   if (offset === -1) {
-    return "Yesterday";
+    return labels.yesterday;
   }
   if (offset === 1) {
-    return "Tomorrow";
+    return labels.tomorrow;
   }
-  return WEEKDAY.format(parseDateKey(key));
+  return WEEKDAY(locale).format(parseDateKey(key));
 }

@@ -3,6 +3,7 @@ import {
   parseEventMentionId,
 } from "@skriuw/renderer-core/references/calendar-mentions";
 import { drawingFence, isEmptyDrawingLayer, readDrawingPayload } from "@/features/drawing/layer";
+import { blockEmbedSyntax } from "@skriuw/renderer-core/references/block-anchors";
 import { DUE_DATE_SIGNIFIER, isDueDate } from "@skriuw/renderer-core/tasks/due-dates";
 import { RECURRENCE_SIGNIFIER, isRecurrence } from "@skriuw/renderer-core/tasks/recurrence";
 import { isBareDomain, matchBareDomain } from "@skriuw/shared/helpers/bare-domain";
@@ -65,6 +66,20 @@ function serializeTableRow(row: ProseMirrorNode): string[] {
 function pipeRow(cells: readonly string[], width: number): string {
   const padded = Array.from({ length: width }, (_, index) => cells[index] ?? "");
   return `| ${padded.join(" | ")} |`;
+}
+
+/** A callout title is one Markdown line, whatever pasted content holds. */
+function serializeCalloutTitle(title: ProseMirrorNode): string {
+  const line = productSchema.node("paragraph", null, title.content);
+  return productMarkdownSerializer
+    .serialize(productSchema.node("doc", null, [line]))
+    .replace(/\s*\\?\n\s*/g, " ")
+    .trim();
+}
+
+function opensLineWithFootnote(parent: ProseMirrorNode, index: number): boolean {
+  if (index === 0 || parent.child(index - 1).type.name !== "footnote_ref") return false;
+  return index === 1 || parent.child(index - 2).type.name === "hard_break";
 }
 
 function textAlignmentMarker(node: ProseMirrorNode): string {
@@ -154,6 +169,23 @@ const productNodeSerializers: MarkdownSerializer["nodes"] = {
     state.write(fence);
     state.closeBlock(node);
   },
+  callout(state, node) {
+    state.wrapBlock("> ", null, node, () => {
+      const title = node.firstChild;
+      if (!title) return;
+      const text = serializeCalloutTitle(title);
+      state.write(`[!${node.attrs.kind}]${node.attrs.fold}${text ? ` ${text}` : ""}`);
+      node.forEach((child, _offset, index) => {
+        if (index === 0) return;
+        // A paragraph may sit directly under the marker line, unless it would read as a setext underline.
+        const tight =
+          index === 1 && child.type.name === "paragraph" && !child.textContent.startsWith("=");
+        if (tight) state.ensureNewLine();
+        else if (index === 1) state.closeBlock(title);
+        state.render(child, node, index);
+      });
+    });
+  },
   check_list(state, node) {
     state.renderList(node, "  ", () => "- ");
   },
@@ -223,6 +255,16 @@ const productNodeSerializers: MarkdownSerializer["nodes"] = {
       state.text(`[[${node.attrs.kind === "day" ? node.attrs.id : node.attrs.label}]]`, false);
     }
   },
+  footnote_ref(state, node) {
+    state.write(`[^${node.attrs.label}]`);
+  },
+  footnote_def(state, node) {
+    const marker = `[^${node.attrs.label}]:`;
+    const inline = node.firstChild?.type.name === "paragraph";
+    state.wrapBlock("    ", inline ? `${marker} ` : `${marker}\n    `, node, () =>
+      state.renderContent(node),
+    );
+  },
   image_ref(state, node) {
     state.write(`![${state.esc(String(node.attrs.alt))}](images/${node.attrs.id})`);
   },
@@ -231,6 +273,10 @@ const productNodeSerializers: MarkdownSerializer["nodes"] = {
     state.text(serializeMermaidFlowchart(node.attrs.model), false);
     state.ensureNewLine();
     state.write("```");
+    state.closeBlock(node);
+  },
+  block_embed(state, node) {
+    state.write(blockEmbedSyntax(String(node.attrs.target), String(node.attrs.anchor)));
     state.closeBlock(node);
   },
   database_view(state, node) {
@@ -262,6 +308,12 @@ const productNodeSerializers: MarkdownSerializer["nodes"] = {
     const text = node.text ?? "";
     if (bareDomainLinkStates.has(state)) {
       state.text(text, false);
+      return;
+    }
+    // A colon right after a line-leading reference would turn the line into a definition.
+    if (text.startsWith(":") && opensLineWithFootnote(parent, index)) {
+      state.write("\\:");
+      state.text(text.slice(1));
       return;
     }
     const escapes = isPlainAutolinkText(node) ? [] : mathDollarEscapes(parent, index);

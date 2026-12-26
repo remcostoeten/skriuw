@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import type { KeyboardEvent, RefObject } from "react";
 import { useShortcutHints } from "@/commands/hints";
 import { FolderPlusIcon, NewNoteIcon } from "@/shared/icons/static";
@@ -28,6 +29,7 @@ function onActionKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
 }
 
 export function EmptySpace({ store, treeRef, title }: Props) {
+  const t = useT();
   const hints = useShortcutHints(store, EMPTY_SHORTCUT_IDS);
   return (
     <div
@@ -39,18 +41,18 @@ export function EmptySpace({ store, treeRef, title }: Props) {
       onKeyDown={onActionKeyDown}
     >
       <p className="m-0 px-2 pt-2.5 pb-2 text-[12.5px] leading-normal wrap-anywhere text-muted-foreground">
-        No notes in {title}
+        {t("sidebar.noNotesIn", { title })}
       </p>
       <button type="button" className={actionClass} onClick={() => createNoteInSpace(store)}>
         <NewNoteIcon size={14} className="shrink-0 text-muted-foreground/70" />
-        New note
+        {t("sidebar.newNote")}
         {hints.createNote && (
           <KeyCaps keys={hints.createNote.split(/\s+/)} className="ml-auto pointer-coarse:hidden" />
         )}
       </button>
       <button type="button" className={actionClass} onClick={() => createFolderInSpace(store)}>
         <FolderPlusIcon size={14} className="shrink-0 text-muted-foreground/70" />
-        New folder
+        {t("sidebar.newFolder")}
         {hints.createFolder && (
           <KeyCaps
             keys={hints.createFolder.split(/\s+/)}

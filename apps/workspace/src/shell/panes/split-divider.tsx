@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useRef, useState } from "react";
 import {
   MAX_SPLIT_RATIO,
@@ -25,6 +26,7 @@ function percent(ratio: number): number {
  * editors never re-render mid-drag.
  */
 export function SplitDivider({ orientation, ratio, onPreview, onCommit, onReset }: Props) {
+  const t = useT();
   const [dragging, setDragging] = useState(false);
   const elementRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<{ start: number; extent: number } | null>(null);
@@ -94,7 +96,7 @@ export function SplitDivider({ orientation, ratio, onPreview, onCommit, onReset 
       ref={elementRef}
       role="separator"
       aria-orientation={orientation}
-      aria-label="Resize split panes"
+      aria-label={t("shell.resizeSplit")}
       aria-valuenow={percent(ratio)}
       aria-valuemin={percent(MIN_SPLIT_RATIO)}
       aria-valuemax={percent(MAX_SPLIT_RATIO)}

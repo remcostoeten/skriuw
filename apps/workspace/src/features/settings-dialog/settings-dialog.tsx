@@ -1,3 +1,5 @@
+import { shortcutGroupTitle } from "@/commands/definitions";
+import { useT } from "@/shared/i18n/use-t";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import { activateNote } from "@/features/notes/navigation";
@@ -99,7 +101,7 @@ type Props = {
 function shortcutHits(groups: ReturnType<typeof filterShortcutSettings>): SettingsGroupHit[] {
   return groups.map(({ group, definitions }) => ({
     id: shortcutGroupId(group),
-    title: group,
+    title: shortcutGroupTitle(group),
     rows: definitions.map((definition) => ({
       label: definition.label,
       detail: definition.description ?? "",
@@ -116,6 +118,7 @@ export function SettingsDialog({
   section,
   onSectionChange: setSection,
 }: Props) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [registry] = useState(createLedgerRegistry);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -132,7 +135,7 @@ export function SettingsDialog({
   );
   const availableSections = useMemo(
     () => availableSettingsSections(aiEnabled, BROWSER_RUNTIME, editorPlaceholder, coarsePointer),
-    [aiEnabled, editorPlaceholder, coarsePointer],
+    [aiEnabled, editorPlaceholder, coarsePointer, t],
   );
   const searching = query.trim().length > 0;
   const hits = useMemo(
@@ -146,11 +149,11 @@ export function SettingsDialog({
             ? shortcutHits(filterShortcutSettings(shortcutOverrides, query))
             : [],
       ),
-    [availableSections, query, shortcutOverrides],
+    [availableSections, query, shortcutOverrides, t],
   );
   const keywordOnly = useMemo(
     () => keywordOnlySections(availableSections, hits, query),
-    [availableSections, hits, query],
+    [availableSections, hits, query, t],
   );
   const hitIds = new Set(hits.map((hit) => hit.section.id));
   const filteredSections = searching
@@ -269,7 +272,11 @@ export function SettingsDialog({
         return <AppearanceSection store={store} />;
       case "account":
         return (
-          <Suspense fallback={<p className="text-sm text-theme-secondary">Loading account…</p>}>
+          <Suspense
+            fallback={
+              <p className="text-sm text-theme-secondary">{t("settings.loadingAccount")}</p>
+            }
+          >
             <AccountSection store={store} onRequestSignIn={onRequestSignIn} />
           </Suspense>
         );
@@ -484,7 +491,7 @@ export function SettingsDialog({
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Settings"
+      title={t("settings.title")}
       className={cn(
         "w-[min(896px,calc(100vw-48px))] h-[min(720px,calc(var(--viewport-height)-64px))] max-h-[calc(var(--viewport-height)-64px)]",
         "dialog-fullscreen focus-fill settings-dialog",
@@ -497,7 +504,7 @@ export function SettingsDialog({
       <div className="flex h-full min-h-0 max-[620px]:flex-col">
         <nav
           className="flex w-[220px] flex-none flex-col border-r border-theme-divider bg-theme-deep px-2.5 pt-3 pb-2.5 text-theme-secondary max-[620px]:w-auto max-[620px]:border-r-0 max-[620px]:border-b max-[620px]:p-2.5"
-          aria-label="Settings sections"
+          aria-label={t("settings.sections")}
           onKeyDown={handleNavKeyDown}
         >
           <div className="group relative mx-0.5 mb-3 flex-none max-[620px]:mx-0 max-[620px]:mb-2">
@@ -511,8 +518,8 @@ export function SettingsDialog({
               type="search"
               value={query}
               className="h-8 w-full rounded-lg border border-border bg-background py-0 pr-[30px] pl-[29px] text-[12.5px] text-foreground outline-0 placeholder:text-theme-dim [&::-webkit-search-cancel-button]:hidden transition-[border-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-theme-btn-outline focus-visible:border-ring"
-              placeholder="Search settings"
-              aria-label="Search settings"
+              placeholder={t("settings.searchPlaceholder")}
+              aria-label={t("settings.searchPlaceholder")}
               aria-controls="settings-tablist"
               onChange={(event) => setQuery(event.currentTarget.value)}
               onKeyDown={(event) => {
@@ -541,7 +548,7 @@ export function SettingsDialog({
             id="settings-tablist"
             role="tablist"
             aria-orientation="vertical"
-            aria-label="Settings sections"
+            aria-label={t("settings.sections")}
             className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto [scrollbar-width:thin] max-[620px]:flex-row max-[620px]:overflow-x-auto"
           >
             {searching ? (
@@ -568,7 +575,7 @@ export function SettingsDialog({
             )}
             {searching && filteredSections.length === 0 && (
               <p className="mx-1.5 my-0.5 text-xs leading-[1.45] text-theme-secondary">
-                No settings match “{query.trim()}”.
+                {t("settings.noMatch", { query: query.trim() })}
               </p>
             )}
           </div>
@@ -578,17 +585,21 @@ export function SettingsDialog({
             aria-hidden="true"
           >
             <span className="inline-flex items-center gap-1">
-              <kbd className={kbdClass}>/</kbd> Search
+              <kbd className={kbdClass}>/</kbd>
+              {t("settings.hintSearch")}
             </span>
             <span className="inline-flex items-center gap-1">
               <kbd className={kbdClass}>↑</kbd>
-              <kbd className={kbdClass}>↓</kbd> Move
+              <kbd className={kbdClass}>↓</kbd>
+              {t("settings.hintMove")}
             </span>
             <span className="inline-flex items-center gap-1">
-              <kbd className={kbdClass}>→</kbd> Into page
+              <kbd className={kbdClass}>→</kbd>
+              {t("settings.hintIntoPage")}
             </span>
             <span className="inline-flex items-center gap-1">
-              <kbd className={kbdClass}>Esc</kbd> Close
+              <kbd className={kbdClass}>{t("settings.hintEsc")}</kbd>
+              {t("settings.hintClose")}
             </span>
           </p>
         </nav>
@@ -598,10 +609,10 @@ export function SettingsDialog({
             className="flex h-12 flex-none items-center gap-3 border-b border-transparent bg-background pr-12 pl-7 transition-[border-color] duration-150 data-[scrolled]:border-theme-divider max-[620px]:pl-[18px]"
           >
             <h1 className="m-0 flex-none text-[15px] leading-none font-medium tracking-[-0.01em]">
-              {searching ? "Results" : activeMeta.label}
+              {searching ? t("settings.results") : activeMeta.label}
             </h1>
             <p className="m-0 min-w-0 truncate text-[12.5px] text-theme-secondary">
-              {searching ? `Settings matching “${query.trim()}”` : activeMeta.summary}
+              {searching ? t("settings.resultsFor", { query: query.trim() }) : activeMeta.summary}
             </p>
           </header>
           <button
@@ -611,7 +622,7 @@ export function SettingsDialog({
               settingsTransition,
               settingsPress,
             )}
-            aria-label="Close settings"
+            aria-label={t("settings.closeSettings")}
             onClick={() => onOpenChange(false)}
           >
             <CloseIcon size={15} />
@@ -620,7 +631,11 @@ export function SettingsDialog({
             ref={contentRef}
             id="settings-tabpanel"
             role="tabpanel"
-            aria-label={searching ? "Settings search results" : `${activeMeta.label} settings`}
+            aria-label={
+              searching
+                ? t("settings.searchResults")
+                : t("settings.sectionSettings", { label: activeMeta.label })
+            }
             tabIndex={0}
             className="relative min-h-0 flex-1 overflow-y-auto px-7 pt-2 pb-14 [scrollbar-width:thin] transition-[background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:bg-theme-hover/30 max-[620px]:px-[18px] max-[620px]:pb-9"
             onScroll={(event) => {

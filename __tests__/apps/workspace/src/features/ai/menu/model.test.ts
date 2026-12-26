@@ -33,6 +33,15 @@ test("with no selection the selection actions carry the reason, note actions do 
   );
 });
 
+test("an action that is not offered has no row", () => {
+  const rows = aiMenuRows(true, (action) => action.outcome !== "event");
+
+  assert.equal(
+    rows.some((row) => row.action.id === "calendar-event"),
+    false,
+  );
+});
+
 test("each group heads its own first row", () => {
   const headings = aiMenuRows(true)
     .map((row) => row.heading)
@@ -62,7 +71,15 @@ test("only an action that asks the writer something opens a second step", () => 
   const rows = aiMenuRows(true);
   const needs = rows.filter((row) => aiMenuRowNeedsInstruction(row)).map((row) => row.action.id);
 
-  assert.deepEqual(needs, ["change-tone", "translate", "diagram", "custom", "custom-note"]);
+  assert.deepEqual(needs, [
+    "change-tone",
+    "translate",
+    "diagram",
+    "custom",
+    "custom-note",
+    "suggest-links",
+    "board",
+  ]);
 });
 
 test("a model is named only when both halves are known", () => {

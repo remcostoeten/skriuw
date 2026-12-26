@@ -1,3 +1,5 @@
+import { t } from "@/shared/i18n/translate";
+
 const SCRIPT_URL = "./sw.js";
 const ACTIVATE_UPDATE = "skriuw:activate-update";
 /** iOS resumes installed PWAs instead of relaunching them, so the browser rarely checks for a new shell on its own. */
@@ -84,7 +86,7 @@ function waitForControllerChange(): Promise<void> {
   return new Promise((resolve, reject) => {
     const timer = window.setTimeout(() => {
       navigator.serviceWorker.removeEventListener("controllerchange", done);
-      reject(new Error("The new version did not take over. Try again."));
+      reject(new Error(t("shared.updateNotActivated")));
     }, ACTIVATION_TIMEOUT_MS);
     function done(): void {
       window.clearTimeout(timer);

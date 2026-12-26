@@ -4,6 +4,7 @@ import { extractDrawingFence } from "@/features/drawing/layer";
 import { isNodeLocked, isNoteSealed } from "@/features/lock/lock";
 import { referenceSafeMarkdown } from "@/features/transfer/markdown";
 import { shareableImages } from "./share-images";
+import { t } from "@/shared/i18n/translate";
 
 export type ShareableNote =
   | { ok: true; title: string; markdown: string; images: WorkspaceImage[] }
@@ -18,10 +19,10 @@ export type ShareableNote =
 export function shareableNote(state: RendererState, noteId: string): ShareableNote {
   const node = state.nodes.get(noteId);
   if (!node || node.kind !== "note") {
-    return { ok: false, reason: "This note no longer exists." };
+    return { ok: false, reason: t("sharing.noteGone") };
   }
   if (isNodeLocked(state, noteId) || isNoteSealed(state, noteId)) {
-    return { ok: false, reason: "Locked notes can't be shared. Remove the lock first." };
+    return { ok: false, reason: t("sharing.lockedNotShareable") };
   }
   const record = state.documents.get(noteId);
   const markdown = referenceSafeMarkdown(

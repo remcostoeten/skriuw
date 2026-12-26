@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import {
   BrowserStorageWorkerClient,
   type BrowserStorageFailure,
@@ -69,9 +70,7 @@ export function abandonBrowserStorage(): boolean {
 function getBrowserStorage(): Promise<BrowserStorageWorkerClient> {
   if (browserStorage) return browserStorage;
   if (storageReleased) {
-    return Promise.reject(
-      browserFailure("shutdown", "This tab handed the workspace to another Skriuw tab.", true),
-    );
+    return Promise.reject(browserFailure("shutdown", t("shared.handedToOtherTab"), true));
   }
   const worker = new Worker(new URL("./storage-worker.ts", import.meta.url), {
     type: "module",
@@ -235,7 +234,7 @@ export async function readMediaBlobWithReplicaFallback(
     if (!(error instanceof DOMException && error.name === "NotFoundError")) throw error;
   }
   const bytes = await readReplicatedMediaBlob(contentHash, mimeType);
-  await storeBrowserMediaBlob(bytes);
+  await storeBrowserMediaBlob(bytes, mimeType);
   return bytes.buffer as ArrayBuffer;
 }
 
@@ -249,7 +248,7 @@ async function readReplicatedMediaBlob(contentHash: string, mimeType: string): P
       "asset_chunk",
     )) as { totalSize: number; bytes: number[] } | null;
     if (!chunk) {
-      throw new DOMException("This media has not synced to this device yet.", "NotFoundError");
+      throw new DOMException(t("shared.mediaNotSynced"), "NotFoundError");
     }
     bytes ??= new Uint8Array(chunk.totalSize);
     bytes.set(chunk.bytes, offset);
@@ -288,7 +287,7 @@ export function browserFailure(
   return {
     code,
     message,
-    recovery: "Use the supported browser-local workspace actions or export a portable archive.",
+    recovery: t("shared.storageRecovery"),
     terminal,
   };
 }

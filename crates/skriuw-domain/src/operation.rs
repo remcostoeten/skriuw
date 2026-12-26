@@ -973,8 +973,9 @@ mod tests {
         }
         assert_eq!(attachment("video/mp4").validate(), Ok(()));
         assert_eq!(attachment("video/webm").validate(), Ok(()));
+        assert_eq!(attachment("application/pdf").validate(), Ok(()));
         assert_eq!(
-            attachment("application/pdf").validate(),
+            attachment("application/zip").validate(),
             Err(OperationValidationError::InvalidIdentifier { field: "mime type" })
         );
     }

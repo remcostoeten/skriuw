@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import type { CSSProperties } from "react";
 import { cn } from "@skriuw/shared/helpers/cn";
 import type { VimCursorStyle } from "@/features/settings/settings-model";
@@ -35,6 +36,7 @@ export function EditorTypePreview({
   vimCursorStyle,
   vimCursorBlink,
 }: Props) {
+  const t = useT();
   const style: CSSProperties = {
     fontFamily: FONT_FAMILIES[font] ?? FONT_FAMILIES.inter,
     lineHeight: LINE_HEIGHTS[lineHeight] ?? LINE_HEIGHTS.comfortable,
@@ -46,10 +48,10 @@ export function EditorTypePreview({
       style={style}
     >
       <b className="mb-1 block text-[13px] leading-[1.3] font-semibold text-foreground">
-        Weekly review
+        {t("settingsEditor.sampleHeading")}
       </b>
       <p className="m-0">
-        Three things moved this week. The reading list finally has an ord
+        {t("settingsEditor.sampleBody")}
         {vimMode ? (
           <span
             className={cn(
@@ -59,12 +61,12 @@ export function EditorTypePreview({
                 "animate-[settings-caret-blink_1.1s_steps(1)_infinite] motion-reduce:animate-none",
             )}
           >
-            e
+            {t("settingsEditor.sampleCursorLetter")}
           </span>
         ) : (
           "e"
         )}
-        r.
+        {t("settingsEditor.sampleEnd")}
       </p>
     </div>
   );

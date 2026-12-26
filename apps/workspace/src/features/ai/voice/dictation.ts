@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { AiCompletionRequest, AiTranscriptionModel } from "@/contracts/ai";
 import type { WorkspaceSettings } from "@skriuw/renderer-core/contracts/workspace";
 import type { BuiltInPrompt } from "@/features/ai/prompts/built-in";
@@ -24,43 +25,67 @@ export const VOICE_DICTATION_MODES: readonly VoiceDictationMode[] = [
     id: "raw",
     promptId: null,
     promptKey: null,
-    label: "Raw",
-    description: "The transcript as transcribed, unchanged.",
+    get label() {
+      return t("ai.voiceRaw");
+    },
+    get description() {
+      return t("ai.voiceRawDescription");
+    },
   },
   {
     id: "spelling",
     promptId: "spelling-transcript",
     promptKey: "built-in:spelling-transcript",
-    label: "Correct spelling",
-    description: "Every word as spoken, with spelling and punctuation fixed.",
+    get label() {
+      return t("ai.voiceSpelling");
+    },
+    get description() {
+      return t("ai.voiceSpellingDescription");
+    },
   },
   {
     id: "clean",
     promptId: "clean-transcript",
     promptKey: "built-in:clean-transcript",
-    label: "Cleaned up",
-    description: "Fillers and false starts removed, punctuation fixed.",
+    get label() {
+      return t("ai.voiceClean");
+    },
+    get description() {
+      return t("ai.voiceCleanDescription");
+    },
   },
   {
     id: "structure",
     promptId: "structure-transcript",
     promptKey: "built-in:structure-transcript",
-    label: "Structured",
-    description: "Organized into headings, bullets, and task items.",
+    get label() {
+      return t("ai.voiceStructure");
+    },
+    get description() {
+      return t("ai.voiceStructureDescription");
+    },
   },
   {
     id: "todo",
     promptId: "todo-transcript",
     promptKey: "built-in:todo-transcript",
-    label: "To-do list",
-    description: "An intro paragraph, then one task per action with details nested.",
+    get label() {
+      return t("ai.voiceTodo");
+    },
+    get description() {
+      return t("ai.voiceTodoDescription");
+    },
   },
   {
     id: "prompt",
     promptId: "prompt-transcript",
     promptKey: "built-in:prompt-transcript",
-    label: "Prompt",
-    description: "A clear prompt to paste into an AI assistant.",
+    get label() {
+      return t("ai.voicePrompt");
+    },
+    get description() {
+      return t("ai.voicePromptDescription");
+    },
   },
 ];
 
@@ -190,7 +215,9 @@ export function customVoiceStyle(entry: StyleSource): VoiceDictationMode {
     promptId: entry.key,
     promptKey: entry.key,
     label: entry.name,
-    description: "Runs your own prompt from the prompt library.",
+    get description() {
+      return t("ai.voiceCustomDescription");
+    },
   };
 }
 

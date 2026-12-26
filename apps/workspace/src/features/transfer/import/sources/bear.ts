@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { MarkdownTree } from "@/features/transfer/import/parsing/tree";
 import type {
   ImportBundle,
@@ -101,7 +102,7 @@ function parse(tree: MarkdownTree): ImportBundle {
     if (metadata === null) {
       warnings.push({
         path: infoPath,
-        message: "Bear metadata is malformed, but the note content still imports",
+        message: t("transfer.bearMalformed"),
       });
     }
     if (enabled(metadata?.trashed)) {
@@ -124,12 +125,12 @@ function parse(tree: MarkdownTree): ImportBundle {
   }
   if (trashed > 0) {
     warnings.push({
-      message: `Skipped ${trashed} trashed Bear note${trashed === 1 ? "" : "s"}`,
+      message: t("transfer.bearTrashed", { count: trashed }),
     });
   }
   if (encrypted > 0) {
     warnings.push({
-      message: `Skipped ${encrypted} encrypted Bear note${encrypted === 1 ? "" : "s"}`,
+      message: t("transfer.bearEncrypted", { count: encrypted }),
       severity: "error",
     });
   }

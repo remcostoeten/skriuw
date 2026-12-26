@@ -3,6 +3,8 @@ import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { trashWindowRange } from "@skriuw/renderer-core/store/trash";
 import type { TrashRow } from "@skriuw/renderer-core/store/trash";
 import { formatRelativeTime } from "@/shared/format/relative-time";
+import { localDateFormat } from "@/shared/i18n/format";
+import { useT } from "@/shared/i18n/use-t";
 import { FileTextIcon, FolderIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { InlineConfirm } from "@/shared/ui/inline-confirm";
@@ -29,7 +31,7 @@ type Props = {
   actions: TrashRowActions;
 };
 
-const deletedAtFormatter = new Intl.DateTimeFormat(undefined, {
+const deletedAtFormatter = localDateFormat({
   dateStyle: "medium",
   timeStyle: "short",
 });
@@ -45,6 +47,7 @@ export function trashGroupDomId(groupId: string): string {
 }
 
 export function TrashGroupSection({ group, viewport, tabStopId, actions }: Props) {
+  const t = useT();
   const listRef = useRef<HTMLUListElement>(null);
   const [listTop, setListTop] = useState(0);
   const count = group.rows.length;
@@ -82,7 +85,7 @@ export function TrashGroupSection({ group, viewport, tabStopId, actions }: Props
       </div>
       <ul
         ref={listRef}
-        aria-label={`Deleted items, ${group.title}`}
+        aria-label={t("trash.deletedItemsIn", { group: group.title })}
         className="relative m-0 min-w-0 list-none p-0"
         style={{ height: `${count * TRASH_ROW_HEIGHT}px` }}
       >
@@ -121,6 +124,7 @@ type TrashRowItemProps = {
 };
 
 function TrashRowItem({ row, last, tabStop, actions }: TrashRowItemProps) {
+  const t = useT();
   const [armed, setArmed] = useState(false);
   const deletedAt = new Date(row.deletedAt);
 
@@ -165,7 +169,7 @@ function TrashRowItem({ row, last, tabStop, actions }: TrashRowItemProps) {
           </span>
           {row.location && (
             <span className="shrink-0 truncate text-[11.5px] text-theme-dim">
-              in {row.location}
+              {t("trash.inLocation", { location: row.location })}
             </span>
           )}
         </span>
@@ -178,7 +182,7 @@ function TrashRowItem({ row, last, tabStop, actions }: TrashRowItemProps) {
           data-hidden={armed}
           className="whitespace-nowrap text-[11.5px] tabular-nums text-theme-dim transition-opacity duration-150 group-hover:opacity-0 group-focus-within:opacity-0 data-[hidden=true]:opacity-0 pointer-coarse:hidden"
           dateTime={deletedAt.toISOString()}
-          title={deletedAtFormatter.format(deletedAt)}
+          title={deletedAtFormatter().format(deletedAt)}
         >
           {formatRelativeTime(row.deletedAt)}
         </time>
@@ -190,18 +194,18 @@ function TrashRowItem({ row, last, tabStop, actions }: TrashRowItemProps) {
             <button
               type="button"
               className={rowActionClass}
-              aria-label={`Restore ${row.title}`}
+              aria-label={t("trash.restoreNamed", { title: row.title })}
               onClick={() => actions.restore(row.id)}
             >
-              Restore
+              {t("trash.restore")}
             </button>
           )}
           <InlineConfirm
             size="sm"
             armed={armed}
             onArmedChange={setArmed}
-            confirmLabel="Delete forever"
-            cancelLabel="Keep"
+            confirmLabel={t("trash.deleteForever")}
+            cancelLabel={t("trash.keep")}
             message={row.kind === "folder" ? row.summary : undefined}
             onConfirm={() => actions.purge(row.id)}
             renderIdle={(arm) => (
@@ -211,10 +215,10 @@ function TrashRowItem({ row, last, tabStop, actions }: TrashRowItemProps) {
                   rowActionClass,
                   "hover:bg-destructive/10 hover:text-destructive focus-visible:bg-destructive/10 focus-visible:text-destructive",
                 )}
-                aria-label={`Delete ${row.title} permanently`}
+                aria-label={t("trash.deleteNamedPermanently", { title: row.title })}
                 onClick={arm}
               >
-                Delete
+                {t("trash.delete")}
               </button>
             )}
           />

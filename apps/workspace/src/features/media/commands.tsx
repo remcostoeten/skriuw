@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { ShortcutActionId } from "@/commands/definitions";
 import { onRoute, type AppCommand } from "@/commands/registry";
 import { ImageIcon, UploadIcon } from "@/shared/icons/static";
@@ -10,9 +11,27 @@ const VIEW_COMMANDS: readonly {
   label: string;
   shortcut: ShortcutActionId;
 }[] = [
-  { mode: "wall", label: "Media wall", shortcut: "mediaViewWall" },
-  { mode: "desk", label: "Media desk", shortcut: "mediaViewDesk" },
-  { mode: "context", label: "Media by context", shortcut: "mediaViewContext" },
+  {
+    mode: "wall",
+    get label() {
+      return t("media.mediaWall");
+    },
+    shortcut: "mediaViewWall",
+  },
+  {
+    mode: "desk",
+    get label() {
+      return t("media.mediaDesk");
+    },
+    shortcut: "mediaViewDesk",
+  },
+  {
+    mode: "context",
+    get label() {
+      return t("media.mediaByContext");
+    },
+    shortcut: "mediaViewContext",
+  },
 ];
 
 export function mediaCommands(): AppCommand[] {
@@ -29,7 +48,7 @@ export function mediaCommands(): AppCommand[] {
     })),
     {
       id: "media-add",
-      label: "Add media",
+      label: t("media.addMediaCommand"),
       group: "Media",
       keywords: ["media", "upload", "image", "video", "file"],
       icon: <UploadIcon size={15} />,

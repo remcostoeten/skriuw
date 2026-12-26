@@ -2480,7 +2480,7 @@ async function runWorkflow() {
         (await evaluate(
           cdp,
           sessionId,
-          "[...document.querySelectorAll('dialog[open] [role=\"status\"]')].some((node) => node.textContent.includes('Already used by'))",
+          "[...document.querySelectorAll('dialog[open] [role=\"alert\"]')].some((node) => node.textContent.includes('is used by'))",
         )),
       JSON.stringify(current.settings),
     );

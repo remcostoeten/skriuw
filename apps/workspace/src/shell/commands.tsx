@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { routeHasSidebar, type AppRoute } from "@skriuw/renderer-core/route/app-route";
 import { opensNotesInTabs } from "@skriuw/renderer-core/settings/open-notes-in-tabs";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
@@ -142,7 +143,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
   return [
     {
       id: "toggle-focus-mode",
-      label: "Toggle focus mode",
+      label: t("shell.toggleFocusMode"),
       group: "Actions",
       keywords: ["focus", "zen", "distraction", "free", "hide", "chrome", "fullscreen", "writing"],
       icon: <EnterFullscreenIcon size={15} />,
@@ -152,7 +153,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "toggle-on-screen-keyboard",
-      label: "Toggle on-screen keyboard",
+      label: t("shell.toggleOnScreenKeyboard"),
       group: "Actions",
       keywords: [
         "keyboard",
@@ -172,7 +173,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "close-tab",
-      label: "Close tab",
+      label: t("shell.closeTab"),
       group: "Tabs",
       keywords: ["tab", "close"],
       icon: <CloseIcon size={15} />,
@@ -182,7 +183,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "next-tab",
-      label: "Next tab",
+      label: t("shell.nextTab"),
       group: "Tabs",
       keywords: ["tab", "cycle"],
       icon: <ChevronRightIcon size={15} />,
@@ -193,7 +194,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "previous-tab",
-      label: "Previous tab",
+      label: t("shell.previousTab"),
       group: "Tabs",
       keywords: ["tab", "cycle"],
       icon: <ChevronLeftIcon size={15} />,
@@ -204,7 +205,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "reopen-closed-tab",
-      label: "Reopen closed tab",
+      label: t("shell.reopenClosedTab"),
       group: "Tabs",
       keywords: ["tab", "reopen", "restore", "undo"],
       icon: <Undo2Icon size={15} />,
@@ -215,7 +216,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "move-tab-left",
-      label: "Move tab left",
+      label: t("shell.moveTabLeft"),
       group: "Tabs",
       keywords: ["tab", "move", "reorder"],
       icon: <ArrowLeftIcon size={15} />,
@@ -225,7 +226,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "move-tab-right",
-      label: "Move tab right",
+      label: t("shell.moveTabRight"),
       group: "Tabs",
       keywords: ["tab", "move", "reorder"],
       icon: <ArrowRightIcon size={15} />,
@@ -236,7 +237,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     ...tabIndexCommands(store),
     {
       id: "open-beside",
-      label: "Split vertically",
+      label: t("shell.splitVertically"),
       group: "Tabs",
       visible: notOnCompact,
       keywords: ["split", "side by side", "pane", "beside", "vertical", "column"],
@@ -248,7 +249,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "open-below",
-      label: "Split horizontally",
+      label: t("shell.splitHorizontally"),
       group: "Tabs",
       visible: notOnCompact,
       keywords: ["split", "stacked", "pane", "below", "horizontal", "row"],
@@ -260,7 +261,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "cycle-pane-next",
-      label: "Cycle to next pane",
+      label: t("shell.nextPane"),
       group: "Tabs",
       visible: notOnCompact,
       keywords: ["split", "pane", "cycle", "focus", "next"],
@@ -271,7 +272,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "cycle-pane-previous",
-      label: "Cycle to previous pane",
+      label: t("shell.previousPane"),
       group: "Tabs",
       visible: notOnCompact,
       keywords: ["split", "pane", "cycle", "focus", "previous"],
@@ -282,7 +283,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "close-split",
-      label: "Close split view",
+      label: t("shell.closeSplitView"),
       group: "Tabs",
       keywords: ["split", "pane"],
       icon: <SplitViewCloseIcon size={15} />,
@@ -292,7 +293,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "toggle-split-orientation",
-      label: "Toggle split orientation",
+      label: t("shell.toggleSplitOrientation"),
       group: "Tabs",
       visible: notOnCompact,
       keywords: ["split", "pane", "stack", "vertical", "horizontal", "side by side"],
@@ -302,7 +303,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "reset-split-size",
-      label: "Reset split size",
+      label: t("shell.resetSplitSize"),
       group: "Tabs",
       visible: notOnCompact,
       keywords: ["split", "pane", "divider", "even", "reset"],
@@ -312,7 +313,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "toggle-sidebar",
-      label: "Toggle sidebar",
+      label: t("shell.toggleSidebar"),
       group: "Navigation",
       icon: <PanelLeftIcon size={15} />,
       shortcut: "toggleSidebar",
@@ -321,7 +322,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "toggle-rail-labels",
-      label: "Toggle rail labels",
+      label: t("shell.toggleRailLabels"),
       group: "Navigation",
       visible: notOnCompact,
       keywords: ["navigation", "names", "expand", "wide"],
@@ -331,7 +332,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "toggle-metadata",
-      label: "Toggle metadata panel",
+      label: t("shell.toggleMetadataPanel"),
       group: "Navigation",
       icon: <PanelRightIcon size={15} />,
       shortcut: "toggleMetadata",
@@ -340,7 +341,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "focus-sidebar",
-      label: "Focus sidebar",
+      label: t("shell.focusSidebar"),
       group: "Navigation",
       visible: notOnCompact,
       icon: <PanelLeftIcon size={15} />,
@@ -356,7 +357,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "collapse-all-folders",
-      label: "Collapse all folders",
+      label: t("shell.collapseAllFolders"),
       group: "Navigation",
       keywords: ["fold", "collapse", "tree", "sidebar", "folders"],
       icon: <FoldVerticalIcon size={15} />,
@@ -366,7 +367,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "focus-editor",
-      label: "Focus editor",
+      label: t("shell.focusEditor"),
       group: "Navigation",
       visible: notOnCompact,
       icon: <TypeIcon size={15} />,
@@ -379,7 +380,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "focus-main-content",
-      label: "Focus main content",
+      label: t("shell.focusMainContent"),
       group: "Navigation",
       visible: notOnCompact,
       keywords: ["main", "content", "focus", "view"],
@@ -395,7 +396,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "focus-pane-left",
-      label: "Focus pane to the left",
+      label: t("shell.focusPaneLeft"),
       group: "Navigation",
       visible: notOnCompact,
       keywords: ["split", "pane", "focus"],
@@ -407,7 +408,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "focus-pane-right",
-      label: "Focus pane to the right",
+      label: t("shell.focusPaneRight"),
       group: "Navigation",
       visible: notOnCompact,
       keywords: ["split", "pane", "focus"],
@@ -419,7 +420,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "focus-metadata",
-      label: "Focus metadata panel",
+      label: t("shell.focusMetadata"),
       group: "Navigation",
       visible: notOnCompact,
       icon: <PanelRightIcon size={15} />,
@@ -431,7 +432,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "previous-note",
-      label: "Previous note",
+      label: t("shell.previousNote"),
       group: "Navigation",
       keywords: ["note", "back", "cycle"],
       icon: <ChevronLeftIcon size={15} />,
@@ -444,7 +445,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "next-note",
-      label: "Next note",
+      label: t("shell.nextNote"),
       group: "Navigation",
       keywords: ["note", "forward", "cycle"],
       icon: <ChevronRightIcon size={15} />,
@@ -457,7 +458,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "go-to-notes",
-      label: "Go to notes",
+      label: t("shell.goToNotes"),
       group: "Navigation",
       icon: <FolderOpenIcon size={15} />,
       shortcut: "goToNotes",
@@ -466,8 +467,9 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "go-to-journal",
-      label: "Go to journal",
-      labelFor: (state) => (showsCalendar(state.settings) ? "Go to calendar" : "Go to journal"),
+      label: t("shell.goToJournal"),
+      labelFor: (state) =>
+        showsCalendar(state.settings) ? t("shell.goToCalendar") : t("shell.goToJournal"),
       group: "Navigation",
       keywords: ["journal", "diary", "calendar", "day"],
       icon: <CalendarDaysIcon size={15} />,
@@ -477,7 +479,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "go-to-tasks",
-      label: "Go to tasks",
+      label: t("shell.goToTasks"),
       group: "Navigation",
       keywords: ["task", "todo", "checklist", "done"],
       icon: <ListTodoIcon size={15} />,
@@ -487,7 +489,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "go-to-tags",
-      label: "Go to tags",
+      label: t("shell.goToTags"),
       group: "Navigation",
       icon: <WaypointsIcon size={15} />,
       shortcut: "goToTags",
@@ -496,7 +498,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "go-to-people",
-      label: "Go to people",
+      label: t("shell.goToPeople"),
       group: "Navigation",
       icon: <CircleIcon size={15} />,
       shortcut: "goToPeople",
@@ -505,7 +507,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "go-to-trash",
-      label: "Go to trash",
+      label: t("shell.goToTrash"),
       group: "Navigation",
       icon: <Trash2Icon size={15} />,
       shortcut: "goToTrash",
@@ -514,7 +516,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "toggle-maximize",
-      label: "Toggle maximize",
+      label: t("shell.toggleMaximize"),
       group: "View",
       keywords: ["window", "maximize", "full screen"],
       icon: <MaximizeIcon size={15} />,
@@ -523,7 +525,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "quit-app",
-      label: "Quit",
+      label: t("shell.quit"),
       group: "General",
       keywords: ["exit", "close app"],
       icon: <CloseIcon size={15} />,
@@ -532,7 +534,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "zoom-in",
-      label: "Zoom in",
+      label: t("shell.zoomIn"),
       group: "View",
       keywords: ["bigger", "increase", "scale"],
       icon: <ZoomInIcon size={15} />,
@@ -541,7 +543,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "zoom-out",
-      label: "Zoom out",
+      label: t("shell.zoomOut"),
       group: "View",
       keywords: ["smaller", "decrease", "scale"],
       icon: <ZoomOutIcon size={15} />,
@@ -550,7 +552,7 @@ export function shellCommands(store: RendererStore, controls: ShellCommandContro
     },
     {
       id: "zoom-reset",
-      label: "Reset zoom",
+      label: t("shell.resetZoom"),
       group: "View",
       keywords: ["100%", "default", "scale"],
       icon: <RotateCcwIcon size={15} />,

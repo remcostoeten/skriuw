@@ -5,6 +5,7 @@ import { NewNoteIcon } from "@/shared/icons/static";
 import { showToast } from "@/shared/ui/toast";
 import { savePersonalTemplate } from "./personal";
 import { requestTemplatePicker } from "./picker";
+import { t } from "@/shared/i18n/translate";
 
 const onNotesRoute = onRoute("notes");
 
@@ -12,7 +13,9 @@ export function templateCommands(store: RendererStore): AppCommand[] {
   return [
     {
       id: "save-note-as-template",
-      label: "Save note as template",
+      get label() {
+        return t("templates.saveCommand");
+      },
       group: "Actions",
       keywords: ["personal", "template", "reuse"],
       enabled: (state, ui) => onNotesRoute(state, ui) && targetNoteId(state) !== null,
@@ -22,8 +25,7 @@ export function templateCommands(store: RendererStore): AppCommand[] {
         void savePersonalTemplate(store, id)
           .then(() =>
             showToast({
-              message:
-                "Template saved. Edit this note to update the template. Use {{date}} for today's date.",
+              message: t("templates.saved", { date: "{{date}}" }),
             }),
           )
           .catch((error: unknown) => showToast({ message: String(error) }));
@@ -31,7 +33,9 @@ export function templateCommands(store: RendererStore): AppCommand[] {
     },
     {
       id: "new-note-from-template",
-      label: "New note from template…",
+      get label() {
+        return t("templates.newFromTemplateEllipsis");
+      },
       group: "Actions",
       keywords: ["create", "template", "daily", "meeting", "scaffold"],
       icon: <NewNoteIcon size={15} />,

@@ -2,6 +2,8 @@ import { useState, useSyncExternalStore, type ComponentType } from "react";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { Tooltip } from "@skriuw/shared/ui/tooltip";
 import { useShortcutHints } from "@/commands/hints";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { SearchIcon } from "@/shared/icons/static";
 import { toolbarIconButtonClass } from "@/shared/ui/toolbar-button";
 import { WindowControlsSlot } from "@/shared/ui/window-controls-slot";
@@ -32,12 +34,28 @@ type ViewEntry = {
 const SHORTCUT_IDS = ["journalNextView", "toggleCommandPalette"] as const;
 
 const VIEWS: Record<JournalViewMode, ViewEntry> = {
-  page: { label: "Page", View: PageView },
-  stream: { label: "Stream", View: StreamView },
-  month: { label: "Month", View: MonthView },
+  page: {
+    get label() {
+      return t("journal.page");
+    },
+    View: PageView,
+  },
+  stream: {
+    get label() {
+      return t("journal.stream");
+    },
+    View: StreamView,
+  },
+  month: {
+    get label() {
+      return t("journal.month");
+    },
+    View: MonthView,
+  },
 };
 
 export function JournalView({ store, onOpenCommandPalette }: Props) {
+  const t = useT();
   const selected = useSelectedJournalKey();
   const mode = useSyncExternalStore(subscribeJournalViewMode, journalViewMode);
   const hints = useShortcutHints(store, SHORTCUT_IDS);
@@ -45,7 +63,7 @@ export function JournalView({ store, onOpenCommandPalette }: Props) {
   const { View } = VIEWS[mode];
   return (
     <main
-      aria-label="Journal"
+      aria-label={t("journal.journal")}
       className="col-[2/-1] flex min-h-0 min-w-0 flex-col overflow-hidden bg-theme-editor"
     >
       <div
@@ -53,21 +71,21 @@ export function JournalView({ store, onOpenCommandPalette }: Props) {
         className="flex min-h-11 shrink-0 flex-wrap items-center border-b border-theme-divider px-3"
       >
         {onOpenCommandPalette && (
-          <Tooltip label="Search" side="bottom" shortcut={hints.toggleCommandPalette}>
+          <Tooltip label={t("journal.search")} side="bottom" shortcut={hints.toggleCommandPalette}>
             <button
               type="button"
               onClick={onOpenCommandPalette}
               className={toolbarIconButtonClass}
-              aria-label="Search"
+              aria-label={t("journal.search")}
             >
               <SearchIcon size={16} />
             </button>
           </Tooltip>
         )}
-        <Tooltip label="Next view" side="bottom" shortcut={hints.journalNextView}>
+        <Tooltip label={t("journal.nextView")} side="bottom" shortcut={hints.journalNextView}>
           <div
             role="group"
-            aria-label="Journal view"
+            aria-label={t("journal.journalView")}
             className="flex shrink-0 items-center gap-0.5"
           >
             {JOURNAL_VIEW_MODES.map((candidate) => (

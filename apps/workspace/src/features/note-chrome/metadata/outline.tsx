@@ -4,6 +4,8 @@ import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-se
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { GEOMETRY, lengthsAtY, pathPoints, roundedPath, roundedSegments } from "./outline-geometry";
 import { outlineSourceFor, planOutlineRebind, planOutlineUpdate } from "./outline-source";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 
 type Props = {
   store: RendererStore;
@@ -46,7 +48,7 @@ function collectOutlineItems(proseHost: HTMLElement): OutlineItem[] {
   const minLevel = Math.min(...elements.map((element) => Number(element.tagName[1])));
   return elements.map((element, index) => ({
     id: slugify(element.textContent ?? "", index),
-    label: element.textContent?.trim() || "Untitled",
+    label: element.textContent?.trim() || t("noteChrome.untitled"),
     depth: Number(element.tagName[1]) - minLevel,
     element,
   }));
@@ -454,6 +456,7 @@ function selectFocusedPaneId(state: RendererState): string {
 }
 
 export function NoteOutline({ store, noteId, onCountChange }: Props) {
+  const translate = useT();
   const hasActiveNote = noteId !== null;
   const source = useRendererSelector(
     store,
@@ -529,5 +532,11 @@ export function NoteOutline({ store, noteId, onCountChange }: Props) {
     sourceChangedRef.current?.();
   }, [source]);
 
-  return <nav ref={navRef} aria-label="Note outline" className="relative min-h-0" />;
+  return (
+    <nav
+      ref={navRef}
+      aria-label={translate("noteChrome.noteOutline")}
+      className="relative min-h-0"
+    />
+  );
 }

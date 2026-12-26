@@ -9,6 +9,7 @@ import {
   rememberNoteShare,
   subscribeNoteShares,
 } from "./share-registry";
+import { t } from "@/shared/i18n/translate";
 
 export const LIVE_SHARE_DELAY_MS = 5_000;
 
@@ -89,9 +90,9 @@ export function startLiveSharePublisher(store: RendererStore, options: Options =
       if (failedOnce.has(noteId)) return;
       failedOnce.add(noteId);
       showToast({
-        message: `Couldn't update the shared copy of "${note.title || "Untitled"}"`,
+        message: t("sharing.updateFailed", { title: note.title || t("sharing.untitled") }),
         description: error instanceof Error ? error.message : undefined,
-        action: { label: "Retry", run: () => schedule(noteId) },
+        action: { label: t("common.retry"), run: () => schedule(noteId) },
       });
     } finally {
       inFlight.delete(noteId);

@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { AnimatePresence, motion } from "motion/react";
 import { CloseIcon, SearchIcon } from "@/shared/icons/static";
 import { HEADER_SWAP_TRANSITION } from "../header/swap";
@@ -8,6 +9,7 @@ type Props = {
 };
 
 export function SearchField({ search }: Props) {
+  const t = useT();
   return (
     <AnimatePresence>
       {search.isOpen && (
@@ -27,8 +29,8 @@ export function SearchField({ search }: Props) {
             value={search.query}
             onChange={(event) => search.setQuery(event.currentTarget.value)}
             onKeyDown={search.onInputKeyDown}
-            placeholder="Search notes"
-            aria-label="Search notes"
+            placeholder={t("sidebar.searchNotes")}
+            aria-label={t("sidebar.searchNotes")}
             inputMode="search"
             enterKeyHint="search"
             autoComplete="off"
@@ -39,7 +41,7 @@ export function SearchField({ search }: Props) {
             type="button"
             onClick={() => search.close(true)}
             className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-theme-dim transition-colors hover:bg-sidebar-accent/60 hover:text-foreground focus-visible:bg-sidebar-accent/60 focus-visible:text-foreground focus-visible:shadow-none focus-visible:outline-none pointer-coarse:h-11 pointer-coarse:w-11"
-            aria-label="Close search"
+            aria-label={t("sidebar.closeSearch")}
           >
             <CloseIcon size={14} />
           </button>

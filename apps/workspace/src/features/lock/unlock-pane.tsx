@@ -9,6 +9,7 @@ import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-se
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { secretNoun } from "./state/model";
 import { requestSessionUnlock } from "./session/node-lock";
+import { useT } from "@/shared/i18n/use-t";
 
 type Props = {
   store: RendererStore;
@@ -25,6 +26,7 @@ function selectLock(state: RendererState) {
  * never mounts behind it, so nothing can save over the sealed body.
  */
 export function UnlockPane({ store, noteId, focusOnOpen = true }: Props) {
+  const t = useT();
   const lock = useRendererSelector(store, selectLock);
   const selectTitle = useMemo(
     () => (state: RendererState) => state.nodes.get(noteId)?.title ?? "",
@@ -36,11 +38,11 @@ export function UnlockPane({ store, noteId, focusOnOpen = true }: Props) {
       <EmptyState
         colors={EMPTY_STATE_COLORS}
         illustration={<IconStack icon={<LockIcon />} />}
-        title={`${title || "This note"} is locked`}
+        title={title ? t("lock.titleIsLocked", { title }) : t("lock.thisNoteIsLocked")}
         description={
           lock.configured
-            ? `Enter your ${secretNoun(lock.kind)} to read and edit it.`
-            : "This note was locked on another device. Its lock has not arrived here yet."
+            ? t("lock.enterSecretToRead", { noun: secretNoun(lock.kind) })
+            : t("lock.lockedElsewhere")
         }
         className="max-w-md"
       >
@@ -51,7 +53,7 @@ export function UnlockPane({ store, noteId, focusOnOpen = true }: Props) {
             onClick={requestSessionUnlock}
             autoFocus={focusOnOpen}
           >
-            Unlock notes…
+            {t("lock.unlockNotesEllipsis")}
           </button>
         )}
       </EmptyState>

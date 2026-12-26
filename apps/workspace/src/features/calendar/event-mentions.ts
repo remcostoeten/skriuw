@@ -23,6 +23,8 @@ import { showToast } from "@/shared/ui/toast";
 import { commitOperations } from "@/store/commit";
 import { eventTextPieces, type NamedEntity } from "./event-text";
 import { calendarRanges, deviceZone } from "./ranges";
+import { t } from "@/shared/i18n/translate";
+import { formatLocale } from "@/shared/i18n/format";
 
 type Moment = { day: string; time: string | null };
 
@@ -48,9 +50,9 @@ function colorOf(calendarId: string): string | null {
   return calendar ? `hsl(var(--project-${calendar.color}))` : null;
 }
 
-function momentLabel({ day, time }: Moment): string {
+function momentLabel({ day, time }: Moment, locale?: string): string {
   const withYear = day.slice(0, 4) !== todayKey().slice(0, 4);
-  const date = new Date(`${day}T12:00:00`).toLocaleDateString([], {
+  const date = new Date(`${day}T12:00:00`).toLocaleDateString(locale, {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -283,7 +285,10 @@ export function createEventMentionSource(store: RendererStore): EventMentionSour
       const draft = quickEventDraft(text, contextDay(), DEFAULT_CALENDAR_ID, deviceZone());
       if (draft === null) return null;
       const time = draft.allDay ? null : draft.startTime;
-      return `Create event "${draft.title}" on ${momentLabel({ day: draft.startDay, time })}`;
+      return t("calendar.createPreview", {
+        title: draft.title,
+        when: momentLabel({ day: draft.startDay, time }, formatLocale()),
+      });
     },
     create(text) {
       const calendar = writableCalendarId();
@@ -305,7 +310,7 @@ export function createEventMentionSource(store: RendererStore): EventMentionSour
       commitOperations(store, createEventOperations(draft, calendars, id, Date.now()))
         .catch((failure: unknown) => {
           details.delete(id);
-          showToast({ message: `The event was not saved: ${String(failure)}` });
+          showToast({ message: t("calendar.eventNotSavedReason", { reason: String(failure) }) });
         })
         .finally(() => calendarRanges.invalidate());
       return created;

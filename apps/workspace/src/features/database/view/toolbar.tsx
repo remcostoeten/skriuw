@@ -26,9 +26,12 @@ import {
   ListIcon,
   PlusIcon,
   SearchIcon,
+  SparklesIcon,
   TableIcon,
 } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { Select } from "@/shared/ui/select";
 import {
@@ -52,28 +55,63 @@ type Props = {
   folderScoped: boolean;
   onNewNote: () => void;
   onLeaveSearch: () => void;
+  onSuggest?: () => void;
 };
 
 type MenuProps = { model: DatabaseModel };
 
 const OPERATOR_LABELS: Readonly<Record<FilterOperator, string>> = {
-  contains: "contains",
-  "not-contains": "does not contain",
-  is: "is",
-  "is-not": "is not",
-  empty: "is empty",
-  "not-empty": "is not empty",
-  greater: "is greater than",
-  less: "is less than",
-  before: "is before",
-  after: "is after",
-  checked: "is checked",
-  unchecked: "is not checked",
+  get contains() {
+    return t("database.opContains");
+  },
+  get "not-contains"() {
+    return t("database.opNotContains");
+  },
+  get is() {
+    return t("database.opIs");
+  },
+  get "is-not"() {
+    return t("database.opIsNot");
+  },
+  get empty() {
+    return t("database.opEmpty");
+  },
+  get "not-empty"() {
+    return t("database.opNotEmpty");
+  },
+  get greater() {
+    return t("database.opGreater");
+  },
+  get less() {
+    return t("database.opLess");
+  },
+  get before() {
+    return t("database.opBefore");
+  },
+  get after() {
+    return t("database.opAfter");
+  },
+  get checked() {
+    return t("database.opChecked");
+  },
+  get unchecked() {
+    return t("database.opUnchecked");
+  },
 };
 
 const DIRECTION_OPTIONS: readonly { value: SortDirection; label: string }[] = [
-  { value: "asc", label: "Ascending" },
-  { value: "desc", label: "Descending" },
+  {
+    value: "asc",
+    get label() {
+      return t("database.ascending");
+    },
+  },
+  {
+    value: "desc",
+    get label() {
+      return t("database.descending");
+    },
+  },
 ];
 
 function columnOptions(columns: readonly DatabaseColumn[]) {
@@ -118,13 +156,20 @@ function MenuTrigger({
  * subfolders, the quick title search and New. Every change except the search
  * is saved to this device's layout for the scope.
  */
-export function DatabaseToolbar({ model, folderScoped, onNewNote, onLeaveSearch }: Props) {
+export function DatabaseToolbar({
+  model,
+  folderScoped,
+  onNewNote,
+  onLeaveSearch,
+  onSuggest,
+}: Props) {
+  const t = useT();
   const { view, columns } = model;
   const groupable = columns.filter(isGroupableColumn);
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
-        <div role="group" aria-label="Layout" className={segmentGroupClass}>
+        <div role="group" aria-label={t("database.layout")} className={segmentGroupClass}>
           <button
             type="button"
             aria-pressed={view.layout === "table"}
@@ -132,7 +177,7 @@ export function DatabaseToolbar({ model, folderScoped, onNewNote, onLeaveSearch 
             onClick={() => model.updateView({ layout: "table" })}
           >
             <TableIcon size={13} />
-            Table
+            {t("database.table")}
           </button>
           <button
             type="button"
@@ -141,13 +186,13 @@ export function DatabaseToolbar({ model, folderScoped, onNewNote, onLeaveSearch 
             onClick={() => model.updateView({ layout: "board" })}
           >
             <LayoutDashboardIcon size={13} />
-            Board
+            {t("database.board")}
           </button>
         </div>
         {view.layout === "board" && groupable.length > 0 && (
           <Select
-            label="Group by"
-            prefix="Group by"
+            label={t("database.groupBy")}
+            prefix={t("database.groupBy")}
             value={model.groupColumn?.key ?? ""}
             options={columnOptions(groupable)}
             onChange={(groupBy) => model.updateView({ groupBy })}
@@ -165,17 +210,17 @@ export function DatabaseToolbar({ model, folderScoped, onNewNote, onLeaveSearch 
           <button
             type="button"
             aria-pressed={view.subfolders}
-            title="Include notes inside subfolders"
+            title={t("database.includeSubfolders")}
             className={cn(toolButtonClass, view.subfolders && "bg-theme-hover")}
             onClick={() => model.updateView({ subfolders: !view.subfolders })}
           >
             <FolderIcon size={13} />
-            Subfolders
+            {t("database.subfolders")}
           </button>
         )}
         <div className="ml-auto flex items-center gap-1.5">
           <label className="group relative flex items-center">
-            <span className="sr-only">Search names in this view</span>
+            <span className="sr-only">{t("database.searchNamesLabel")}</span>
             <SearchIcon
               size={12}
               aria-hidden="true"
@@ -184,7 +229,7 @@ export function DatabaseToolbar({ model, folderScoped, onNewNote, onLeaveSearch 
             <input
               type="search"
               value={model.search}
-              placeholder="Search names"
+              placeholder={t("database.searchNames")}
               autoComplete="off"
               spellCheck={false}
               onChange={(event) => model.setSearch(event.target.value)}
@@ -200,6 +245,12 @@ export function DatabaseToolbar({ model, folderScoped, onNewNote, onLeaveSearch 
               className={cn(panelInputClass, "w-44 pl-7 [&::-webkit-search-cancel-button]:hidden")}
             />
           </label>
+          {onSuggest !== undefined && (
+            <button type="button" className={quietActionClass} onClick={onSuggest}>
+              <SparklesIcon size={12} />
+              {t("database.suggestValues")}
+            </button>
+          )}
           <button
             type="button"
             className={outlineButtonClass}
@@ -207,7 +258,7 @@ export function DatabaseToolbar({ model, folderScoped, onNewNote, onLeaveSearch 
             onClick={onNewNote}
           >
             <PlusIcon size={12} />
-            New
+            {t("database.new")}
           </button>
         </div>
       </div>
@@ -224,24 +275,28 @@ function filterValueText(model: DatabaseModel, column: DatabaseColumn, value: st
 }
 
 function ActiveRules({ model }: MenuProps) {
+  const t = useT();
   const { view, columns } = model;
   const { sorts, filters } = view;
   if (sorts.length === 0 && filters.length === 0) return null;
   return (
     <div
       role="group"
-      aria-label="Sorts and filters"
+      aria-label={t("database.sortsAndFilters")}
       className="flex flex-wrap items-center gap-1.5"
     >
       {sorts.map((sort, index) => {
         const column = columns.find((entry) => entry.key === sort.column);
-        const name = column?.name ?? "Missing property";
+        const name = column?.name ?? t("database.missingProperty");
         return (
           <span key={`sort:${sort.column}`} className={chipClass}>
             <button
               type="button"
-              title="Reverse this sort"
-              aria-label={`Sorted by ${name}, ${sort.direction === "asc" ? "ascending" : "descending"}. Reverse.`}
+              title={t("database.reverseSort")}
+              aria-label={t(
+                sort.direction === "asc" ? "database.sortedAscending" : "database.sortedDescending",
+                { name },
+              )}
               className="inline-flex min-w-0 cursor-pointer items-center gap-1 outline-none hover:text-foreground focus-visible:text-foreground"
               onClick={() =>
                 model.updateView({
@@ -257,7 +312,7 @@ function ActiveRules({ model }: MenuProps) {
               <span className="truncate text-foreground">{name}</span>
             </button>
             <RemoveRule
-              label={`Remove sort by ${name}`}
+              label={t("database.removeSortBy", { name })}
               onRemove={() =>
                 model.updateView({ sorts: sorts.filter((_, position) => position !== index) })
               }
@@ -267,7 +322,7 @@ function ActiveRules({ model }: MenuProps) {
       })}
       {filters.map((filter, index) => {
         const column = columns.find((entry) => entry.key === filter.column);
-        const name = column?.name ?? "Missing property";
+        const name = column?.name ?? t("database.missingProperty");
         const value =
           column && operatorNeedsValue(filter.operator)
             ? filterValueText(model, column, filter.value)
@@ -280,7 +335,7 @@ function ActiveRules({ model }: MenuProps) {
               {value === "" ? null : <span className="text-foreground"> {value}</span>}
             </span>
             <RemoveRule
-              label={`Remove filter on ${name}`}
+              label={t("database.removeFilterOn", { name })}
               onRemove={() =>
                 model.updateView({ filters: filters.filter((_, position) => position !== index) })
               }
@@ -294,7 +349,7 @@ function ActiveRules({ model }: MenuProps) {
           className={cn(quietActionClass, "h-[22px] px-2 text-[11.5px]")}
           onClick={() => model.updateView({ sorts: [], filters: [] })}
         >
-          Clear all
+          {t("database.clearAll")}
         </button>
       )}
     </div>
@@ -316,6 +371,7 @@ function RemoveRule({ label, onRemove }: { label: string; onRemove: () => void }
 }
 
 function FilterMenu({ model }: MenuProps) {
+  const t = useT();
   const { view, columns } = model;
   const filters = view.filters;
 
@@ -336,7 +392,7 @@ function FilterMenu({ model }: MenuProps) {
       renderTrigger={({ toggle, open }) => (
         <MenuTrigger
           icon={<FilterIcon size={13} />}
-          label="Filter"
+          label={t("database.filter")}
           count={filters.length}
           open={open}
           onToggle={toggle}
@@ -346,7 +402,7 @@ function FilterMenu({ model }: MenuProps) {
       {() => (
         <div className="flex w-[min(92vw,540px)] flex-col gap-1.5 p-2">
           <p className="m-0 px-1 text-[11.5px] text-theme-dim">
-            {filters.length === 0 ? "No filters yet." : "Notes must match every filter."}
+            {filters.length === 0 ? t("database.noFilters") : t("database.matchEveryFilter")}
           </p>
           {filters.map((filter, index) => (
             <FilterRow
@@ -367,7 +423,7 @@ function FilterMenu({ model }: MenuProps) {
             onClick={addFilter}
           >
             <PlusIcon size={12} />
-            Add filter
+            {t("database.addFilter")}
           </button>
         </div>
       )}
@@ -388,15 +444,16 @@ function FilterRow({
   onChange: (filter: DatabaseFilter) => void;
   onRemove: () => void;
 }) {
+  const t = useT();
   const column = columns.find((entry) => entry.key === filter.column);
   const operators = column ? filterOperators(column) : [];
   const inactive = column === undefined || !operators.includes(filter.operator);
   return (
     <div className="flex items-center gap-1.5">
       <Select
-        label="Filter property"
+        label={t("database.filterProperty")}
         value={column ? filter.column : ""}
-        placeholder="Missing property"
+        placeholder={t("database.missingProperty")}
         options={columnOptions(columns)}
         onChange={(key) => {
           const next = columns.find((entry) => entry.key === key);
@@ -413,9 +470,9 @@ function FilterRow({
         menuClassName="w-max min-w-44 max-w-72"
       />
       <Select
-        label="Filter condition"
+        label={t("database.filterCondition")}
         value={inactive ? "" : filter.operator}
-        placeholder="Condition"
+        placeholder={t("database.condition")}
         disabled={column === undefined}
         options={operators.map((operator) => ({
           value: operator,
@@ -439,7 +496,7 @@ function FilterRow({
       </div>
       <button
         type="button"
-        aria-label="Remove filter"
+        aria-label={t("database.removeFilter")}
         className={iconButtonClass}
         onClick={onRemove}
       >
@@ -460,13 +517,14 @@ function FilterValue({
   model: DatabaseModel;
   onChange: (value: string) => void;
 }) {
+  const t = useT();
   const kind = columnValueKind(column);
   if (kind === "options") {
     return (
       <Select
-        label="Filter value"
+        label={t("database.filterValue")}
         value={column.options.find((option) => option.label === value)?.label ?? ""}
-        placeholder="Choose an option"
+        placeholder={t("database.chooseOption")}
         options={column.options.map((option) => ({ value: option.label, label: option.label }))}
         onChange={onChange}
         align="start"
@@ -479,9 +537,9 @@ function FilterValue({
   if (kind === "people") {
     return (
       <Select
-        label="Filter value"
+        label={t("database.filterValue")}
         value={model.people.has(value) ? value : ""}
-        placeholder="Choose a person"
+        placeholder={t("database.choosePerson")}
         options={[...model.people.values()]
           .sort((left, right) => left.name.localeCompare(right.name))
           .map((person) => ({ value: person.id, label: person.name }))}
@@ -498,8 +556,8 @@ function FilterValue({
       key={column.key}
       type={kind === "date" ? "date" : "text"}
       inputMode={kind === "number" ? "decimal" : undefined}
-      aria-label="Filter value"
-      placeholder="Value"
+      aria-label={t("database.filterValue")}
+      placeholder={t("database.value")}
       defaultValue={value}
       maxLength={200}
       onBlur={(event) => {
@@ -517,6 +575,7 @@ function FilterValue({
 }
 
 function SortMenu({ model }: MenuProps) {
+  const t = useT();
   const { view, columns } = model;
   const sorts = view.sorts;
 
@@ -536,7 +595,7 @@ function SortMenu({ model }: MenuProps) {
       renderTrigger={({ toggle, open }) => (
         <MenuTrigger
           icon={<ArrowUpDownIcon size={13} />}
-          label="Sort"
+          label={t("database.sort")}
           count={sorts.length}
           open={open}
           onToggle={toggle}
@@ -546,16 +605,14 @@ function SortMenu({ model }: MenuProps) {
       {() => (
         <div className="flex w-[min(92vw,380px)] flex-col gap-1.5 p-2">
           <p className="m-0 px-1 text-[11.5px] text-theme-dim">
-            {sorts.length === 0
-              ? "Notes keep their folder order."
-              : "Rows that tie on one sort are ordered by the next."}
+            {sorts.length === 0 ? t("database.folderOrder") : t("database.tiedRows")}
           </p>
           {sorts.map((sort, index) => (
             <div key={index} className="flex items-center gap-1.5">
               <Select
-                label="Sort property"
+                label={t("database.sortProperty")}
                 value={columns.some((column) => column.key === sort.column) ? sort.column : ""}
-                placeholder="Missing property"
+                placeholder={t("database.missingProperty")}
                 options={columnOptions(
                   columns.filter(
                     (column) =>
@@ -576,7 +633,7 @@ function SortMenu({ model }: MenuProps) {
                 menuClassName="w-max min-w-44 max-w-72"
               />
               <Select
-                label="Sort direction"
+                label={t("database.sortDirection")}
                 value={sort.direction}
                 options={DIRECTION_OPTIONS}
                 onChange={(direction) =>
@@ -592,7 +649,7 @@ function SortMenu({ model }: MenuProps) {
               />
               <button
                 type="button"
-                aria-label="Remove sort"
+                aria-label={t("database.removeSort")}
                 className={iconButtonClass}
                 onClick={() => setSorts(sorts.filter((_, position) => position !== index))}
               >
@@ -607,7 +664,7 @@ function SortMenu({ model }: MenuProps) {
             onClick={addSort}
           >
             <PlusIcon size={12} />
-            Add sort
+            {t("database.addSort")}
           </button>
         </div>
       )}
@@ -616,6 +673,7 @@ function SortMenu({ model }: MenuProps) {
 }
 
 function PropertiesMenu({ model }: MenuProps) {
+  const t = useT();
   const { view, columns } = model;
   const hidden = new Set(view.hidden);
   const hiddenCount = columns.filter(
@@ -643,7 +701,7 @@ function PropertiesMenu({ model }: MenuProps) {
       renderTrigger={({ toggle, open }) => (
         <MenuTrigger
           icon={<ListIcon size={13} />}
-          label="Properties"
+          label={t("database.properties")}
           count={hiddenCount}
           open={open}
           onToggle={toggle}
@@ -653,7 +711,7 @@ function PropertiesMenu({ model }: MenuProps) {
       {() => (
         <div className="flex max-h-[min(70vh,420px)] w-64 flex-col overflow-y-auto p-1.5">
           <p className="m-0 px-1.5 pb-1 text-[11.5px] text-theme-dim">
-            Properties come from the notes in this view.
+            {t("database.propertiesFromNotes")}
           </p>
           {columns.map((column, index) => (
             <div
@@ -672,7 +730,7 @@ function PropertiesMenu({ model }: MenuProps) {
                 <span className="flex pointer-fine:opacity-0 transition-opacity pointer-fine:focus-within:opacity-100 pointer-fine:group-hover/property:opacity-100">
                   <button
                     type="button"
-                    aria-label={`Move ${column.name} left`}
+                    aria-label={t("database.moveLeft", { name: column.name })}
                     disabled={index <= 1}
                     className={cn(iconButtonClass, "size-6")}
                     onClick={() => moveColumn(index, -1)}
@@ -681,7 +739,7 @@ function PropertiesMenu({ model }: MenuProps) {
                   </button>
                   <button
                     type="button"
-                    aria-label={`Move ${column.name} right`}
+                    aria-label={t("database.moveRight", { name: column.name })}
                     disabled={index >= columns.length - 1}
                     className={cn(iconButtonClass, "size-6")}
                     onClick={() => moveColumn(index, 1)}

@@ -9,9 +9,11 @@
 /* WebKitGTK keeps painting the native insertion-point caret after DOM blur
    (e.g. moving focus to the sidebar with mod+e); gating caret-color on
    :focus forces it to actually hide instead of lingering. caret-color is
-   inherited, so every focus change restyles each rendered block; the editor
-   sets the attribute only on WebKit engines, which are the ones that need it. */
-.prosemirror-host .ProseMirror[data-native-caret-lingers]:not(:focus) {
+   inherited, so the rule names only the block holding the caret, which keeps a
+   focus change from restyling every rendered block. */
+.prosemirror-host
+  .ProseMirror[data-native-caret-lingers]:not(:focus)
+  .native-caret-block {
   caret-color: transparent;
 }
 
@@ -1257,6 +1259,176 @@ dialog.mermaid-expand .mermaid-expand-canvas svg {
   color: hsl(var(--theme-text-secondary));
 }
 
+.prosemirror-host .ProseMirror .callout {
+  --callout-tone: var(--info);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: hsl(var(--callout-tone) / 0.1);
+}
+
+.prosemirror-host .ProseMirror .callout[data-callout-tone="tip"] {
+  --callout-tone: var(--success);
+}
+
+.prosemirror-host .ProseMirror .callout[data-callout-tone="warning"] {
+  --callout-tone: var(--warning);
+}
+
+.prosemirror-host .ProseMirror .callout[data-callout-tone="danger"] {
+  --callout-tone: var(--destructive);
+}
+
+.prosemirror-host .ProseMirror .callout[data-callout-tone="neutral"] {
+  --callout-tone: var(--muted-foreground);
+}
+
+.prosemirror-host .ProseMirror .callout-marker {
+  display: grid;
+  grid-column: 1;
+  grid-row: 1;
+  width: 18px;
+  height: 1.6em;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: hsl(var(--callout-tone));
+  place-items: center;
+}
+
+.prosemirror-host .ProseMirror .callout-marker::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: currentColor;
+  content: "";
+}
+
+.prosemirror-host .ProseMirror button.callout-marker {
+  cursor: pointer;
+}
+
+.prosemirror-host .ProseMirror button.callout-marker::before {
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  border-radius: 0;
+  background: transparent;
+  transform: rotate(45deg) translate(-1px, -1px);
+}
+
+.prosemirror-host .ProseMirror .callout[data-callout-fold="-"] > button.callout-marker::before {
+  transform: rotate(-45deg);
+}
+
+.prosemirror-host .ProseMirror button.callout-marker:hover,
+.prosemirror-host .ProseMirror button.callout-marker:focus-visible {
+  background: hsl(var(--callout-tone) / 0.2);
+}
+
+.prosemirror-host .ProseMirror .callout-content {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+}
+
+.prosemirror-host .ProseMirror .callout-content > p:first-child {
+  font-weight: 600;
+}
+
+/* The type name stands in for a missing title, on the same grid cell as the empty title line. */
+.prosemirror-host .ProseMirror .callout-kind {
+  display: none;
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  color: hsl(var(--callout-tone));
+  font-weight: 600;
+  pointer-events: none;
+  user-select: none;
+}
+
+.prosemirror-host
+  .ProseMirror
+  .callout:has(> .callout-content > p:first-child > br.ProseMirror-trailingBreak:only-child)
+  > .callout-kind {
+  display: block;
+}
+
+.prosemirror-host
+  .ProseMirror
+  .callout[data-callout-fold="-"]
+  > .callout-content
+  > :not(:first-child) {
+  display: none;
+}
+
+.prosemirror-host .ProseMirror .footnote-ref {
+  padding: 0 2px;
+  border-radius: 3px;
+  color: hsl(var(--info));
+  cursor: pointer;
+}
+
+.prosemirror-host .ProseMirror .footnote-ref.ProseMirror-selectednode {
+  background: hsl(var(--info) / 0.2);
+}
+
+.prosemirror-host .ProseMirror .footnote-def {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
+  color: hsl(var(--theme-text-secondary));
+  font-size: 0.9em;
+}
+
+.prosemirror-host .ProseMirror .footnote-back {
+  align-self: start;
+  min-width: 18px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: hsl(var(--info));
+  font: inherit;
+  cursor: pointer;
+}
+
+.prosemirror-host .ProseMirror .footnote-back:hover,
+.prosemirror-host .ProseMirror .footnote-back:focus-visible {
+  background: hsl(var(--info) / 0.2);
+}
+
+.prosemirror-host .ProseMirror .footnote-content {
+  min-width: 0;
+}
+
+.prosemirror-host .ProseMirror .note-attachment {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+}
+
+.prosemirror-host .ProseMirror .note-attachment-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.prosemirror-host .ProseMirror .note-attachment-facts {
+  margin-right: auto;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.85em;
+}
+
 .prosemirror-host .ProseMirror code {
   padding: 1px 4px;
   border-radius: calc(var(--radius) - 2px);
@@ -1408,6 +1580,17 @@ dialog.mermaid-expand .mermaid-expand-canvas svg {
 
 .note-media-block {
   margin: 0.5em 0;
+}
+
+.note-media-block[data-media-kind="audio"][data-media-state="ready"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.note-media-block[data-media-kind="audio"] audio.note-media {
+  flex: 1;
+  min-width: 0;
 }
 
 .note-media-block.is-selected {
@@ -2883,4 +3066,18 @@ dialog.mermaid-expand .mermaid-expand-canvas svg {
   list-style: revert-layer;
   color: revert-layer;
   text-decoration: revert-layer;
+}
+
+.prosemirror-host .ProseMirror .block-anchor {
+  font-size: 0.75em;
+  color: hsl(var(--muted-foreground));
+}
+
+.prosemirror-host .ProseMirror .block-embed {
+  white-space: normal;
+}
+
+.prosemirror-host .ProseMirror .block-embed.ProseMirror-selectednode {
+  border-color: hsl(var(--ring));
+  outline: none;
 }

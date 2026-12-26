@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 export type KeyKind = "char" | "mod" | "act";
 
 export type KeyShape = "letter" | "pair" | "single";
@@ -125,51 +126,51 @@ const NUMPAD_SECONDARY: Record<string, string> = {
   NumpadDecimal: "Del",
 };
 
-const SPOKEN_SECONDARY: Record<string, string> = {
-  "↑": "Arrow Up",
-  "↓": "Arrow Down",
-  "←": "Arrow Left",
-  "→": "Arrow Right",
-  Ins: "Insert",
-  Del: "Delete",
-  PgUp: "Page Up",
-  PgDn: "Page Down",
-};
+const SPOKEN_SECONDARY = {
+  "↑": "onScreenKeyboard.arrowUp",
+  "↓": "onScreenKeyboard.arrowDown",
+  "←": "onScreenKeyboard.arrowLeft",
+  "→": "onScreenKeyboard.arrowRight",
+  Ins: "onScreenKeyboard.insert",
+  Del: "onScreenKeyboard.delete",
+  PgUp: "onScreenKeyboard.pageUp",
+  PgDn: "onScreenKeyboard.pageDown",
+} as const;
 
-const SPOKEN_CHARACTERS: Record<string, string> = {
-  "`": "grave accent",
-  "~": "tilde",
-  "!": "exclamation mark",
-  "@": "at sign",
-  "#": "number sign",
-  $: "dollar sign",
-  "%": "percent sign",
-  "^": "caret",
-  "&": "ampersand",
-  "*": "asterisk",
-  "(": "left parenthesis",
-  ")": "right parenthesis",
-  "-": "minus",
-  _: "underscore",
-  "=": "equals",
-  "+": "plus",
-  "[": "left bracket",
-  "{": "left brace",
-  "]": "right bracket",
-  "}": "right brace",
-  "\\": "backslash",
-  "|": "vertical bar",
-  ";": "semicolon",
-  ":": "colon",
-  "'": "apostrophe",
-  '"': "quotation mark",
-  ",": "comma",
-  "<": "less than",
-  ".": "period",
-  ">": "greater than",
-  "/": "slash",
-  "?": "question mark",
-};
+const SPOKEN_CHARACTERS = {
+  "`": "onScreenKeyboard.grave",
+  "~": "onScreenKeyboard.tilde",
+  "!": "onScreenKeyboard.exclamation",
+  "@": "onScreenKeyboard.at",
+  "#": "onScreenKeyboard.numberSign",
+  $: "onScreenKeyboard.dollar",
+  "%": "onScreenKeyboard.percent",
+  "^": "onScreenKeyboard.caret",
+  "&": "onScreenKeyboard.ampersand",
+  "*": "onScreenKeyboard.asterisk",
+  "(": "onScreenKeyboard.leftParenthesis",
+  ")": "onScreenKeyboard.rightParenthesis",
+  "-": "onScreenKeyboard.minus",
+  _: "onScreenKeyboard.underscore",
+  "=": "onScreenKeyboard.equals",
+  "+": "onScreenKeyboard.plus",
+  "[": "onScreenKeyboard.leftBracket",
+  "{": "onScreenKeyboard.leftBrace",
+  "]": "onScreenKeyboard.rightBracket",
+  "}": "onScreenKeyboard.rightBrace",
+  "\\": "onScreenKeyboard.backslash",
+  "|": "onScreenKeyboard.verticalBar",
+  ";": "onScreenKeyboard.semicolon",
+  ":": "onScreenKeyboard.colon",
+  "'": "onScreenKeyboard.apostrophe",
+  '"': "onScreenKeyboard.quotationMark",
+  ",": "onScreenKeyboard.comma",
+  "<": "onScreenKeyboard.lessThan",
+  ".": "onScreenKeyboard.period",
+  ">": "onScreenKeyboard.greaterThan",
+  "/": "onScreenKeyboard.slash",
+  "?": "onScreenKeyboard.questionMark",
+} as const;
 
 const LATCH_BY_CODE: Record<string, Latch> = {
   ShiftLeft: "shift",
@@ -214,35 +215,55 @@ function group(match: RegExpExecArray, index: number): string {
   return match[index] ?? "";
 }
 
+function isListed<TTable extends object>(
+  table: TTable,
+  name: string,
+): name is keyof TTable & string {
+  return Object.hasOwn(table, name);
+}
+
 function spokenCharacter(character: string): string {
-  return SPOKEN_CHARACTERS[character] ?? character;
+  return isListed(SPOKEN_CHARACTERS, character) ? t(SPOKEN_CHARACTERS[character]) : character;
+}
+
+function spokenSecondary(secondary: string): string {
+  return isListed(SPOKEN_SECONDARY, secondary) ? t(SPOKEN_SECONDARY[secondary]) : secondary;
 }
 
 const SHIFTED_DIGITS = ")!@#$%^&*(";
 
 function spokenName(code: string, shape: KeyShape, label: string, secondary: string | null) {
   if (shape === "letter") {
-    return `letter ${label}`;
+    return t("onScreenKeyboard.letter", { letter: label });
   }
   const digit = /^Numpad(\d)$/.exec(code);
   if (digit) {
-    const base = `Numpad ${group(digit, 1)}`;
     return secondary
-      ? `${base}, ${SPOKEN_SECONDARY[secondary] ?? secondary} with Num Lock off`
-      : base;
+      ? t("onScreenKeyboard.numpadKeyWithSecondary", {
+          digit: group(digit, 1),
+          secondary: spokenSecondary(secondary),
+        })
+      : t("onScreenKeyboard.numpadKey", { digit: group(digit, 1) });
   }
   if (code === "NumpadDecimal") {
-    return "Numpad decimal point, Delete with Num Lock off";
+    return t("onScreenKeyboard.numpadDecimal");
   }
   const side = /^(Shift|Control|Alt|Meta)(Left|Right)$/.exec(code);
   if (side) {
     const modifier = group(side, 1);
-    return `${group(side, 2)} ${modifier === "Meta" ? "Super" : modifier}`;
+    const key = modifier === "Meta" ? "Super" : modifier;
+    return group(side, 2) === "Left"
+      ? t("onScreenKeyboard.leftModifier", { key })
+      : t("onScreenKeyboard.rightModifier", { key });
   }
   return code.replace(/([a-z])([A-Z])/g, "$1 $2");
 }
 
-function describeKey(code: string): Omit<KeyDefinition, "x" | "y" | "width" | "height"> {
+type KeyDescription = Omit<KeyDefinition, "x" | "y" | "width" | "height" | "spoken"> & {
+  speak: () => string;
+};
+
+function describeKey(code: string): KeyDescription {
   const latch = LATCH_BY_CODE[code] ?? null;
   const letter = /^Key([A-Z])$/.exec(code);
   if (letter) {
@@ -256,7 +277,7 @@ function describeKey(code: string): Omit<KeyDefinition, "x" | "y" | "width" | "h
       shifted: name,
       top: null,
       latch,
-      spoken: spokenName(code, "letter", name, null),
+      speak: () => spokenName(code, "letter", name, null),
     };
   }
   const digit = /^Digit(\d)$/.exec(code);
@@ -272,7 +293,8 @@ function describeKey(code: string): Omit<KeyDefinition, "x" | "y" | "width" | "h
       shifted,
       top: shifted,
       latch,
-      spoken: `${number}, shifted ${spokenCharacter(shifted)}`,
+      speak: () =>
+        t("onScreenKeyboard.shiftedDigit", { number, character: spokenCharacter(shifted) }),
     };
   }
   const pair = PAIRS[code];
@@ -286,7 +308,11 @@ function describeKey(code: string): Omit<KeyDefinition, "x" | "y" | "width" | "h
       shifted: pair[1],
       top: pair[1],
       latch,
-      spoken: `${spokenCharacter(pair[0])}, shifted ${spokenCharacter(pair[1])}`,
+      speak: () =>
+        t("onScreenKeyboard.shiftedPair", {
+          base: spokenCharacter(pair[0]),
+          character: spokenCharacter(pair[1]),
+        }),
     };
   }
   const numpadDigit = /^Numpad(\d)$/.exec(code);
@@ -303,7 +329,7 @@ function describeKey(code: string): Omit<KeyDefinition, "x" | "y" | "width" | "h
       shifted: character,
       top: secondary,
       latch,
-      spoken: spokenName(code, "single", character, secondary),
+      speak: () => spokenName(code, "single", character, secondary),
     };
   }
   if (code === "Space") {
@@ -316,7 +342,7 @@ function describeKey(code: string): Omit<KeyDefinition, "x" | "y" | "width" | "h
       shifted: " ",
       top: null,
       latch,
-      spoken: "Space",
+      speak: () => t("onScreenKeyboard.space"),
     };
   }
   const label = NAMES[code] ?? code;
@@ -329,7 +355,7 @@ function describeKey(code: string): Omit<KeyDefinition, "x" | "y" | "width" | "h
     shifted: "",
     top: null,
     latch,
-    spoken: spokenName(code, "single", label, null),
+    speak: () => spokenName(code, "single", label, null),
   };
 }
 
@@ -352,7 +378,17 @@ function layoutBlocks(blocks: readonly Block[]): KeyDefinition[] {
           height = Number(sizeHeight);
         }
       }
-      keys.push({ ...describeKey(code), x, y, width, height });
+      const { speak, ...definition } = describeKey(code);
+      keys.push({
+        ...definition,
+        x,
+        y,
+        width,
+        height,
+        get spoken() {
+          return speak();
+        },
+      });
       x += width;
     }
   }

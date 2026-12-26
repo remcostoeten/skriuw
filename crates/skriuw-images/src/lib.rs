@@ -1,4 +1,5 @@
-//! Workspace-local, content-addressed media blob store for images and videos.
+//! Workspace-local, content-addressed media blob store for images, videos,
+//! audio recordings and document attachments.
 //!
 //! Blobs live as `<sha256-hex>.<ext>` files inside one flat directory that
 //! sits next to the SQLite database. The store never touches the database;
@@ -66,6 +67,31 @@ impl ImageStore {
     /// bytes is a no-op that returns the existing hash.
     pub fn put(&self, bytes: &[u8]) -> Result<StoredImage, ImageStoreError> {
         let mime_type = sniff_mime(bytes).ok_or(ImageStoreError::UnsupportedImage)?;
+        self.put_as(bytes, mime_type)
+    }
+
+    /// [`ImageStore::put`] for bytes that already have a recorded type, such as
+    /// a restored or synced blob. A WebM or MP4 recorded as video before audio
+    /// was told apart keeps that type.
+    pub fn put_recorded(
+        &self,
+        bytes: &[u8],
+        recorded_mime: &str,
+    ) -> Result<StoredImage, ImageStoreError> {
+        let sniffed = sniff_mime(bytes).ok_or(ImageStoreError::UnsupportedImage)?;
+        let mime_type = match (sniffed, recorded_mime) {
+            ("audio/webm", "video/webm") => "video/webm",
+            ("audio/mp4", "video/mp4") => "video/mp4",
+            _ => sniffed,
+        };
+        self.put_as(bytes, mime_type)
+    }
+
+    fn put_as(
+        &self,
+        bytes: &[u8],
+        mime_type: &'static str,
+    ) -> Result<StoredImage, ImageStoreError> {
         let content_hash = format!("{:x}", Sha256::digest(bytes));
         let target = self
             .root
@@ -310,9 +336,42 @@ pub fn extension_for(mime_type: &str) -> &'static str {
         "video/webm" => "webm",
         "video/quicktime" => "mov",
         "image/svg+xml" => "svg",
-        _ => "img",
+        "audio/webm" => "weba",
+        "audio/ogg" => "ogg",
+        "audio/mp4" => "m4a",
+        "audio/mpeg" => "mp3",
+        "audio/wav" => "wav",
+        other => DOCUMENT_TYPES
+            .iter()
+            .find(|(mime, _)| *mime == other)
+            .map_or("img", |(_, extension)| *extension),
     }
 }
+
+/// The document attachments the store admits, as MIME type and file extension.
+/// Must stay in sync with `DOCUMENT_TYPES` in
+/// `apps/workspace/src/platform/browser/media-types.ts`.
+const DOCUMENT_TYPES: [(&str, &str); 10] = [
+    ("application/pdf", "pdf"),
+    ("application/msword", "doc"),
+    ("application/vnd.ms-excel", "xls"),
+    ("application/vnd.ms-powerpoint", "ppt"),
+    (
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "docx",
+    ),
+    (
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "xlsx",
+    ),
+    (
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "pptx",
+    ),
+    ("application/vnd.oasis.opendocument.text", "odt"),
+    ("application/vnd.oasis.opendocument.spreadsheet", "ods"),
+    ("application/vnd.oasis.opendocument.presentation", "odp"),
+];
 
 /// Inverse of [`extension_for`] for blob files found on disk.
 #[must_use]
@@ -326,7 +385,15 @@ pub fn mime_for_extension(extension: &str) -> Option<&'static str> {
         "webm" => Some("video/webm"),
         "mov" => Some("video/quicktime"),
         "svg" => Some("image/svg+xml"),
-        _ => None,
+        "weba" => Some("audio/webm"),
+        "ogg" => Some("audio/ogg"),
+        "m4a" => Some("audio/mp4"),
+        "mp3" => Some("audio/mpeg"),
+        "wav" => Some("audio/wav"),
+        other => DOCUMENT_TYPES
+            .iter()
+            .find(|(_, extension)| *extension == other)
+            .map(|(mime, _)| *mime),
     }
 }
 
@@ -339,11 +406,12 @@ fn iso_brand_mime(brand: &[u8]) -> Option<&'static str> {
             None
         }
         b"qt  " => Some("video/quicktime"),
+        b"M4A " | b"M4B " => Some("audio/mp4"),
         _ => Some("video/mp4"),
     }
 }
 
-/// Identifies supported image and video formats by magic bytes.
+/// Identifies supported image, video, audio and document formats by magic bytes.
 #[must_use]
 pub fn sniff_mime(bytes: &[u8]) -> Option<&'static str> {
     if bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]) {
@@ -359,13 +427,114 @@ pub fn sniff_mime(bytes: &[u8]) -> Option<&'static str> {
         return Some("image/webp");
     }
     if bytes.len() >= 12 && &bytes[4..8] == b"ftyp" {
-        return iso_brand_mime(&bytes[8..12]);
+        return iso_brand_mime(&bytes[8..12]).map(|mime| {
+            if mime == "video/mp4" && is_audio_only_mp4(bytes) {
+                "audio/mp4"
+            } else {
+                mime
+            }
+        });
     }
     if bytes.starts_with(&[0x1a, 0x45, 0xdf, 0xa3]) && contains_webm_doctype(bytes) {
-        return Some("video/webm");
+        return Some(if is_audio_only_webm(bytes) {
+            "audio/webm"
+        } else {
+            "video/webm"
+        });
+    }
+    if bytes.starts_with(b"OggS") {
+        return Some("audio/ogg");
+    }
+    if bytes.len() >= 12 && bytes.starts_with(b"RIFF") && &bytes[8..12] == b"WAVE" {
+        return Some("audio/wav");
+    }
+    if bytes.starts_with(b"ID3") || matches!(bytes, [0xff, 0xfb | 0xf3 | 0xf2, ..]) {
+        return Some("audio/mpeg");
+    }
+    if let Some(mime) = sniff_document(bytes) {
+        return Some(mime);
     }
     if is_inert_svg(bytes) {
         return Some("image/svg+xml");
+    }
+    None
+}
+
+/// How far into a recording the track headers are looked for.
+const TRACK_HEADER_BYTES: usize = 64 * 1024;
+
+fn contains(haystack: &[u8], needle: &[u8]) -> bool {
+    haystack
+        .windows(needle.len())
+        .any(|window| window == needle)
+}
+
+/// A WebM recording names its codecs in the track headers; audio codec ids
+/// start with `A_` and video ones with `V_`.
+fn is_audio_only_webm(bytes: &[u8]) -> bool {
+    let head = &bytes[..bytes.len().min(TRACK_HEADER_BYTES)];
+    (contains(head, b"A_OPUS") || contains(head, b"A_VORBIS"))
+        && !contains(head, b"V_VP")
+        && !contains(head, b"V_AV1")
+        && !contains(head, b"V_MPEG")
+}
+
+/// An MP4 handler box names the kind of each track.
+fn is_audio_only_mp4(bytes: &[u8]) -> bool {
+    contains(bytes, b"hdlr\0\0\0\0\0\0\0\0soun") && !contains(bytes, b"hdlr\0\0\0\0\0\0\0\0vide")
+}
+
+/// PDF, OpenDocument, Office Open XML and the legacy binary Office formats.
+/// A ZIP or compound file that is none of these is not admitted.
+fn sniff_document(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(b"%PDF-") {
+        return Some("application/pdf");
+    }
+    if bytes.starts_with(b"PK\x03\x04") {
+        if bytes.len() >= 38 && &bytes[30..38] == b"mimetype" {
+            let declared = &bytes[38..bytes.len().min(38 + 64)];
+            return [
+                "application/vnd.oasis.opendocument.text",
+                "application/vnd.oasis.opendocument.spreadsheet",
+                "application/vnd.oasis.opendocument.presentation",
+            ]
+            .into_iter()
+            .find(|mime| declared.starts_with(mime.as_bytes()));
+        }
+        if !contains(bytes, b"[Content_Types].xml") {
+            return None;
+        }
+        return [
+            (
+                b"word/document.xml".as_slice(),
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            ),
+            (
+                b"xl/workbook".as_slice(),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            ),
+            (
+                b"ppt/presentation".as_slice(),
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            ),
+        ]
+        .into_iter()
+        .find(|(entry, _)| contains(bytes, entry))
+        .map(|(_, mime)| mime);
+    }
+    if bytes.starts_with(&[0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]) {
+        // Compound files name their streams in UTF-16LE.
+        return [
+            ("WordDocument", "application/msword"),
+            ("Workbook", "application/vnd.ms-excel"),
+            ("PowerPoint Document", "application/vnd.ms-powerpoint"),
+        ]
+        .into_iter()
+        .find(|(stream, _)| {
+            let encoded: Vec<u8> = stream.encode_utf16().flat_map(u16::to_le_bytes).collect();
+            contains(bytes, &encoded)
+        })
+        .map(|(_, mime)| mime);
     }
     None
 }
@@ -625,6 +794,22 @@ mod tests {
             None
         );
         assert_eq!(sniff_mime(b"<svg></svg>"), Some("image/svg+xml"));
+    }
+
+    #[test]
+    fn sniffs_documents_and_audio() {
+        assert_eq!(sniff_mime(b"%PDF-1.7\n"), Some("application/pdf"));
+        assert_eq!(
+            sniff_mime(b"PK\x03\x04....[Content_Types].xml....word/document.xml"),
+            Some("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+        );
+        assert_eq!(sniff_mime(b"PK\x03\x04....plain.txt"), None);
+        assert_eq!(
+            sniff_mime(b"\x1a\x45\xdf\xa3\x01\x00webm....A_OPUS"),
+            Some("audio/webm")
+        );
+        assert_eq!(super::extension_for("audio/webm"), "weba");
+        assert_eq!(super::mime_for_extension("pdf"), Some("application/pdf"));
     }
 
     #[test]

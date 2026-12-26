@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { LocalAiProgress, LocalAiRuntimeState, LocalAiStatus } from "@/contracts/ai";
 import { formatByteSize } from "@/shared/format/bytes";
 import { formatDuration } from "@/shared/format/duration";
@@ -5,17 +6,29 @@ import { formatDuration } from "@/shared/format/duration";
 export const OLLAMA_INSTALL_SOURCE_URL = "https://ollama.com/download";
 
 const STATE_LABELS: Record<LocalAiRuntimeState, string> = {
-  not_installed: "Not installed",
-  installed_stopped: "Ready to start",
-  starting: "Starting",
-  running: "Running",
-  failed: "Stopped unexpectedly",
-  unsupported: "Installer required",
+  get not_installed() {
+    return t("ai.runtimeNotInstalled");
+  },
+  get installed_stopped() {
+    return t("ai.runtimeReady");
+  },
+  get starting() {
+    return t("ai.runtimeStarting");
+  },
+  get running() {
+    return t("ai.runtimeRunning");
+  },
+  get failed() {
+    return t("ai.runtimeFailed");
+  },
+  get unsupported() {
+    return t("ai.runtimeUnsupported");
+  },
 };
 
 export function ollamaStatusLabel(status: LocalAiStatus): string {
   if (status.state === "running" && status.version) {
-    return `Running · v${status.version}`;
+    return t("ai.runtimeRunningVersion", { version: status.version });
   }
   return STATE_LABELS[status.state];
 }
@@ -23,21 +36,39 @@ export function ollamaStatusLabel(status: LocalAiStatus): string {
 export type OllamaRuntimeAction = "install" | "start" | "stop";
 
 const PENDING_LABELS: Record<OllamaRuntimeAction, string> = {
-  install: "Installing Ollama…",
-  start: "Starting Ollama…",
-  stop: "Stopping Ollama…",
+  get install() {
+    return t("ai.installingOllama");
+  },
+  get start() {
+    return t("ai.startingOllama");
+  },
+  get stop() {
+    return t("ai.stoppingOllama");
+  },
 };
 
 const PENDING_DESCRIPTIONS: Record<OllamaRuntimeAction, string> = {
-  install: "Downloading the runtime from ollama.com",
-  start: "Waiting for the runtime to accept connections",
-  stop: "Shutting the runtime down",
+  get install() {
+    return t("ai.downloadingRuntime");
+  },
+  get start() {
+    return t("ai.waitingForRuntime");
+  },
+  get stop() {
+    return t("ai.shuttingDownRuntime");
+  },
 };
 
 const PENDING_BUTTON_LABELS: Record<OllamaRuntimeAction, string> = {
-  install: "Installing…",
-  start: "Starting…",
-  stop: "Stopping…",
+  get install() {
+    return t("ai.installing");
+  },
+  get start() {
+    return t("ai.starting");
+  },
+  get stop() {
+    return t("ai.stopping");
+  },
 };
 
 export function ollamaPendingLabel(action: OllamaRuntimeAction): string {
@@ -56,20 +87,21 @@ export function ollamaOwnershipLabel(status: LocalAiStatus): string {
   if (status.state !== "running") {
     return status.endpoint;
   }
-  return status.managed
-    ? "Started by Skriuw · stops when Skriuw quits"
-    : "Existing Ollama service · managed outside Skriuw";
+  return status.managed ? t("ai.startedBySkriuw") : t("ai.externalOllama");
 }
 
 export function ollamaProgressText(progress: LocalAiProgress): string {
   if (progress.type === "complete") {
-    return progress.operation === "install" ? "Ollama installed." : "Model ready.";
+    return progress.operation === "install" ? t("ai.ollamaInstalled") : t("ai.modelReady");
   }
   if (progress.type === "cancelled") {
-    return progress.operation === "install" ? "Installation cancelled." : "Model pull cancelled.";
+    return progress.operation === "install" ? t("ai.installCancelled") : t("ai.pullCancelled");
   }
   const bytes = progress.totalBytes
-    ? `${formatByteSize(progress.completedBytes)} of ${formatByteSize(progress.totalBytes)}`
+    ? t("ai.bytesProgress", {
+        completed: formatByteSize(progress.completedBytes),
+        total: formatByteSize(progress.totalBytes),
+      })
     : progress.completedBytes > 0
       ? formatByteSize(progress.completedBytes)
       : null;

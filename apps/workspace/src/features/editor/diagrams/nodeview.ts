@@ -16,6 +16,7 @@ import {
   type DiagramPoint,
   type DiagramShape,
 } from "./model";
+import { t } from "@/shared/i18n/translate";
 
 const NUDGE_DISTANCE = 8;
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
@@ -50,6 +51,22 @@ export function connectorPath(from: DiagramPoint, to: DiagramPoint): string {
 export function incidentDiagramEdges(model: DiagramModel, nodeId: string): DiagramEdge[] {
   return model.edges.filter(({ from, to }) => from === nodeId || to === nodeId);
 }
+
+const NODE_FORM_OPTIONS = {
+  rectangle: "editor.nodeFormRectangle",
+  rounded: "editor.nodeFormRounded",
+  decision: "editor.nodeFormDecision",
+  terminal: "editor.nodeFormTerminal",
+  circle: "editor.nodeFormCircle",
+} as const satisfies Record<DiagramNode["shape"], string>;
+
+const NODE_FORM_NAMES = {
+  rectangle: "editor.nodeFormRectangleName",
+  rounded: "editor.nodeFormRoundedName",
+  decision: "editor.nodeFormDecisionName",
+  terminal: "editor.nodeFormTerminalName",
+  circle: "editor.nodeFormCircleName",
+} as const satisfies Record<DiagramNode["shape"], string>;
 
 function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -112,11 +129,12 @@ function nodeAriaLabel(model: DiagramModel, node: DiagramNode): string {
     .filter(({ from }) => from === node.id)
     .map(({ to, label }) => {
       const target = model.nodes.find(({ id }) => id === to)?.label ?? to;
-      return label ? `${label} to ${target}` : `to ${target}`;
+      return label ? t("editor.edgeLabelTo", { label, target }) : t("editor.edgeTo", { target });
     });
+  const kind = t(NODE_FORM_NAMES[node.shape]);
   return outgoing.length > 0
-    ? `${node.label}, ${node.shape}. Connects ${outgoing.join(", ")}`
-    : `${node.label}, ${node.shape}. No outgoing connections`;
+    ? t("editor.nodeConnects", { label: node.label, kind, connections: outgoing.join(", ") })
+    : t("editor.nodeUnconnected", { label: node.label, kind });
 }
 
 export function createDiagramNodeView(
@@ -150,25 +168,25 @@ export function createDiagramNodeView(
 
   const toolbar = element("div", "diagram-toolbar");
   toolbar.setAttribute("role", "toolbar");
-  toolbar.setAttribute("aria-label", "Diagram actions");
-  const addControl = button("Add a connected step", "+ Step");
-  const connectControl = button("Connect selected step", "Connect");
-  const layoutControl = button("Arrange diagram", "Arrange");
-  const sourceControl = button("Edit Mermaid source", "Source");
+  toolbar.setAttribute("aria-label", t("editor.diagramActions"));
+  const addControl = button(t("editor.addConnectedStep"), t("editor.addStepShort"));
+  const connectControl = button(t("editor.connectSelectedStep"), t("editor.connect"));
+  const layoutControl = button(t("editor.arrangeDiagram"), t("editor.arrange"));
+  const sourceControl = button(t("editor.editMermaidSource"), t("editor.source"));
   const shapeSelect = element("select", "diagram-control diagram-select");
-  shapeSelect.setAttribute("aria-label", "Selected step shape");
+  shapeSelect.setAttribute("aria-label", t("editor.selectedStepForm"));
   for (const value of diagramShapes) {
     const option = document.createElement("option");
     option.value = value;
-    option.textContent = value[0]!.toUpperCase() + value.slice(1);
+    option.textContent = t(NODE_FORM_OPTIONS[value]);
     shapeSelect.append(option);
   }
   const fillControl = element("input", "diagram-color");
   fillControl.type = "color";
-  fillControl.setAttribute("aria-label", "Selected step color");
+  fillControl.setAttribute("aria-label", t("editor.selectedStepColor"));
   const backgroundControl = element("input", "diagram-color");
   backgroundControl.type = "color";
-  backgroundControl.setAttribute("aria-label", "Diagram background color");
+  backgroundControl.setAttribute("aria-label", t("editor.diagramBackground"));
   toolbar.append(
     addControl,
     connectControl,
@@ -184,7 +202,7 @@ export function createDiagramNodeView(
   const connectorSvg = document.createElementNS(SVG_NAMESPACE, "svg");
   connectorSvg.classList.add("diagram-connectors");
   connectorSvg.setAttribute("role", "group");
-  connectorSvg.setAttribute("aria-label", "Connections");
+  connectorSvg.setAttribute("aria-label", t("editor.connections"));
   const nodesLayer = element("div", "diagram-nodes");
   canvas.append(connectorSvg, nodesLayer);
   viewport.append(canvas);
@@ -192,14 +210,14 @@ export function createDiagramNodeView(
   const sourcePanel = element("div", "diagram-source-panel");
   sourcePanel.hidden = true;
   const sourceLabel = element("label", "diagram-source-label");
-  sourceLabel.textContent = "Mermaid flowchart source";
+  sourceLabel.textContent = t("editor.mermaidSource");
   const sourceTextarea = element("textarea", "diagram-source");
   sourceTextarea.spellcheck = false;
   const sourceError = element("p", "diagram-source-error");
   sourceError.setAttribute("role", "alert");
   const sourceActions = element("div", "diagram-source-actions");
-  const applySource = button("Apply Mermaid source", "Apply");
-  const cancelSource = button("Cancel source editing", "Cancel");
+  const applySource = button(t("editor.applyMermaidSource"), t("editor.apply"));
+  const cancelSource = button(t("editor.cancelSourceEditing"), t("common.cancel"));
   sourceActions.append(applySource, cancelSource);
   sourcePanel.append(sourceLabel, sourceTextarea, sourceError, sourceActions);
 
@@ -299,7 +317,7 @@ export function createDiagramNodeView(
       hit.setAttribute("role", "button");
       hit.setAttribute(
         "aria-label",
-        `Connection ${diagramEdgeSummary(model, edge)}. Enter renames it, D toggles dashed, Delete removes it.`,
+        t("editor.connectionLabel", { connection: diagramEdgeSummary(model, edge) }),
       );
       hit.dataset.edgeId = edge.id;
       hit.addEventListener("focus", () => selectEdge(edge.id));
@@ -346,7 +364,7 @@ export function createDiagramNodeView(
     next.edges = next.edges.filter(({ id }) => id !== edge.id);
     selectedEdgeId = null;
     commit(next);
-    announce(`Removed connection ${diagramEdgeSummary(model, edge)}`);
+    announce(t("editor.removedConnection", { connection: diagramEdgeSummary(model, edge) }));
     focusNode(edge.from);
   }
 
@@ -357,7 +375,7 @@ export function createDiagramNodeView(
     if (!found) return;
     found.dashed = !found.dashed;
     commit(next);
-    announce(found.dashed ? "Connection is now dashed" : "Connection is now solid");
+    announce(found.dashed ? t("editor.connectionDashed") : t("editor.connectionSolid"));
     focusEdge(edge.id);
   }
 
@@ -370,7 +388,10 @@ export function createDiagramNodeView(
     const point = edgeLabelPosition(from.position, to.position);
     const input = element("input", "diagram-node-label-input diagram-edge-label-input");
     input.value = edge.label;
-    input.setAttribute("aria-label", `Label connection ${diagramEdgeSummary(model, edge)}`);
+    input.setAttribute(
+      "aria-label",
+      t("editor.labelConnection", { connection: diagramEdgeSummary(model, edge) }),
+    );
     input.style.left = `${Math.max(0, point.x - 60)}px`;
     input.style.top = `${Math.max(0, point.y - 13)}px`;
     canvas.append(input);
@@ -387,7 +408,11 @@ export function createDiagramNodeView(
         const found = next.edges.find(({ id }) => id === edge.id);
         if (found) found.label = nextLabel;
         commit(next);
-        announce(nextLabel ? `Labelled connection ${nextLabel}` : "Removed connection label");
+        announce(
+          nextLabel
+            ? t("editor.labelledConnection", { label: nextLabel })
+            : t("editor.removedConnectionLabel"),
+        );
       }
       if (!focusEdge(edge.id)) dom.focus();
     }
@@ -470,7 +495,7 @@ export function createDiagramNodeView(
     if (!view.editable) return;
     const input = element("input", "diagram-node-label-input");
     input.value = diagramNode.label;
-    input.setAttribute("aria-label", `Rename ${diagramNode.label}`);
+    input.setAttribute("aria-label", t("editor.renameStep", { label: diagramNode.label }));
     target.replaceChildren(input);
     input.focus();
     input.select();
@@ -484,7 +509,7 @@ export function createDiagramNodeView(
         const found = next.nodes.find(({ id }) => id === diagramNode.id);
         if (found) found.label = nextLabel;
         commit(next);
-        announce(`Renamed step to ${nextLabel}`);
+        announce(t("editor.renamedStep", { label: nextLabel }));
       } else {
         render();
         select(diagramNode.id, true);
@@ -506,7 +531,7 @@ export function createDiagramNodeView(
   function removeNode(id: string): void {
     const removed = model.nodes.find((item) => item.id === id);
     if (!removed || model.nodes.length === 1) {
-      announce("A diagram needs at least one step");
+      announce(t("editor.needsOneStep"));
       return;
     }
     const next = cloneModel(model);
@@ -514,12 +539,12 @@ export function createDiagramNodeView(
     next.edges = next.edges.filter(({ from, to }) => from !== id && to !== id);
     selectedId = next.nodes[0]?.id ?? null;
     commit(next);
-    announce(`Deleted ${removed.label}`);
+    announce(t("editor.deletedStep", { label: removed.label }));
   }
 
   function createEdge(fromId: string, toId: string): void {
     if (model.edges.some((edge) => edge.from === fromId && edge.to === toId)) {
-      announce("Those steps are already connected");
+      announce(t("editor.alreadyConnected"));
       return;
     }
     const next = cloneModel(model);
@@ -534,7 +559,7 @@ export function createDiagramNodeView(
     const fromLabel = next.nodes.find(({ id }) => id === fromId)?.label ?? fromId;
     const targetLabel = next.nodes.find(({ id }) => id === toId)?.label ?? toId;
     commit(next);
-    announce(`Connected ${fromLabel} to ${targetLabel}`);
+    announce(t("editor.connectedSteps", { from: fromLabel, to: targetLabel }));
   }
 
   function connectTo(targetId: string): boolean {
@@ -588,7 +613,15 @@ export function createDiagramNodeView(
       if (!found) return;
       found.position[axis] += keyDirection * NUDGE_DISTANCE;
       commit(next);
-      announce(`Moved ${found.label} ${event.key.replace("Arrow", "").toLowerCase()}`);
+      const moved =
+        axis === "x"
+          ? keyDirection < 0
+            ? "editor.movedStepLeft"
+            : "editor.movedStepRight"
+          : keyDirection < 0
+            ? "editor.movedStepUp"
+            : "editor.movedStepDown";
+      announce(t(moved, { label: found.label }));
       return;
     }
     const closest = closestNode(model, diagramNode.id, axis, keyDirection);
@@ -651,7 +684,7 @@ export function createDiagramNodeView(
           const found = next.nodes.find(({ id }) => id === diagramNode.id);
           if (found) found.position = finalPosition;
           commit(next);
-          announce(`Moved ${diagramNode.label}`);
+          announce(t("editor.movedStep", { label: diagramNode.label }));
         }
       }
       target.addEventListener("pointermove", move);
@@ -673,7 +706,7 @@ export function createDiagramNodeView(
   function createPortElement(diagramNode: DiagramNode, target: HTMLElement): HTMLElement {
     const port = element("span", "diagram-node-port");
     port.setAttribute("aria-hidden", "true");
-    port.title = "Drag to connect";
+    port.title = t("editor.dragToConnect");
     port.addEventListener("pointerdown", (event) => {
       if (!view.editable || event.button !== 0) return;
       event.stopPropagation();
@@ -714,7 +747,7 @@ export function createDiagramNodeView(
         setDropTarget(null);
         delete target.dataset.connecting;
         if (connect && dropId) createEdge(diagramNode.id, dropId);
-        else if (connect) announce("Drop on another step to connect");
+        else if (connect) announce(t("editor.dropToConnect"));
       }
       function finish() {
         stop(true);
@@ -739,10 +772,12 @@ export function createDiagramNodeView(
     canvas.style.backgroundColor = model.background ?? "transparent";
     nodesLayer.replaceChildren(...model.nodes.map(createNodeElement));
     renderEdges();
-    const count = `${model.nodes.length} ${model.nodes.length === 1 ? "step" : "steps"}, ${model.edges.length} ${model.edges.length === 1 ? "connection" : "connections"}`;
     dom.setAttribute(
       "aria-label",
-      `Diagram, ${count}. Enter renames a step, Shift plus arrow keys move it, E reaches its connections.`,
+      t("editor.diagramSummary", {
+        steps: t("editor.stepCount", { count: model.nodes.length }),
+        connections: t("editor.connectionCount", { count: model.edges.length }),
+      }),
     );
     dom.dataset.selected = selectedAsBlock ? "true" : "false";
     sourcePanel.hidden = !sourceOpen;
@@ -755,7 +790,7 @@ export function createDiagramNodeView(
     const inserted = addDiagramStep(model, options);
     selectedId = inserted.id;
     commit(inserted.model);
-    announce("Added a step. Type its name.");
+    announce(t("editor.addedStep"));
     const target = nodesLayer.querySelector<HTMLElement>(`[data-node-id="${inserted.id}"]`);
     const created = model.nodes.find(({ id }) => id === inserted.id);
     if (target && created) startLabelEdit(target, created);
@@ -788,7 +823,9 @@ export function createDiagramNodeView(
     connectingFrom = connectingFrom ? null : (current?.id ?? null);
     syncControls();
     announce(
-      connectingFrom ? `Choose a step to connect from ${current?.label}` : "Connection cancelled",
+      connectingFrom
+        ? t("editor.chooseStepToConnect", { label: current?.label ?? "" })
+        : t("editor.connectionCancelled"),
     );
     if (connectingFrom)
       nodesLayer.querySelector<HTMLElement>(`[data-node-id="${connectingFrom}"]`)?.focus();
@@ -796,7 +833,7 @@ export function createDiagramNodeView(
 
   layoutControl.addEventListener("click", () => {
     commit(reflowDiagram(model));
-    announce("Arranged diagram");
+    announce(t("editor.arrangedDiagram"));
   });
 
   shapeSelect.addEventListener("change", () => {
@@ -805,7 +842,9 @@ export function createDiagramNodeView(
     if (!current) return;
     current.shape = shapeSelect.value as DiagramShape;
     commit(next);
-    announce(`Changed ${current.label} to ${current.shape}`);
+    announce(
+      t("editor.changedForm", { label: current.label, kind: t(NODE_FORM_NAMES[current.shape]) }),
+    );
   });
 
   fillControl.addEventListener("input", () => {
@@ -839,7 +878,7 @@ export function createDiagramNodeView(
     sourceOpen = false;
     sourceError.textContent = "";
     commit(parsed.model);
-    announce("Applied Mermaid source");
+    announce(t("editor.appliedMermaidSource"));
     dom.focus();
   });
 
@@ -910,5 +949,7 @@ export function createDiagramNodeView(
 export function diagramEdgeSummary(model: DiagramModel, edge: DiagramEdge): string {
   const from = model.nodes.find(({ id }) => id === edge.from)?.label ?? edge.from;
   const to = model.nodes.find(({ id }) => id === edge.to)?.label ?? edge.to;
-  return edge.label ? `${from} to ${to}: ${edge.label}` : `${from} to ${to}`;
+  return edge.label
+    ? t("editor.edgeSummaryLabelled", { from, to, label: edge.label })
+    : t("editor.edgeSummary", { from, to });
 }

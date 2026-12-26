@@ -1,16 +1,28 @@
+import type { StoredRecording } from "../extensions";
 import type { Node as ProseMirrorNode } from "prosemirror-model";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { glyphMarkup } from "@/shared/icons/markup";
-import { resolveImageBlobUrl, resolveMediaPlaybackUrl } from "@/platform/runtime/media-urls";
+import { attachmentType } from "@/platform/browser/media-types";
+import { revealMediaBlob } from "@/platform/runtime/commands";
+import {
+  resolveImageBlobUrl,
+  resolveMediaPlaybackUrl,
+  saveAttachmentCopy,
+} from "@/platform/runtime/media-urls";
+import { isBrowserRuntime } from "@/platform/runtime/runtime";
+import { showToast } from "@/shared/ui/toast";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
-import { VIDEO_ACCEPT } from "./image-input";
+import { MEDIA_ACCEPT } from "./image-input";
 import { mediaUploadState, setMediaUploadState, subscribeMediaUploads } from "./upload-state";
 import { createUploadStatus } from "./touch-ui";
 import { isMediaKind, mediaTitleFromSource, type MediaKind } from "../schema";
+import { t } from "@/shared/i18n/translate";
 
 export type MediaOpenHandler = (src: string) => void;
 
 export type MediaUploadHandler = (file: File, assignedId: string) => void;
+
+export type MediaTranscribeHandler = (recording: StoredRecording) => void;
 
 type VideoPlayerElement = HTMLDivElement & { disposePlayer: () => void };
 
@@ -25,11 +37,11 @@ const videoControlIcons = {
   fullscreen: glyphMarkup("full_screen_maximize"),
 } as const;
 
-const placeholders: Record<MediaKind, string> = {
-  video: "Paste a video URL",
-  audio: "Paste an audio URL",
-  file: "Paste a file URL",
-};
+const placeholders = {
+  video: "editor.videoUrlPlaceholder",
+  audio: "editor.audioUrlPlaceholder",
+  file: "editor.fileUrlPlaceholder",
+} as const satisfies Record<MediaKind, string>;
 
 function normalizeSource(value: string): string {
   const trimmed = value.trim();
@@ -77,18 +89,18 @@ function createVideoPlayer(src: string, onFailure?: () => void): VideoPlayerElem
   };
   player.append(video);
 
-  const centerPlay = createControlButton("Play video", videoControlIcons.play);
+  const centerPlay = createControlButton(t("editor.playVideo"), videoControlIcons.play);
   centerPlay.classList.add("note-video-center-play");
   player.append(centerPlay);
 
   const controls = document.createElement("div");
   controls.className = "note-video-controls";
-  controls.setAttribute("aria-label", "Video controls");
+  controls.setAttribute("aria-label", t("editor.videoControls"));
 
-  const play = createControlButton("Play video", videoControlIcons.play);
+  const play = createControlButton(t("editor.playVideo"), videoControlIcons.play);
   const time = document.createElement("output");
   time.className = "note-video-time";
-  time.setAttribute("aria-label", "Playback time");
+  time.setAttribute("aria-label", t("editor.playbackTime"));
   const seek = document.createElement("input");
   seek.type = "range";
   seek.className = "note-video-seek";
@@ -96,11 +108,11 @@ function createVideoPlayer(src: string, onFailure?: () => void): VideoPlayerElem
   seek.max = "0";
   seek.step = "0.1";
   seek.value = "0";
-  seek.setAttribute("aria-label", "Playback position");
+  seek.setAttribute("aria-label", t("editor.playbackPosition"));
 
   const volume = document.createElement("div");
   volume.className = "note-video-volume";
-  const mute = createControlButton("Mute video", videoControlIcons.volume);
+  const mute = createControlButton(t("editor.muteVideo"), videoControlIcons.volume);
   const volumeInput = document.createElement("input");
   volumeInput.type = "range";
   volumeInput.className = "note-video-volume-input";
@@ -108,14 +120,14 @@ function createVideoPlayer(src: string, onFailure?: () => void): VideoPlayerElem
   volumeInput.max = "1";
   volumeInput.step = "0.01";
   volumeInput.value = String(video.volume);
-  volumeInput.setAttribute("aria-label", "Volume");
+  volumeInput.setAttribute("aria-label", t("editor.volume"));
   volume.append(mute, volumeInput);
   let lastAudibleVolume = video.volume || 0.5;
 
-  const loop = createControlButton("Turn loop on", videoControlIcons.loop);
+  const loop = createControlButton(t("editor.loopOn"), videoControlIcons.loop);
   loop.setAttribute("aria-pressed", String(video.loop));
-  const pip = createControlButton("Keep video playing in Skriuw", videoControlIcons.popOut);
-  const fullscreen = createControlButton("Enter fullscreen", videoControlIcons.fullscreen);
+  const pip = createControlButton(t("editor.keepPlaying"), videoControlIcons.popOut);
+  const fullscreen = createControlButton(t("editor.enterFullscreen"), videoControlIcons.fullscreen);
   controls.append(play, time, seek, volume, loop, pip, fullscreen);
   player.append(controls);
 
@@ -129,7 +141,7 @@ function createVideoPlayer(src: string, onFailure?: () => void): VideoPlayerElem
 
   function updatePlaybackState(): void {
     const isPlaying = !video.paused && !video.ended;
-    const label = isPlaying ? "Pause video" : "Play video";
+    const label = isPlaying ? t("editor.pauseVideo") : t("editor.playVideo");
     play.setAttribute("aria-label", label);
     centerPlay.setAttribute("aria-label", label);
     play.firstElementChild!.innerHTML = isPlaying
@@ -148,7 +160,10 @@ function createVideoPlayer(src: string, onFailure?: () => void): VideoPlayerElem
     const position = formatPlaybackTime(video.currentTime);
     time.value = `${position} / ${formatPlaybackTime(duration)}`;
     time.textContent = time.value;
-    seek.setAttribute("aria-valuetext", `${position} of ${formatPlaybackTime(duration)}`);
+    seek.setAttribute(
+      "aria-valuetext",
+      t("editor.positionOfDuration", { position, duration: formatPlaybackTime(duration) }),
+    );
   }
 
   function updateVolume(): void {
@@ -157,7 +172,7 @@ function createVideoPlayer(src: string, onFailure?: () => void): VideoPlayerElem
     volumeInput.value = String(value);
     volumeInput.setAttribute("aria-valuetext", `${Math.round(value * 100)}%`);
     const isMuted = video.muted || value === 0;
-    mute.setAttribute("aria-label", isMuted ? "Unmute video" : "Mute video");
+    mute.setAttribute("aria-label", isMuted ? t("editor.unmuteVideo") : t("editor.muteVideo"));
     mute.firstElementChild!.innerHTML = isMuted
       ? videoControlIcons.muted
       : videoControlIcons.volume;
@@ -165,7 +180,10 @@ function createVideoPlayer(src: string, onFailure?: () => void): VideoPlayerElem
 
   function updateFullscreen(): void {
     const isFullscreen = document.fullscreenElement === player;
-    fullscreen.setAttribute("aria-label", isFullscreen ? "Exit fullscreen" : "Enter fullscreen");
+    fullscreen.setAttribute(
+      "aria-label",
+      isFullscreen ? t("editor.exitFullscreen") : t("editor.enterFullscreen"),
+    );
   }
 
   play.addEventListener("click", togglePlayback);
@@ -203,15 +221,12 @@ function createVideoPlayer(src: string, onFailure?: () => void): VideoPlayerElem
   loop.addEventListener("click", () => {
     video.loop = !video.loop;
     loop.setAttribute("aria-pressed", String(video.loop));
-    loop.setAttribute("aria-label", video.loop ? "Turn loop off" : "Turn loop on");
+    loop.setAttribute("aria-label", video.loop ? t("editor.loopOff") : t("editor.loopOn"));
   });
   pip.addEventListener("click", () => {
     const active = player.dataset.pip === "true";
     player.dataset.pip = String(!active);
-    pip.setAttribute(
-      "aria-label",
-      active ? "Keep video playing in Skriuw" : "Return video to note",
-    );
+    pip.setAttribute("aria-label", active ? t("editor.keepPlaying") : t("editor.returnVideo"));
     pip.firstElementChild!.innerHTML = active
       ? videoControlIcons.popOut
       : videoControlIcons.returnToNote;
@@ -284,6 +299,73 @@ function createPlayer(
   return link;
 }
 
+function formatByteSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+type Attachment = {
+  contentHash: string;
+  mimeType: string;
+  byteSize: number;
+};
+
+function attachmentFileName(title: string, mimeType: string): string {
+  const extension = attachmentType(mimeType)?.extension;
+  const name = title || "attachment";
+  if (!extension || name.toLowerCase().endsWith(`.${extension}`)) return name;
+  return `${name}.${extension}`;
+}
+
+function reportAttachmentFailure(message: string, detail: string): void {
+  console.error("attachment action failed", detail);
+  showToast({ message, description: detail });
+}
+
+function createAttachmentCard(
+  attachment: Attachment,
+  title: string,
+  onLeave: () => void,
+): HTMLElement {
+  const { contentHash, mimeType, byteSize } = attachment;
+  const card = document.createElement("div");
+  card.className = "note-attachment";
+  const name = document.createElement("span");
+  name.className = "note-attachment-name";
+  name.textContent = title || t("editor.untitledFile");
+  const facts = document.createElement("span");
+  facts.className = "note-attachment-facts";
+  facts.textContent = `${attachmentType(mimeType)?.label ?? t("editor.file")} · ${formatByteSize(byteSize)}`;
+  const save = document.createElement("button");
+  save.type = "button";
+  save.className = "note-media-submit";
+  save.textContent = t("editor.saveCopy");
+  save.addEventListener("click", () => {
+    saveAttachmentCopy(contentHash, mimeType, attachmentFileName(title, mimeType)).catch((error) =>
+      reportAttachmentFailure(t("editor.saveFileFailed"), String(error)),
+    );
+  });
+  card.append(name, facts, save);
+  if (!isBrowserRuntime()) {
+    const reveal = document.createElement("button");
+    reveal.type = "button";
+    reveal.className = "note-media-submit";
+    reveal.textContent = t("editor.showInFolder");
+    reveal.addEventListener("click", () => {
+      revealMediaBlob(contentHash, mimeType).catch((error) =>
+        reportAttachmentFailure(t("editor.showFileFailed"), String(error)),
+      );
+    });
+    card.append(reveal);
+  }
+  card.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    onLeave();
+  });
+  return card;
+}
+
 function createEmptyState(
   kind: MediaKind,
   onSubmit: (src: string) => void,
@@ -294,18 +376,18 @@ function createEmptyState(
   const input = document.createElement("input");
   input.type = "text";
   input.className = "note-media-input";
-  input.placeholder = placeholders[kind];
+  input.placeholder = t(placeholders[kind]);
   input.spellcheck = false;
   const submit = document.createElement("button");
   submit.type = "submit";
   submit.className = "note-media-submit";
-  submit.textContent = "Embed";
+  submit.textContent = t("editor.embed");
   form.append(input, submit);
   if (onPickFile) {
     const upload = document.createElement("button");
     upload.type = "button";
     upload.className = "note-media-submit";
-    upload.textContent = "Upload…";
+    upload.textContent = t("editor.upload");
     upload.addEventListener("click", onPickFile);
     form.append(upload);
   }
@@ -329,6 +411,7 @@ export function createMediaNodeView(
   getPos: () => number | undefined,
   onOpen?: MediaOpenHandler,
   onUpload?: MediaUploadHandler,
+  onTranscribe?: MediaTranscribeHandler,
 ): NodeView {
   const dom = document.createElement("div");
   let input: HTMLInputElement | null = null;
@@ -350,10 +433,10 @@ export function createMediaNodeView(
     setAttrs({ src, title: mediaTitleFromSource(src) });
   }
 
-  function pickVideo(): void {
+  function pickStored(kind: MediaKind): void {
     const picker = document.createElement("input");
     picker.type = "file";
-    picker.accept = VIDEO_ACCEPT;
+    picker.accept = MEDIA_ACCEPT[kind];
     picker.hidden = true;
     document.body.append(picker);
     picker.addEventListener("change", () => {
@@ -411,7 +494,26 @@ export function createMediaNodeView(
     }
     stopWatching();
     resolvedRefId = refId;
-    const { contentHash, mimeType } = image;
+    const { contentHash, mimeType, byteSize } = image;
+    if (kind === "file") {
+      dom.dataset.mediaState = "ready";
+      dom.replaceChildren(
+        createAttachmentCard({ contentHash, mimeType, byteSize }, title, () => view.focus()),
+      );
+      return;
+    }
+    function mount(player: HTMLElement): void {
+      if (kind !== "audio" || !onTranscribe) {
+        dom.replaceChildren(player);
+        return;
+      }
+      const transcribe = document.createElement("button");
+      transcribe.type = "button";
+      transcribe.className = "note-media-submit";
+      transcribe.textContent = t("editor.transcribe");
+      transcribe.addEventListener("click", () => onTranscribe({ refId, contentHash, mimeType }));
+      dom.replaceChildren(player, transcribe);
+    }
     resolveMediaPlaybackUrl(contentHash, mimeType)
       .then((url) => {
         if (resolvedRefId !== refId) return;
@@ -421,27 +523,27 @@ export function createMediaNodeView(
             .then((fallbackUrl) => {
               if (resolvedRefId !== refId) return;
               if (fallbackUrl === url) {
-                paintFailure("This video can’t be played on this device.");
+                paintFailure(t("editor.videoUnplayable"));
                 return;
               }
               disposePlayer(dom.firstElementChild as HTMLElement | null);
-              dom.replaceChildren(
+              mount(
                 createPlayer(kind, fallbackUrl, title, onOpen, () => {
                   if (resolvedRefId !== refId) return;
-                  paintFailure("This video can’t be played on this device.");
+                  paintFailure(t("editor.videoUnplayable"));
                 }),
               );
             })
             .catch(() => {
               if (resolvedRefId !== refId) return;
-              paintFailure("This video can’t be played on this device.");
+              paintFailure(t("editor.videoUnplayable"));
             });
         }
-        dom.replaceChildren(createPlayer(kind, url, title, onOpen, retryWithBlobUrl));
+        mount(createPlayer(kind, url, title, onOpen, retryWithBlobUrl));
       })
       .catch(() => {
         if (resolvedRefId !== refId) return;
-        paintFailure("The media file for this embed is missing.");
+        paintFailure(t("editor.mediaMissing"));
       });
   }
 
@@ -468,8 +570,8 @@ export function createMediaNodeView(
     disposePlayer(dom.firstElementChild as HTMLElement | null);
     dom.replaceChildren();
     if (!src) {
-      const canUpload = kind === "video" && onUpload !== undefined;
-      const empty = createEmptyState(kind, setSource, canUpload ? pickVideo : undefined);
+      const upload = onUpload === undefined ? undefined : () => pickStored(kind);
+      const empty = createEmptyState(kind, setSource, upload);
       input = empty.input;
       dom.append(empty.form);
       return;

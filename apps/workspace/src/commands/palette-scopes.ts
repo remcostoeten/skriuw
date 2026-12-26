@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import {
   COMMAND_BANGS,
   parseCommandQuery,
@@ -16,15 +17,33 @@ export const ALL_SCOPE = "all";
 export const RECENTS_SCOPE = "recents";
 
 export const PALETTE_SCOPES: readonly PaletteScope[] = [
-  { key: ALL_SCOPE, label: "All", token: null, prefix: "", groups: null },
+  {
+    key: ALL_SCOPE,
+    get label() {
+      return t("commands.scopeAll");
+    },
+    token: null,
+    prefix: "",
+    groups: null,
+  },
   ...COMMAND_BANGS.map((bang) => ({
     key: bang.key,
-    label: bang.label,
+    get label() {
+      return bang.label;
+    },
     token: `!${bang.key}`,
     prefix: `!${bang.key} `,
     groups: bang.groups,
   })),
-  { key: RECENTS_SCOPE, label: "Recents", token: null, prefix: "recents ", groups: null },
+  {
+    key: RECENTS_SCOPE,
+    get label() {
+      return t("commands.scopeRecents");
+    },
+    token: null,
+    prefix: "recents ",
+    groups: null,
+  },
 ];
 
 /**

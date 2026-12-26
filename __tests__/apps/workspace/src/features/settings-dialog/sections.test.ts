@@ -14,7 +14,7 @@ test("the sidebar splits into everyday preferences and account, safety, and data
   const groups = groupSettingsSections(availableSettingsSections(true, false, ""));
   assert.deepEqual(
     groups.top.map((section) => section.id),
-    ["appearance", "editor", "ai", "agents", "shortcuts", "media"],
+    ["appearance", "editor", "ai", "dictation", "agents", "shortcuts", "media"],
   );
   assert.deepEqual(
     groups.bottom.map((section) => section.id),

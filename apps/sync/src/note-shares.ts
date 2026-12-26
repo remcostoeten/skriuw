@@ -20,6 +20,7 @@ export const MAX_SHARED_TITLE_LENGTH = 500;
 export const MAX_SHARES_PER_ACCOUNT = 500;
 const MAX_SHARE_BODY_BYTES = MAX_SHARED_MARKDOWN_BYTES + MAX_SHARED_IMAGE_REQUEST_BYTES + 8 * 1_024;
 const PUBLIC_CACHE_SECONDS = 30;
+const UNSHARE_BATCH = 100;
 
 type ShareDependencies = {
   accessConfiguration: SyncAccessConfiguration;
@@ -36,6 +37,8 @@ type ShareContent = {
   markdown: string;
   live: boolean;
   images: SharedImageInput[];
+  /** Absent keeps the link's current expiry, null removes it. */
+  expiresAt?: number | null;
 };
 
 type ShareRow = {
@@ -46,6 +49,8 @@ type ShareRow = {
   live: number;
   created_at: number;
   updated_at: number;
+  expires_at: number | null;
+  disabled_at: number | null;
 };
 
 type ShareBodyResult<Content> =
@@ -53,7 +58,7 @@ type ShareBodyResult<Content> =
   | { ok: false; status: number; code: string };
 
 type ShareUpdate = Pick<ShareContent, "title" | "markdown" | "images">;
-type ShareSummaryRow = Pick<ShareRow, "id" | "note_id" | "live" | "updated_at">;
+type ShareSummaryRow = Pick<ShareRow, "id" | "note_id" | "live" | "updated_at" | "expires_at">;
 
 /**
  * Owner routes for public note links. A share is a plaintext snapshot the
@@ -80,8 +85,10 @@ export async function handleNoteShareRequest(
   if (shareId === null) {
     if (request.method === "GET") return listShares(owner, dependencies);
     if (request.method === "POST") return publishShare(request, owner, dependencies);
+    if (request.method === "DELETE") return revokeAllShares(owner, dependencies);
     return errorResponse(405, "method_not_allowed");
   }
+  if (request.method === "PATCH") return expireShare(request, shareId, owner, dependencies);
   if (request.method === "PUT") return updateShare(request, shareId, owner, dependencies);
   if (request.method === "DELETE") return revokeShare(shareId, owner, dependencies);
   return errorResponse(405, "method_not_allowed");
@@ -96,6 +103,7 @@ export async function handlePublicShareRequest(
   request: Request,
   database: D1Database,
   images: R2Bucket,
+  nowEpochSeconds = Math.floor(Date.now() / 1_000),
 ): Promise<Response> {
   if (request.method !== "GET" && request.method !== "HEAD") {
     return errorResponse(405, "method_not_allowed");
@@ -108,13 +116,17 @@ export async function handlePublicShareRequest(
     if (segment !== "images" || imageId === undefined || rest.length > 0) {
       return errorResponse(404, "not_found");
     }
-    return publicShareImage(request, shareId, imageId, database, images);
+    return publicShareImage(request, shareId, imageId, database, images, nowEpochSeconds);
   }
   const row = await database
-    .prepare(`SELECT title, markdown, updated_at FROM note_share WHERE id = ?1`)
+    .prepare(
+      `SELECT title, markdown, updated_at, expires_at, disabled_at FROM note_share WHERE id = ?1`,
+    )
     .bind(shareId)
-    .first<Pick<ShareRow, "title" | "markdown" | "updated_at">>();
+    .first<Pick<ShareRow, "title" | "markdown" | "updated_at" | "expires_at" | "disabled_at">>();
   if (!row) return errorResponse(404, "share_not_found");
+  if (row.disabled_at !== null) return errorResponse(410, "share_removed");
+  if (isExpired(row.expires_at, nowEpochSeconds)) return errorResponse(410, "share_expired");
   return Response.json(
     {
       title: row.title,
@@ -138,13 +150,16 @@ async function publicShareImage(
   imageId: string,
   database: D1Database,
   images: R2Bucket,
+  nowEpochSeconds: number,
 ): Promise<Response> {
   if (!isSharedImageId(imageId)) return errorResponse(404, "image_not_found");
   const share = await database
-    .prepare(`SELECT 1 AS present FROM note_share WHERE id = ?1`)
+    .prepare(`SELECT expires_at, disabled_at FROM note_share WHERE id = ?1`)
     .bind(shareId)
-    .first<{ present: number }>();
+    .first<Pick<ShareRow, "expires_at" | "disabled_at">>();
   if (!share) return errorResponse(404, "share_not_found");
+  if (share.disabled_at !== null) return errorResponse(410, "share_removed");
+  if (isExpired(share.expires_at, nowEpochSeconds)) return errorResponse(410, "share_expired");
   return (
     (await readSharedImage(images, shareId, imageId, request.method)) ??
     errorResponse(404, "image_not_found")
@@ -154,8 +169,8 @@ async function publicShareImage(
 async function listShares(owner: string, dependencies: ShareDependencies): Promise<Response> {
   const rows = await dependencies.database
     .prepare(
-      `SELECT id, note_id, live, updated_at FROM note_share
-       WHERE owner_user_id = ?1 ORDER BY updated_at DESC`,
+      `SELECT id, note_id, live, updated_at, expires_at FROM note_share
+       WHERE owner_user_id = ?1 AND disabled_at IS NULL ORDER BY updated_at DESC`,
     )
     .bind(owner)
     .all<ShareSummaryRow>();
@@ -173,11 +188,15 @@ async function publishShare(
   const body = await readShareBody(request, "publish");
   if (!body.ok) return errorResponse(body.status, body.code);
   const { content } = body;
+  if (isExpired(content.expiresAt, dependencies.nowEpochSeconds())) {
+    return errorResponse(400, "invalid_expiry");
+  }
   const database = dependencies.database;
   const existing = await database
-    .prepare(`SELECT id FROM note_share WHERE owner_user_id = ?1 AND note_id = ?2`)
+    .prepare(`SELECT id, disabled_at FROM note_share WHERE owner_user_id = ?1 AND note_id = ?2`)
     .bind(owner, content.noteId)
-    .first<{ id: string }>();
+    .first<Pick<ShareRow, "id" | "disabled_at">>();
+  if (existing && existing.disabled_at !== null) return errorResponse(403, "share_disabled");
   if (!existing) {
     const count = await database
       .prepare(`SELECT COUNT(*) AS total FROM note_share WHERE owner_user_id = ?1`)
@@ -194,14 +213,15 @@ async function publishShare(
   const row = await database
     .prepare(
       `INSERT INTO note_share
-         (id, owner_user_id, note_id, title, markdown, live, created_at, updated_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)
+         (id, owner_user_id, note_id, title, markdown, live, created_at, updated_at, expires_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, ?8)
        ON CONFLICT(owner_user_id, note_id) DO UPDATE SET
          title = excluded.title,
          markdown = excluded.markdown,
          live = excluded.live,
-         updated_at = excluded.updated_at
-       RETURNING id, note_id, live, updated_at`,
+         updated_at = excluded.updated_at,
+         expires_at = CASE WHEN ?9 THEN excluded.expires_at ELSE note_share.expires_at END
+       RETURNING id, note_id, live, updated_at, expires_at`,
     )
     .bind(
       shareId,
@@ -211,6 +231,8 @@ async function publishShare(
       content.markdown,
       content.live ? 1 : 0,
       now,
+      content.expiresAt ?? null,
+      content.expiresAt !== undefined ? 1 : 0,
     )
     .first<ShareSummaryRow>();
   if (!row) {
@@ -245,17 +267,18 @@ async function updateShare(
   const body = await readShareBody(request, "update");
   if (!body.ok) return errorResponse(body.status, body.code);
   const owned = await dependencies.database
-    .prepare(`SELECT id FROM note_share WHERE id = ?1 AND owner_user_id = ?2`)
+    .prepare(`SELECT disabled_at FROM note_share WHERE id = ?1 AND owner_user_id = ?2`)
     .bind(shareId, owner)
-    .first<{ id: string }>();
+    .first<Pick<ShareRow, "disabled_at">>();
   if (!owned) return errorResponse(404, "share_not_found");
+  if (owned.disabled_at !== null) return errorResponse(403, "share_disabled");
   const stored = await storeSharedImages(dependencies.images, shareId, body.content.images);
   if (!stored.ok) return errorResponse(stored.status, stored.code);
   const row = await dependencies.database
     .prepare(
       `UPDATE note_share SET title = ?1, markdown = ?2, updated_at = ?3
        WHERE id = ?4 AND owner_user_id = ?5
-       RETURNING id, note_id, live, updated_at`,
+       RETURNING id, note_id, live, updated_at, expires_at`,
     )
     .bind(body.content.title, body.content.markdown, dependencies.nowEpochSeconds(), shareId, owner)
     .first<ShareSummaryRow>();
@@ -278,12 +301,81 @@ async function revokeShare(
   dependencies: ShareDependencies,
 ): Promise<Response> {
   const result = await dependencies.database
-    .prepare(`DELETE FROM note_share WHERE id = ?1 AND owner_user_id = ?2`)
+    .prepare(`DELETE FROM note_share WHERE id = ?1 AND owner_user_id = ?2 AND disabled_at IS NULL`)
     .bind(shareId, owner)
     .run();
   if (result.meta.changes === 0) return errorResponse(404, "share_not_found");
   await pruneSharedImages(dependencies.images, shareId, new Set());
   return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+}
+
+/** Changes when a link stops working without republishing the note behind it. */
+async function expireShare(
+  request: Request,
+  shareId: string,
+  owner: string,
+  dependencies: ShareDependencies,
+): Promise<Response> {
+  const body = await readBoundedBytes(request, 1_024);
+  if (!body.ok) return errorResponse(400, body.code);
+  const expiresAt = parseExpiryBody(new TextDecoder().decode(body.bytes));
+  if (expiresAt === undefined || isExpired(expiresAt, dependencies.nowEpochSeconds())) {
+    return errorResponse(400, "invalid_expiry");
+  }
+  const row = await dependencies.database
+    .prepare(
+      `UPDATE note_share SET expires_at = ?1 WHERE id = ?2 AND owner_user_id = ?3
+       RETURNING id, note_id, live, updated_at, expires_at`,
+    )
+    .bind(expiresAt, shareId, owner)
+    .first<ShareSummaryRow>();
+  if (!row) return errorResponse(404, "share_not_found");
+  return Response.json(shareSummary(row, dependencies.publicOrigin), {
+    headers: { "Cache-Control": "no-store" },
+  });
+}
+
+/**
+ * Removes images before rows, so an interrupted call can be repeated. One call
+ * handles a bounded batch and says whether links remain.
+ */
+async function revokeAllShares(owner: string, dependencies: ShareDependencies): Promise<Response> {
+  const rows = await dependencies.database
+    .prepare(`SELECT id FROM note_share WHERE owner_user_id = ?1 AND disabled_at IS NULL LIMIT ?2`)
+    .bind(owner, UNSHARE_BATCH + 1)
+    .all<Pick<ShareRow, "id">>();
+  const batch = rows.results.slice(0, UNSHARE_BATCH);
+  for (const { id } of batch) {
+    await pruneSharedImages(dependencies.images, id, new Set());
+    await dependencies.database
+      .prepare(`DELETE FROM note_share WHERE id = ?1 AND owner_user_id = ?2`)
+      .bind(id, owner)
+      .run();
+  }
+  return Response.json(
+    { remaining: rows.results.length > batch.length },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}
+
+function isExpired(expiresAt: number | null | undefined, nowEpochSeconds: number): boolean {
+  return typeof expiresAt === "number" && expiresAt <= nowEpochSeconds;
+}
+
+/** `undefined` for a body that does not name a valid expiry. */
+function parseExpiryBody(text: string): number | null | undefined {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (typeof value !== "object" || value === null || !("expiresAt" in value)) return undefined;
+  return isExpiryValue(value.expiresAt) ? value.expiresAt : undefined;
+}
+
+function isExpiryValue(value: unknown): value is number | null {
+  return value === null || (Number.isSafeInteger(value) && (value as number) > 0);
 }
 
 function shareSummary(row: ShareSummaryRow, publicOrigin: string) {
@@ -293,6 +385,7 @@ function shareSummary(row: ShareSummaryRow, publicOrigin: string) {
     url: `${publicOrigin}/s/${row.id}/`,
     live: row.live === 1,
     updatedAt: row.updated_at,
+    expiresAt: row.expires_at,
   };
 }
 
@@ -320,7 +413,10 @@ async function readShareBody(
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return { ok: false, status: 400, code: "invalid_request" };
   }
-  const expectedKeys = (kind === "publish" ? 4 : 2) + ("images" in value ? 1 : 0);
+  const expectedKeys =
+    (kind === "publish" ? 4 : 2) +
+    ("images" in value ? 1 : 0) +
+    (kind === "publish" && "expiresAt" in value ? 1 : 0);
   if (
     Object.keys(value).length !== expectedKeys ||
     !("title" in value) ||
@@ -351,9 +447,14 @@ async function readShareBody(
   ) {
     return { ok: false, status: 400, code: "invalid_request" };
   }
+  const expiresAt = "expiresAt" in value ? value.expiresAt : undefined;
+  if (expiresAt !== undefined && !isExpiryValue(expiresAt)) {
+    return { ok: false, status: 400, code: "invalid_expiry" };
+  }
   return {
     ok: true,
     content: {
+      expiresAt,
       noteId: value.noteId,
       title: value.title,
       markdown: value.markdown,

@@ -1,9 +1,11 @@
 import { invoke, requireDesktopRuntime } from "@/platform/runtime/runtime";
+import { t } from "@/shared/i18n/translate";
 import type {
   CredentialVaultDetection,
   RemoteAiKeyTier,
   RemoteAiModelDirectory,
   RemoteAiProviderState,
+  RemoteAiSourceRefresh,
 } from "@/contracts/ai";
 
 type Props = {
@@ -29,12 +31,21 @@ export function remoteAiModels(): Promise<RemoteAiModelDirectory> {
 
 /**
  * Asks the provider which models the stored key can reach and records the
- * answer on this device. Sends the key but spends no tokens; callers must run
- * this from the explicit "Refresh models" action, never on mount.
+ * answer on this device. Sends the key but spends no tokens. This is the manual
+ * trigger; the background refresh below does the same on a schedule.
  */
 export function refreshRemoteAiModels(providerId: string): Promise<RemoteAiModelDirectory> {
   requireDesktop();
   return invoke<RemoteAiModelDirectory>("refresh_remote_ai_models", { providerId });
+}
+
+/**
+ * Fetches the served catalog and lists models for every provider that has a
+ * key and current consent (ADR-0088). Only run while AI is on.
+ */
+export function refreshRemoteAiSources(): Promise<RemoteAiSourceRefresh> {
+  requireDesktop();
+  return invoke<RemoteAiSourceRefresh>("refresh_remote_ai_sources");
 }
 
 export async function loadRemoteAiSnapshot(): Promise<Props> {
@@ -84,5 +95,5 @@ export function verifyRemoteAiKey(
 }
 
 function requireDesktop(): void {
-  requireDesktopRuntime("Remote AI provider keys");
+  requireDesktopRuntime(t("shared.capabilityRemoteAiKeys"));
 }

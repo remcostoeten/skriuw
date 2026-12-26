@@ -190,6 +190,21 @@ impl WorkspaceRuntime {
         Ok(Completion { receiver })
     }
 
+    /// Runs one call against the rebuildable search projections on the storage
+    /// thread. Never awaited on an editing or navigation path.
+    pub fn search_projection<T: Send + 'static>(
+        &self,
+        call: impl FnOnce(&dyn SearchIndexMaintenance) -> Result<T, StorageError> + Send + 'static,
+    ) -> Result<Completion<T>, RuntimeError> {
+        let (sender, receiver) = mpsc::channel();
+        self.shared.submit(Request::SearchProjection {
+            run: Box::new(move |storage| {
+                let _ = sender.send(call(storage));
+            }),
+        })?;
+        Ok(Completion { receiver })
+    }
+
     pub fn read_workspace_delta(
         &self,
         ids: Vec<String>,
@@ -378,6 +393,9 @@ enum Request {
         event_id: String,
         sender: Sender<Result<Option<CalendarEventDetail>, StorageError>>,
     },
+    SearchProjection {
+        run: SearchProjectionCall,
+    },
     NoteLock {
         run: NoteLockCall,
     },
@@ -387,6 +405,7 @@ enum Request {
 }
 
 type NoteLockCall = Box<dyn FnOnce(&dyn NoteLockAccess) + Send>;
+type SearchProjectionCall = Box<dyn FnOnce(&dyn SearchIndexMaintenance) + Send>;
 type StorageCall = Box<dyn FnOnce(&dyn WorkspaceStorage) + Send>;
 
 fn run(
@@ -476,6 +495,7 @@ fn run(
             Request::CalendarEvent { event_id, sender } => {
                 let _ = sender.send(storage.read_calendar_event(&event_id));
             }
+            Request::SearchProjection { run } => run(&storage),
             Request::NoteLock { run } => run(&storage),
             Request::Storage { run } => run(&storage),
         }

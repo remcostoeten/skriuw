@@ -18,6 +18,9 @@ const output = resolve(
     ? (process.argv[outputIndex + 1] ?? "apps/workspace/e2e/results/native-latest.json")
     : "apps/workspace/e2e/results/native-latest.json",
 );
+const RESTART_MARKER = "Restart proof";
+const AFTER_BACKUP_MARKER = " written after the backup";
+const SAVE_SETTLE_MS = 2_000;
 const KEY = { control: "\uE009", enter: "\uE007", escape: "\uE00C" };
 function sleep(milliseconds) {
   return new Promise((resolveSleep) => setTimeout(resolveSleep, milliseconds));
@@ -307,6 +310,90 @@ async function runScenario(session) {
   return { checks, tree: afterSecond };
 }
 
+const EDITOR_TEXT = "return document.querySelector('.ProseMirror')?.textContent ?? ''";
+
+async function typeInEditor(session, text) {
+  await session.script("document.querySelector('.ProseMirror').focus();");
+  await session.keys([{ type: text }]);
+  await session.waitFor(
+    `return (document.querySelector('.ProseMirror')?.textContent ?? '').includes(${JSON.stringify(text)})`,
+    `the editor to hold "${text}"`,
+  );
+  await sleep(SAVE_SETTLE_MS);
+}
+
+async function clickButton(session, label) {
+  const find = `[...document.querySelectorAll('button')].find((button) => button.textContent.trim() === ${JSON.stringify(label)} && !button.disabled)`;
+  await session
+    .waitFor(`return Boolean(${find})`, `the "${label}" button`, 100)
+    .catch(async (error) => {
+      const seen = await session.script(
+        "return { dialog: document.querySelector('dialog[open]')?.getAttribute('aria-label') ?? document.querySelector('dialog[open] h2')?.textContent ?? null, buttons: [...(document.querySelector('dialog[open]') ?? document).querySelectorAll('button, [role=\"tab\"]')].map((button) => button.textContent.trim()).filter(Boolean).slice(0, 40) }",
+      );
+      throw new Error(`${error.message}: ${JSON.stringify(seen)}`);
+    });
+  await session.script(`${find}.click();`);
+}
+
+async function openDataSettings(session) {
+  await session.keys([{ hold: KEY.control }, { type: "," }, { release: KEY.control }]);
+  await clickButton(session, "Data & recovery");
+}
+
+async function createOwnNote(checks, session) {
+  await session.keys([{ hold: KEY.control }, { type: "n" }, { release: KEY.control }]);
+  await session.waitFor(
+    "return document.querySelector('.ProseMirror > .is-editor-empty') !== null",
+    "a new empty note",
+  );
+  await typeInEditor(session, RESTART_MARKER);
+  assert(checks, "first-run-own-note", true, RESTART_MARKER);
+}
+
+async function checkRestart(checks, session) {
+  await session.waitFor(
+    `return (document.querySelector('.ProseMirror')?.textContent ?? '').includes(${JSON.stringify(RESTART_MARKER)})`,
+    "the edited note after a restart",
+    600,
+  );
+  assert(checks, "edit-survives-restart", true, RESTART_MARKER);
+}
+
+async function checkBackupRestore(checks, session) {
+  await openDataSettings(session);
+  await clickButton(session, "Back up now");
+  await session.waitFor(
+    "return document.body.textContent.includes('written and verified')",
+    "a verified backup",
+    600,
+  );
+  await session.keys([{ type: KEY.escape }]);
+  await typeInEditor(session, AFTER_BACKUP_MARKER);
+  await openDataSettings(session);
+  await clickButton(session, "Restore…");
+  await clickButton(session, "Restore backup");
+  await session.waitFor(
+    "return document.body.textContent.includes('Backup restored')",
+    "the restore to finish",
+    600,
+  );
+  await session.keys([{ type: KEY.escape }]);
+  await session
+    .waitFor(
+      `const text = document.querySelector('.ProseMirror')?.textContent ?? ''; return text.includes(${JSON.stringify(RESTART_MARKER)}) && !text.includes(${JSON.stringify(AFTER_BACKUP_MARKER)})`,
+      "the restored note",
+      150,
+    )
+    .catch(noop);
+  const restored = await session.script(EDITOR_TEXT);
+  assert(
+    checks,
+    "restore-returns-the-backed-up-note",
+    restored.includes(RESTART_MARKER) && !restored.includes(AFTER_BACKUP_MARKER),
+    restored.slice(0, 300),
+  );
+}
+
 async function assertCommittedDatabase(checks, workspaceDirectory) {
   const database = join(workspaceDirectory, "skriuw.db");
   const query = await run(
@@ -348,6 +435,17 @@ try {
   session = null;
   await assertCommittedDatabase(scenario.checks, workspaceDirectory);
 
+  session = await createSession();
+  await session.ensureWideShell();
+  await createOwnNote(scenario.checks, session);
+  await session.close();
+  session = await createSession();
+  await session.ensureWideShell();
+  await checkRestart(scenario.checks, session);
+  await checkBackupRestore(scenario.checks, session);
+  await session.close();
+  session = null;
+
   const git = await run("git", ["rev-parse", "HEAD"], { capture: true });
   const result = {
     schemaVersion: 1,
@@ -366,7 +464,7 @@ try {
   };
   await mkdir(dirname(output), { recursive: true });
   await writeFile(output, `${JSON.stringify(result, null, 2)}\n`);
-  process.stdout.write(`Native import E2E passed ${scenario.checks.length} assertions\n`);
+  process.stdout.write(`Native E2E passed ${scenario.checks.length} assertions\n`);
   process.stdout.write(`raw native E2E evidence: ${output}\n`);
 } catch (error) {
   process.stderr.write(`${driver.readStderr()}\n`);

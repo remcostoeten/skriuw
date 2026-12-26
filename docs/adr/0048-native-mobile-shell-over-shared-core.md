@@ -6,7 +6,7 @@
 ## Context
 
 Skriuw reaches phones today as the installed browser build: the compact shell
-(ADR-0041, ADR-0047) over worker-owned SQLite WASM and OPFS (ADR-0027). That
+(ADR-0080, ADR-0047) over worker-owned SQLite WASM and OPFS (ADR-0027). That
 path cannot reach the share sheet on iOS, widgets, biometric unlock, background
 sync, or durable storage that the platform will not evict, and it inherits
 every WebKit quirk of a page rather than an app.

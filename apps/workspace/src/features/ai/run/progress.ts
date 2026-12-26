@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { AiProviderError, AiRecoveryAction } from "@/contracts/ai";
 import type { AiActionRun } from "@/features/ai/actions/model";
 
@@ -20,9 +21,10 @@ const STEP_ORDER: readonly AiRunStepId[] = ["send", "answer", "write"];
 
 function stepLabels(providerLabel: string | null): Record<AiRunStepId, string> {
   return {
-    send: providerLabel === null ? "Sending the request" : `Sending to ${providerLabel}`,
-    answer: "Waiting for the model",
-    write: "Writing the result",
+    send:
+      providerLabel === null ? t("ai.stepSend") : t("ai.stepSendTo", { provider: providerLabel }),
+    answer: t("ai.stepAnswer"),
+    write: t("ai.stepWrite"),
   };
 }
 
@@ -90,12 +92,24 @@ export function aiRunTone(run: AiActionRun): AiRunTone {
 }
 
 const RECOVERY_HINTS: Record<AiRecoveryAction, string | null> = {
-  configure_credential: "Add or fix this provider's API key in AI settings.",
-  retry: "Try again. This error is often temporary.",
-  choose_different_model: "Pick a different model and run it again.",
-  check_provider_status: "The provider is having trouble. Check its status page.",
-  reduce_request: "Send a smaller selection, or shorten the note.",
-  contact_provider: "Contact the provider's support to resolve this.",
+  get configure_credential() {
+    return t("ai.hintCredential");
+  },
+  get retry() {
+    return t("ai.hintRetry");
+  },
+  get choose_different_model() {
+    return t("ai.hintDifferentModel");
+  },
+  get check_provider_status() {
+    return t("ai.hintProviderStatus");
+  },
+  get reduce_request() {
+    return t("ai.hintReduce");
+  },
+  get contact_provider() {
+    return t("ai.hintContact");
+  },
   none: null,
 };
 
@@ -134,32 +148,35 @@ function isAbortError(reason: unknown): boolean {
 export function startErrorMessage(reason: unknown): AiStartFailure {
   if (isAbortError(reason)) {
     return {
-      message: "The run was stopped before the request went out.",
+      message: t("ai.stoppedBeforeSend"),
       recoveryAction: "retry",
     };
   }
   const text = reasonText(reason);
   if (text.includes("is already active")) {
     return {
-      message: "The previous run is still closing. Wait a moment and try again.",
+      message: t("ai.stillClosing"),
       recoveryAction: "retry",
     };
   }
   if (text.includes("request is invalid")) {
     return {
-      message: "The provider rejected this request.",
+      message: t("ai.providerRejected"),
       recoveryAction: "reduce_request",
     };
   }
   if (text.includes("worker is unavailable")) {
     return {
-      message: "The AI service in this app is not running.",
+      message: t("ai.serviceNotRunning"),
       recoveryAction: "check_provider_status",
     };
   }
-  if (text.includes("needs the desktop app")) {
+  const desktopRefusal = t("shared.needsDesktopApp", {
+    capability: t("shared.capabilityAiCompletion"),
+  });
+  if (text.includes("needs the desktop app") || text === desktopRefusal) {
     return {
-      message: "AI actions run in the desktop app only.",
+      message: t("ai.desktopOnly"),
       recoveryAction: "none",
     };
   }
@@ -196,10 +213,10 @@ export function aiRunStallNote(run: AiActionRun, now: number): string | null {
     return null;
   }
   if (run.stage === "sending") {
-    return "Still opening the stream. A local model loading for the first time can take a while.";
+    return t("ai.stallSending");
   }
   if (run.stage === "waiting") {
-    return "The stream is open but the model has not written anything yet.";
+    return t("ai.stallWaiting");
   }
   return null;
 }

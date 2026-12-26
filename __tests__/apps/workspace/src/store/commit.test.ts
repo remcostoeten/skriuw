@@ -12,6 +12,7 @@ import { createCommitGate } from "@skriuw/renderer-core/store/commit-gate";
 import { createInitialState, createRendererStore } from "@skriuw/renderer-core/store/store";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { saveWithConflictRetry } from "@/features/editor/persistence/save-retry";
+import { isReadableDocument } from "@/features/editor/schema";
 import { createCommitter, isRevisionConflict } from "@/store/commit";
 
 function deferred<T>() {
@@ -359,4 +360,46 @@ test("a rejection refresh never clobbers a save committed while it held the gate
   const saved = store.getState().documents.get("n1");
   assert.equal(saved?.markdown, "newer");
   assert.equal(saved?.revision, 2);
+});
+
+test("nothing is saved over a note this build cannot read", async () => {
+  const newer = { type: "doc", content: [{ type: "timeline" }] };
+  const store = createRendererStore(
+    createInitialState({
+      ...snapshot([original]),
+      documents: [{ ...documentFor(original), documentJson: newer }],
+    }),
+  );
+  let applied = 0;
+  const committer = createCommitter({
+    isReadable: isReadableDocument,
+    gate: createCommitGate(),
+    apply: () => {
+      applied += 1;
+      return Promise.resolve(ack("n1", 2));
+    },
+    bootstrap: () => Promise.resolve(snapshot([original])),
+    readDelta: () => Promise.resolve(delta([original])),
+    reportRejection: () => undefined,
+  });
+  const before = store.getState();
+  const source = {
+    noteId: "n1",
+    documentJson: { type: "doc" },
+    markdown: "",
+    wordCount: 0,
+    expectedRevision: 1,
+  };
+
+  for (const operation of [
+    save(store, "n1", "overwrite"),
+    { type: "delete_task", id: "t1", document: source, at: 10 } as const,
+  ]) {
+    await assert.rejects(committer.commitOperations(store, [operation]), {
+      name: "UnreadableDocumentError",
+    });
+  }
+
+  assert.equal(applied, 0);
+  assert.equal(store.getState(), before);
 });

@@ -1,12 +1,23 @@
+export type EmojiGroup =
+  | "Smileys"
+  | "Gestures"
+  | "People"
+  | "Animals"
+  | "Food"
+  | "Activity"
+  | "Travel"
+  | "Objects"
+  | "Symbols";
+
 export type EmojiEntry = {
   char: string;
   shortcode: string;
   name: string;
-  group: string;
+  group: EmojiGroup;
   keywords: readonly string[];
 };
 
-type EmojiRow = readonly [char: string, shortcode: string, group: string, keywords: string];
+type EmojiRow = readonly [char: string, shortcode: string, group: EmojiGroup, keywords: string];
 
 /**
  * A curated table rather than a full Unicode data set: the desktop bundle stays

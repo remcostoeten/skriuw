@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { ChevronRightIcon } from "@/shared/icons/static";
 import { revealNodeInTree } from "@/features/sidebar/tree-state";
 import { activeSpaceId } from "@skriuw/renderer-core/store/tree-view";
@@ -55,6 +56,7 @@ function selectExpandedIds(state: RendererState): ReadonlySet<string> {
 }
 
 export function NoteBreadcrumbs({ store, titleOnly = false }: Props) {
+  const t = useT();
   const crumbs = useRendererSelector(store, selectCrumbs, sameCrumbs);
   const expandedIds = useRendererSelector(store, selectExpandedIds);
 
@@ -84,7 +86,7 @@ export function NoteBreadcrumbs({ store, titleOnly = false }: Props) {
 
   return (
     <nav
-      aria-label="Note location"
+      aria-label={t("navigation.noteLocation")}
       className="flex min-w-0 items-center gap-0.5 text-sm text-sidebar-foreground/70"
       title={crumbs.map((crumb) => crumb.title).join(" / ")}
     >

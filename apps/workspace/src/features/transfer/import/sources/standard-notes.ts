@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { MarkdownTree } from "@/features/transfer/import/parsing/tree";
 import { sanitizeFileName } from "@/features/transfer/export/entries";
 import type {
@@ -140,12 +141,12 @@ function parse(tree: MarkdownTree): ImportBundle {
   }
   if (trashed > 0) {
     warnings.push({
-      message: `Skipped ${trashed} trashed Standard Notes note${trashed === 1 ? "" : "s"}`,
+      message: t("transfer.standardTrashed", { count: trashed }),
     });
   }
   if (encrypted > 0) {
     warnings.push({
-      message: `Skipped ${encrypted} encrypted item${encrypted === 1 ? "" : "s"}. Export a decrypted backup to import them.`,
+      message: t("transfer.standardEncrypted", { count: encrypted }),
       severity: "error",
     });
   }

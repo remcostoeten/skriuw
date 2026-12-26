@@ -53,6 +53,7 @@ import {
 } from "./gestures/geometry";
 import { DrawingInkPicker } from "./tools/ink-picker";
 import { DrawingToolbar } from "./tools/toolbar";
+import { useT } from "@/shared/i18n/use-t";
 
 type Props = {
   store: RendererStore;
@@ -147,6 +148,7 @@ function readSurfaceTokens(): { dark: boolean; accent: string } {
  * note directly.
  */
 export function DrawingOverlay({ store, noteId, active, getDocument, onDone }: Props) {
+  const t = useT();
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -809,7 +811,7 @@ export function DrawingOverlay({ store, noteId, active, getDocument, onDone }: P
       data-active={active ? "true" : undefined}
       aria-hidden={active ? undefined : "true"}
       tabIndex={active ? -1 : undefined}
-      aria-label={active ? "Annotation layer" : undefined}
+      aria-label={active ? t("drawing.annotationLayer") : undefined}
     >
       <div ref={surfaceRef} className="drawing-surface">
         <canvas
@@ -872,8 +874,7 @@ export function DrawingOverlay({ store, noteId, active, getDocument, onDone }: P
           className="drawing-capacity-notice absolute bottom-4 left-1/2 z-45 m-0 max-w-[32ch] -translate-x-1/2 rounded-lg border border-[hsl(var(--warning)/0.4)] bg-warning-soft px-2.5 py-1.5 text-center text-xs text-warning-foreground"
           role="status"
         >
-          This note's annotation layer was written by a newer version of Skriuw. It is kept as it
-          is, and cannot be edited here.
+          {t("drawing.newerVersion")}
         </p>
       ) : null}
       {active && atCapacity && !readOnly ? (
@@ -881,7 +882,7 @@ export function DrawingOverlay({ store, noteId, active, getDocument, onDone }: P
           className="drawing-capacity-notice absolute bottom-4 left-1/2 z-45 m-0 max-w-[32ch] -translate-x-1/2 rounded-lg border border-[hsl(var(--warning)/0.4)] bg-warning-soft px-2.5 py-1.5 text-center text-xs text-warning-foreground"
           role="status"
         >
-          This note's annotation layer is full. Erase something to keep drawing.
+          {t("drawing.layerFull")}
         </p>
       ) : null}
     </div>

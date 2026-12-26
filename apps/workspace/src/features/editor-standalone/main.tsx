@@ -55,7 +55,13 @@ function start(): void {
       (referenceEditorExtension.activateNode?.(store, node) ?? false),
   });
   provideEditorExtension(mediaEditorExtension);
-  provideEditorExtension(aiEditorExtension);
+  const assistant = aiEditorExtension.assistant;
+  // The host web view has no microphone access, so it offers no audio recording.
+  provideEditorExtension(
+    assistant
+      ? { ...aiEditorExtension, assistant: { ...assistant, recordAudio: undefined } }
+      : aiEditorExtension,
+  );
   createRoot(root).render(
     <StrictMode>
       <StandaloneEditor store={store} />

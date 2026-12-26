@@ -1,3 +1,5 @@
+import { t } from "@/shared/i18n/translate";
+import { formatLocale } from "@/shared/i18n/format";
 import type {
   PromptInputShape,
   PromptParameters,
@@ -184,24 +186,27 @@ function parseOutputBytes(raw: string): number {
  */
 export function promptDraftError(draft: PromptDraft): string | null {
   if (draft.name.trim().length === 0) {
-    return "Give the prompt a name.";
+    return t("ai.nameRequired");
   }
   if (byteLength(draft.name) > MAX_PROMPT_NAME_BYTES) {
-    return `The name is longer than ${MAX_PROMPT_NAME_BYTES} bytes.`;
+    return t("ai.nameTooLong", { limit: MAX_PROMPT_NAME_BYTES });
   }
   if (draft.systemPrompt.trim().length === 0) {
-    return "Write the system prompt.";
+    return t("ai.systemPromptRequired");
   }
   const systemBytes = byteLength(draft.systemPrompt);
   if (systemBytes > MAX_PROMPT_SYSTEM_BYTES) {
-    return `The system prompt is ${systemBytes.toLocaleString()} bytes and the limit is ${MAX_PROMPT_SYSTEM_BYTES.toLocaleString()} bytes.`;
+    return t("ai.systemPromptTooLong", {
+      size: systemBytes.toLocaleString(formatLocale()),
+      limit: MAX_PROMPT_SYSTEM_BYTES.toLocaleString(formatLocale()),
+    });
   }
   const temperature = parseTemperatureMillis(draft.temperature);
   if (
     temperature !== null &&
     (Number.isNaN(temperature) || temperature < 0 || temperature > MAX_PROMPT_TEMPERATURE_MILLIS)
   ) {
-    return "Temperature must be between 0 and 1.";
+    return t("ai.temperatureRange");
   }
   const maxOutputBytes = parseOutputBytes(draft.maxOutputBytes);
   if (
@@ -209,7 +214,9 @@ export function promptDraftError(draft: PromptDraft): string | null {
     maxOutputBytes < 1 ||
     maxOutputBytes > MAX_PROMPT_OUTPUT_BYTES
   ) {
-    return `Max output bytes must be between 1 and ${MAX_PROMPT_OUTPUT_BYTES.toLocaleString()}.`;
+    return t("ai.outputBytesRange", {
+      limit: MAX_PROMPT_OUTPUT_BYTES.toLocaleString(formatLocale()),
+    });
   }
   return null;
 }

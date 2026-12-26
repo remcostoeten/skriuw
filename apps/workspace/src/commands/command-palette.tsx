@@ -8,9 +8,11 @@ import {
   type ReactNode,
 } from "react";
 import { formatShortcut } from "@remcostoeten/use-shortcut/formatter";
+import { useT } from "@/shared/i18n/use-t";
 import { getCommandFrecency, recordCommandUse } from "./command-frecency";
 import { SearchIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
+import { t } from "@/shared/i18n/translate";
 import { Dialog, useDialogClose } from "@/shared/ui/dialog";
 import { useListboxNavigation } from "@/shared/ui/use-listbox-navigation";
 import type { PaletteDensity, PaletteSize } from "./palette-options";
@@ -25,6 +27,7 @@ import {
 import type { PalettePreview } from "./palette-preview";
 import { PalettePreviewPane } from "./palette-preview-pane";
 import { paletteShortcutLabel } from "./palette-shortcut-label";
+import { paletteGroupTitle } from "./palette-group-title";
 import {
   ALL_SCOPE,
   PALETTE_SCOPES,
@@ -69,13 +72,19 @@ const ROW_HEIGHT: Record<PaletteDensity, string> = {
 
 const INLINE_HINT_LIMIT = 28;
 
-const ENTER_VERBS: ReadonlyMap<string, string> = new Map([
-  ["Notes", "Open note"],
-  ["Content", "Open note"],
-  [RECENT_NOTES_GROUP, "Open note"],
-  ["Tags", "Go to tags"],
-  ["People", "Go to people"],
-  ["Navigation", "Go"],
+type EnterVerbKey =
+  | "commands.openNote"
+  | "commands.goToTags"
+  | "commands.goToPeople"
+  | "commands.go";
+
+const ENTER_VERBS: ReadonlyMap<string, EnterVerbKey> = new Map([
+  ["Notes", "commands.openNote"],
+  ["Content", "commands.openNote"],
+  [RECENT_NOTES_GROUP, "commands.openNote"],
+  ["Tags", "commands.goToTags"],
+  ["People", "commands.goToPeople"],
+  ["Navigation", "commands.go"],
 ]);
 
 export const PALETTE_DIALOG_CLASS =
@@ -105,11 +114,12 @@ export function CommandPalette({
   size = "default",
   ...aria
 }: Props) {
+  const t = useT();
   return (
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title={aria["aria-label"] ?? "Command palette"}
+      title={aria["aria-label"] ?? t("commands.paletteTitle")}
       showHeader={false}
       className={cn(PALETTE_DIALOG_CLASS, PALETTE_SIZE_CLASS[size])}
     >
@@ -151,6 +161,8 @@ const SCOPE_TAB_CLASS =
   "palette-scope flex h-6 flex-none cursor-pointer items-center whitespace-nowrap rounded-md border-none px-2 text-[12px]";
 
 function FamilyStrip({ family, onLeave }: { family: string; onLeave: () => void }) {
+  const t = useT();
+  const title = paletteGroupTitle(family);
   return (
     <div className={SCOPE_STRIP_CLASS}>
       <button
@@ -159,9 +171,9 @@ function FamilyStrip({ family, onLeave }: { family: string; onLeave: () => void 
         className={cn(SCOPE_TAB_CLASS, "bg-foreground/[0.09] text-foreground")}
         onMouseDown={(event) => event.preventDefault()}
         onClick={onLeave}
-        aria-label={`Leave ${family}`}
+        aria-label={t("commands.leaveFamily", { family: title })}
       >
-        {family}
+        {title}
       </button>
     </div>
   );
@@ -283,19 +295,24 @@ type EmptyProps = {
 };
 
 const SYNTAX_TIPS = [
-  { token: "#tag", label: "notes carrying a tag" },
-  { token: "$person", label: "notes mentioning someone" },
-  { token: "!n", label: "only notes" },
-  { token: "recents", label: "latest edits" },
+  { token: "#tag", label: "commands.syntaxTag" },
+  { token: "$person", label: "commands.syntaxPerson" },
+  { token: "!n", label: "commands.syntaxNotes" },
+  { token: "recents", label: "commands.syntaxRecents" },
 ] as const;
 
 function EmptyResults({ scopeLabel, query, elsewhere, onWiden }: EmptyProps) {
-  const place = scopeLabel ? ` in ${scopeLabel}` : "";
+  const t = useT();
+  const heading = query
+    ? scopeLabel
+      ? t("commands.nothingInFor", { scope: scopeLabel, query })
+      : t("commands.nothingFor", { query })
+    : scopeLabel
+      ? t("commands.nothingInYet", { scope: scopeLabel })
+      : t("commands.nothingYet");
   return (
     <div className="palette-empty flex min-h-0 flex-col items-center justify-center px-6 pb-4 text-center">
-      <p className="m-0 text-[14px] font-semibold text-foreground">
-        {query ? `Nothing${place} for “${query}”` : `Nothing${place} yet`}
-      </p>
+      <p className="m-0 text-[14px] font-semibold text-foreground">{heading}</p>
       {elsewhere > 0 ? (
         <button
           type="button"
@@ -304,15 +321,15 @@ function EmptyResults({ scopeLabel, query, elsewhere, onWiden }: EmptyProps) {
           onMouseDown={(event) => event.preventDefault()}
           onClick={onWiden}
         >
-          Search everywhere
+          {t("commands.searchEverywhere")}
           <span className="text-muted-foreground">
-            {elsewhere} {elsewhere === 1 ? "result" : "results"}
+            {t("commands.resultCount", { count: elsewhere })}
           </span>
           <Key symbol>↵</Key>
         </button>
       ) : (
         <p className="m-0 mt-1.5 text-[12.5px] text-muted-foreground">
-          Try fewer letters, or narrow the search.
+          {t("commands.narrowSearch")}
         </p>
       )}
       <dl className="m-0 mt-6 grid grid-cols-[auto_auto] items-center gap-x-3 gap-y-2 text-left text-[12px] text-muted-foreground">
@@ -321,7 +338,7 @@ function EmptyResults({ scopeLabel, query, elsewhere, onWiden }: EmptyProps) {
             <dt className="justify-self-end">
               <Key>{tip.token}</Key>
             </dt>
-            <dd className="m-0">{tip.label}</dd>
+            <dd className="m-0">{t(tip.label)}</dd>
           </div>
         ))}
       </dl>
@@ -348,7 +365,10 @@ function rowIndexAt(event: MouseEvent<HTMLElement>): number | null {
 
 function groupSummary(group: CommandPaletteGroup): string | null {
   return group.hiddenCount
-    ? `${group.items.length} of ${group.items.length + group.hiddenCount}`
+    ? t("commands.groupSummary", {
+        shown: group.items.length,
+        total: group.items.length + group.hiddenCount,
+      })
     : null;
 }
 
@@ -360,6 +380,7 @@ function PaletteBody({
   previewFor,
   density,
 }: BodyProps) {
+  const t = useT();
   const [text, setText] = useState("");
   const [scope, setScope] = useState(ALL_SCOPE);
   const [family, setFamily] = useState<string | null>(null);
@@ -498,7 +519,7 @@ function PaletteBody({
   }
 
   const scopeLabel = family
-    ? family
+    ? paletteGroupTitle(family)
     : activeScope === ALL_SCOPE
       ? null
       : (PALETTE_SCOPES.find((candidate) => candidate.key === activeScope)?.label ?? null);
@@ -520,14 +541,17 @@ function PaletteBody({
           onKeyDown={handleKeyDown}
           placeholder={
             family
-              ? `Filter ${family.toLowerCase()}...`
+              ? t("commands.filterFamilyPlaceholder", {
+                  family: paletteGroupTitle(family).toLowerCase(),
+                })
               : scopeLabel
-                ? `Search ${scopeLabel.toLowerCase()}...`
-                : "Search notes or type a command..."
+                ? t("commands.searchScopePlaceholder", { scope: scopeLabel.toLowerCase() })
+                : t("commands.searchPlaceholder")
           }
           role="combobox"
           aria-expanded="true"
           aria-controls={listboxId}
+          aria-label={t("commands.searchLabel")}
           aria-autocomplete="list"
           aria-activedescendant={activeItem ? `${listboxId}-item-${activeIndex}` : undefined}
         />
@@ -549,7 +573,10 @@ function PaletteBody({
       )}
 
       <p role="status" className="sr-only">
-        {`${scopeLabel ?? "All"}, ${flatItems.length} ${flatItems.length === 1 ? "result" : "results"}`}
+        {t("commands.resultStatus", {
+          scope: scopeLabel ?? t("commands.scopeAll"),
+          count: flatItems.length,
+        })}
       </p>
 
       <div className="palette-panes grid min-h-0 flex-auto grid-cols-1">
@@ -558,7 +585,7 @@ function PaletteBody({
           ref={listRef}
           id={listboxId}
           role="listbox"
-          aria-label="Results"
+          aria-label={t("commands.results")}
           className={cn(
             "palette-list scrollbar-none min-h-0 overflow-y-auto px-1.5 pb-5",
             flatItems.length === 0 && "hidden",
@@ -567,9 +594,9 @@ function PaletteBody({
           onClick={handleListClick}
         >
           {groups.map((group) => (
-            <div key={group.group} role="group" aria-label={group.group}>
+            <div key={group.group} role="group" aria-label={paletteGroupTitle(group.group)}>
               <div className="palette-group sticky top-0 z-1 flex items-baseline gap-1.5 bg-popover px-2.5 pb-1 pt-2.5 text-[11px] font-medium text-muted-foreground">
-                {group.group}
+                {paletteGroupTitle(group.group)}
                 {groupSummary(group) && (
                   <span className="font-normal opacity-70">{groupSummary(group)}</span>
                 )}
@@ -605,25 +632,25 @@ function PaletteBody({
       <div className="flex h-9 flex-none items-center gap-4 border-t border-border px-4 text-[11.5px] leading-none text-muted-foreground pointer-coarse:hidden">
         {activeItem && (
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-foreground/80">
-            <Key symbol>↵</Key> {ENTER_VERBS.get(activeItem.group ?? "") ?? "Run"}
+            <Key symbol>↵</Key> {t(ENTER_VERBS.get(activeItem.group ?? "") ?? "commands.run")}
           </span>
         )}
         {familyOffer && (
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-            <Key>Space</Key> {familyOffer}
+            <Key>{t("commands.spaceKey")}</Key> {paletteGroupTitle(familyOffer)}
           </span>
         )}
         {(family || scope !== ALL_SCOPE) && (
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-            <Key symbol>⌫</Key> {family ? "Back" : "All"}
+            <Key symbol>⌫</Key> {family ? t("commands.back") : t("commands.scopeAll")}
           </span>
         )}
         <span className="ml-auto inline-flex items-center gap-1.5 whitespace-nowrap">
           <Key>#tag</Key>
-          <Key>$person</Key> filter
+          <Key>$person</Key> {t("commands.filterHint")}
         </span>
         <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-          <Key>{paletteShortcut}</Key> palette
+          <Key>{paletteShortcut}</Key> {t("commands.paletteHint")}
         </span>
       </div>
     </div>

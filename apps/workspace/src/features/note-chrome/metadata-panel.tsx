@@ -2,7 +2,7 @@ import { memo, useCallback, useDeferredValue, useMemo, useRef, useState } from "
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { ChevronRightIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
-import { projectVersionList } from "@/features/history/versions";
+import { projectVersionList, readableHistoryHeaders } from "@/features/history/versions";
 import { noteHistoryHash } from "@skriuw/renderer-core/route/app-route";
 import {
   noteUnlinkedMentionTerm,
@@ -25,6 +25,8 @@ import {
 } from "./metadata/inspector-model";
 import { InspectorSection, inspectorHeadingId } from "./metadata/inspector-section";
 import { INSPECTOR_INDEX_HEIGHT, useInspectorSpy } from "./metadata/use-inspector-spy";
+import { formatLocale } from "@/shared/i18n/format";
+import { useT } from "@/shared/i18n/use-t";
 
 type Props = {
   store: RendererStore;
@@ -81,10 +83,6 @@ function selectNoteMetadata(state: RendererState, noteId: string | null) {
   return noteId === null ? null : (state.metadata.get(noteId) ?? null);
 }
 
-function selectNoteHistory(state: RendererState, noteId: string | null) {
-  return noteId === null ? null : (state.historyHeaders.get(noteId) ?? null);
-}
-
 function selectNoteCreatedAt(state: RendererState, noteId: string | null): number | null {
   return noteId === null ? null : (state.sourceNodes.get(noteId)?.createdAt ?? null);
 }
@@ -137,13 +135,17 @@ const MetadataPanelContent = memo(function MetadataPanelContent({
   store,
   activeNoteId,
 }: ContentProps) {
+  const t = useT();
   const metadata = useRendererSelector(
     store,
     useCallback((state: RendererState) => selectNoteMetadata(state, activeNoteId), [activeNoteId]),
   );
   const historyHeaders = useRendererSelector(
     store,
-    useCallback((state: RendererState) => selectNoteHistory(state, activeNoteId), [activeNoteId]),
+    useCallback(
+      (state: RendererState) => readableHistoryHeaders(state, activeNoteId),
+      [activeNoteId],
+    ),
   );
   const versions = useMemo(() => projectVersionList(historyHeaders), [historyHeaders]);
   const createdAt = useRendererSelector(
@@ -231,7 +233,7 @@ const MetadataPanelContent = memo(function MetadataPanelContent({
   }
 
   if (!metadata) {
-    return <aside className={asideClass} aria-label="Note metadata" />;
+    return <aside className={asideClass} aria-label={t("noteChrome.noteMetadata")} />;
   }
 
   const counts: Record<SectionId, number | null> = {
@@ -244,8 +246,9 @@ const MetadataPanelContent = memo(function MetadataPanelContent({
 
   return (
     <aside
+      data-region="metadata"
       className={asideClass}
-      aria-label="Note metadata"
+      aria-label={t("noteChrome.noteMetadata")}
       onKeyDown={(event) => inspectorKeyDown(event, visible, jumpToSection)}
     >
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -257,14 +260,16 @@ const MetadataPanelContent = memo(function MetadataPanelContent({
           onJump={jumpToSection}
         />
         <p className="m-0 px-4 pb-3 pt-1.5 text-[12.5px] tabular-nums text-muted-foreground">
-          <span className="font-medium text-foreground">{metadata.wordCount.toLocaleString()}</span>{" "}
-          {metadata.wordCount === 1 ? "word" : "words"} · {readingMinutes(metadata.wordCount)} min
-          read
+          <span className="font-medium text-foreground">
+            {metadata.wordCount.toLocaleString(formatLocale())}
+          </span>{" "}
+          {t("noteChrome.wordNoun", { count: metadata.wordCount })} ·{" "}
+          {t("noteChrome.minutesRead", { minutes: readingMinutes(metadata.wordCount) })}
         </p>
         {activeNoteId && (
           <InspectorSection
             section="outline"
-            title="Outline"
+            title={t("noteChrome.outline")}
             count={outlineCount}
             open={openSections.outline}
             onToggle={() => toggleSection("outline")}
@@ -283,7 +288,7 @@ const MetadataPanelContent = memo(function MetadataPanelContent({
         {activeNoteId && commentTotal > 0 && (
           <InspectorSection
             section="comments"
-            title="Comments"
+            title={t("noteChrome.comments")}
             count={commentsOpen}
             open={openSections.comments}
             onToggle={() => toggleSection("comments")}
@@ -294,7 +299,7 @@ const MetadataPanelContent = memo(function MetadataPanelContent({
         {activeNoteId && (
           <InspectorSection
             section="revisions"
-            title="Revisions"
+            title={t("noteChrome.revisions")}
             count={versions.length}
             open={openSections.revisions}
             onToggle={() => toggleSection("revisions")}
@@ -306,7 +311,7 @@ const MetadataPanelContent = memo(function MetadataPanelContent({
                 }}
                 className={cn(inspectorQuietAction, "group/open shrink-0")}
               >
-                Open history
+                {t("noteChrome.openHistory")}
                 <ChevronRightIcon
                   size={10}
                   className="-mr-0.5 transition-transform duration-150 group-hover/open:translate-x-0.5 motion-reduce:transition-none"
@@ -327,7 +332,7 @@ const MetadataPanelContent = memo(function MetadataPanelContent({
         {activeNoteId && hasRelationships && (
           <InspectorSection
             section="relationships"
-            title="Relationships"
+            title={t("noteChrome.relationships")}
             open={openSections.relationships}
             onToggle={() => toggleSection("relationships")}
           >
@@ -336,7 +341,7 @@ const MetadataPanelContent = memo(function MetadataPanelContent({
         )}
         <InspectorSection
           section="details"
-          title="Details"
+          title={t("noteChrome.details")}
           open={openSections.details}
           onToggle={() => toggleSection("details")}
         >

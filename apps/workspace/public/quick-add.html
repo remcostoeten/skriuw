@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Quick add task</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: system-ui, sans-serif;
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+        background: Canvas;
+        color: CanvasText;
+      }
+      input {
+        box-sizing: border-box;
+        width: 100%;
+        padding: 10px 12px;
+        font: inherit;
+        font-size: 15px;
+        border: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
+        border-radius: 8px;
+        background: Canvas;
+        color: CanvasText;
+      }
+      p {
+        margin: 8px 0 0;
+        font-size: 12px;
+        opacity: 0.7;
+      }
+    </style>
+  </head>
+  <body>
+    <form id="form">
+      <input
+        id="title"
+        aria-label="Task title"
+        placeholder="What needs doing?"
+        autocomplete="off"
+        maxlength="200"
+        autofocus
+      />
+      <p id="status" role="status">Enter adds the task. Escape closes.</p>
+    </form>
+    <script src="quick-add.js"></script>
+  </body>
+</html>

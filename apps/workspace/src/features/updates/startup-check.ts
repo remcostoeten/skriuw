@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { checkForUpdate, preparePendingUpdate } from "@/features/updates/updater";
 import { updateState } from "@/features/updates/update-state";
 import { hasTauriRuntime } from "@/platform/runtime/runtime";
@@ -14,16 +15,16 @@ function announceReadyUpdate(): void {
   if (!ready?.version || ready.version === announcedVersion) return;
   announcedVersion = ready.version;
   showToast({
-    message: `Skriuw ${ready.version} is ready to install`,
+    message: t("shell.updateReady", { version: ready.version }),
     description: ready.notes?.length ? ready.notes.join(" · ") : undefined,
     durationMs: 15_000,
     action: {
-      label: "Restart",
+      label: t("shell.restart"),
       undoShortcut: false,
       run: () => {
         void updateState.apply().catch((error) => {
           showToast({
-            message: "Could not apply the update.",
+            message: t("shell.updateApplyFailed"),
             description: error instanceof Error ? error.message : String(error),
           });
         });
@@ -56,7 +57,7 @@ export function scheduleStartupUpdateCheck(): () => void {
         .catch((error) => {
           if (!cancelled) {
             showToast({
-              message: "Could not download the update.",
+              message: t("shell.updateDownloadFailed"),
               description: error instanceof Error ? error.message : String(error),
             });
           }

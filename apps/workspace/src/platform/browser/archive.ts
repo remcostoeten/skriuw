@@ -2,6 +2,7 @@ import type {
   WorkspaceArchive,
   WorkspaceSnapshot,
 } from "@skriuw/renderer-core/contracts/workspace";
+import { t } from "@/shared/i18n/translate";
 import type { ArchiveExportReport, ArchiveImportReport } from "@/platform/ports/archive";
 import { readPickedFile, saveTextFile } from "./files";
 import { browserFailure, requestExpecting } from "./storage";
@@ -34,7 +35,7 @@ function parsePickedArchive(name: string, text: string): WorkspaceArchive {
   try {
     parsed = JSON.parse(text);
   } catch {
-    throw browserFailure("invalid_request", `${name} is not a workspace archive.`);
+    throw browserFailure("invalid_request", t("shared.notAnArchive", { name }));
   }
   const archive = parsed as Partial<WorkspaceArchive> | null;
   if (
@@ -43,7 +44,7 @@ function parsePickedArchive(name: string, text: string): WorkspaceArchive {
     typeof archive.archiveVersion !== "number" ||
     !Array.isArray(archive.nodes)
   ) {
-    throw browserFailure("invalid_request", `${name} is not a workspace archive.`);
+    throw browserFailure("invalid_request", t("shared.notAnArchive", { name }));
   }
   return archive as WorkspaceArchive;
 }
@@ -52,10 +53,7 @@ export async function importBrowserArchive(args: unknown): Promise<ArchiveImport
   const { archivePath } = args as { archivePath: string };
   const picked = readPickedFile(archivePath);
   if (!picked) {
-    throw browserFailure(
-      "invalid_request",
-      "Choose the archive file again before replacing the workspace.",
-    );
+    throw browserFailure("invalid_request", t("shared.chooseArchiveAgain"));
   }
   const archive = parsePickedArchive(picked.name, picked.text);
   const safetyExportedAt = Date.now();

@@ -38,6 +38,9 @@ copy of a built-in shadows it through `promptLibraryEntries`, so editing
 | Suggest a title | `title` | note | title |
 | Extract tasks | `extract-tasks` | note | tasks |
 | Suggest tags | `suggest-tags` | note | tags |
+| Suggest links | `suggest-links` | note | links |
+| Create database board | `board` | note | board |
+| Create calendar event | `calendar-event` | selection | event |
 
 `extract-tasks` and `suggest-tags` were added to the shipped library for this
 feature, taking `BUILT_IN_PROMPT_LIBRARY_VERSION` to 2. Both ask for one item
@@ -162,6 +165,56 @@ On confirmation the plan is applied through the ordinary domain operations:
   path owns them. An extracted task is the same object as a hand-typed one.
 - Tags reuse an existing tag by name when there is one and otherwise submit a
   `create_tag` reference operation, then append ordinary `tag_ref` chips.
+
+## Database boards
+
+`board` asks for one JSON object naming the board, its lanes and its cards
+(`actions/board.ts`). It reads the note, and an optional brief is enough on its
+own, so it also works on an empty note. A reply that is not that shape, names a
+lane it did not declare, or exceeds 8 lanes, 50 cards or 32 KiB is refused
+whole. The card shows the name, lanes and cards, and single cards can be left
+out. Discarding writes nothing.
+
+Accepting commits one batch through `planDatabase`, the planner the MCP tool
+`create_database` also uses: a folder beside the note (at the root when the
+note's folder cannot be written as a path, such as in the journal), its board
+layout grouped by a `Status` select column, and one note per kept card. A
+`database_view` block ([ADR-0058](../adr/0058-database-board-blocks.md)) is then
+added at the end of the note. The folder's title gets a number when a sibling
+already has that name, so the block's path leads to the new folder.
+
+Undo has two levels:
+
+- Editor undo takes back the block only. The folder and its notes stay, as they
+  would for a block inserted from the `/` menu.
+- **Undo** on the confirmation toast moves the board folder and its notes to the
+  trash, and removes the block when the note is still open. Otherwise the block
+  stays and reports that its folder is gone.
+
+## Calendar events
+
+`calendar-event` turns the selection into a title, date words, times and an
+optional calendar name (`actions/event.ts`). The model never works out a date:
+its date words are resolved on the device with the same grammar as task due
+dates, against the device's today and time zone. The card shows the proposal,
+and **Review event** opens the calendar's event panel filled in. Nothing is
+written, to a local or a connected calendar, until the writer saves there. When
+the text has no usable date the panel opens with the date empty and refuses to
+save until one is picked. A calendar is chosen by name only when the text names
+one; calendar names are not sent to the model. The action is hidden while the
+calendar is turned off.
+
+## Link suggestions
+
+`suggest-links` sends the note followed by the titles of notes it could link to
+(`actions/links.ts`): live notes outside the journal that are not locked and not
+linked yet, at most 200 titles and 12 KiB, those sharing words with the note
+first. The compose step shows the titles as part of the exact request. A reply
+line that is not one of the offered titles is dropped, so a link cannot point at
+an invented note. The kept links are appended as ordinary note mentions in one
+transaction.
+
+Titles and tags already have their own actions, `title` and `suggest-tags`.
 
 ## Late results and stale ranges
 

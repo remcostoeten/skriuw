@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import {
+  browsersFor,
   budgetStatus,
   failedBudgets,
   framesOver,
+  gateFailures,
+  highRefreshCheck,
 } from "../../../../apps/workspace/performance/budgets";
 
 function passingRecord() {
@@ -83,4 +86,30 @@ test("the 120 Hz budget is not measurable on a 60 Hz display and does not fail",
   const budgets = budgetStatus(record);
   assert.equal(budgets.hundredSwitchesNoFrameMissAt120Hz, null);
   assert.deepEqual(failedBudgets(budgets), []);
+});
+
+test("the CI gate ignores slow timings and fails on a working set or bridge regression", () => {
+  const record = passingRecord();
+  record.selection.summary.dispatch.p95Ms = 200;
+  assert.deepEqual(gateFailures(record), []);
+
+  record.workingSet.maximumObservedSize = 9;
+  (record.referenceSuggestions.bridgeCalls as string[]).push("search_workspace");
+  assert.deepEqual(gateFailures(record), [
+    "boundedEditorWorkingSet",
+    "referenceSuggestionsBridgeCalls",
+  ]);
+});
+
+test("measures one engine or both", () => {
+  assert.deepEqual(browsersFor("chrome"), ["chrome"]);
+  assert.deepEqual(browsersFor("webkit"), ["webkit"]);
+  assert.deepEqual(browsersFor("both"), ["chrome", "webkit"]);
+  assert.throws(() => browsersFor("firefox"), /--browser/);
+});
+
+test("accepts a 120 Hz run only when frames arrived that fast", () => {
+  assert.equal(highRefreshCheck(8.33).pass, true);
+  assert.equal(highRefreshCheck(6.9).pass, true);
+  assert.equal(highRefreshCheck(16.67).pass, false);
 });

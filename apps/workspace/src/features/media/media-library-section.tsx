@@ -1,4 +1,8 @@
-import { settingsCopy } from "@/shared/ui/settings-copy";
+import { formatLocale } from "@/shared/i18n/format";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
+import { FileTile } from "@/features/media/file-tile";
+import { AUDIO_ACCEPT, DOCUMENT_ACCEPT } from "@/platform/browser/media-types";
 import {
   useEffect,
   useMemo,
@@ -34,9 +38,11 @@ import { MediaLightbox } from "@/features/media/media-lightbox";
 import {
   countUnusedMedia,
   describeMediaUsage,
+  mediaPlacementLabel,
   imageFormatLabel,
   isUnusedMedia,
   isVideoMime,
+  isVisualMime,
   listMediaFolders,
   mediaDisplayName,
   projectMediaLibrary,
@@ -46,6 +52,7 @@ import {
   type MediaLibraryEntry,
   type MediaUsage,
 } from "@/features/media/media-library-model";
+import { mediaUsageDetail } from "@/features/media/media-usage";
 import { formatSizeBytes } from "@/shared/format/bytes";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { moveMediaToFolder, setMediaMetadata } from "@/features/media/media-metadata";
@@ -88,8 +95,7 @@ import {
 } from "@/shared/ui/settings-controls";
 import { Checkbox } from "@/shared/ui/checkbox";
 
-const ACCEPTED_TYPES =
-  "image/png,image/jpeg,image/gif,image/webp,image/svg+xml,video/mp4,video/webm";
+const ACCEPTED_TYPES = `image/png,image/jpeg,image/gif,image/webp,image/svg+xml,video/mp4,video/webm,${AUDIO_ACCEPT},${DOCUMENT_ACCEPT}`;
 const PAGE_SIZE = 60;
 
 type MediaStatus =
@@ -135,14 +141,40 @@ function inScope(entry: MediaLibraryEntry, scope: FolderScope): boolean {
 type MediaFilter = "all" | "inline" | "cover" | "journal" | "unused";
 
 const MEDIA_FILTERS: readonly { id: MediaFilter; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "inline", label: "Inline" },
-  { id: "cover", label: "Covers" },
-  { id: "journal", label: "Journal" },
-  { id: "unused", label: "Unused" },
+  {
+    id: "all",
+    get label() {
+      return t("settingsMedia.all");
+    },
+  },
+  {
+    id: "inline",
+    get label() {
+      return t("settingsMedia.inline");
+    },
+  },
+  {
+    id: "cover",
+    get label() {
+      return t("settingsMedia.covers");
+    },
+  },
+  {
+    id: "journal",
+    get label() {
+      return t("settingsMedia.journal");
+    },
+  },
+  {
+    id: "unused",
+    get label() {
+      return t("settingsMedia.unused");
+    },
+  },
 ];
 
 export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
+  const t = useT();
   const images = useRendererSelector(store, selectImages);
   const nodes = useRendererSelector(store, selectNodes);
   const documents = useRendererSelector(store, selectDocuments);
@@ -248,16 +280,15 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
       }),
     )
       .then(() => {
-        const noun = files.length === 1 ? "image" : "images";
         finish({
           kind: "info",
-          message: `Added ${files.length} ${noun} to the library.`,
+          message: t("settingsMedia.addedImages", { count: files.length }),
         });
       })
       .catch((error) => {
         finish({
           kind: "error",
-          message: `Adding images failed: ${String(error)}`,
+          message: t("settingsMedia.addFailed", { error: String(error) }),
         });
       });
   }
@@ -267,10 +298,13 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
     deleteMediaBlob(entry.contentHash, entry.mimeType)
       .then(() => {
         clearSelection();
-        finish({ kind: "info", message: "Image deleted." });
+        finish({ kind: "info", message: t("settingsMedia.imageDeleted") });
       })
       .catch((error) => {
-        finish({ kind: "error", message: `Delete failed: ${String(error)}` });
+        finish({
+          kind: "error",
+          message: t("settingsMedia.deleteFailed", { error: String(error) }),
+        });
       });
   }
 
@@ -327,7 +361,10 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
     }
     clearSelection();
     moveMediaToFolder(store, contentHashes, target.name).catch((error) => {
-      setStatus({ kind: "error", message: `Moving files failed: ${String(error)}` });
+      setStatus({
+        kind: "error",
+        message: t("settingsMedia.moveFailed", { error: String(error) }),
+      });
     });
   }
 
@@ -380,11 +417,14 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
         clearSelection();
         finish({
           kind: "info",
-          message: `Deleted ${count} ${count === 1 ? "image" : "images"}.`,
+          message: t("settingsMedia.deletedImages", { count }),
         });
       })
       .catch((error) => {
-        finish({ kind: "error", message: `Delete failed: ${String(error)}` });
+        finish({
+          kind: "error",
+          message: t("settingsMedia.deleteFailed", { error: String(error) }),
+        });
       });
   }
 
@@ -392,14 +432,17 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
     revealMediaBlob(entry.contentHash, entry.mimeType).catch((error) => {
       setStatus({
         kind: "error",
-        message: `Could not show this file: ${String(error)}`,
+        message: t("settingsMedia.showFileFailed", { error: String(error) }),
       });
     });
   }
 
   function renameEntry(entry: MediaLibraryEntry, fields: { name: string; alt: string }): void {
     void setMediaMetadata(store, entry.contentHash, fields).catch((error) => {
-      setStatus({ kind: "error", message: `Rename failed: ${String(error)}` });
+      setStatus({
+        kind: "error",
+        message: t("settingsMedia.renameFailed", { error: String(error) }),
+      });
     });
   }
 
@@ -425,35 +468,39 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
     const liveContentHashes = [...new Set([...images.values()].map((image) => image.contentHash))];
     sweepUnusedMediaBlobs(liveContentHashes)
       .then((removed) => {
-        const noun = removed === 1 ? "image" : "images";
         finish({
           kind: "info",
           message:
             removed === 0
-              ? settingsCopy.media.nothingRemovedImagesAddedInThe
-              : `Removed ${removed} unused ${noun}.`,
+              ? t("settingsMedia.nothingRemovedImagesAddedInThe")
+              : t("settingsMedia.removedUnused", { count: removed }),
         });
       })
       .catch((error) => {
-        finish({ kind: "error", message: `Cleanup failed: ${String(error)}` });
+        finish({
+          kind: "error",
+          message: t("settingsMedia.cleanupFailed", { error: String(error) }),
+        });
       });
   }
 
   return (
-    <section aria-label="Media" className={settingsSection}>
+    <section aria-label={t("settingsMedia.media")} className={settingsSection}>
       <SettingsGroup
         id="library"
-        title="Library"
-        hint={settingsCopy.media.everyImageStoredInThisWorkspace}
-        keywords="images pictures photos png jpeg gif webp blobs attachments unused delete remove"
+        title={t("settingsMedia.library")}
+        hint={t("settingsMedia.everyImageStoredInThisWorkspace")}
+        keywords={t("settingsMedia.libraryKeywords")}
       >
         <SettingsRow
-          label="Library"
+          label={t("settingsMedia.library")}
           detail={
             <>
-              {entries.length === 1 ? "1 file" : `${entries.length} files`}
-              {unusedCount > 0 ? ` · ${unusedCount} unused` : ""}
-              {settingsCopy.media.StoredOncePerUniqueFile}
+              {entries.length === 1
+                ? t("settingsMedia.oneFile")
+                : t("settingsMedia.fileCount", { count: entries.length })}
+              {unusedCount > 0 ? t("settingsMedia.unusedSuffix", { count: unusedCount }) : ""}
+              {t("settingsMedia.StoredOncePerUniqueFile")}
             </>
           }
         >
@@ -476,7 +523,7 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
               onClick={() => fileInputRef.current?.click()}
             >
               <UploadIcon size={15} />
-              Add media…
+              {t("settingsMedia.addMedia")}
             </button>
             {!isBrowserRuntime() && (
               <button
@@ -484,23 +531,23 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
                 className={settingsButton}
                 onClick={() => {
                   revealWorkspaceImages().catch((error) => {
-                    console.error(settingsCopy.media.revealImagesRejected, error);
+                    console.error(t("settingsMedia.revealImagesRejected"), error);
                   });
                 }}
               >
                 <FolderOpenIcon size={15} />
-                {settingsCopy.media.showInFileManager}
+                {t("settingsMedia.showInFileManager")}
               </button>
             )}
           </span>
         </SettingsRow>
         {unusedCount > 0 && (
           <SettingsRow
-            label={settingsCopy.media.removeAllUnused}
-            detail={settingsCopy.media.deletesEveryImageThatNoNote}
+            label={t("settingsMedia.removeAllUnused")}
+            detail={t("settingsMedia.deletesEveryImageThatNoNote")}
           >
             <InlineConfirm
-              confirmLabel={`Delete ${unusedCount} unused`}
+              confirmLabel={t("settingsMedia.deleteUnused", { count: unusedCount })}
               armed={sweepArmed}
               onArmedChange={(armed) => {
                 if (armed) {
@@ -515,7 +562,7 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
               }}
               renderIdle={(arm) => (
                 <Button variant="danger" disabled={busy} onClick={arm}>
-                  {settingsCopy.media.removeAllUnused}
+                  {t("settingsMedia.removeAllUnused")}
                 </Button>
               )}
             />
@@ -524,8 +571,8 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
       </SettingsGroup>
       <SettingsGroup
         id="stored"
-        title="Stored media"
-        keywords="inline covers journal unused thumbnails grid filter select"
+        title={t("settingsMedia.storedMedia")}
+        keywords={t("settingsMedia.storedKeywords")}
       >
         {status.kind !== "idle" && (
           <p
@@ -552,7 +599,10 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
           onCreatingChange={changeCreatingFolder}
           onCreate={createFolder}
         />
-        <div className="mt-2 mb-3 flex items-center gap-2" aria-label="Filter media">
+        <div
+          className="mt-2 mb-3 flex items-center gap-2"
+          aria-label={t("settingsMedia.filterMedia")}
+        >
           <span className={cn(settingsSegmentGroup, "overflow-x-auto")}>
             {MEDIA_FILTERS.map((option) => (
               <button
@@ -570,7 +620,9 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
             ))}
           </span>
           <span className="ml-auto shrink-0 pl-2 text-[11px] tabular-nums text-theme-dim">
-            {visibleEntries.length} of {entries.length}
+            {visibleEntries.length}
+            {t("settingsMedia.ofSeparator")}
+            {entries.length}
           </span>
           <button
             type="button"
@@ -583,18 +635,18 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
             onClick={toggleSelectMode}
           >
             <SquareCheckIcon size={14} />
-            {selectMode ? "Done" : "Select"}
+            {selectMode ? t("settingsMedia.done") : t("settingsMedia.select")}
           </button>
         </div>
         {selecting && (
           <div
             className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-theme-deep px-2.5 py-2"
-            aria-label="Media selection"
+            aria-label={t("settingsMedia.mediaSelection")}
           >
             <span className="text-[12px] tabular-nums text-foreground" role="status">
               {selectedEntries.length === 0
-                ? "Click files to select them"
-                : `${selectedEntries.length} selected`}
+                ? t("settingsMedia.clickToSelect")
+                : t("settingsMedia.selectedCount", { count: selectedEntries.length })}
             </span>
             <button
               type="button"
@@ -602,7 +654,8 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
               disabled={busy || shownHashes.every((hash) => selected.has(hash))}
               onClick={selectAllShown}
             >
-              Select all ({shownHashes.length})
+              {t("settingsMedia.selectAllOpen")}
+              {shownHashes.length})
             </button>
             {selectedEntries.length > 0 && (
               <>
@@ -612,7 +665,7 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
                   disabled={busy}
                   onClick={clearSelection}
                 >
-                  Clear
+                  {t("settingsMedia.clear")}
                 </button>
                 <MoveMenu
                   folders={folders}
@@ -621,8 +674,8 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
                 />
                 <InlineConfirm
                   size="sm"
-                  confirmLabel={`Delete ${deletableSelected.length}`}
-                  message={settingsCopy.media.thisCannotBeUndone}
+                  confirmLabel={t("settingsMedia.deleteCount", { count: deletableSelected.length })}
+                  message={t("settingsMedia.thisCannotBeUndone")}
                   onConfirm={deleteSelected}
                   renderIdle={(arm) => (
                     <button
@@ -631,15 +684,15 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
                       disabled={busy || deletableSelected.length === 0}
                       title={
                         deletableSelected.length < selectedEntries.length
-                          ? "Files used in a note are kept"
+                          ? t("settingsMedia.usedFilesKept")
                           : undefined
                       }
                       onClick={arm}
                     >
                       <Trash2Icon size={13} />
                       {deletableSelected.length === selectedEntries.length
-                        ? `Delete ${deletableSelected.length}`
-                        : `Delete ${deletableSelected.length} unused`}
+                        ? t("settingsMedia.deleteCount", { count: deletableSelected.length })
+                        : t("settingsMedia.deleteUnused", { count: deletableSelected.length })}
                     </button>
                   )}
                 />
@@ -654,10 +707,10 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
           busy={busy}
           emptyMessage={
             entries.length === 0
-              ? settingsCopy.media.noImagesStoredYetPasteOr
+              ? t("settingsMedia.noImagesStoredYetPasteOr")
               : scope.kind === "folder" && filter === "all"
-                ? "This folder is empty. Drag files onto it, or select files and use Move to."
-                : settingsCopy.media.noMediaMatchesThisFilter
+                ? t("settingsMedia.emptyFolder")
+                : t("settingsMedia.noMediaMatchesThisFilter")
           }
           onRetry={refresh}
           onOpenReference={onOpenReference}
@@ -680,8 +733,10 @@ export function MediaSection({ store, onOpenReference }: MediaSectionProps) {
               className={settingsButton}
               onClick={() => setVisibleLimit((limit) => limit + PAGE_SIZE)}
             >
-              Show {Math.min(PAGE_SIZE, visibleEntries.length - visibleLimit)} more of{" "}
-              {visibleEntries.length - visibleLimit} remaining
+              {t("settingsMedia.showPrefix")}
+              {Math.min(PAGE_SIZE, visibleEntries.length - visibleLimit)}
+              {t("settingsMedia.moreOf")} {visibleEntries.length - visibleLimit}
+              {t("settingsMedia.remaining")}
             </button>
           </div>
         )}
@@ -708,12 +763,13 @@ function MoveMenu({
   disabled: boolean;
   onMove: (target: MoveTarget) => void;
 }) {
+  const t = useT();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button type="button" className={settingsButton} disabled={disabled}>
           <FolderInputIcon size={13} />
-          Move to
+          {t("settingsMedia.moveTo")}
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
@@ -727,9 +783,11 @@ function MoveMenu({
         ))}
         {folders.length > 0 && <DropdownMenuSeparator />}
         <DropdownMenuItem onSelect={() => onMove({ kind: "folder", name: "" })}>
-          Unfiled
+          {t("settingsMedia.unfiled")}
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => onMove({ kind: "new" })}>New folder…</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => onMove({ kind: "new" })}>
+          {t("settingsMedia.newFolder")}
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -776,12 +834,13 @@ function MediaGrid({
   onDragEnd,
   onRename,
 }: MediaGridProps) {
+  const t = useT();
   if (failed) {
     return (
       <div className={cn(settingsRow, "text-destructive")} role="alert">
-        <span className={settingsRowLabel}>{settingsCopy.media.theMediaLibraryCouldNotBe}</span>
+        <span className={settingsRowLabel}>{t("settingsMedia.theMediaLibraryCouldNotBe")}</span>
         <button type="button" className={settingsButton} onClick={onRetry}>
-          Retry
+          {t("settingsMedia.retry")}
         </button>
       </div>
     );
@@ -789,7 +848,7 @@ function MediaGrid({
   if (loading) {
     return (
       <p className={settingsRowDetail} role="status">
-        Loading media…
+        {t("settingsMedia.loading")}
       </p>
     );
   }
@@ -803,7 +862,7 @@ function MediaGrid({
   return (
     <ul
       className="grid list-none grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-3 p-0"
-      aria-label="Stored media"
+      aria-label={t("settingsMedia.storedMedia")}
     >
       {entries.map((entry) => (
         <MediaCard
@@ -882,12 +941,13 @@ function MediaCard({
   onDragEnd,
   onRename,
 }: MediaCardProps) {
+  const t = useT();
   const [editing, setEditing] = useState(false);
   const unused = isUnusedMedia(entry);
   const dimensions =
     entry.width !== null && entry.height !== null
       ? `${entry.width}×${entry.height}`
-      : "Dimensions unavailable";
+      : t("settingsMedia.noDimensions");
   const moveCount = selected ? selectedCount : 1;
   return (
     <ContextMenu>
@@ -920,7 +980,7 @@ function MediaCard({
                 )}
                 checked={selected}
                 disabled={busy}
-                aria-label={`Select ${mediaDisplayName(entry)}`}
+                aria-label={t("settingsMedia.selectNamed", { name: mediaDisplayName(entry) })}
                 onClick={(event) => {
                   if (event.shiftKey) {
                     event.preventDefault();
@@ -937,8 +997,8 @@ function MediaCard({
                 className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground pointer-coarse:-my-2.5 pointer-coarse:grid pointer-coarse:size-11 pointer-coarse:place-items-center"
                 aria-label={
                   entry.name === ""
-                    ? settingsCopy.media.nameThisFile
-                    : settingsCopy.media.renameThisFile
+                    ? t("settingsMedia.nameThisFile")
+                    : t("settingsMedia.renameThisFile")
                 }
                 aria-expanded={editing}
                 onClick={() => setEditing((open) => !open)}
@@ -949,7 +1009,9 @@ function MediaCard({
                 <button
                   type="button"
                   className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground pointer-coarse:-my-2.5 pointer-coarse:grid pointer-coarse:size-11 pointer-coarse:place-items-center"
-                  aria-label={`Show ${mediaDisplayName(entry)} in the file manager`}
+                  aria-label={t("settingsMedia.showNamedInFiles", {
+                    name: mediaDisplayName(entry),
+                  })}
                   onClick={() => onReveal(entry)}
                 >
                   <FolderOpenIcon size={13} />
@@ -971,7 +1033,7 @@ function MediaCard({
             )}
             <span className="font-mono text-[11px] text-muted-foreground">
               {imageFormatLabel(entry.mimeType)} · {formatSizeBytes(entry.byteSize)} · {dimensions}
-              {entry.missingBlob ? settingsCopy.media.FileMissing : ""}
+              {entry.missingBlob ? t("settingsMedia.FileMissing") : ""}
             </span>
             <span
               className="truncate font-mono text-[10px] text-muted-foreground/70"
@@ -979,8 +1041,8 @@ function MediaCard({
             >
               {entry.contentHash.slice(0, 12)} ·{" "}
               {entry.createdAt === null
-                ? "Not attached"
-                : new Date(entry.createdAt).toLocaleDateString()}
+                ? t("settingsMedia.notAttached")
+                : new Date(entry.createdAt).toLocaleDateString(formatLocale())}
               {showFolder && entry.folder !== "" ? ` · ${entry.folder}` : ""}
             </span>
             <span className={settingsRowDescription}>{describeMediaUsage(entry)}</span>
@@ -991,12 +1053,16 @@ function MediaCard({
                     key={`${usage.noteId}-${usage.surface}-${usage.placement}`}
                     type="button"
                     className="inline-flex cursor-pointer items-center gap-1 rounded border border-border bg-muted px-1.5 py-0.5 text-[11px] text-foreground hover:bg-accent hover:text-accent-foreground pointer-coarse:min-h-11 pointer-coarse:px-2.5 pointer-coarse:text-[13px]"
-                    title={`Open “${usage.title}”`}
+                    title={t("settingsMedia.openNamed", { title: usage.title })}
                     onClick={() => onOpenReference(usage)}
                   >
                     {usage.title}
                     <span className="text-[9px] uppercase tracking-wide text-muted-foreground">
-                      {usage.surface === "journal" ? `Journal ${usage.placement}` : usage.placement}
+                      {usage.surface === "journal"
+                        ? t("settingsMedia.journalPlacement", {
+                            placement: mediaPlacementLabel(usage.placement),
+                          })
+                        : mediaPlacementLabel(usage.placement)}
                     </span>
                     {usage.count > 1 && (
                       <span className="text-[9px] tabular-nums text-muted-foreground">
@@ -1011,7 +1077,7 @@ function MediaCard({
               <span className="mt-auto pt-1">
                 <InlineConfirm
                   size="sm"
-                  confirmLabel="Delete image"
+                  confirmLabel={t("settingsMedia.deleteImage")}
                   onConfirm={() => onDelete(entry)}
                   renderIdle={(arm) => (
                     <button
@@ -1021,7 +1087,7 @@ function MediaCard({
                       onClick={arm}
                     >
                       <Trash2Icon size={13} />
-                      Delete
+                      {t("settingsMedia.delete")}
                     </button>
                   )}
                 />
@@ -1032,11 +1098,13 @@ function MediaCard({
       </ContextMenuTrigger>
       <ContextMenuContent>
         <ContextMenuItem onSelect={() => onActivate(entry, { toggle: true, range: false })}>
-          {selected ? "Deselect" : "Select"}
+          {selected ? t("settingsMedia.deselect") : t("settingsMedia.select")}
         </ContextMenuItem>
         <ContextMenuSub>
           <ContextMenuSubTrigger>
-            {moveCount > 1 ? `Move ${moveCount} files to` : "Move to"}
+            {moveCount > 1
+              ? t("settingsMedia.moveFilesTo", { count: moveCount })
+              : t("settingsMedia.moveTo")}
           </ContextMenuSubTrigger>
           <ContextMenuSubContent>
             {folders.map((folder) => (
@@ -1053,15 +1121,15 @@ function MediaCard({
               disabled={moveCount === 1 && entry.folder === ""}
               onSelect={() => onMove(entry, { kind: "folder", name: "" })}
             >
-              Unfiled
+              {t("settingsMedia.unfiled")}
             </ContextMenuItem>
             <ContextMenuItem onSelect={() => onMove(entry, { kind: "new" })}>
-              New folder…
+              {t("settingsMedia.newFolder")}
             </ContextMenuItem>
           </ContextMenuSubContent>
         </ContextMenuSub>
         <ContextMenuItem onSelect={() => setEditing(true)}>
-          {entry.name === "" ? "Name" : "Rename"}
+          {entry.name === "" ? t("settingsMedia.name") : t("settingsMedia.rename")}
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
@@ -1078,6 +1146,7 @@ const detailsInputClass =
   "h-7 w-full rounded border border-border bg-background px-2 text-[11px] outline-none placeholder:text-muted-foreground transition-[background-color,border-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-foreground/20 focus-visible:border-foreground/40 focus-visible:bg-muted/40";
 
 function MediaDetailsForm({ entry, onCancel, onSubmit }: MediaDetailsFormProps) {
+  const t = useT();
   const [name, setName] = useState(entry.name);
   const [alt, setAlt] = useState(entry.alt);
   return (
@@ -1095,7 +1164,9 @@ function MediaDetailsForm({ entry, onCancel, onSubmit }: MediaDetailsFormProps) 
       }}
     >
       <label className="flex flex-col gap-0.5">
-        <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Name</span>
+        <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+          {t("settingsMedia.name")}
+        </span>
         <input
           autoFocus
           type="text"
@@ -1108,23 +1179,23 @@ function MediaDetailsForm({ entry, onCancel, onSubmit }: MediaDetailsFormProps) 
       </label>
       <label className="flex flex-col gap-0.5">
         <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
-          Description
+          {t("settingsMedia.description")}
         </span>
         <input
           type="text"
           value={alt}
           maxLength={MEDIA_ALT_MAX_BYTES}
-          placeholder={settingsCopy.media.altTextForScreenReaders}
+          placeholder={t("settingsMedia.altTextForScreenReaders")}
           className={detailsInputClass}
           onChange={(event) => setAlt(event.currentTarget.value)}
         />
       </label>
       <span className="flex gap-1.5">
         <button type="submit" className={settingsButton}>
-          Save
+          {t("settingsMedia.save")}
         </button>
         <button type="button" className={settingsButton} onClick={onCancel}>
-          Cancel
+          {t("common.cancel")}
         </button>
       </span>
     </form>
@@ -1147,7 +1218,7 @@ function MediaPreview({ entry, selecting, onOpen }: MediaPreviewProps) {
     setUseBlobFallback(false);
   }, [entry.contentHash, entry.mimeType]);
   useEffect(() => {
-    if (entry.missingBlob || !nearViewport) {
+    if (entry.missingBlob || !nearViewport || !isVisualMime(entry.mimeType)) {
       return;
     }
     let cancelled = false;
@@ -1172,10 +1243,10 @@ function MediaPreview({ entry, selecting, onOpen }: MediaPreviewProps) {
   }, [entry.contentHash, entry.mimeType, entry.missingBlob, nearViewport, useBlobFallback]);
   return (
     <span ref={placeholderRef} className="block">
-      {url && nearViewport ? (
+      {(url || !isVisualMime(entry.mimeType)) && nearViewport ? (
         <MediaPreviewButton
           entry={entry}
-          url={url}
+          url={url ?? ""}
           selecting={selecting}
           onOpen={onOpen}
           onVideoError={() => setUseBlobFallback(true)}
@@ -1201,6 +1272,12 @@ type MediaPreviewButtonProps = {
   onVideoError: () => void;
 };
 
+const KIND_LABELS = {
+  video: "settingsMedia.kindVideo",
+  image: "settingsMedia.kindImage",
+  file: "settingsMedia.kindFile",
+} as const;
+
 function MediaPreviewButton({
   entry,
   url,
@@ -1208,7 +1285,12 @@ function MediaPreviewButton({
   onOpen,
   onVideoError,
 }: MediaPreviewButtonProps) {
-  const kind = isVideoMime(entry.mimeType) ? "video" : "image";
+  const t = useT();
+  const kind = isVisualMime(entry.mimeType)
+    ? isVideoMime(entry.mimeType)
+      ? "video"
+      : "image"
+    : "file";
   return (
     <button
       type="button"
@@ -1217,13 +1299,23 @@ function MediaPreviewButton({
         "block w-full outline-none select-none",
         selecting ? "cursor-pointer" : "cursor-zoom-in",
       )}
-      aria-label={selecting ? `Select ${mediaDisplayName(entry)}` : `Preview ${kind}`}
+      aria-label={
+        selecting
+          ? t("settingsMedia.selectNamed", { name: mediaDisplayName(entry) })
+          : t("settingsMedia.previewNamed", { kind: t(KIND_LABELS[kind]) })
+      }
       onMouseDown={(event) => {
         if (event.shiftKey) event.preventDefault();
       }}
       onClick={onOpen}
     >
-      {isVideoMime(entry.mimeType) ? (
+      {!isVisualMime(entry.mimeType) ? (
+        <FileTile
+          mimeType={entry.mimeType}
+          name={mediaDisplayName(entry)}
+          className={previewClass}
+        />
+      ) : isVideoMime(entry.mimeType) ? (
         <video
           className={previewClass}
           src={url}
@@ -1287,7 +1379,7 @@ function MediaPreviewDialog({
       usages={entry.usages.map((usage) => ({
         id: `${usage.noteId}-${usage.surface}-${usage.placement}`,
         title: usage.title,
-        detail: `${usage.surface === "journal" ? "Journal " : ""}${usage.placement}${usage.count > 1 ? ` ×${usage.count}` : ""}`,
+        detail: mediaUsageDetail(usage),
         onOpen: () => {
           onClose();
           onOpenReference(usage);

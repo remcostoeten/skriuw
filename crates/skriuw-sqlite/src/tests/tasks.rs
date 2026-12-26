@@ -52,6 +52,7 @@ fn promoted_task(id: &str, note_id: &str, block_id: &str, title: &str, at: i64) 
             block_id: block_id.into(),
         }),
         detached_at: None,
+        reminder: None,
         created_at: at,
         updated_at: at,
     }
@@ -542,4 +543,86 @@ fn encoded_bootstrap_rejects_a_drifted_task_link_and_a_corrupt_body() {
     }
     assert!(storage.bootstrap().is_err());
     assert!(storage.bootstrap_json().is_err());
+}
+
+fn tagged_and_assigned_task() -> Vec<WorkspaceOperationEnvelope> {
+    let mut task = promoted_task("task-linked", "unused", "unused", "Linked task", 1);
+    task.source = None;
+    task.tag_ids = vec!["tag-linked".into()];
+    task.assignee_ids = vec!["person-linked".into()];
+    vec![
+        WorkspaceOperationEnvelope::v1(WorkspaceOperation::CreateTag {
+            tag: skriuw_domain::WorkspaceTag {
+                id: "tag-linked".into(),
+                name: "linked".into(),
+                color: None,
+                created_at: 1,
+                updated_at: 1,
+                created_in: None,
+            },
+        }),
+        WorkspaceOperationEnvelope::v1(WorkspaceOperation::CreatePerson {
+            person: skriuw_domain::WorkspacePerson {
+                id: "person-linked".into(),
+                name: "Linked".into(),
+                initials: None,
+                color: None,
+                note: None,
+                created_at: 1,
+                updated_at: 1,
+                created_in: None,
+            },
+        }),
+        WorkspaceOperationEnvelope::v1(WorkspaceOperation::CreateTask {
+            task: Box::new(task),
+        }),
+    ]
+}
+
+#[test]
+fn deleting_a_tag_or_person_unlinks_it_from_tasks() {
+    let workspace = SqliteWorkspace::open_in_memory().unwrap();
+    workspace
+        .apply_operations(&tagged_and_assigned_task())
+        .unwrap();
+    workspace
+        .apply_operations(&[
+            WorkspaceOperationEnvelope::v1(WorkspaceOperation::DeleteTag {
+                id: "tag-linked".into(),
+            }),
+            WorkspaceOperationEnvelope::v1(WorkspaceOperation::DeletePerson {
+                id: "person-linked".into(),
+            }),
+        ])
+        .unwrap();
+
+    let task = workspace.bootstrap().unwrap().tasks.remove(0);
+    assert!(task.tag_ids.is_empty());
+    assert!(task.assignee_ids.is_empty());
+}
+
+#[test]
+fn opening_repairs_task_links_to_deleted_entities() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("workspace.db");
+    let workspace = SqliteWorkspace::open(&path).unwrap();
+    workspace
+        .apply_operations(&tagged_and_assigned_task())
+        .unwrap();
+    workspace
+        .lock()
+        .unwrap()
+        .execute_batch("DELETE FROM workspace_tags; DELETE FROM workspace_people;")
+        .unwrap();
+    assert!(workspace.bootstrap().is_err());
+    drop(workspace);
+
+    let task = SqliteWorkspace::open(&path)
+        .unwrap()
+        .bootstrap()
+        .unwrap()
+        .tasks
+        .remove(0);
+    assert!(task.tag_ids.is_empty());
+    assert!(task.assignee_ids.is_empty());
 }

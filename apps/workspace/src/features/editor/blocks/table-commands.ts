@@ -10,6 +10,8 @@ import {
   toggleHeaderRow as toggleHeaderRowCommand,
 } from "prosemirror-tables";
 import type { Command, EditorState } from "prosemirror-state";
+import { sortTableByColumn } from "./table-sort";
+import { t } from "@/shared/i18n/translate";
 
 export type TableCommandId =
   | "add-row-before"
@@ -19,6 +21,8 @@ export type TableCommandId =
   | "add-column-after"
   | "delete-column"
   | "toggle-header-row"
+  | "sort-ascending"
+  | "sort-descending"
   | "delete-table";
 
 export type TableCommand = {
@@ -68,14 +72,76 @@ export const toggleHeaderRow = safeTableCommand(toggleHeaderRowCommand);
 export const deleteTable = safeTableCommand(deleteTableCommand);
 
 export const tableCommands: readonly TableCommand[] = [
-  { id: "add-row-before", label: "Add row above", command: addRowBefore },
-  { id: "add-row-after", label: "Add row below", command: addRowAfter },
-  { id: "delete-row", label: "Delete row", command: deleteRow },
-  { id: "add-column-before", label: "Add column left", command: addColumnBefore },
-  { id: "add-column-after", label: "Add column right", command: addColumnAfter },
-  { id: "delete-column", label: "Delete column", command: deleteColumn },
-  { id: "toggle-header-row", label: "Toggle header row", command: toggleHeaderRow },
-  { id: "delete-table", label: "Delete table", command: deleteTable },
+  {
+    id: "add-row-before",
+    get label() {
+      return t("editor.addRowAbove");
+    },
+    command: addRowBefore,
+  },
+  {
+    id: "add-row-after",
+    get label() {
+      return t("editor.addRowBelow");
+    },
+    command: addRowAfter,
+  },
+  {
+    id: "delete-row",
+    get label() {
+      return t("editor.deleteRow");
+    },
+    command: deleteRow,
+  },
+  {
+    id: "add-column-before",
+    get label() {
+      return t("editor.addColumnLeft");
+    },
+    command: addColumnBefore,
+  },
+  {
+    id: "add-column-after",
+    get label() {
+      return t("editor.addColumnRight");
+    },
+    command: addColumnAfter,
+  },
+  {
+    id: "delete-column",
+    get label() {
+      return t("editor.deleteColumn");
+    },
+    command: deleteColumn,
+  },
+  {
+    id: "toggle-header-row",
+    get label() {
+      return t("editor.toggleHeaderRow");
+    },
+    command: toggleHeaderRow,
+  },
+  {
+    id: "sort-ascending",
+    get label() {
+      return t("editor.sortAscending");
+    },
+    command: sortTableByColumn("ascending"),
+  },
+  {
+    id: "sort-descending",
+    get label() {
+      return t("editor.sortDescending");
+    },
+    command: sortTableByColumn("descending"),
+  },
+  {
+    id: "delete-table",
+    get label() {
+      return t("editor.deleteTable");
+    },
+    command: deleteTable,
+  },
 ];
 
 export function isTableCommandEnabled(state: EditorState, command: TableCommand): boolean {

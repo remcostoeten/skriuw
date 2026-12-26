@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useT } from "@/shared/i18n/use-t";
 import { CheckIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { diffMarkdown, type DiffHunk, type DiffLine, type MarkdownDiff } from "./model";
@@ -33,6 +34,7 @@ function countChangeBlocks(hunks: readonly DiffHunk[]): number {
 }
 
 export function VersionDiffView({ versionMarkdown, currentMarkdown, layout = "unified" }: Props) {
+  const t = useT();
   const diff = useMarkdownDiff(versionMarkdown, currentMarkdown);
   if (diff.hunks.length === 0) {
     return (
@@ -40,9 +42,9 @@ export function VersionDiffView({ versionMarkdown, currentMarkdown, layout = "un
         <span className="mb-1.5 grid size-8 place-items-center rounded-full bg-theme-hover text-foreground">
           <CheckIcon size={15} />
         </span>
-        <p className="m-0 text-[13px] font-medium text-foreground">Same as the note now</p>
+        <p className="m-0 text-[13px] font-medium text-foreground">{t("history.sameAsNoteNow")}</p>
         <p className="m-0 text-xs leading-[1.5] text-theme-secondary">
-          Nothing has changed since this revision was captured.
+          {t("history.nothingChanged")}
         </p>
       </div>
     );
@@ -53,21 +55,19 @@ export function VersionDiffView({ versionMarkdown, currentMarkdown, layout = "un
     <div className="history-reading min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin]">
       <div className="mx-auto w-full max-w-[920px] px-8 pt-5 pb-32 max-[860px]:px-4">
         <p className="m-0 mb-3.5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-theme-secondary">
-          <span>
-            {changes} {changes === 1 ? "change" : "changes"} from this revision to the note now
-          </span>
+          <span>{t("history.changesToNow", { count: changes })}</span>
           <span className="flex items-baseline gap-3 text-theme-dim">
             <span>
-              <span className="diff-stat-removed">−</span> only in this revision
+              <span className="diff-stat-removed">−</span> {t("history.onlyInRevision")}
             </span>
             <span>
-              <span className="diff-stat-added">+</span> only in the note now
+              <span className="diff-stat-added">+</span> {t("history.onlyInNote")}
             </span>
           </span>
         </p>
         {diff.truncated && (
           <p className="m-0 mb-3 rounded-lg border border-theme-divider px-3 py-2 text-xs leading-[1.5] text-theme-secondary">
-            This revision is too large to align line by line, so every line is shown as replaced.
+            {t("history.tooLarge")}
           </p>
         )}
         <MarkdownDiffHunks diff={diff} layout={layout} />
@@ -82,6 +82,7 @@ type MarkdownDiffHunksProps = {
 };
 
 export function MarkdownDiffHunks({ diff, layout = "unified" }: MarkdownDiffHunksProps) {
+  const t = useT();
   const [expandedHunks, setExpandedHunks] = useState<ReadonlySet<string>>(() => new Set());
 
   function expand(key: string): void {
@@ -97,8 +98,7 @@ export function MarkdownDiffHunks({ diff, layout = "unified" }: MarkdownDiffHunk
               <HunkLines lines={hunk.hiddenBefore} layout={layout} />
             ) : (
               <button type="button" className="diff-skip" onClick={() => expand(hunk.key)}>
-                Show {hunk.hiddenBefore.length} unchanged{" "}
-                {hunk.hiddenBefore.length === 1 ? "line" : "lines"}
+                {t("history.showUnchanged", { count: hunk.hiddenBefore.length })}
               </button>
             ))}
           <div className="diff-hunk-body">

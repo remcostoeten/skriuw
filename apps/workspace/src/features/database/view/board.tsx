@@ -8,9 +8,11 @@ import type { PersonRecord } from "@skriuw/renderer-core/references/types";
 import { EMPTY_STATE_COLORS } from "@/shared/empty-state/app-theme";
 import { EmptyState } from "@/shared/empty-state/empty-state";
 import { ProjectIllustration } from "@/shared/empty-state/illustrations";
+import { useT } from "@/shared/i18n/use-t";
 import { PlusIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { CheckGlyph, StarGlyph } from "./glyphs";
+import { groupLabel } from "../text";
 import { nextCardPosition } from "./grid-keys";
 import { OptionDot, OptionLabel } from "./option-pill";
 import { iconButtonClass, quietActionClass } from "./styles";
@@ -59,6 +61,7 @@ function groupId(group: DatabaseGroup): string {
  * keys. A move writes the grouping property on the note.
  */
 export function DatabaseBoard({ model, onOpenNote, embedded = false }: Props) {
+  const t = useT();
   const idPrefix = useId();
   const { arranged, groupColumn, visible, people } = model;
   const groups = useMemo(
@@ -190,8 +193,8 @@ export function DatabaseBoard({ model, onOpenNote, embedded = false }: Props) {
         <EmptyState
           colors={EMPTY_STATE_COLORS}
           illustration={<ProjectIllustration />}
-          title="Nothing to group by yet"
-          description="A board groups notes by a select or checkbox property. Add one, such as Status, to a note in this view."
+          title={t("database.nothingToGroup")}
+          description={t("database.nothingToGroupHint")}
         />
       </div>
     );
@@ -216,6 +219,7 @@ export function DatabaseBoard({ model, onOpenNote, embedded = false }: Props) {
           const cards = shown[groupIndex] ?? [];
           const remaining = group.rows.length - cards.length;
           const headingId = `${idPrefix}-group-${groupIndex}`;
+          const label = groupColumn ? groupLabel(group, groupColumn) : group.label;
           return (
             <section
               key={id}
@@ -251,15 +255,15 @@ export function DatabaseBoard({ model, onOpenNote, embedded = false }: Props) {
                     group.key === null ? "text-theme-secondary" : "text-foreground",
                   )}
                 >
-                  {group.label}
+                  {label}
                 </h2>
                 <span className="text-[10.5px] tabular-nums text-theme-dim">
                   {group.rows.length}
                 </span>
                 <button
                   type="button"
-                  aria-label={`New note in ${group.label}`}
-                  title="New note"
+                  aria-label={t("database.newNoteIn", { group: label })}
+                  title={t("database.newNote")}
                   disabled={model.status !== "ready"}
                   className={cn(
                     iconButtonClass,
@@ -272,7 +276,9 @@ export function DatabaseBoard({ model, onOpenNote, embedded = false }: Props) {
               </header>
               <div className="database-column-body mt-2 flex min-h-11 flex-col">
                 {cards.length === 0 && adding !== id ? (
-                  <p className="m-0 flex h-11 items-center px-3 text-xs text-theme-dim">No notes</p>
+                  <p className="m-0 flex h-11 items-center px-3 text-xs text-theme-dim">
+                    {t("database.noNotes")}
+                  </p>
                 ) : (
                   <ul
                     aria-labelledby={headingId}
@@ -302,12 +308,12 @@ export function DatabaseBoard({ model, onOpenNote, embedded = false }: Props) {
                       setLimits((current) => ({ ...current, [id]: cards.length + PAGE_SIZE }))
                     }
                   >
-                    Show {Math.min(PAGE_SIZE, remaining)} more
+                    {t("database.showMore", { count: Math.min(PAGE_SIZE, remaining) })}
                   </button>
                 )}
                 {adding === id && (
                   <NewCard
-                    label={group.label}
+                    label={label}
                     onCreate={(title) => model.createNote(title, group.key) !== null}
                     onClose={() => setAdding(null)}
                   />
@@ -342,6 +348,7 @@ const BoardCard = memo(function BoardCard({
   dragging,
   actions,
 }: CardProps) {
+  const t = useT();
   const values = fields.flatMap((column) => {
     const display = cellDisplay(row, column, people);
     return display.kind === "empty" || (display.kind === "checkbox" && !display.checked)
@@ -363,7 +370,7 @@ const BoardCard = memo(function BoardCard({
       onDragEnd={actions.dragEnd}
     >
       <span className="line-clamp-2 text-[13px] font-medium leading-[1.35] text-foreground [overflow-wrap:anywhere]">
-        {row.title.trim() || "Untitled"}
+        {row.title.trim() || t("database.untitled")}
       </span>
       {values.length > 0 && (
         <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] leading-[1.4] text-theme-dim">
@@ -390,6 +397,7 @@ type FieldProps = {
 };
 
 function CardField({ name, display, wide, trailing }: FieldProps) {
+  const t = useT();
   switch (display.kind) {
     case "options":
       return (
@@ -416,7 +424,7 @@ function CardField({ name, display, wide, trailing }: FieldProps) {
       return (
         <span
           className="inline-flex items-center gap-px text-theme-secondary [&>svg]:size-[10px] [&>svg]:fill-current"
-          aria-label={`${name}: ${display.value} of 5`}
+          aria-label={t("database.fieldRating", { name, value: display.value })}
         >
           {Array.from({ length: display.value }, (_, index) => (
             <StarGlyph key={index} />
@@ -450,6 +458,7 @@ function NewCard({
   onCreate: (title: string) => boolean;
   onClose: () => void;
 }) {
+  const t = useT();
   const [draft, setDraft] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -468,8 +477,8 @@ function NewCard({
       <input
         ref={inputRef}
         autoComplete="off"
-        aria-label={`New note in ${label}`}
-        placeholder="Name the note, then press Enter"
+        aria-label={t("database.newNoteIn", { group: label })}
+        placeholder={t("database.nameTheNote")}
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         onBlur={() => {

@@ -1,0 +1,36 @@
+import type { drawing as english } from "../en/drawing";
+import type { Translation } from "../translate";
+
+export const drawing: Translation<typeof english> = {
+  inkInk: "Inkt",
+  inkRed: "Rood",
+  inkOrange: "Oranje",
+  inkYellow: "Geel",
+  inkGreen: "Groen",
+  inkTeal: "Blauwgroen",
+  inkBlue: "Blauw",
+  inkViolet: "Paars",
+  toolPen: "Pen",
+  toolHighlighter: "Markeerstift",
+  toolLine: "Lijn",
+  toolRectangle: "Rechthoek",
+  toolEllipse: "Ellips",
+  toolEraser: "Gum",
+  toolSelect: "Selecteren en verplaatsen",
+  inkColor: "Inktkleur",
+  presetInk: "Vaste inktkleuren",
+  customColor: "Eigen kleur",
+  use: "Gebruiken",
+  annotationTools: "Annotatiegereedschap",
+  fillFigures: "Vormen vullen",
+  rightClick: "Rechtsklik",
+  strokeWidth: "Lijndikte",
+  done: "Klaar",
+  doneAnnotating: "Klaar met annoteren",
+  brushStatus: "{{tool}}, {{ink}}, {{width}} pixels",
+  brushStatusFilled: "{{tool}}, {{ink}}, {{width}} pixels, gevuld",
+  annotationLayer: "Annotatielaag",
+  newerVersion:
+    "De annotatielaag van deze notitie is met een nieuwere versie van Skriuw gemaakt. Hij blijft zoals hij is en kan hier niet worden bewerkt.",
+  layerFull: "De annotatielaag van deze notitie is vol. Gum iets uit om verder te tekenen.",
+};

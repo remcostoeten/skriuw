@@ -2,9 +2,12 @@ import { type NodeSpec, Schema } from "prosemirror-model";
 import { schema as basicSchema } from "prosemirror-schema-basic";
 import { addListNodes } from "prosemirror-schema-list";
 import { tableNodes } from "prosemirror-tables";
+import { blockEmbedSpec } from "./block-embeds";
+import { calloutSpec } from "./callouts";
 import { databaseViewSpec } from "./database";
 import { diagramSpec } from "./diagrams";
 import { excalidrawSpec } from "./excalidraw";
+import { footnoteDefSpec, footnoteRefSpec } from "./footnotes";
 import { blockedImageSpec, imageRefSpec } from "./images";
 import { annotationSpec, highlightSpec, strikethroughSpec, underlineSpec } from "./marks";
 import { mathBlockSpec, mathInlineSpec } from "./math";
@@ -44,11 +47,15 @@ const nodes = addListNodes(basicSchema.spec.nodes, "paragraph block*", "block")
   .addToEnd("raw_markdown", rawMarkdownSpec)
   .addToEnd("diagram", diagramSpec)
   .addToEnd("database_view", databaseViewSpec)
+  .addToEnd("block_embed", blockEmbedSpec)
   .addToEnd("excalidraw", excalidrawSpec)
   .addToEnd("check_list", checkListSpec)
   .addToEnd("check_item", checkItemSpec)
   .addToEnd("toggle_list", toggleListSpec)
   .addToEnd("toggle_item", toggleItemSpec)
+  .addToEnd("callout", calloutSpec)
+  .addToEnd("footnote_ref", footnoteRefSpec)
+  .addToEnd("footnote_def", footnoteDefSpec)
   .addToEnd("tag_ref", tagRefSpec)
   .addToEnd("mention_ref", mentionRefSpec)
   .addToEnd("image_ref", imageRefSpec)

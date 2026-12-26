@@ -182,6 +182,21 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "media_folders",
         sql: include_str!("../migrations/0035_media_folders.sql"),
     },
+    Migration {
+        version: 36,
+        name: "task_reminders",
+        sql: include_str!("../migrations/0036_task_reminders.sql"),
+    },
+    Migration {
+        version: 37,
+        name: "note_embeddings",
+        sql: include_str!("../migrations/0037_note_embeddings.sql"),
+    },
+    Migration {
+        version: 38,
+        name: "image_text",
+        sql: include_str!("../migrations/0038_image_text.sql"),
+    },
 ];
 
 pub(crate) struct Migration {
@@ -549,6 +564,18 @@ mod tests {
             (
                 35,
                 "400abb774244c02de99e4b5d91e72af32c5bd2e8f314f41f7dda0de292036d59",
+            ),
+            (
+                36,
+                "84f8dd1b1e2a10d0736a63bd90637babac2a45783a956fa1d1294cb67dd858e2",
+            ),
+            (
+                37,
+                "9c80ce530734a0c42c5955d9ba951fadb9a0ea4ceeef6042e6d05678659106ff",
+            ),
+            (
+                38,
+                "694b1c2159e4a114782d585a1ca81f5c320873f03e15a65600f82c724e0a97bb",
             ),
         ];
         assert_eq!(MIGRATIONS.len(), SHIPPED.len(), "append new checksums here");

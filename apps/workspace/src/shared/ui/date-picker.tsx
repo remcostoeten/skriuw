@@ -2,6 +2,8 @@ import { Popover } from "@base-ui/react/popover";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
+import { formatLocale } from "@/shared/i18n/format";
+import { useT } from "@/shared/i18n/use-t";
 
 type Props = {
   value: string;
@@ -10,7 +12,15 @@ type Props = {
   className?: string;
 };
 
-const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"] as const;
+const WEEKDAYS = [
+  "shared.weekdayMonday",
+  "shared.weekdayTuesday",
+  "shared.weekdayWednesday",
+  "shared.weekdayThursday",
+  "shared.weekdayFriday",
+  "shared.weekdaySaturday",
+  "shared.weekdaySunday",
+] as const;
 const GRID_CELLS = 42;
 const KEY_STEPS: Record<string, number> = {
   ArrowLeft: -1,
@@ -44,7 +54,7 @@ function monthStart(date: Date): Date {
 }
 
 function longDay(date: Date): string {
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(formatLocale(), {
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -60,6 +70,7 @@ function longDay(date: Date): string {
  * @example <DatePicker label="Starts" value="2026-12-16" onChange={setDay} />
  */
 export function DatePicker({ value, onChange, label, className }: Props) {
+  const t = useT();
   const selected = parseDay(value);
   const [open, setOpen] = useState(false);
   const [focused, setFocused] = useState<Date>(() => selected ?? new Date());
@@ -140,7 +151,7 @@ export function DatePicker({ value, onChange, label, className }: Props) {
           className,
         )}
       >
-        <span className="truncate">{selected ? longDay(selected) : "Pick a date"}</span>
+        <span className="truncate">{selected ? longDay(selected) : t("shared.pickDate")}</span>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner
@@ -169,13 +180,12 @@ export function DatePicker({ value, onChange, label, className }: Props) {
             className="w-64 rounded-lg border pointer-coarse:w-[min(22rem,calc(100vw-1.5rem))] pointer-coarse:p-3 border-border bg-popover p-2 text-popover-foreground shadow-xl outline-none"
           >
             <span id={hint} className="sr-only">
-              Arrow keys move the day, Shift and an arrow key the month, T goes to today, Enter
-              picks the date.
+              {t("shared.datePickerHint")}
             </span>
             <div className="mb-1 flex items-center justify-between gap-1">
               <button
                 type="button"
-                aria-label="Previous month"
+                aria-label={t("shared.previousMonth")}
                 onClick={() => shiftMonth(-1)}
                 className={navButton}
               >
@@ -185,13 +195,13 @@ export function DatePicker({ value, onChange, label, className }: Props) {
                 aria-live="polite"
                 className="min-w-0 truncate text-xs font-medium text-foreground pointer-coarse:text-sm"
               >
-                {new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(
+                {new Intl.DateTimeFormat(formatLocale(), { month: "long", year: "numeric" }).format(
                   month,
                 )}
               </span>
               <button
                 type="button"
-                aria-label="Next month"
+                aria-label={t("shared.nextMonth")}
                 onClick={() => shiftMonth(1)}
                 className={navButton}
               >
@@ -211,7 +221,7 @@ export function DatePicker({ value, onChange, label, className }: Props) {
                   aria-hidden="true"
                   className="flex h-7 items-center justify-center text-[10px] font-medium uppercase text-muted-foreground/60"
                 >
-                  {weekday}
+                  {t(weekday)}
                 </span>
               ))}
               {days.map((day) => {
@@ -253,7 +263,7 @@ export function DatePicker({ value, onChange, label, className }: Props) {
                 onClick={() => pick(new Date())}
                 className="flex-1 cursor-pointer rounded-md px-2 py-1 pointer-coarse:py-3 pointer-coarse:text-sm text-xs font-medium text-muted-foreground outline-none transition-colors hover:bg-accent/70 hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground"
               >
-                Today
+                {t("shared.today")}
               </button>
             </div>
           </Popover.Popup>

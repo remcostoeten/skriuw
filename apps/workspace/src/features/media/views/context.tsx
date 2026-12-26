@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { mediaDisplayName, type MediaLibraryEntry } from "@/features/media/media-library-model";
@@ -37,6 +38,7 @@ type Shown = {
 };
 
 export function ContextView({ library, onOpenUsage, headerSlot }: MediaViewProps) {
+  const t = useT();
   const groups = useMemo(() => groupMediaByNote(library.entries), [library.entries]);
   const unused = useMemo(
     () => library.entries.filter((entry) => entry.usages.length === 0),
@@ -83,7 +85,7 @@ export function ContextView({ library, onOpenUsage, headerSlot }: MediaViewProps
         setJumps((count) => count + 1);
       }}
     >
-      {unused.length} unused
+      {t("media.unusedCount", { count: unused.length })}
     </button>
   );
 
@@ -105,18 +107,18 @@ export function ContextView({ library, onOpenUsage, headerSlot }: MediaViewProps
         {shownGroups.map(({ id, usage, entries }) => (
           <Section
             key={id}
-            label={id === JOURNAL_GROUP_ID ? "Journal" : usage.title}
+            label={id === JOURNAL_GROUP_ID ? t("settingsMedia.journal") : usage.title}
             count={entries.length}
             heading={
               id === JOURNAL_GROUP_ID ? (
-                "Journal"
+                t("settingsMedia.journal")
               ) : (
                 <button
                   type="button"
                   className="-mx-2 cursor-pointer rounded-md border-0 bg-transparent px-2 py-1 text-left text-[15px] leading-5 text-foreground transition-colors duration-150 hover:bg-theme-hover pointer-coarse:min-h-11"
                   onClick={() => onOpenUsage(usage)}
                 >
-                  {usage.title || "Untitled note"}
+                  {usage.title || t("settingsMedia.untitledNote")}
                 </button>
               )
             }
@@ -128,9 +130,9 @@ export function ContextView({ library, onOpenUsage, headerSlot }: MediaViewProps
         {unused.length > 0 && (
           <Section
             sectionRef={unusedRef}
-            label="Not in any note"
+            label={t("media.notInAnyNote")}
             count={unused.length}
-            heading="Not in any note"
+            heading={t("media.notInAnyNote")}
             aside={
               deletable.length > 0 && (
                 <button
@@ -143,7 +145,7 @@ export function ContextView({ library, onOpenUsage, headerSlot }: MediaViewProps
                     );
                   }}
                 >
-                  {marked === null ? "Clean up" : "Cancel"}
+                  {marked === null ? t("media.cleanUp") : t("common.cancel")}
                 </button>
               )
             }
@@ -153,12 +155,12 @@ export function ContextView({ library, onOpenUsage, headerSlot }: MediaViewProps
               <div className="mt-3 flex min-h-8 items-center gap-2">
                 <span className="mr-auto text-[13px] text-muted-foreground" role="status">
                   {markedEntries.length === 0
-                    ? "Nothing will be deleted."
-                    : `${countFiles(markedEntries.length)} will be deleted. Click one to keep it.`}
+                    ? t("media.nothingWillBeDeleted")
+                    : t("media.willBeDeleted", { count: markedEntries.length })}
                 </span>
                 <DeleteButton
                   count={markedEntries.length}
-                  label={`Delete ${markedEntries.length}`}
+                  label={t("settingsMedia.deleteCount", { count: markedEntries.length })}
                   onConfirm={() => {
                     library.remove(markedEntries);
                     setMarked(null);
@@ -222,6 +224,7 @@ type StripProps = {
 };
 
 function Strip({ group, entries, marked, open, library, onOpenUsage, onPick, onFull }: StripProps) {
+  const t = useT();
   const [limit, setLimit] = useState(STRIP_PAGE_SIZE);
   const shown = entries.slice(0, limit);
   const detailsRef = useRef<HTMLDivElement>(null);
@@ -270,7 +273,7 @@ function Strip({ group, entries, marked, open, library, onOpenUsage, onPick, onF
           className={cn(quietButton, "mt-2 -ml-2.5")}
           onClick={() => setLimit((current) => current + STRIP_PAGE_SIZE)}
         >
-          Show {Math.min(STRIP_PAGE_SIZE, entries.length - limit)} more
+          {t("media.showMore", { count: Math.min(STRIP_PAGE_SIZE, entries.length - limit) })}
         </button>
       )}
       {current && (
@@ -289,14 +292,16 @@ function Strip({ group, entries, marked, open, library, onOpenUsage, onPick, onF
                 className={quietButton}
                 onClick={() => onFull({ group, hash: current.contentHash })}
               >
-                View full size
+                {t("media.viewFullSize")}
               </button>
               <FileActions entry={current} library={library} />
             </span>
           </div>
           {current.usages.length > 0 && (
             <div className="px-2">
-              <p className="m-0 flex h-8 items-center text-[12px] text-muted-foreground">Used in</p>
+              <p className="m-0 flex h-8 items-center text-[12px] text-muted-foreground">
+                {t("media.usedIn")}
+              </p>
               <UsageLinks entry={current} onOpenUsage={onOpenUsage} />
             </div>
           )}

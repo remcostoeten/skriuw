@@ -10,6 +10,8 @@ import {
 import { cn } from "@skriuw/shared/helpers/cn";
 import type { InspectorSection } from "./inspector-model";
 import { inspectorPress, inspectorTransition } from "./inspector-classes";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 
 const SECTION_ICON: Record<InspectorSection, ComponentType<IconProps>> = {
   outline: AlignLeftIcon,
@@ -20,11 +22,21 @@ const SECTION_ICON: Record<InspectorSection, ComponentType<IconProps>> = {
 };
 
 const SECTION_LABEL: Record<InspectorSection, string> = {
-  outline: "Outline",
-  comments: "Comments",
-  revisions: "Revisions",
-  relationships: "Relationships",
-  details: "Details",
+  get outline() {
+    return t("noteChrome.outline");
+  },
+  get comments() {
+    return t("noteChrome.comments");
+  },
+  get revisions() {
+    return t("noteChrome.revisions");
+  },
+  get relationships() {
+    return t("noteChrome.relationships");
+  },
+  get details() {
+    return t("noteChrome.details");
+  },
 };
 
 export function inspectorSectionLabel(section: InspectorSection): string {
@@ -40,9 +52,10 @@ type Props = {
 };
 
 export function InspectorIndex({ sections, counts, current, scrolled, onJump }: Props) {
+  const t = useT();
   return (
     <nav
-      aria-label="Inspector sections"
+      aria-label={t("noteChrome.inspectorSections")}
       className={cn(
         "@container sticky top-0 z-[3] flex h-10 items-center gap-0.5 border-b bg-background px-2 transition-[border-color] duration-150 motion-reduce:transition-none",
         scrolled ? "border-border" : "border-transparent",

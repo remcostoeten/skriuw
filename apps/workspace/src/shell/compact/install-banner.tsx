@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useState, useSyncExternalStore } from "react";
 import {
   installOffered,
@@ -22,6 +23,7 @@ type Props = {
  * settings stay available after that.
  */
 export function InstallBanner({ compact }: Props) {
+  const t = useT();
   const offered = useSyncExternalStore(subscribeInstallOffer, installOffered, () => false);
   const [dismissed, setDismissed] = useState(readInstallBannerDismissed);
   if (!installBannerVisible({ compact, offered, dismissed })) {
@@ -34,22 +36,22 @@ export function InstallBanner({ compact }: Props) {
   return (
     <div
       role="region"
-      aria-label="Install Skriuw"
+      aria-label={t("navigation.install")}
       className="shell-install-banner flex min-h-11 items-center gap-2.5 border-t border-sidebar-border bg-sidebar ps-3.5 pe-1.5 text-[13px] text-sidebar-foreground keyboard-open:hidden"
     >
       <DownloadIcon size={16} className="shrink-0" aria-hidden="true" />
-      <span className="min-w-0 flex-auto truncate">Add Skriuw to your home screen</span>
+      <span className="min-w-0 flex-auto truncate">{t("shell.addToHomeScreen")}</span>
       <button
         type="button"
         className="min-h-8 rounded-lg border border-sidebar-border bg-background px-3 font-medium text-inherit"
         onClick={() => void promptInstall()}
       >
-        Install
+        {t("shell.installAction")}
       </button>
       <button
         type="button"
         className="flex min-h-10 w-10 items-center justify-center rounded-lg border-0 bg-transparent text-muted-foreground"
-        aria-label="Not now"
+        aria-label={t("shell.notNow")}
         onClick={dismiss}
       >
         <CloseIcon size={16} aria-hidden="true" />

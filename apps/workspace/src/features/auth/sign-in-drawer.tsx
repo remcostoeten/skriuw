@@ -1,7 +1,9 @@
 import { AuthDrawer, type OAuthProvider } from "@remcostoeten/auth-drawer";
 import { useEffect, useState } from "react";
+import { useT } from "@/shared/i18n/use-t";
 import { authAdapter } from "./better-auth/adapter";
 import { authConfiguration } from "./config";
+import { drawerCopy } from "./drawer-copy";
 import { loadCloudProviders } from "./oauth/providers";
 
 type Props = {
@@ -35,6 +37,7 @@ function useCloudProviders(open: boolean): OAuthProvider[] {
 }
 
 export function CloudSignInDrawer({ open, onOpenChange }: Props) {
+  useT();
   const providers = useCloudProviders(open);
   return (
     <AuthDrawer
@@ -44,6 +47,7 @@ export function CloudSignInDrawer({ open, onOpenChange }: Props) {
       onOpenChange={onOpenChange}
       config={{
         ui: {
+          copy: drawerCopy(),
           auth: {
             providers,
             allowRegister: true,

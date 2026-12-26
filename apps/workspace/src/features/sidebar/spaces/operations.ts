@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { WorkspaceOperation } from "@skriuw/renderer-core/contracts/workspace";
 import { DATABASE_VIEWS_KEY, readSpaceMarkers } from "@skriuw/renderer-core/database/config";
 import { JOURNAL_ROOT_ID } from "@skriuw/renderer-core/journal/constants";
@@ -25,12 +26,12 @@ function commitSpaceChange(
     const operations = plan(store.getState());
     commitOperations(store, operations).catch((error: unknown) => {
       console.error("space change rejected", error);
-      showToast({ message: "That space change could not be saved." });
+      showToast({ message: t("sidebar.spaceChangeFailed") });
     });
     return true;
   } catch (error) {
     showToast({
-      message: error instanceof Error ? error.message : "That space change could not be saved.",
+      message: error instanceof Error ? error.message : t("sidebar.spaceChangeFailed"),
     });
     return false;
   }
@@ -66,7 +67,7 @@ export function openSpaceAt(store: RendererStore, position: number): boolean {
 export function makeSpace(store: RendererStore, folderId: string): (() => void) | null {
   const state = store.getState();
   const previous = activeSpaceId(state);
-  const title = state.nodes.get(folderId)?.title ?? "Folder";
+  const title = state.nodes.get(folderId)?.title ?? t("sidebar.folderFallback");
   const at = Date.now();
   if (
     !commitSpaceChange(store, (current) => [spaceOperation(current.settings, folderId, at, at)])
@@ -79,7 +80,10 @@ export function makeSpace(store: RendererStore, folderId: string): (() => void) 
     clearSpace(store, folderId);
     openSpace(store, previous);
   }
-  showToast({ message: `“${title}” is a space`, action: { label: "Undo", run: undo } });
+  showToast({
+    message: t("sidebar.isSpace", { title }),
+    action: { label: t("sidebar.undo"), run: undo },
+  });
   return undo;
 }
 
@@ -92,7 +96,7 @@ function clearSpace(store: RendererStore, folderId: string): boolean {
 /** Turns a space back into a folder. Returns the undo its toast offers, or null when it failed. */
 export function turnSpaceIntoFolder(store: RendererStore, folderId: string): (() => void) | null {
   const state = store.getState();
-  const title = state.nodes.get(folderId)?.title ?? "Space";
+  const title = state.nodes.get(folderId)?.title ?? t("sidebar.spaceFallback");
   const wasOpen = activeSpaceId(state) === folderId;
   const at = spaceMarkedAt(state, folderId);
   if (!clearSpace(store, folderId)) {
@@ -110,7 +114,10 @@ export function turnSpaceIntoFolder(store: RendererStore, folderId: string): (()
       openSpace(store, folderId);
     }
   }
-  showToast({ message: `“${title}” is a folder`, action: { label: "Undo", run: undo } });
+  showToast({
+    message: t("sidebar.isFolder", { title }),
+    action: { label: t("sidebar.undo"), run: undo },
+  });
   return undo;
 }
 

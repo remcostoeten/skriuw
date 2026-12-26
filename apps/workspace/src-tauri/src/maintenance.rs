@@ -1,319 +1,38 @@
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    fs::{self, OpenOptions},
-    io::Write,
-    path::{Path, PathBuf},
-    sync::{
-        Arc, Condvar, Mutex,
-        atomic::{AtomicBool, Ordering},
-    },
-    thread::{self, JoinHandle},
-    time::{Duration, Instant},
+use history::{
+    HISTORY_DRAIN_START_DELAY, HistoryPublisher, open_history_materializer,
+    spawn_scheduled_history_drain,
 };
-
-use base64::{Engine, engine::general_purpose::STANDARD as BASE64};
 use serde::Serialize;
-use skriuw_domain::{
-    HistoryHeader, WorkspaceArchive, WorkspaceImage, WorkspaceOperation,
-    WorkspaceOperationEnvelope, WorkspaceSnapshot,
-};
-use skriuw_history::{HistoryWorkResult, HistoryWorker};
+use skriuw_domain::WorkspaceSnapshot;
 use skriuw_history_git::GitHistoryMaterializer;
-use skriuw_images::ImageStore;
-use skriuw_lifecycle::{DatabaseSwapOutcome, DatabaseSwapStage, replace_live_database_gated};
 use skriuw_runtime::WorkspaceRuntime;
-use skriuw_sqlite::{
-    BackupRetentionPolicy, BackupRotationOutcome, RecoveryManifest, SqliteWorkspace,
-};
-use skriuw_storage::{
-    Diagnostic, DiagnosticCategory, DiagnosticContext, WorkspaceMaintenance, WorkspaceStorage,
-    WorkspaceSyncQueue,
+use skriuw_sqlite::{RecoveryManifest, SqliteWorkspace};
+use skriuw_storage::{Diagnostic, DiagnosticCategory, DiagnosticContext};
+use std::fs::OpenOptions;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+mod archive;
+mod backup;
+mod history;
+mod relocation;
+mod restore;
+
+pub use backup::{BackupRotationHandle, spawn_backup_rotation};
+pub use history::{HistoryDrainHandle, HistoryWake};
+#[cfg(test)]
+pub(crate) use history::{
+    process_history_batch, spawn_history_drain, spawn_history_drain_observed,
 };
 
-const HISTORY_DRAIN_WORKER_ID: &str = "desktop-history-drain";
-const HISTORY_DRAIN_START_DELAY: Duration = Duration::from_secs(5);
-const HISTORY_DRAIN_MIN_IDLE_DELAY: Duration = Duration::from_millis(250);
-const HISTORY_DRAIN_MAX_IDLE_DELAY: Duration = Duration::from_secs(30);
-const HISTORY_DRAIN_LEASE_MS: i64 = 30_000;
-const HISTORY_PACK_INTERVAL: Duration = Duration::from_secs(10 * 60);
-const HISTORY_PACK_THRESHOLD: usize = 1_024;
-const HISTORY_DRAIN_BATCH_ITEMS: usize = 64;
 const ROLLBACK_PREFIX: &str = ".rollback-";
+
 const CANDIDATE_PREFIX: &str = ".restore-candidate-";
+
 const SAFETY_BACKUP_PREFIX: &str = ".pre-import-";
-
-type HistoryPublisher = Arc<dyn Fn(HistoryHeader) + Send + Sync>;
-pub(crate) type HistoryFailureObserver = Arc<dyn Fn() + Send + Sync>;
-
-pub(crate) fn process_history_batch<F>(stop: &AtomicBool, mut process: F) -> bool
-where
-    F: FnMut() -> bool,
-{
-    let mut idle = false;
-    for _ in 0..HISTORY_DRAIN_BATCH_ITEMS {
-        if stop.load(Ordering::Relaxed) {
-            break;
-        }
-        if !process() {
-            idle = true;
-            break;
-        }
-    }
-    idle
-}
-
-/// Wakes an idle history drain before its sleep ends, for example when sync
-/// applied remote revisions that are claimable at once.
-#[derive(Default)]
-pub struct HistoryWake {
-    pending: Mutex<bool>,
-    signal: Condvar,
-}
-
-impl HistoryWake {
-    pub fn notify(&self) {
-        if let Ok(mut pending) = self.pending.lock() {
-            *pending = true;
-        }
-        self.signal.notify_all();
-    }
-
-    fn wait(&self, stop: &AtomicBool, timeout: Duration) {
-        let Ok(pending) = self.pending.lock() else {
-            thread::sleep(timeout.min(HISTORY_DRAIN_MIN_IDLE_DELAY));
-            return;
-        };
-        if let Ok((mut pending, _)) = self.signal.wait_timeout_while(pending, timeout, |pending| {
-            !*pending && !stop.load(Ordering::Relaxed)
-        }) {
-            *pending = false;
-        }
-    }
-}
-
-pub(crate) fn history_idle_delay(next_claim_at: Option<i64>, now: i64) -> Duration {
-    match next_claim_at {
-        Some(at) if at > now => Duration::from_millis(at.saturating_sub(now) as u64)
-            .clamp(HISTORY_DRAIN_MIN_IDLE_DELAY, HISTORY_DRAIN_MAX_IDLE_DELAY),
-        Some(_) => HISTORY_DRAIN_MIN_IDLE_DELAY,
-        None => HISTORY_DRAIN_MAX_IDLE_DELAY,
-    }
-}
-
-pub struct HistoryDrainHandle {
-    stop: Arc<AtomicBool>,
-    wake: Arc<HistoryWake>,
-    worker: Mutex<Option<JoinHandle<()>>>,
-}
-
-impl HistoryDrainHandle {
-    pub fn shutdown(&self) {
-        self.stop.store(true, Ordering::Relaxed);
-        self.wake.notify();
-        if let Ok(mut guard) = self.worker.lock()
-            && let Some(handle) = guard.take()
-        {
-            let _ = handle.join();
-        }
-    }
-}
-
-#[cfg(test)]
-pub fn spawn_history_drain(
-    database_path: &Path,
-    repository_path: &Path,
-    now_millis: fn() -> i64,
-    publish: HistoryPublisher,
-) -> Result<HistoryDrainHandle, String> {
-    spawn_history_drain_observed(
-        database_path,
-        repository_path,
-        now_millis,
-        publish,
-        Arc::new(|| {}),
-    )
-}
-
-#[cfg(test)]
-pub(crate) fn spawn_history_drain_observed(
-    database_path: &Path,
-    repository_path: &Path,
-    now_millis: fn() -> i64,
-    publish: HistoryPublisher,
-    observe_failure: HistoryFailureObserver,
-) -> Result<HistoryDrainHandle, String> {
-    spawn_scheduled_history_drain(
-        database_path,
-        open_history_materializer(repository_path)?,
-        now_millis,
-        publish,
-        observe_failure,
-        Duration::ZERO,
-        Arc::new(HistoryWake::default()),
-    )
-}
-
-fn open_history_materializer(
-    repository_path: &Path,
-) -> Result<Arc<GitHistoryMaterializer>, String> {
-    GitHistoryMaterializer::open(repository_path)
-        .map(Arc::new)
-        .map_err(|error| format!("open {}: {error}", repository_path.display()))
-}
-
-/// The drain claims only after a plain read finds a due row, then sleeps
-/// until the earliest row becomes claimable, bounded so remote revisions
-/// that arrive without a wake still land. Loose Git objects are packed when
-/// the drain is idle.
-fn spawn_scheduled_history_drain(
-    database_path: &Path,
-    materializer: Arc<GitHistoryMaterializer>,
-    now_millis: fn() -> i64,
-    publish: HistoryPublisher,
-    observe_failure: HistoryFailureObserver,
-    start_delay: Duration,
-    wake: Arc<HistoryWake>,
-) -> Result<HistoryDrainHandle, String> {
-    let storage = Arc::new(
-        SqliteWorkspace::open(database_path)
-            .map_err(|error| format!("open {}: {error}", database_path.display()))?,
-    );
-    let worker = HistoryWorker::new(
-        HISTORY_DRAIN_WORKER_ID,
-        Arc::clone(&storage),
-        Arc::clone(&materializer),
-    )
-    .map_err(|error| error.to_string())?;
-    let stop = Arc::new(AtomicBool::new(false));
-    let stop_flag = Arc::clone(&stop);
-    let drain_wake = Arc::clone(&wake);
-    let handle = thread::Builder::new()
-        .name("skriuw-history-drain".into())
-        .spawn(move || {
-            if !start_delay.is_zero() {
-                drain_wake.wait(&stop_flag, start_delay);
-            }
-            let mut last_pack = Instant::now();
-            while !stop_flag.load(Ordering::Relaxed) {
-                let idle = process_history_batch(&stop_flag, || {
-                    match worker.process_next(now_millis(), HISTORY_DRAIN_LEASE_MS) {
-                        Ok(HistoryWorkResult::Materialized { header, .. }) => {
-                            publish(header);
-                            true
-                        }
-                        Ok(HistoryWorkResult::Idle) => false,
-                        Err(error) => {
-                            eprintln!("history drain failed: {error}");
-                            observe_failure();
-                            false
-                        }
-                    }
-                });
-                if !idle {
-                    thread::yield_now();
-                    continue;
-                }
-                if last_pack.elapsed() >= HISTORY_PACK_INTERVAL {
-                    if let Err(error) = materializer.pack_loose_objects(HISTORY_PACK_THRESHOLD) {
-                        eprintln!("history pack failed: {error}");
-                    }
-                    last_pack = Instant::now();
-                }
-                let delay = match storage.next_history_claim_at(HISTORY_DRAIN_LEASE_MS) {
-                    Ok(next_claim_at) => history_idle_delay(next_claim_at, now_millis()),
-                    Err(error) => {
-                        eprintln!("history schedule read failed: {error}");
-                        HISTORY_DRAIN_MIN_IDLE_DELAY
-                    }
-                };
-                drain_wake.wait(&stop_flag, delay);
-            }
-        })
-        .map_err(|error| error.to_string())?;
-    Ok(HistoryDrainHandle {
-        stop,
-        wake,
-        worker: Mutex::new(Some(handle)),
-    })
-}
-
-pub struct BackupRotationHandle {
-    stop: Arc<(Mutex<bool>, Condvar)>,
-    worker: Mutex<Option<JoinHandle<()>>>,
-}
-
-impl BackupRotationHandle {
-    pub fn shutdown(&self) {
-        let (stopped, wake) = &*self.stop;
-        if let Ok(mut flag) = stopped.lock() {
-            *flag = true;
-        }
-        wake.notify_all();
-        if let Ok(mut guard) = self.worker.lock()
-            && let Some(handle) = guard.take()
-        {
-            let _ = handle.join();
-        }
-    }
-}
-
-/// Runs scheduled backup rotation on its own thread. The first pass waits
-/// `start_delay` so a full backup never competes with startup; cadence is
-/// still enforced by the rotation itself, so a due backup only moves later.
-pub fn spawn_backup_rotation(
-    coordinator: Arc<MaintenanceCoordinator>,
-    start_delay: Duration,
-    retry_delay: Duration,
-) -> Result<BackupRotationHandle, String> {
-    let stop = Arc::new((Mutex::new(false), Condvar::new()));
-    let stop_signal = Arc::clone(&stop);
-    let handle = thread::Builder::new()
-        .name("skriuw-backup-rotation".into())
-        .spawn(move || {
-            let cadence = Duration::from_millis(BackupRetentionPolicy::default().cadence_ms as u64);
-            let wait = |delay: Duration| {
-                let (stopped, wake) = &*stop_signal;
-                let Ok(flag) = stopped.lock() else {
-                    return false;
-                };
-                let Ok((flag, _)) = wake.wait_timeout_while(flag, delay, |value| !*value) else {
-                    return false;
-                };
-                !*flag
-            };
-            if !wait(start_delay) {
-                return;
-            }
-            loop {
-                let now = (coordinator.now_millis)();
-                let delay = match coordinator.rotate_backups(false) {
-                    Ok(report) => rotation_delay(report.next_due_at, now, cadence, retry_delay),
-                    Err(_) => retry_delay,
-                };
-                if !wait(delay) {
-                    break;
-                }
-            }
-        })
-        .map_err(|error| error.to_string())?;
-    Ok(BackupRotationHandle {
-        stop,
-        worker: Mutex::new(Some(handle)),
-    })
-}
-
-fn rotation_delay(
-    next_due_at: Option<i64>,
-    now: i64,
-    cadence: Duration,
-    retry_delay: Duration,
-) -> Duration {
-    match next_due_at {
-        Some(due) if due > now => Duration::from_millis((due - now) as u64).min(cadence),
-        Some(_) => retry_delay,
-        None => cadence,
-    }
-}
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -332,25 +51,6 @@ pub struct ArchiveImportReport {
     pub images: usize,
     pub safety_backup_file_name: String,
     pub snapshot: WorkspaceSnapshot,
-}
-
-#[derive(Debug, Clone, Serialize, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct ArchiveImageBlob {
-    content_hash: String,
-    mime_type: String,
-    bytes_base64: String,
-}
-
-#[derive(Debug, Serialize, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct DesktopArchive {
-    #[serde(flatten)]
-    workspace: WorkspaceArchive,
-    #[serde(default)]
-    images: Vec<WorkspaceImage>,
-    #[serde(default)]
-    image_blobs: Vec<ArchiveImageBlob>,
 }
 
 #[derive(Debug, Serialize)]
@@ -507,423 +207,6 @@ impl MaintenanceCoordinator {
         }
     }
 
-    pub fn export_archive(&self, target: &Path) -> Result<ArchiveExportReport, Diagnostic> {
-        let _operation = self.begin("export")?;
-        if fs::symlink_metadata(target).is_ok() {
-            return Err(Diagnostic::new(
-                DiagnosticContext::Recovery,
-                DiagnosticCategory::AlreadyExists,
-                "export target already exists",
-            ));
-        }
-        let storage = SqliteWorkspace::open(&self.database_path).map_err(recovery_error)?;
-        let exported_at = (self.now_millis)();
-        let archive = storage
-            .export_archive(exported_at)
-            .map_err(recovery_error)?;
-        let images = storage.bootstrap().map_err(recovery_error)?.images;
-        drop(storage);
-        self.check_cancelled()?;
-        let image_store = ImageStore::open(self.blob_directory()).map_err(image_store_error)?;
-        let mut blobs = BTreeMap::new();
-        for image in &images {
-            let key = (image.content_hash.clone(), image.mime_type.clone());
-            if blobs.contains_key(&key) {
-                continue;
-            }
-            let bytes = image_store
-                .read(&image.content_hash, &image.mime_type)
-                .map_err(image_store_error)?;
-            if bytes.len() as i64 != image.byte_size {
-                return Err(Diagnostic::new(
-                    DiagnosticContext::Recovery,
-                    DiagnosticCategory::InvalidInput,
-                    "workspace image blob does not match its stored metadata",
-                ));
-            }
-            blobs.insert(key, BASE64.encode(bytes));
-        }
-        let desktop_archive = DesktopArchive {
-            workspace: archive.clone(),
-            images,
-            image_blobs: blobs
-                .into_iter()
-                .map(
-                    |((content_hash, mime_type), bytes_base64)| ArchiveImageBlob {
-                        content_hash,
-                        mime_type,
-                        bytes_base64,
-                    },
-                )
-                .collect(),
-        };
-        let mut bytes = serde_json::to_vec_pretty(&desktop_archive)
-            .map_err(|_| internal("workspace archive could not be serialized"))?;
-        bytes.push(b'\n');
-        write_new_file(target, &bytes)?;
-        Ok(ArchiveExportReport {
-            nodes: archive.nodes.len(),
-            documents: archive.documents.len(),
-            images: desktop_archive.images.len(),
-            exported_at,
-        })
-    }
-
-    pub fn import_archive(&self, source: &Path) -> Result<ArchiveImportReport, Diagnostic> {
-        self.import_archive_gated(source, |_| {})
-    }
-
-    fn import_archive_gated(
-        &self,
-        source: &Path,
-        after_safety_backup: impl FnOnce(&Self),
-    ) -> Result<ArchiveImportReport, Diagnostic> {
-        let _operation = self.begin("import")?;
-        let raw = fs::read(source).map_err(|_| {
-            Diagnostic::new(
-                DiagnosticContext::Recovery,
-                DiagnosticCategory::NotFound,
-                "workspace archive could not be read",
-            )
-        })?;
-        let desktop_archive = serde_json::from_slice::<DesktopArchive>(&raw).map_err(|_| {
-            Diagnostic::new(
-                DiagnosticContext::Recovery,
-                DiagnosticCategory::InvalidInput,
-                "workspace archive is not valid JSON",
-            )
-        })?;
-        desktop_archive.workspace.validate().map_err(|_| {
-            Diagnostic::new(
-                DiagnosticContext::Recovery,
-                DiagnosticCategory::InvalidInput,
-                "workspace archive is invalid",
-            )
-        })?;
-        self.validate_desktop_archive(&desktop_archive)?;
-        self.restore_archive_image_blobs(&desktop_archive)?;
-        self.check_cancelled()?;
-
-        self.stop_active_workspace()?;
-        let result = self.import_into_stopped_workspace(&desktop_archive, after_safety_backup);
-        if result.is_err() {
-            self.reopen_workspace_after_failure();
-        }
-        result
-    }
-
-    fn import_into_stopped_workspace(
-        &self,
-        desktop_archive: &DesktopArchive,
-        after_safety_backup: impl FnOnce(&Self),
-    ) -> Result<ArchiveImportReport, Diagnostic> {
-        let storage = SqliteWorkspace::open(&self.database_path).map_err(recovery_error)?;
-        let safety_backup_file_name = format!(
-            "{}{}{}.sqlite",
-            database_file_name(&self.database_path)?,
-            SAFETY_BACKUP_PREFIX,
-            (self.now_millis)()
-        );
-        let safety_backup = self.database_path.with_file_name(&safety_backup_file_name);
-        storage
-            .backup_to(&safety_backup)
-            .map_err(|error| error.diagnostic(DiagnosticContext::Backup))?;
-        after_safety_backup(self);
-        if let Err(cancelled) = self.check_cancelled() {
-            let _ = fs::remove_file(&safety_backup);
-            return Err(cancelled);
-        }
-        let summary = storage
-            .replace_from_archive(&desktop_archive.workspace)
-            .map_err(recovery_error)?;
-        let image_operations =
-            desktop_archive.images.iter().cloned().map(|image| {
-                WorkspaceOperationEnvelope::v1(WorkspaceOperation::AttachImage { image })
-            });
-        storage
-            .apply_operations(&image_operations.collect::<Vec<_>>())
-            .map_err(recovery_error)?;
-        let snapshot = storage.bootstrap().map_err(recovery_error)?;
-        self.publish_workspace(WorkspaceRuntime::spawn(storage))?;
-        Ok(ArchiveImportReport {
-            nodes: summary.nodes,
-            documents: summary.documents,
-            images: desktop_archive.images.len(),
-            safety_backup_file_name,
-            snapshot,
-        })
-    }
-
-    pub fn rotate_backups(&self, force: bool) -> Result<BackupRotationReport, Diagnostic> {
-        let _operation = self.begin("backup")?;
-        let mut policy = BackupRetentionPolicy::default();
-        if force {
-            policy.cadence_ms = 1;
-        }
-        let storage = SqliteWorkspace::open(&self.database_path)
-            .map_err(|error| error.diagnostic(DiagnosticContext::Backup))?;
-        let outcome = storage
-            .create_scheduled_backup(&self.recovery_directory, (self.now_millis)(), policy)
-            .map_err(|error| error.diagnostic(DiagnosticContext::Backup))?;
-        Ok(match outcome {
-            BackupRotationOutcome::Skipped { next_due_at } => BackupRotationReport {
-                status: "skipped",
-                artifact_file_name: None,
-                pruned: 0,
-                next_due_at: Some(next_due_at),
-            },
-            BackupRotationOutcome::Created {
-                artifact, pruned, ..
-            } => {
-                self.copy_backup_images(&artifact.filename)?;
-                for filename in &pruned {
-                    let _ = fs::remove_dir_all(backup_blob_directory(
-                        &self.recovery_directory,
-                        filename,
-                    ));
-                }
-                BackupRotationReport {
-                    status: "created",
-                    artifact_file_name: Some(artifact.filename),
-                    pruned: pruned.len(),
-                    next_due_at: None,
-                }
-            }
-        })
-    }
-
-    pub fn recovery_inventory(&self) -> Result<RecoveryInventoryReport, Diagnostic> {
-        let manifest = SqliteWorkspace::read_recovery_manifest(&self.recovery_directory)
-            .map_err(recovery_error)?;
-        Ok(RecoveryInventoryReport {
-            manifest,
-            rollbacks: self.list_rollback_artifacts()?,
-        })
-    }
-
-    fn list_rollback_artifacts(&self) -> Result<Vec<RollbackArtifactReport>, Diagnostic> {
-        let directory = self.database_path.parent().unwrap_or(Path::new("."));
-        let database_name = database_file_name(&self.database_path)?;
-        let prefix = format!("{database_name}{ROLLBACK_PREFIX}");
-        let mut rollbacks = Vec::new();
-        let entries = match fs::read_dir(directory) {
-            Ok(entries) => entries,
-            Err(_) => return Ok(rollbacks),
-        };
-        for entry in entries.flatten() {
-            let Some(file_name) = entry.file_name().to_str().map(str::to_owned) else {
-                continue;
-            };
-            let Some(created_at) = file_name
-                .strip_prefix(&prefix)
-                .and_then(|value| value.parse::<i64>().ok())
-            else {
-                continue;
-            };
-            let Ok(metadata) = entry.metadata() else {
-                continue;
-            };
-            if !metadata.file_type().is_file() {
-                continue;
-            }
-            rollbacks.push(RollbackArtifactReport {
-                file_name,
-                created_at,
-                size_bytes: metadata.len(),
-            });
-        }
-        rollbacks.sort_by_key(|rollback| std::cmp::Reverse(rollback.created_at));
-        Ok(rollbacks)
-    }
-
-    pub fn restore_backup(
-        &self,
-        artifact_file_name: &str,
-    ) -> Result<DatabaseSwapReport, Diagnostic> {
-        self.restore_backup_gated(artifact_file_name, |_| Ok(()))
-    }
-
-    fn restore_backup_gated(
-        &self,
-        artifact_file_name: &str,
-        mut gate: impl FnMut(DatabaseSwapStage) -> Result<(), String>,
-    ) -> Result<DatabaseSwapReport, Diagnostic> {
-        let _operation = self.begin("restore")?;
-        let manifest = SqliteWorkspace::read_recovery_manifest(&self.recovery_directory)
-            .map_err(recovery_error)?
-            .ok_or_else(|| {
-                Diagnostic::new(
-                    DiagnosticContext::Recovery,
-                    DiagnosticCategory::NotFound,
-                    "recovery manifest was not found",
-                )
-            })?;
-        if !manifest
-            .artifacts
-            .iter()
-            .any(|artifact| artifact.filename == artifact_file_name)
-        {
-            return Err(Diagnostic::new(
-                DiagnosticContext::Recovery,
-                DiagnosticCategory::InvalidInput,
-                "backup artifact is not listed in the recovery manifest",
-            ));
-        }
-        self.check_cancelled()?;
-
-        let now = (self.now_millis)();
-        let database_name = database_file_name(&self.database_path)?;
-        let candidate = self
-            .database_path
-            .with_file_name(format!("{database_name}{CANDIDATE_PREFIX}{now}"));
-        let rollback_file_name = format!("{database_name}{ROLLBACK_PREFIX}{now}");
-        let rollback = self.database_path.with_file_name(&rollback_file_name);
-        SqliteWorkspace::restore_backup_to(
-            self.recovery_directory.join(artifact_file_name),
-            &candidate,
-        )
-        .map_err(recovery_error)?;
-        let candidate_images = SqliteWorkspace::verify_database_file(&candidate)
-            .map_err(recovery_error)?
-            .images;
-        if let Err(error) = self.restore_backup_images(artifact_file_name, &candidate_images) {
-            let _ = fs::remove_file(&candidate);
-            return Err(error);
-        }
-        if let Err(cancelled) = self.check_cancelled() {
-            let _ = fs::remove_file(&candidate);
-            return Err(cancelled);
-        }
-
-        let runtime = self.stop_active_workspace()?;
-        let cancel = Arc::clone(&self.cancel);
-        let outcome = replace_live_database_gated(
-            &runtime,
-            &self.database_path,
-            &candidate,
-            &rollback,
-            |stage| {
-                if cancel.load(Ordering::Relaxed) {
-                    return Err("maintenance operation was cancelled".into());
-                }
-                gate(stage)
-            },
-        );
-        match outcome {
-            Ok(DatabaseSwapOutcome::Replaced {
-                runtime, snapshot, ..
-            }) => {
-                self.publish_workspace(runtime)?;
-                Ok(DatabaseSwapReport {
-                    status: "replaced",
-                    snapshot,
-                    rollback_file_name: Some(rollback_file_name),
-                    failure: None,
-                })
-            }
-            Ok(DatabaseSwapOutcome::RolledBack {
-                runtime,
-                snapshot,
-                failure,
-            }) => {
-                let _ = fs::remove_file(&candidate);
-                self.publish_workspace(runtime)?;
-                Ok(DatabaseSwapReport {
-                    status: "rolledBack",
-                    snapshot,
-                    rollback_file_name: None,
-                    failure: Some(failure.diagnostic().to_string()),
-                })
-            }
-            Err(error) => {
-                let _ = fs::remove_file(&candidate);
-                self.reopen_workspace_after_failure();
-                Err(error.diagnostic())
-            }
-        }
-    }
-
-    /// Copies the workspace database plus the `blobs`, `history`, and
-    /// `recovery` sidecar directories into `target_directory`, then runs
-    /// `finalize` (the caller persists the new location there). On success the
-    /// workspace is left stopped: the caller must restart the process so every
-    /// component reopens at the new location. On any failure the original
-    /// workspace is reopened and nothing is switched over.
-    pub fn relocate_to(
-        &self,
-        target_directory: &Path,
-        finalize: impl FnOnce() -> Result<(), String>,
-    ) -> Result<RelocationReport, Diagnostic> {
-        let _operation = self.begin("relocate")?;
-        let database_name = database_file_name(&self.database_path)?;
-        fs::create_dir_all(target_directory)
-            .map_err(|_| relocation_error("target directory could not be created"))?;
-        let source_directory = self.database_path.parent().unwrap_or(Path::new("."));
-        if let (Ok(source), Ok(target)) = (
-            fs::canonicalize(source_directory),
-            fs::canonicalize(target_directory),
-        ) && source == target
-        {
-            return Err(Diagnostic::new(
-                DiagnosticContext::Recovery,
-                DiagnosticCategory::InvalidInput,
-                "target directory is already the storage location",
-            ));
-        }
-        let target_database = target_directory.join(&database_name);
-        if fs::symlink_metadata(&target_database).is_ok() {
-            return Err(Diagnostic::new(
-                DiagnosticContext::Recovery,
-                DiagnosticCategory::AlreadyExists,
-                "target directory already contains a workspace database",
-            ));
-        }
-        self.check_cancelled()?;
-
-        self.stop_active_workspace()?;
-        let result = self.copy_workspace_into(target_directory, &target_database, finalize);
-        if result.is_err() {
-            self.reopen_workspace_after_failure();
-        }
-        result
-    }
-
-    fn copy_workspace_into(
-        &self,
-        target_directory: &Path,
-        target_database: &Path,
-        finalize: impl FnOnce() -> Result<(), String>,
-    ) -> Result<RelocationReport, Diagnostic> {
-        let storage = SqliteWorkspace::open(&self.database_path).map_err(recovery_error)?;
-        let seal = storage.workspace_seal().map_err(recovery_error)?;
-        storage
-            .backup_to(target_database)
-            .map_err(|error| error.diagnostic(DiagnosticContext::Backup))?;
-        drop(storage);
-        if let Some(seal) = seal {
-            let carried = SqliteWorkspace::open(target_database)
-                .and_then(|moved| moved.set_workspace_seal(&seal));
-            if let Err(error) = carried {
-                let _ = fs::remove_file(target_database);
-                return Err(error.diagnostic(DiagnosticContext::Backup));
-            }
-        }
-        let mut copied_files = 1;
-        let source_directory = self.database_path.parent().unwrap_or(Path::new("."));
-        for sidecar in ["blobs", "history", "recovery"] {
-            let source = source_directory.join(sidecar);
-            if source.is_dir() {
-                copied_files += copy_directory(&source, &target_directory.join(sidecar))?;
-            }
-        }
-        if let Err(cancelled) = self.check_cancelled() {
-            let _ = fs::remove_file(target_database);
-            return Err(cancelled);
-        }
-        finalize().map_err(|_| relocation_error("new storage location could not be recorded"))?;
-        Ok(RelocationReport { copied_files })
-    }
-
     fn begin(&self, label: &'static str) -> Result<OperationGuard<'_>, Diagnostic> {
         let mut operation = self
             .operation
@@ -957,199 +240,6 @@ impl MaintenanceCoordinator {
             .parent()
             .unwrap_or(Path::new("."))
             .join("blobs")
-    }
-
-    fn validate_desktop_archive(&self, archive: &DesktopArchive) -> Result<(), Diagnostic> {
-        let note_ids = archive
-            .workspace
-            .nodes
-            .iter()
-            .filter(|node| node.kind == skriuw_domain::NodeKind::Note)
-            .map(|node| node.id.as_str())
-            .collect::<BTreeSet<_>>();
-        let mut blob_keys = BTreeSet::new();
-        let image_owners = archive
-            .images
-            .iter()
-            .map(|image| (image.id.as_str(), image.note_id.as_str()))
-            .collect::<BTreeSet<_>>();
-        for blob in &archive.image_blobs {
-            let key = (blob.content_hash.as_str(), blob.mime_type.as_str());
-            if !blob_keys.insert(key) || BASE64.decode(&blob.bytes_base64).is_err() {
-                return Err(Diagnostic::new(
-                    DiagnosticContext::Recovery,
-                    DiagnosticCategory::InvalidInput,
-                    "workspace archive has invalid image data",
-                ));
-            }
-        }
-        for image in &archive.images {
-            image.validate().map_err(|_| {
-                Diagnostic::new(
-                    DiagnosticContext::Recovery,
-                    DiagnosticCategory::InvalidInput,
-                    "workspace archive has invalid image metadata",
-                )
-            })?;
-            if !note_ids.contains(image.note_id.as_str())
-                || !blob_keys.contains(&(image.content_hash.as_str(), image.mime_type.as_str()))
-            {
-                return Err(Diagnostic::new(
-                    DiagnosticContext::Recovery,
-                    DiagnosticCategory::InvalidInput,
-                    "workspace archive is missing image data",
-                ));
-            }
-        }
-        for node in &archive.workspace.nodes {
-            if let Some(cover_image_id) = node.cover_image_id.as_deref()
-                && !image_owners.contains(&(cover_image_id, node.id.as_str()))
-            {
-                return Err(Diagnostic::new(
-                    DiagnosticContext::Recovery,
-                    DiagnosticCategory::InvalidInput,
-                    "workspace archive is missing cover image data",
-                ));
-            }
-        }
-        Ok(())
-    }
-
-    fn restore_archive_image_blobs(&self, archive: &DesktopArchive) -> Result<(), Diagnostic> {
-        if archive.images.is_empty() {
-            return Ok(());
-        }
-        let expected_sizes = archive
-            .images
-            .iter()
-            .map(|image| {
-                (
-                    (image.content_hash.as_str(), image.mime_type.as_str()),
-                    image.byte_size,
-                )
-            })
-            .collect::<BTreeMap<_, _>>();
-        let image_store = ImageStore::open(self.blob_directory()).map_err(image_store_error)?;
-        for blob in &archive.image_blobs {
-            let bytes = BASE64.decode(&blob.bytes_base64).map_err(|_| {
-                Diagnostic::new(
-                    DiagnosticContext::Recovery,
-                    DiagnosticCategory::InvalidInput,
-                    "workspace archive has invalid image data",
-                )
-            })?;
-            let stored = image_store.put(&bytes).map_err(image_store_error)?;
-            if stored.content_hash != blob.content_hash
-                || stored.mime_type != blob.mime_type
-                || expected_sizes
-                    .get(&(blob.content_hash.as_str(), blob.mime_type.as_str()))
-                    .is_some_and(|size| *size != stored.byte_size as i64)
-            {
-                return Err(Diagnostic::new(
-                    DiagnosticContext::Recovery,
-                    DiagnosticCategory::InvalidInput,
-                    "workspace archive image data does not match its metadata",
-                ));
-            }
-        }
-        Ok(())
-    }
-
-    /// The artifact was verified twice by `create_scheduled_backup`, so only
-    /// its image rows are read here. Restore re-verifies the artifact and
-    /// re-hashes every blob it copies back.
-    fn copy_backup_images(&self, artifact_file_name: &str) -> Result<(), Diagnostic> {
-        let backup_database = self.recovery_directory.join(artifact_file_name);
-        let images =
-            SqliteWorkspace::read_database_images(&backup_database).map_err(recovery_error)?;
-        let target = backup_blob_directory(&self.recovery_directory, artifact_file_name);
-        if fs::symlink_metadata(&target).is_ok() {
-            return Err(Diagnostic::new(
-                DiagnosticContext::Backup,
-                DiagnosticCategory::AlreadyExists,
-                "backup image data already exists",
-            ));
-        }
-        let temporary = target.with_file_name(format!(
-            ".{}.partial",
-            target
-                .file_name()
-                .and_then(|name| name.to_str())
-                .unwrap_or("backup-images")
-        ));
-        let result = (|| {
-            let source = ImageStore::open(self.blob_directory()).map_err(image_store_error)?;
-            let destination = ImageStore::open(&temporary).map_err(image_store_error)?;
-            let mut copied = BTreeSet::new();
-            for image in images {
-                let key = (image.content_hash.clone(), image.mime_type.clone());
-                if !copied.insert(key) {
-                    continue;
-                }
-                if !link_backup_image(&source, &destination, &image)? {
-                    copy_backup_image(&source, &destination, &image)?;
-                }
-            }
-            fs::rename(&temporary, &target).map_err(|_| {
-                Diagnostic::new(
-                    DiagnosticContext::Backup,
-                    DiagnosticCategory::Backend,
-                    "backup image data could not be published",
-                )
-            })
-        })();
-        if result.is_err() {
-            let _ = fs::remove_dir_all(&temporary);
-        }
-        result
-    }
-
-    fn restore_backup_images(
-        &self,
-        artifact_file_name: &str,
-        images: &[WorkspaceImage],
-    ) -> Result<(), Diagnostic> {
-        if images.is_empty() {
-            return Ok(());
-        }
-        let source_directory = backup_blob_directory(&self.recovery_directory, artifact_file_name);
-        if !source_directory.is_dir() {
-            return Err(Diagnostic::new(
-                DiagnosticContext::Recovery,
-                DiagnosticCategory::NotFound,
-                "backup image data is unavailable",
-            ));
-        }
-        let source = ImageStore::open(source_directory).map_err(image_store_error)?;
-        let destination = ImageStore::open(self.blob_directory()).map_err(image_store_error)?;
-        let mut copied = BTreeSet::new();
-        for image in images {
-            let key = (image.content_hash.clone(), image.mime_type.clone());
-            if !copied.insert(key) {
-                continue;
-            }
-            let bytes = source
-                .read(&image.content_hash, &image.mime_type)
-                .map_err(|_| {
-                    Diagnostic::new(
-                        DiagnosticContext::Recovery,
-                        DiagnosticCategory::NotFound,
-                        "backup image data is incomplete",
-                    )
-                })?;
-            let stored = destination.put(&bytes).map_err(image_store_error)?;
-            if stored.content_hash != image.content_hash
-                || stored.mime_type != image.mime_type
-                || stored.byte_size as i64 != image.byte_size
-            {
-                return Err(Diagnostic::new(
-                    DiagnosticContext::Recovery,
-                    DiagnosticCategory::InvalidInput,
-                    "backup image data does not match its stored metadata",
-                ));
-            }
-        }
-        Ok(())
     }
 
     fn stop_active_workspace(&self) -> Result<WorkspaceRuntime, Diagnostic> {
@@ -1207,102 +297,11 @@ impl MaintenanceCoordinator {
     }
 }
 
-fn copy_directory(source: &Path, target: &Path) -> Result<usize, Diagnostic> {
-    fs::create_dir_all(target)
-        .map_err(|_| relocation_error("workspace files could not be copied"))?;
-    let mut copied = 0;
-    let entries = fs::read_dir(source)
-        .map_err(|_| relocation_error("workspace files could not be copied"))?;
-    for entry in entries {
-        let entry = entry.map_err(|_| relocation_error("workspace files could not be copied"))?;
-        let file_type = entry
-            .file_type()
-            .map_err(|_| relocation_error("workspace files could not be copied"))?;
-        let destination = target.join(entry.file_name());
-        if file_type.is_dir() {
-            copied += copy_directory(&entry.path(), &destination)?;
-        } else if file_type.is_file() {
-            fs::copy(entry.path(), &destination)
-                .map_err(|_| relocation_error("workspace files could not be copied"))?;
-            copied += 1;
-        }
-    }
-    Ok(copied)
-}
-
-/// Blobs are content-addressed and never rewritten in place, so a hard link
-/// shares one immutable file between the live store and a backup. Returns
-/// `false` when linking is unavailable, for example across devices.
-fn link_backup_image(
-    source: &ImageStore,
-    destination: &ImageStore,
-    image: &WorkspaceImage,
-) -> Result<bool, Diagnostic> {
-    let from = source
-        .blob_path(&image.content_hash, &image.mime_type)
-        .map_err(image_store_error)?;
-    let to = destination
-        .blob_path(&image.content_hash, &image.mime_type)
-        .map_err(image_store_error)?;
-    let metadata = fs::symlink_metadata(&from).map_err(|_| {
-        Diagnostic::new(
-            DiagnosticContext::Backup,
-            DiagnosticCategory::NotFound,
-            "workspace image blob is missing",
-        )
-    })?;
-    if !metadata.file_type().is_file() || metadata.len() as i64 != image.byte_size {
-        return Err(blob_metadata_mismatch());
-    }
-    source
-        .verify(&image.content_hash, &image.mime_type)
-        .map_err(|_| blob_metadata_mismatch())?;
-    Ok(fs::hard_link(&from, &to).is_ok())
-}
-
-fn copy_backup_image(
-    source: &ImageStore,
-    destination: &ImageStore,
-    image: &WorkspaceImage,
-) -> Result<(), Diagnostic> {
-    let bytes = source
-        .read(&image.content_hash, &image.mime_type)
-        .map_err(image_store_error)?;
-    let stored = destination.put(&bytes).map_err(image_store_error)?;
-    if stored.content_hash != image.content_hash
-        || stored.mime_type != image.mime_type
-        || stored.byte_size as i64 != image.byte_size
-    {
-        return Err(blob_metadata_mismatch());
-    }
-    Ok(())
-}
-
-fn blob_metadata_mismatch() -> Diagnostic {
-    Diagnostic::new(
-        DiagnosticContext::Backup,
-        DiagnosticCategory::InvalidInput,
-        "workspace image blob does not match its stored metadata",
-    )
-}
-
-fn relocation_error(message: &str) -> Diagnostic {
-    Diagnostic::new(
-        DiagnosticContext::Recovery,
-        DiagnosticCategory::Backend,
-        message,
-    )
-}
-
 fn database_file_name(path: &Path) -> Result<String, Diagnostic> {
     path.file_name()
         .and_then(|name| name.to_str())
         .map(str::to_owned)
         .ok_or_else(|| internal("database path has no file name"))
-}
-
-fn backup_blob_directory(recovery_directory: &Path, artifact_file_name: &str) -> PathBuf {
-    recovery_directory.join(format!("{artifact_file_name}.blobs"))
 }
 
 fn write_new_file(target: &Path, bytes: &[u8]) -> Result<(), Diagnostic> {
@@ -1573,7 +572,7 @@ mod tests {
             .coordinator
             .export_archive(&archive_path)
             .expect("export archive");
-        let desktop = serde_json::from_slice::<super::DesktopArchive>(
+        let desktop = serde_json::from_slice::<super::archive::DesktopArchive>(
             &fs::read(&archive_path).expect("read archive"),
         )
         .expect("parse desktop archive");
@@ -1864,8 +863,11 @@ mod tests {
             .expect("create backup");
         let artifact = backup.artifact_file_name.expect("backup artifact");
         assert!(
-            super::backup_blob_directory(&fixture.directory.path().join("recovery"), &artifact)
-                .is_dir()
+            super::backup::backup_blob_directory(
+                &fixture.directory.path().join("recovery"),
+                &artifact
+            )
+            .is_dir()
         );
         let image_store =
             ImageStore::open(fixture.directory.path().join("blobs")).expect("open image store");
@@ -2216,24 +1218,24 @@ mod tests {
     #[test]
     fn history_idle_delay_sleeps_until_the_next_claim_within_bounds() {
         assert_eq!(
-            super::history_idle_delay(None, 0),
-            super::HISTORY_DRAIN_MAX_IDLE_DELAY
+            super::history::history_idle_delay(None, 0),
+            super::history::HISTORY_DRAIN_MAX_IDLE_DELAY
         );
         assert_eq!(
-            super::history_idle_delay(Some(10), 20),
-            super::HISTORY_DRAIN_MIN_IDLE_DELAY
+            super::history::history_idle_delay(Some(10), 20),
+            super::history::HISTORY_DRAIN_MIN_IDLE_DELAY
         );
         assert_eq!(
-            super::history_idle_delay(Some(1_010), 1_000),
-            super::HISTORY_DRAIN_MIN_IDLE_DELAY
+            super::history::history_idle_delay(Some(1_010), 1_000),
+            super::history::HISTORY_DRAIN_MIN_IDLE_DELAY
         );
         assert_eq!(
-            super::history_idle_delay(Some(5_000), 1_000),
+            super::history::history_idle_delay(Some(5_000), 1_000),
             Duration::from_secs(4)
         );
         assert_eq!(
-            super::history_idle_delay(Some(i64::MAX), 0),
-            super::HISTORY_DRAIN_MAX_IDLE_DELAY
+            super::history::history_idle_delay(Some(i64::MAX), 0),
+            super::history::HISTORY_DRAIN_MAX_IDLE_DELAY
         );
     }
 
@@ -2316,7 +1318,7 @@ mod tests {
             .expect("live store")
             .blob_path(&image.content_hash, &image.mime_type)
             .expect("live path");
-        let backup = ImageStore::open(super::backup_blob_directory(
+        let backup = ImageStore::open(super::backup::backup_blob_directory(
             &fixture.directory.path().join("recovery"),
             &artifact,
         ))
@@ -2373,14 +1375,20 @@ mod tests {
         let cadence = Duration::from_secs(60);
         let retry = Duration::from_secs(5);
         assert_eq!(
-            super::rotation_delay(Some(1_000), 0, cadence, retry),
+            super::backup::rotation_delay(Some(1_000), 0, cadence, retry),
             Duration::from_secs(1)
         );
         assert_eq!(
-            super::rotation_delay(Some(i64::MAX), 0, cadence, retry),
+            super::backup::rotation_delay(Some(i64::MAX), 0, cadence, retry),
             cadence
         );
-        assert_eq!(super::rotation_delay(Some(100), 200, cadence, retry), retry);
-        assert_eq!(super::rotation_delay(None, 0, cadence, retry), cadence);
+        assert_eq!(
+            super::backup::rotation_delay(Some(100), 200, cadence, retry),
+            retry
+        );
+        assert_eq!(
+            super::backup::rotation_delay(None, 0, cadence, retry),
+            cadence
+        );
     }
 }

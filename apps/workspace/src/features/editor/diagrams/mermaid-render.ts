@@ -1,3 +1,4 @@
+import { currentLanguage, t } from "@/shared/i18n/translate";
 export type MermaidFamily = "flowchart" | "sequence" | "state" | "class" | "er" | "unsupported";
 
 export type MermaidPalette = {
@@ -35,16 +36,29 @@ export const RENDERABLE_MERMAID_FAMILIES: readonly Exclude<MermaidFamily, "unsup
   "er",
 ];
 
-export const MERMAID_UNSUPPORTED_NOTE =
-  "Rendering supports flowchart, sequence, state, class, and ER diagrams.";
+export function mermaidUnsupportedNote(): string {
+  return t("editor.mermaidUnsupported");
+}
 
 export const MERMAID_FAMILY_LABELS: Record<MermaidFamily, string> = {
-  flowchart: "Flowchart",
-  sequence: "Sequence diagram",
-  state: "State diagram",
-  class: "Class diagram",
-  er: "Entity relationship diagram",
-  unsupported: "Diagram",
+  get flowchart() {
+    return t("editor.familyFlowchart");
+  },
+  get sequence() {
+    return t("editor.familySequence");
+  },
+  get state() {
+    return t("editor.familyState");
+  },
+  get class() {
+    return t("editor.familyClass");
+  },
+  get er() {
+    return t("editor.familyEr");
+  },
+  get unsupported() {
+    return t("editor.familyUnsupported");
+  },
 };
 
 const RENDER_CACHE_LIMIT = 64;
@@ -163,7 +177,7 @@ function svgDimension(svg: string, name: "width" | "height"): number {
 }
 
 function cacheKey(source: string, palette: MermaidPalette, options: MermaidRenderOptions): string {
-  return JSON.stringify([source, palette, options.animate, options.font]);
+  return JSON.stringify([source, palette, options.animate, options.font, currentLanguage()]);
 }
 
 function remember(key: string, result: MermaidRenderResult): MermaidRenderResult {
@@ -205,7 +219,7 @@ export function preloadMermaidRenderer(): void {
 function errorMessage(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error);
   const message = raw.trim();
-  return message === "" ? "The diagram could not be rendered." : message;
+  return message === "" ? t("editor.diagramRenderFailed") : message;
 }
 
 export async function renderMermaidSvg(
@@ -218,7 +232,7 @@ export async function renderMermaidSvg(
   const cached = renderCache.get(key);
   if (cached) return cached;
   if (detectMermaidFamily(source) === "unsupported") {
-    return remember(key, { ok: false, message: MERMAID_UNSUPPORTED_NOTE });
+    return remember(key, { ok: false, message: mermaidUnsupportedNote() });
   }
   try {
     const renderer = render ?? (await loadLibrary());
@@ -236,7 +250,7 @@ export async function renderMermaidSvg(
     const width = svgDimension(svg, "width");
     const height = svgDimension(svg, "height");
     if (width <= 0 || height <= 0) {
-      return remember(key, { ok: false, message: "The diagram has nothing to draw yet." });
+      return remember(key, { ok: false, message: t("editor.diagramEmpty") });
     }
     return remember(key, { ok: true, svg, width, height });
   } catch (error) {
@@ -258,21 +272,33 @@ export type MermaidTemplate = {
 function template(
   id: MermaidTemplate["id"],
   family: MermaidTemplate["family"],
-  label: string,
-  subtext: string,
+  label: () => string,
+  subtext: () => string,
   aliases: readonly string[],
   source: string,
   firstToken: string,
 ): MermaidTemplate {
-  return { id, family, label, subtext, aliases, source, caret: source.indexOf(firstToken) };
+  return {
+    id,
+    family,
+    get label() {
+      return label();
+    },
+    get subtext() {
+      return subtext();
+    },
+    aliases,
+    source,
+    caret: source.indexOf(firstToken),
+  };
 }
 
 export const mermaidTemplates: readonly MermaidTemplate[] = [
   template(
     "sequence-diagram",
     "sequence",
-    "Sequence diagram",
-    "Messages between participants, rendered from Mermaid",
+    () => t("editor.sequenceTemplate"),
+    () => t("editor.sequenceTemplateDescription"),
     ["sequence", "mermaid", "messages", "participants"],
     "sequenceDiagram\n  Alice->>Bob: Hello\n  Bob-->>Alice: Hi",
     "Alice",
@@ -280,8 +306,8 @@ export const mermaidTemplates: readonly MermaidTemplate[] = [
   template(
     "state-diagram",
     "state",
-    "State diagram",
-    "States and transitions, rendered from Mermaid",
+    () => t("editor.stateTemplate"),
+    () => t("editor.stateTemplateDescription"),
     ["state", "mermaid", "transitions", "machine"],
     "stateDiagram-v2\n  [*] --> Idle\n  Idle --> Running: start\n  Running --> [*]",
     "Idle",
@@ -289,8 +315,8 @@ export const mermaidTemplates: readonly MermaidTemplate[] = [
   template(
     "class-diagram",
     "class",
-    "Class diagram",
-    "Classes and relations, rendered from Mermaid",
+    () => t("editor.classTemplate"),
+    () => t("editor.classTemplateDescription"),
     ["class", "mermaid", "uml", "model"],
     "classDiagram\n  class Note {\n    +string title\n    +open()\n  }\n  Note --> Tag",
     "Note",
@@ -298,8 +324,8 @@ export const mermaidTemplates: readonly MermaidTemplate[] = [
   template(
     "er-diagram",
     "er",
-    "ER diagram",
-    "Entities and relationships, rendered from Mermaid",
+    () => t("editor.erTemplate"),
+    () => t("editor.erTemplateDescription"),
     ["er", "mermaid", "entity", "relationship", "database"],
     "erDiagram\n  NOTE ||--o{ TAG : has",
     "NOTE",

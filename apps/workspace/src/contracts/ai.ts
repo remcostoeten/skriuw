@@ -146,6 +146,7 @@ export type RemoteAiCatalog = {
   version: number;
   pricingAsOf: string;
   models: RemoteAiModel[];
+  deprecated?: { providerId: string; modelId: string }[];
 };
 
 export type RemoteAiModelSource = "catalog" | "fetched";
@@ -163,6 +164,13 @@ export type RemoteAiModelListing = {
 export type RemoteAiModelDirectory = {
   pricingAsOf: string;
   models: RemoteAiModelListing[];
+};
+
+export type RemoteAiSourceRefresh = {
+  directory: RemoteAiModelDirectory;
+  catalogCheckedAtMs: number | null;
+  catalogError: string | null;
+  providerErrors: AiProviderError[];
 };
 
 export type AiRunState = "done" | "cancelled" | "timed_out" | "failed";

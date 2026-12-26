@@ -4,6 +4,8 @@ import { ChevronLeftIcon, ChevronRightIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { replaceStringValue } from "./editor-model";
 import { PropertyPopover } from "./popover";
+import { localDateFormat } from "@/shared/i18n/format";
+import { useT } from "@/shared/i18n/use-t";
 
 type DateValue = Extract<NotePropertyValue, { type: "date" }>;
 
@@ -13,7 +15,15 @@ type Props = {
   onUpdate: (property: NoteProperty) => void;
 };
 
-const WEEKDAY_LABELS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"] as const;
+const WEEKDAY_KEYS = [
+  "noteChrome.weekdayMonday",
+  "noteChrome.weekdayTuesday",
+  "noteChrome.weekdayWednesday",
+  "noteChrome.weekdayThursday",
+  "noteChrome.weekdayFriday",
+  "noteChrome.weekdaySaturday",
+  "noteChrome.weekdaySunday",
+] as const;
 const GRID_CELLS = 42;
 
 const navButtonClass =
@@ -42,19 +52,11 @@ function sameDay(left: Date, right: Date): boolean {
   );
 }
 
-function formatDisplayDate(date: Date): string {
-  return new Intl.DateTimeFormat(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(date);
-}
-
-function formatMonthTitle(date: Date): string {
-  return new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(date);
-}
+const displayDate = localDateFormat({ month: "short", day: "numeric", year: "numeric" });
+const monthTitle = localDateFormat({ month: "long", year: "numeric" });
 
 export function DateValueEditor({ property, value, onUpdate }: Props) {
+  const t = useT();
   const selected = parseIsoDate(value.value);
 
   function commit(next: string): void {
@@ -70,7 +72,7 @@ export function DateValueEditor({ property, value, onUpdate }: Props) {
         <button
           type="button"
           onClick={toggle}
-          aria-label={`${property.name} value`}
+          aria-label={t("noteChrome.valueLabel", { name: property.name })}
           aria-haspopup="dialog"
           aria-expanded={open}
           className={cn(
@@ -78,7 +80,9 @@ export function DateValueEditor({ property, value, onUpdate }: Props) {
             selected ? "text-foreground" : "text-muted-foreground/55",
           )}
         >
-          <span className="truncate">{selected ? formatDisplayDate(selected) : "Empty"}</span>
+          <span className="truncate">
+            {selected ? displayDate().format(selected) : t("noteChrome.empty")}
+          </span>
         </button>
       )}
     >
@@ -108,6 +112,7 @@ function CalendarPanel({
   onPick: (date: Date) => void;
   onClear: () => void;
 }) {
+  const t = useT();
   const today = new Date();
   const [viewMonth, setViewMonth] = useState(() => {
     const anchor = selected ?? today;
@@ -128,18 +133,18 @@ function CalendarPanel({
       <div className="mb-1 flex items-center justify-between gap-1 px-0.5">
         <button
           type="button"
-          aria-label="Previous month"
+          aria-label={t("noteChrome.previousMonth")}
           onClick={() => shiftMonth(-1)}
           className={navButtonClass}
         >
           <ChevronLeftIcon size={13} />
         </button>
         <span className="min-w-0 truncate text-xs font-medium text-foreground">
-          {formatMonthTitle(viewMonth)}
+          {monthTitle().format(viewMonth)}
         </span>
         <button
           type="button"
-          aria-label="Next month"
+          aria-label={t("noteChrome.nextMonth")}
           onClick={() => shiftMonth(1)}
           className={navButtonClass}
         >
@@ -147,13 +152,13 @@ function CalendarPanel({
         </button>
       </div>
       <div className="grid grid-cols-7">
-        {WEEKDAY_LABELS.map((label) => (
+        {WEEKDAY_KEYS.map((key) => (
           <span
-            key={label}
+            key={key}
             aria-hidden="true"
             className="flex size-8 items-center justify-center text-[10px] font-medium uppercase text-muted-foreground/55"
           >
-            {label}
+            {t(key)}
           </span>
         ))}
         {days.map((day) => {
@@ -164,7 +169,7 @@ function CalendarPanel({
             <button
               key={toIsoDate(day)}
               type="button"
-              aria-label={formatDisplayDate(day)}
+              aria-label={displayDate().format(day)}
               aria-pressed={isSelected}
               onClick={() => onPick(day)}
               className={cn(
@@ -185,10 +190,10 @@ function CalendarPanel({
       </div>
       <div className="mt-1.5 flex items-center gap-1 border-t border-border/60 pt-1.5">
         <button type="button" onClick={() => onPick(today)} className={footerButtonClass}>
-          Today
+          {t("noteChrome.today")}
         </button>
         <button type="button" onClick={onClear} className={footerButtonClass}>
-          Clear
+          {t("noteChrome.clear")}
         </button>
       </div>
     </div>

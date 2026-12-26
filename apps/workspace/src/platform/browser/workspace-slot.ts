@@ -8,6 +8,8 @@
  * directory and switching is a reload rather than a conflict.
  */
 
+import { t } from "@/shared/i18n/translate";
+
 const STORAGE_KEY = "skriuw.workspace-slots.v1";
 const DEFAULT_DATABASE = "workspace.sqlite3";
 const DEFAULT_BLOBS = "skriuw-media-blobs";
@@ -84,7 +86,7 @@ function read(): Registry {
 function write(registry: Registry): void {
   const storage = storageArea();
   if (!storage) {
-    throw new Error("This browser blocks local storage, so accounts cannot be kept apart.");
+    throw new Error(t("shared.localStorageBlocked"));
   }
   storage.setItem(STORAGE_KEY, JSON.stringify(registry));
 }
@@ -161,7 +163,7 @@ export function adoptWorkspaceSlot(
   linked: string | null = null,
 ): SlotAdoption {
   if (!isWorkspaceId(workspaceId)) {
-    throw new Error("the cloud returned an unusable workspace identity");
+    throw new Error(t("sync.unusableWorkspace"));
   }
   const registry = withLinkedOwner(read(), linked);
   if (registry.active === workspaceId) {

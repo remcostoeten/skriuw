@@ -1,4 +1,4 @@
-import { settingsCopy } from "@/shared/ui/settings-copy";
+import { useT } from "@/shared/i18n/use-t";
 import type { AiModelSelection, AiProviderGroup } from "@/features/ai/models";
 import { aiModelOptionFor } from "@/features/ai/models";
 import { cn } from "@skriuw/shared/helpers/cn";
@@ -12,6 +12,7 @@ type Props = {
 };
 
 export function DefaultModelPicker({ groups, selection, onSelect }: Props) {
+  const t = useT();
   const availableGroups = groupsWithAvailableModels(groups);
   const availableOptions = availableGroups.flatMap((group) => group.options);
   const matchedOption = aiModelOptionFor(groups, selection);
@@ -30,27 +31,27 @@ export function DefaultModelPicker({ groups, selection, onSelect }: Props) {
 
   return (
     <SettingsRow
-      label={settingsCopy.ai.defaultAiModel}
-      detail={settingsCopy.ai.theModelSkriuwUsesForWriting}
+      label={t("settingsAi.defaultAiModel")}
+      detail={t("settingsAi.theModelSkriuwUsesForWriting")}
       notes={
         <span className="text-[11px] font-normal text-theme-dim">
           {selectedOption?.detail ??
             (availableOptions.length === 0
-              ? settingsCopy.ai.openLocalAiOrOnlineProviders
-              : settingsCopy.ai.chooseTheModelYouWantTo)}
+              ? t("settingsAi.openLocalAiOrOnlineProviders")
+              : t("settingsAi.chooseTheModelYouWantTo"))}
         </span>
       }
     >
       <Select
-        label={settingsCopy.ai.defaultAiModel}
+        label={t("settingsAi.defaultAiModel")}
         align="end"
         className="w-[min(240px,48%)] max-[620px]:w-full"
         triggerClassName={cn(settingsTextInput, "w-full justify-between text-left")}
         disabled={availableOptions.length === 0}
         placeholder={
           availableOptions.length === 0
-            ? settingsCopy.ai.setUpAModelBelow
-            : settingsCopy.ai.chooseAModel
+            ? t("settingsAi.setUpAModelBelow")
+            : t("settingsAi.chooseAModel")
         }
         value={selectedValue}
         options={selectOptions}

@@ -76,3 +76,18 @@ filtering and sorting, write planning, stored layout) and
 ## Not included
 
 See the deferred list in [ADR-0057](../adr/0057-database-views.md).
+
+## Suggested values
+
+With AI on, the database toolbar offers **Suggest values**. The writer chooses
+the properties and up to 30 notes from the rows in view. Select, multi-select,
+checkbox, number, rating, date and text properties can be filled; a select
+property only ever receives an option it already has. The dialog names the notes
+that are sent and can show the exact payload. Locked notes are never listed or
+sent, and a selection over 128 KiB is refused, not trimmed.
+
+The run is recorded under the origin `database:suggest-properties`, warns at the
+provider's spending amount like any other run, and can be stopped. Each reply
+value that fits its property is listed with the current and proposed value and
+is accepted or rejected on its own. Accepting is one ordinary cell write,
+refused when the value changed or the note was locked in the meantime.

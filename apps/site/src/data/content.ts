@@ -1,6 +1,7 @@
 export const appUrl = "/app/";
 export const repoUrl = "https://github.com/remcostoeten/skriuw";
 export const releasesUrl = "https://github.com/remcostoeten/skriuw/releases/latest";
+export const contactUrl = `${repoUrl}/issues/new`;
 
 export const navLinks = [
   { label: "Features", href: "/#features" },
@@ -53,6 +54,7 @@ export const importSources = [
     keeps: "Exported files only, not Apple's database",
   },
   { name: "Evernote", format: ".enex", keeps: "Checkboxes, code, tables" },
+  { name: "OneNote", format: "exported .mht", keeps: "Lists, tables, pictures" },
   {
     name: "Joplin",
     format: "RAW folder",
@@ -103,7 +105,7 @@ export const bentoCards = [
   {
     vignette: "lock" as const,
     title: "Locked notes and encrypted sync",
-    body: "Lock a note or a folder behind a PIN or passphrase. Sync is end-to-end encrypted, so the sync server stores data it can't read.",
+    body: "Lock a note or a folder behind a PIN or passphrase. Turn on end-to-end encryption and the sync server stores data it can't read.",
     span: "lg:col-span-4",
   },
   {
@@ -248,6 +250,9 @@ export const footerColumns = [
       { label: "Source on GitHub", href: repoUrl },
       { label: "Contributing", href: `${repoUrl}/blob/daddy/.github/CONTRIBUTING.md` },
       { label: "Security", href: `${repoUrl}/blob/daddy/.github/SECURITY.md` },
+      { label: "Privacy", href: "/privacy/" },
+      { label: "Your data", href: "/docs/data-storage/" },
+      { label: "Terms", href: "/terms/" },
       { label: "License", href: `${repoUrl}/blob/daddy/LICENSE` },
     ],
   },

@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { memo, useMemo, useRef } from "react";
 import { rendersRawEditor } from "@/features/editor/editor-mode";
 import { NoteEditor } from "@/features/editor/note-editor";
@@ -34,8 +35,9 @@ function selectTypewriterScrolling(state: RendererState): boolean {
 export const EditorHost = memo(function EditorHost({
   store,
   selectNoteId = selectStoreActiveNote,
-  emptyMessage = "Select a note from the sidebar or create a new one to start writing.",
+  emptyMessage,
 }: Props) {
+  const t = useT();
   const selectRawMode = useMemo(
     () => (state: RendererState) => {
       const noteId = selectNoteId(state);
@@ -112,8 +114,8 @@ export const EditorHost = memo(function EditorHost({
           <EmptyState
             colors={EMPTY_STATE_COLORS}
             illustration={<IconStack icon={<WaypointsIcon />} />}
-            title="No note selected"
-            description={emptyMessage}
+            title={t("shell.noNoteSelected")}
+            description={emptyMessage ?? t("shell.selectNote")}
             className="max-w-md"
           />
         </div>

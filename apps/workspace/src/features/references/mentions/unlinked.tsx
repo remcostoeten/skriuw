@@ -25,6 +25,8 @@ import {
   type LinkedDocument,
   type UnlinkedMention,
 } from "../prosemirror/unlinked-mentions";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 
 const ROWS = 4;
 export const SEARCH_DELAY_MS = 250;
@@ -114,10 +116,6 @@ function openMention(store: RendererStore, mention: UnlinkedMention): void {
   activateNote(store, mention.noteId);
 }
 
-function mentionCountLabel(count: number): string {
-  return count === 1 ? "1 mention" : `${count} mentions`;
-}
-
 async function undoLink(
   store: RendererStore,
   committed: Promise<void>,
@@ -131,9 +129,8 @@ async function undoLink(
   }
   if (undo.skipped.length > 0) {
     showToast({
-      message: "Some links were kept",
-      description:
-        "Notes edited after linking were left as they are. Version history has the earlier text.",
+      message: t("references.someLinksKept"),
+      description: t("references.someLinksKeptDescription"),
     });
   }
 }
@@ -147,16 +144,16 @@ async function linkMentions(
   const plan = planLinkMentions(store.getState(), noteId, mentions);
   if (plan.operations.length === 0) {
     showToast({
-      message: "Nothing was linked",
-      description: "The mention changed after it was found.",
+      message: t("references.nothingLinked"),
+      description: t("references.mentionChanged"),
     });
     return;
   }
   const committed = commitOperations(store, plan.operations);
   showToast({
-    message: `Linked ${mentionCountLabel(plan.count)}`,
+    message: t("references.linkedMentions", { count: plan.count }),
     action: {
-      label: "Undo",
+      label: t("references.undo"),
       run: () => {
         undoLink(store, committed, plan.linked).catch((error) =>
           console.error("unlinked mention undo rejected", error),
@@ -176,6 +173,7 @@ function MentionRow({
   onOpen: () => void;
   onLink: () => void;
 }) {
+  const t = useT();
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>): void {
     if (
       event.key.toLowerCase() === "l" &&
@@ -197,7 +195,10 @@ function MentionRow({
         onClick={onOpen}
         onKeyDown={handleKeyDown}
         aria-keyshortcuts="L"
-        aria-label={`Open ${mention.title} at “${mention.before}${mention.text}${mention.after}”. Press L to link.`}
+        aria-label={t("references.openMention", {
+          title: mention.title,
+          snippet: `${mention.before}${mention.text}${mention.after}`,
+        })}
         className="min-w-0 flex-1 cursor-pointer rounded px-2 py-1 text-left focus-visible:outline-none"
       >
         <span className="block truncate text-[13px] text-foreground/80">{mention.title}</span>
@@ -210,17 +211,18 @@ function MentionRow({
       <button
         type="button"
         onClick={onLink}
-        aria-label={`Link mention in ${mention.title}`}
-        title="Link (L)"
+        aria-label={t("references.linkMentionIn", { title: mention.title })}
+        title={t("references.linkKey")}
         className="mt-1 shrink-0 cursor-pointer rounded px-1.5 py-0.5 text-[11px] text-muted-foreground pointer-fine:opacity-0 transition-opacity hover:text-foreground pointer-fine:focus-visible:opacity-100 focus-visible:outline-none pointer-fine:group-hover/mention:opacity-100 pointer-fine:mention-focus-within:opacity-100"
       >
-        Link
+        {t("references.link")}
       </button>
     </div>
   );
 }
 
 export function UnlinkedMentions({ store, noteId }: { store: RendererStore; noteId: string }) {
+  const t = useT();
   const term = useRendererSelector(
     store,
     useCallback((state: RendererState) => noteUnlinkedMentionTerm(state, noteId), [noteId]),
@@ -359,7 +361,7 @@ export function UnlinkedMentions({ store, noteId }: { store: RendererStore; note
   const visible = all ? mentions.length : Math.min(ROWS, mentions.length);
 
   return (
-    <section ref={sectionRef} aria-label="Unlinked mentions">
+    <section ref={sectionRef} aria-label={t("references.unlinkedMentions")}>
       <div className="flex items-center gap-1">
         <button
           type="button"
@@ -368,16 +370,19 @@ export function UnlinkedMentions({ store, noteId }: { store: RendererStore; note
           className="flex h-6 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded px-2 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none"
         >
           <SectionChevron open={open} />
-          <SectionLabel title="Unlinked mentions" count={loaded ? mentions.length : undefined} />
+          <SectionLabel
+            title={t("references.unlinkedMentions")}
+            count={loaded ? mentions.length : undefined}
+          />
         </button>
         {open && mentions.length > 1 && (
           <button
             type="button"
             onClick={() => link(mentions, 0)}
-            aria-label={`Link all ${mentions.length} mentions to ${term}`}
+            aria-label={t("references.linkAllAria", { count: mentions.length, term })}
             className="h-6 shrink-0 cursor-pointer rounded px-2 text-[11px] text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none"
           >
-            Link all
+            {t("references.linkAll")}
           </button>
         )}
       </div>
@@ -385,7 +390,7 @@ export function UnlinkedMentions({ store, noteId }: { store: RendererStore; note
         <div className="pb-1.5 pt-0.5">
           {mentions.length === 0 ? (
             <p className="m-0 px-2 py-1 text-[11px] text-muted-foreground/70">
-              No unlinked mentions
+              {t("references.noUnlinkedMentions")}
             </p>
           ) : (
             <ul ref={listRef} className="m-0 list-none space-y-0.5 p-0">
@@ -407,7 +412,9 @@ export function UnlinkedMentions({ store, noteId }: { store: RendererStore; note
               onClick={() => setAll((value) => !value)}
               className="mt-1 cursor-pointer px-2 text-[11px] text-muted-foreground/70 transition-colors hover:text-foreground"
             >
-              {all ? "Show less" : `Show all ${mentions.length - ROWS} more`}
+              {all
+                ? t("references.showLess")
+                : t("references.showAllMore", { count: mentions.length - ROWS })}
             </button>
           )}
         </div>

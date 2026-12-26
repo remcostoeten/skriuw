@@ -9,6 +9,7 @@ import { commitOperations } from "@/store/commit";
 import { planNoteDuplicate } from "./duplicate";
 import { activateNote, focusedPaneNoteId, nextNoteAfterRemoval } from "./navigation";
 import { restoreSubtree, trashSubtree } from "./operations";
+import { t } from "@/shared/i18n/translate";
 
 export type TrashedNote = { noteId: string; title: string };
 
@@ -27,7 +28,7 @@ export async function trashCurrentNote(store: RendererStore): Promise<TrashedNot
   if (state.nodes.get(noteId)?.kind !== "note") {
     return null;
   }
-  const title = state.nodes.get(noteId)?.title ?? "Untitled";
+  const title = state.nodes.get(noteId)?.title ?? t("editor.untitled");
   const nextNoteId = nextNoteAfterRemoval(state, noteId);
   trashSubtree(store, noteId);
   activateNote(store, nextNoteId);

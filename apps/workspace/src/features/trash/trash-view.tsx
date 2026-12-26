@@ -1,7 +1,12 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import { parseDateKey } from "@skriuw/renderer-core/journal/dates";
-import { filterTrashRows, sortTrashRows, trashRows } from "@skriuw/renderer-core/store/trash";
+import {
+  filterTrashRows,
+  sortTrashRows,
+  trashedRoots,
+  trashRows,
+} from "@skriuw/renderer-core/store/trash";
 import type { TrashSortKey } from "@skriuw/renderer-core/store/trash";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
@@ -11,13 +16,15 @@ import { COMPACT_EMPTY_STATE_STYLE, EMPTY_STATE_COLORS } from "@/shared/empty-st
 import { EmptyState } from "@/shared/empty-state/empty-state";
 import { SearchIllustration, TrashIllustration } from "@/shared/empty-state/illustrations";
 import { useToday } from "@/shared/format/use-today";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { SearchIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { InlineConfirm } from "@/shared/ui/inline-confirm";
 import { Select, type SelectOption } from "@/shared/ui/select";
 import { settingsPress, settingsTransition } from "@/shared/ui/settings-controls";
 import { WindowControlsSlot } from "@/shared/ui/window-controls-slot";
-import { groupTrashRows, trashNeighborId } from "./model";
+import { groupTrashRows, localizeTrashRows, trashNeighborId } from "./model";
 import { TrashGroupSection, type TrashRowActions, type TrashViewport } from "./trash-group";
 
 type Props = {
@@ -25,10 +32,30 @@ type Props = {
 };
 
 const SORT_OPTIONS: readonly SelectOption<TrashSortKey>[] = [
-  { value: "newest", label: "Recently deleted" },
-  { value: "oldest", label: "Deleted first" },
-  { value: "az", label: "Title A-Z" },
-  { value: "za", label: "Title Z-A" },
+  {
+    value: "newest",
+    get label() {
+      return t("trash.sortNewest");
+    },
+  },
+  {
+    value: "oldest",
+    get label() {
+      return t("trash.sortOldest");
+    },
+  },
+  {
+    value: "az",
+    get label() {
+      return t("trash.sortTitleAsc");
+    },
+  },
+  {
+    value: "za",
+    get label() {
+      return t("trash.sortTitleDesc");
+    },
+  },
 ];
 
 const kbdClass =
@@ -51,10 +78,14 @@ function Kbd({ children }: { children: ReactNode }) {
 }
 
 export function TrashView({ store }: Props) {
+  const t = useT();
   const today = useToday();
   const sourceNodes = useRendererSelector(store, selectSourceNodes);
   const documents = useRendererSelector(store, selectDocuments);
-  const rows = useMemo(() => trashRows(sourceNodes, documents), [documents, sourceNodes]);
+  const rows = useMemo(
+    () => localizeTrashRows(trashRows(sourceNodes, documents), trashedRoots(sourceNodes)),
+    [documents, sourceNodes, t],
+  );
   const [query, setQuery] = useState("");
   const [sortKey, setSortKey] = useState<TrashSortKey>("newest");
   const [emptyArmed, setEmptyArmed] = useState(false);
@@ -72,7 +103,7 @@ export function TrashView({ store }: Props) {
         sortKey,
         parseDateKey(today).getTime(),
       ),
-    [query, rows, sortKey, today],
+    [query, rows, sortKey, t, today],
   );
   const ids = useMemo(() => groups.flatMap((group) => group.rows.map((row) => row.id)), [groups]);
   const tabStopId = focusedId !== null && ids.includes(focusedId) ? focusedId : (ids[0] ?? null);
@@ -165,10 +196,10 @@ export function TrashView({ store }: Props) {
 
   const summaryText =
     rows.length === 0
-      ? "Nothing deleted."
+      ? t("trash.nothingDeleted")
       : searching
-        ? `${ids.length} of ${rows.length} match`
-        : `${rows.length} ${rows.length === 1 ? "item" : "items"} · kept until you delete them forever`;
+        ? t("trash.matchCount", { shown: ids.length, total: rows.length })
+        : t("trash.keptCount", { count: rows.length });
 
   return (
     <main
@@ -187,7 +218,7 @@ export function TrashView({ store }: Props) {
             id="trash-title"
             className="m-0 text-[15px] font-medium tracking-[-0.01em] text-foreground"
           >
-            Trash
+            {t("trash.title")}
           </h1>
           <p
             aria-live="polite"
@@ -214,8 +245,8 @@ export function TrashView({ store }: Props) {
                       spellCheck={false}
                       enterKeyHint="search"
                       className="h-8 w-full rounded-lg border border-border bg-background py-0 pr-[30px] pl-[29px] text-[12.5px] text-foreground outline-0 transition-[border-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] placeholder:text-theme-dim hover:border-theme-btn-outline focus-visible:border-ring [&::-webkit-search-cancel-button]:hidden"
-                      placeholder="Search trash"
-                      aria-label="Search trash"
+                      placeholder={t("trash.searchTrash")}
+                      aria-label={t("trash.searchTrash")}
                       value={query}
                       onChange={(event) => setQuery(event.target.value)}
                       onKeyDown={(event) => {
@@ -237,8 +268,8 @@ export function TrashView({ store }: Props) {
                     </span>
                   </div>
                   <Select
-                    label="Sort deleted items"
-                    prefix="Sort"
+                    label={t("trash.sortDeletedItems")}
+                    prefix={t("trash.sort")}
                     align="end"
                     value={sortKey}
                     options={SORT_OPTIONS}
@@ -251,9 +282,9 @@ export function TrashView({ store }: Props) {
                 className="shrink-0"
                 armed={emptyArmed}
                 onArmedChange={setEmptyArmed}
-                confirmLabel={`Delete ${rows.length} ${rows.length === 1 ? "item" : "items"} forever`}
-                cancelLabel="Keep them"
-                message="This cannot be undone."
+                confirmLabel={t("trash.deleteCountForever", { count: rows.length })}
+                cancelLabel={t("trash.keepThem")}
+                message={t("trash.cannotBeUndone")}
                 onConfirm={confirmEmpty}
                 renderIdle={(arm) => (
                   <button
@@ -265,7 +296,7 @@ export function TrashView({ store }: Props) {
                     )}
                     onClick={arm}
                   >
-                    Empty trash
+                    {t("trash.emptyTrash")}
                   </button>
                 )}
               />
@@ -294,8 +325,8 @@ export function TrashView({ store }: Props) {
             <EmptyState
               colors={EMPTY_STATE_COLORS}
               illustration={<TrashIllustration />}
-              title="Trash is empty"
-              description="Notes and folders you delete stay here until you remove them for good. Restoring one puts it back in its folder."
+              title={t("trash.isEmpty")}
+              description={t("trash.isEmptyDescription")}
             />
           </div>
         ) : groups.length === 0 ? (
@@ -303,12 +334,12 @@ export function TrashView({ store }: Props) {
             colors={EMPTY_STATE_COLORS}
             style={COMPACT_EMPTY_STATE_STYLE}
             illustration={<SearchIllustration />}
-            title={`Nothing in trash matches “${query.trim()}”`}
+            title={t("trash.noMatches", { query: query.trim() })}
             description={
               <>
-                Titles, folders and note text are searched.{" "}
+                {t("trash.searchedFields")}{" "}
                 <span data-keyboard-hint="">
-                  <Kbd>Esc</Kbd> clears the search.
+                  <Kbd>Esc</Kbd> {t("trash.clearsSearch")}
                 </span>
               </>
             }
@@ -329,20 +360,18 @@ export function TrashView({ store }: Props) {
               className="m-0 flex flex-wrap gap-x-3 gap-y-[5px] border-t border-theme-divider/85 pt-3.5 pl-[196px] text-[10.5px] whitespace-nowrap text-theme-dim max-[860px]:pl-0"
             >
               <span>
-                <Kbd>/</Kbd> Search
+                <Kbd>/</Kbd> {t("trash.search")}
               </span>
               <span>
-                <Kbd>↑</Kbd> <Kbd>↓</Kbd> Move
+                <Kbd>↑</Kbd> <Kbd>↓</Kbd> {t("trash.move")}
               </span>
               <span>
-                <Kbd>R</Kbd> Restore
+                <Kbd>R</Kbd> {t("trash.restore")}
               </span>
               <span>
-                <Kbd>Del</Kbd> Delete forever
+                <Kbd>Del</Kbd> {t("trash.deleteForever")}
               </span>
-              <span className="sr-only">
-                Shift with Up or Down jumps to the first or last item.
-              </span>
+              <span className="sr-only">{t("trash.jumpKeys")}</span>
             </p>
           </div>
         )}

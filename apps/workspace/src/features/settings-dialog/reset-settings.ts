@@ -17,6 +17,7 @@ const LIFECYCLE_SETTING_KEYS = [
   "starterSeedVersion",
   "starterSeedNoteIds",
   "starterSeedAt",
+  "firstRunDone",
 ] as const;
 
 /**

@@ -23,6 +23,8 @@ import {
   type DrawingBrush,
   type DrawingToolId,
 } from "./brush";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 
 type ToolEntry = {
   tool: DrawingToolId;
@@ -32,18 +34,62 @@ type ToolEntry = {
 };
 
 const TOOLS: readonly ToolEntry[] = [
-  { tool: "pen", label: "Pen", shortcutId: "drawPen", icon: PencilIcon },
+  {
+    tool: "pen",
+    get label() {
+      return t("drawing.toolPen");
+    },
+    shortcutId: "drawPen",
+    icon: PencilIcon,
+  },
   {
     tool: "highlighter",
-    label: "Highlighter",
+    get label() {
+      return t("drawing.toolHighlighter");
+    },
     shortcutId: "drawHighlighter",
     icon: HighlighterIcon,
   },
-  { tool: "line", label: "Line", shortcutId: "drawLine", icon: DiagonalLineIcon },
-  { tool: "rect", label: "Rectangle", shortcutId: "drawRectangle", icon: SquareIcon },
-  { tool: "ellipse", label: "Ellipse", shortcutId: "drawEllipse", icon: CircleIcon },
-  { tool: "eraser", label: "Eraser", shortcutId: "drawEraser", icon: EraserIcon },
-  { tool: "select", label: "Select and move", shortcutId: "drawSelect", icon: PointerIcon },
+  {
+    tool: "line",
+    get label() {
+      return t("drawing.toolLine");
+    },
+    shortcutId: "drawLine",
+    icon: DiagonalLineIcon,
+  },
+  {
+    tool: "rect",
+    get label() {
+      return t("drawing.toolRectangle");
+    },
+    shortcutId: "drawRectangle",
+    icon: SquareIcon,
+  },
+  {
+    tool: "ellipse",
+    get label() {
+      return t("drawing.toolEllipse");
+    },
+    shortcutId: "drawEllipse",
+    icon: CircleIcon,
+  },
+  {
+    tool: "eraser",
+    get label() {
+      return t("drawing.toolEraser");
+    },
+    shortcutId: "drawEraser",
+    icon: EraserIcon,
+  },
+  {
+    tool: "select",
+    get label() {
+      return t("drawing.toolSelect");
+    },
+    shortcutId: "drawSelect",
+    icon: PointerIcon,
+  },
 ];
 
 const ITEM_CLASS =
@@ -80,6 +126,7 @@ export function DrawingToolbar({
   onPickCustomInk,
   onDone,
 }: Props) {
+  const t = useT();
   const [rovingIndex, setRovingIndex] = useState(0);
   const stripRef = useRef<HTMLDivElement>(null);
   const inkable = isInkingTool(brush.tool);
@@ -122,7 +169,7 @@ export function DrawingToolbar({
     <div
       ref={stripRef}
       role="toolbar"
-      aria-label="Annotation tools"
+      aria-label={t("drawing.annotationTools")}
       aria-orientation="horizontal"
       className="drawing-toolbar absolute top-3 left-1/2 z-40 flex -translate-x-1/2 items-center gap-0.5 rounded-lg border border-[hsl(var(--border)/0.6)] bg-[hsl(var(--popover)/0.92)] p-1 shadow-[0_4px_16px_hsl(var(--scrim)/0.28)] backdrop-blur-[8px]"
       onKeyDown={moveRovingFocus}
@@ -151,10 +198,10 @@ export function DrawingToolbar({
 
       <ToolbarSeparator />
 
-      <Tooltip label="Fill shapes" shortcut={hints.drawToggleFill} side="bottom">
+      <Tooltip label={t("drawing.fillFigures")} shortcut={hints.drawToggleFill} side="bottom">
         <button
           type="button"
-          aria-label="Fill shapes"
+          aria-label={t("drawing.fillFigures")}
           aria-pressed={brush.filled}
           disabled={!fillable}
           className={ITEM_CLASS}
@@ -170,7 +217,7 @@ export function DrawingToolbar({
 
       <div
         role="radiogroup"
-        aria-label="Ink color"
+        aria-label={t("drawing.inkColor")}
         className="drawing-toolbar-group flex items-center gap-0.5"
       >
         {DRAWING_INKS.map((entry) => (
@@ -197,10 +244,10 @@ export function DrawingToolbar({
             </button>
           </Tooltip>
         ))}
-        <Tooltip label="Custom color" shortcut="Right click" side="bottom">
+        <Tooltip label={t("drawing.customColor")} shortcut={t("drawing.rightClick")} side="bottom">
           <button
             type="button"
-            aria-label="Custom color"
+            aria-label={t("drawing.customColor")}
             disabled={!inkable}
             className={ITEM_CLASS}
             onMouseDown={(event) => event.preventDefault()}
@@ -221,7 +268,7 @@ export function DrawingToolbar({
       <ToolbarSeparator />
 
       <Tooltip
-        label="Stroke width"
+        label={t("drawing.strokeWidth")}
         shortcut={`${hints.drawWidthDecrease ?? ""} ${hints.drawWidthIncrease ?? ""}`.trim()}
         side="bottom"
       >
@@ -235,17 +282,17 @@ export function DrawingToolbar({
 
       <ToolbarSeparator />
 
-      <Tooltip label="Done" shortcut="Esc" side="bottom">
+      <Tooltip label={t("drawing.done")} shortcut="Esc" side="bottom">
         <button
           type="button"
-          aria-label="Done annotating"
+          aria-label={t("drawing.doneAnnotating")}
           className="drawing-toolbar-done flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground transition-[background-color,color] duration-120 ease-[ease] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[hsl(var(--foreground)/0.08)] [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
           onMouseDown={(event) => event.preventDefault()}
           onClick={onDone}
           {...itemProps()}
         >
           <CheckIcon size={13} aria-hidden="true" />
-          Done
+          {t("drawing.done")}
         </button>
       </Tooltip>
 
@@ -269,6 +316,10 @@ function ToolbarSeparator(): ReactNode {
 export function describeBrush(brush: DrawingBrush): string {
   const tool = TOOLS.find((entry) => entry.tool === brush.tool)?.label ?? brush.tool;
   if (!isInkingTool(brush.tool)) return tool;
-  const fill = isShapeTool(brush.tool) && brush.tool !== "line" && brush.filled ? ", filled" : "";
-  return `${tool}, ${inkLabel(brush.colorId)}, ${Math.round(brushWidth(brush))} pixels${fill}`;
+  const filled = isShapeTool(brush.tool) && brush.tool !== "line" && brush.filled;
+  return t(filled ? "drawing.brushStatusFilled" : "drawing.brushStatus", {
+    tool,
+    ink: inkLabel(brush.colorId),
+    width: Math.round(brushWidth(brush)),
+  });
 }

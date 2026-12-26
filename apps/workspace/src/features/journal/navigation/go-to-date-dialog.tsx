@@ -1,5 +1,8 @@
 import { useEffect, useId, useState } from "react";
 import type { KeyboardEvent } from "react";
+import { formatLocale } from "@/shared/i18n/format";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { CalendarDaysIcon } from "@/shared/icons/static";
 import { Dialog, useDialogClose } from "@/shared/ui/dialog";
 import { useListboxNavigation } from "@/shared/ui/use-listbox-navigation";
@@ -8,9 +11,12 @@ import {
   JOURNAL_DATE_SUGGESTIONS,
   resolveJournalDateExpression,
   type JournalDateResolution,
+  type JournalDateWording,
 } from "@skriuw/renderer-core/journal/date-expressions";
-import { formatLongDate, todayKey, type DateKey } from "@skriuw/renderer-core/journal/dates";
+import { todayKey, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import { onJournalGoToDate, openJournalDay } from "../navigation";
+import { dateProblemText, dateSuggestionDescription } from "../text";
+import { longDate } from "@/shared/i18n/dates";
 
 type HostProps = {
   selectedKey: DateKey;
@@ -22,13 +28,14 @@ type HostProps = {
  * the day being viewed.
  */
 export function JournalGoToDateHost({ selectedKey }: HostProps) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   useEffect(() => onJournalGoToDate(() => setOpen(true)), []);
   return (
     <Dialog
       open={open}
       onOpenChange={setOpen}
-      title="Go to date"
+      title={t("journal.goToDateTitle")}
       showHeader={false}
       className="mx-auto mb-auto mt-[12dvh] max-h-[calc(var(--viewport-height)*0.76)] w-[calc(100vw-1.5rem)] max-w-md overflow-hidden"
     >
@@ -45,22 +52,35 @@ function destinationText(resolution: Extract<JournalDateResolution, { ok: true }
   if (resolution.granularity === "day") {
     return resolution.label;
   }
-  return `${resolution.label} · opens ${formatLongDate(resolution.key)}`;
+  return t("journal.opensDate", { label: resolution.label, date: longDate(resolution.key) });
+}
+
+function dateWording(): JournalDateWording {
+  return { describe: dateProblemText, locale: formatLocale("en") };
 }
 
 function GoToDateBody({ context }: BodyProps) {
+  const t = useT();
   const closeDialog = useDialogClose();
   const [query, setQuery] = useState("");
   const listboxId = useId();
   const previewId = useId();
   const today = todayKey();
   const typing = query.trim().length > 0;
-  const resolution = typing ? resolveJournalDateExpression(query, context, today) : null;
+  const resolution = typing
+    ? resolveJournalDateExpression(query, context, today, dateWording())
+    : null;
   const suggestions = typing
     ? []
     : JOURNAL_DATE_SUGGESTIONS.map((suggestion) => ({
         ...suggestion,
-        resolution: resolveJournalDateExpression(suggestion.expression, context, today),
+        description: dateSuggestionDescription(suggestion),
+        resolution: resolveJournalDateExpression(
+          suggestion.expression,
+          context,
+          today,
+          dateWording(),
+        ),
       }));
 
   const { activeIndex, listRef, onKeyDown, setActiveIndex } = useListboxNavigation({
@@ -107,8 +127,8 @@ function GoToDateBody({ context }: BodyProps) {
             setActiveIndex(0);
           }}
           onKeyDown={handleKeyDown}
-          placeholder="Go to date… e.g. next week thursday"
-          aria-label="Date to go to"
+          placeholder={t("journal.goToDatePlaceholder")}
+          aria-label={t("journal.dateToGoTo")}
           aria-describedby={previewId}
           aria-invalid={resolution !== null && !resolution.ok}
           role="combobox"
@@ -136,7 +156,7 @@ function GoToDateBody({ context }: BodyProps) {
         )}
       >
         {resolution === null
-          ? "Pick a suggestion or type a date."
+          ? t("journal.pickSuggestion")
           : resolution.ok
             ? destinationText(resolution)
             : resolution.message}
@@ -146,7 +166,7 @@ function GoToDateBody({ context }: BodyProps) {
         ref={listRef}
         id={listboxId}
         role="listbox"
-        aria-label="Date suggestions"
+        aria-label={t("journal.dateSuggestions")}
         hidden={suggestions.length === 0}
         className="min-h-0 flex-auto overflow-y-auto p-1.5"
       >
@@ -189,9 +209,9 @@ function GoToDateBody({ context }: BodyProps) {
       </div>
 
       <div className="flex flex-none items-center gap-4 border-t border-border px-3.5 py-2 text-[11px] text-muted-foreground">
-        <span>↑↓ choose</span>
-        <span>↵ go</span>
-        <span className="ml-auto">esc close</span>
+        <span>{t("journal.chooseHint")}</span>
+        <span>{t("journal.goHint")}</span>
+        <span className="ml-auto">{t("journal.closeHint")}</span>
       </div>
     </div>
   );

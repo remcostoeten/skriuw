@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { MarkdownTree } from "@/features/transfer/import/parsing/tree";
 import type {
   ImportBundle,
@@ -173,7 +174,7 @@ function appendDatabaseNotes(
     if (!parsed.valid || headers.length === 0) {
       warnings.push({
         path: file.relativePath,
-        message: "Database CSV is malformed and was skipped",
+        message: t("transfer.notionMalformedCsv"),
         severity: "error",
       });
       continue;
@@ -337,7 +338,7 @@ function parse(tree: MarkdownTree): ImportBundle {
   appendDatabaseNotes(tree, mapping, notes, directories, warnings);
   if (databaseLinks > 0) {
     warnings.push({
-      message: `Kept ${databaseLinks} source link${databaseLinks === 1 ? "" : "s"} to imported Notion database CSV files`,
+      message: t("transfer.notionSourceLinks", { count: databaseLinks }),
     });
   }
   return {

@@ -1,4 +1,5 @@
 export { excalidrawEditorIsOpen, trackExcalidrawEditor } from "./excalidraw/editor-session";
+export { loadExcalidraw } from "./excalidraw/library";
 export {
   MAX_EXCALIDRAW_ELEMENTS,
   MAX_EXCALIDRAW_SCENE_BYTES,

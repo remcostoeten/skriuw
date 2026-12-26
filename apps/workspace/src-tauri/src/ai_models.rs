@@ -1,8 +1,8 @@
 //! Device-local store of remote models fetched from a provider with the
-//! user's key. The shipped catalog stays the only source of pricing; this
-//! store only widens which model ids a provider adapter may address, and every
-//! persisted entry has passed domain validation, so a tampered document can
-//! never put an unvalidated id into a provider URL.
+//! user's key, beside the served model catalog. The catalog is the only source
+//! of pricing; fetched listings decide which model ids a provider adapter may
+//! address, and every persisted entry has passed domain validation, so a
+//! tampered document can never put an unvalidated id into a provider URL.
 
 use std::{
     collections::BTreeMap,
@@ -13,11 +13,13 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
-use skriuw_ai_remote::{RemoteAiModelAuthority, remote_ai_catalog};
+use skriuw_ai_remote::RemoteAiModelAuthority;
 use skriuw_domain::{
-    AiProviderError, AiProviderErrorCategory, AiRecoveryAction, MAX_REMOTE_AI_CATALOG_MODELS,
-    RemoteAiModelDirectory, RemoteAiModelListing, RemoteAiModelSource,
+    AiProviderError, AiProviderErrorCategory, AiRecoveryAction, MAX_REMOTE_AI_LISTED_MODELS,
+    RemoteAiCatalog, RemoteAiModelDirectory, RemoteAiModelListing, RemoteAiModelSource,
 };
+
+use crate::ai_catalog::ServedCatalog;
 
 const MODELS_FILE: &str = "ai-models.json";
 const MODELS_DOCUMENT_VERSION: u32 = 1;
@@ -49,6 +51,7 @@ impl Default for ModelsDocument {
 pub(crate) struct FetchedModelStore {
     path: PathBuf,
     document: Mutex<Option<ModelsDocument>>,
+    served: ServedCatalog,
 }
 
 impl FetchedModelStore {
@@ -56,6 +59,7 @@ impl FetchedModelStore {
         Self {
             path: app_data_dir.join(MODELS_FILE),
             document: Mutex::new(None),
+            served: ServedCatalog::new(app_data_dir),
         }
     }
 
@@ -73,7 +77,7 @@ impl FetchedModelStore {
                     && listing.validate().is_ok()
             })
             .collect();
-        models.truncate(MAX_REMOTE_AI_CATALOG_MODELS);
+        models.truncate(MAX_REMOTE_AI_LISTED_MODELS);
         let mut guard = lock(&self.document);
         let mut document = guard.take().unwrap_or_else(|| read_document(&self.path));
         document.providers.insert(
@@ -105,17 +109,24 @@ impl FetchedModelStore {
             .collect()
     }
 
-    pub(crate) fn directory(&self) -> Result<RemoteAiModelDirectory, AiProviderError> {
-        let catalog = remote_ai_catalog().map_err(|error| {
+    pub(crate) fn served(&self) -> &ServedCatalog {
+        &self.served
+    }
+
+    pub(crate) fn catalog(&self) -> Result<RemoteAiCatalog, AiProviderError> {
+        self.served.effective().map_err(|error| {
             AiProviderError::new(
                 "remote",
                 AiProviderErrorCategory::InternalFailure,
                 &error.to_string(),
                 AiRecoveryAction::None,
             )
-        })?;
+        })
+    }
+
+    pub(crate) fn directory(&self) -> Result<RemoteAiModelDirectory, AiProviderError> {
         Ok(RemoteAiModelDirectory::merge(
-            &catalog,
+            &self.catalog()?,
             &self.fetched_models(),
         ))
     }
@@ -123,7 +134,7 @@ impl FetchedModelStore {
 
 impl RemoteAiModelAuthority for FetchedModelStore {
     fn permits(&self, provider_id: &str, model_id: &str) -> bool {
-        let in_catalog = remote_ai_catalog().ok().is_some_and(|catalog| {
+        let in_catalog = self.catalog().ok().is_some_and(|catalog| {
             catalog
                 .models_for(provider_id)
                 .iter()

@@ -1,4 +1,5 @@
 import type { MediaUploadState } from "./upload-state";
+import { t } from "@/shared/i18n/translate";
 
 export type TouchAction = {
   label: string;
@@ -34,7 +35,7 @@ function touchButton(action: TouchAction): HTMLButtonElement {
 export function createTouchActionBar(actions: readonly TouchAction[]): HTMLElement {
   const bar = document.createElement("span");
   bar.setAttribute("role", "toolbar");
-  bar.setAttribute("aria-label", "Media actions");
+  bar.setAttribute("aria-label", t("editor.mediaActions"));
   bar.contentEditable = "false";
   bar.dataset.mediaActions = "true";
   bar.className =
@@ -62,9 +63,9 @@ export function createUploadStatus(state: MediaUploadState, onRemove: () => void
     actions.className = "flex gap-2";
     const retry = state.retry;
     if (retry) {
-      actions.append(touchButton({ label: "Retry", run: () => retry() }));
+      actions.append(touchButton({ label: t("editor.retry"), run: () => retry() }));
     }
-    actions.append(touchButton({ label: "Remove", run: () => onRemove() }));
+    actions.append(touchButton({ label: t("editor.remove"), run: () => onRemove() }));
     panel.append(actions);
   }
   return panel;

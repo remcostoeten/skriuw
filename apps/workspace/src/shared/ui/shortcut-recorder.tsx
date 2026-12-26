@@ -4,6 +4,7 @@ import { useShortcut } from "@remcostoeten/use-shortcut/react";
 import { formatShortcut } from "@remcostoeten/use-shortcut/formatter";
 import { RotateCcwIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
+import { useT } from "@/shared/i18n/use-t";
 import { Tooltip } from "@skriuw/shared/ui/tooltip";
 
 export type ShortcutRecorderHandle = {
@@ -62,9 +63,10 @@ export function ShortcutRecorder({
   isDefault,
   onRecordingChange,
   handleRef,
-  emptyLabel = "Not set",
+  emptyLabel,
   ...aria
 }: Props) {
+  const t = useT();
   const $ = useShortcut();
   const [recording, setRecording] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -154,26 +156,28 @@ export function ShortcutRecorder({
           "min-w-[84px] cursor-pointer rounded-lg border border-border bg-muted px-2 py-1 text-center text-xs text-foreground",
           recording && "shortcut-recorder-recording border-primary",
         )}
-        aria-label={aria["aria-label"] ?? "Change shortcut"}
+        aria-label={aria["aria-label"] ?? t("shared.changeShortcut")}
         onClick={startRecording}
       >
         {recording ? (
           <span className="flex items-center justify-center gap-1.5">
             <span className="shortcut-recorder-dot" aria-hidden="true" />
-            <span className="shortcut-recorder-label">Press keys…</span>
+            <span className="shortcut-recorder-label">{t("shared.recordingKeys")}</span>
           </span>
         ) : value.trim().length > 0 ? (
           <kbd className="font-mono text-[11px]">{formatShortcut(value)}</kbd>
         ) : (
-          <span className="text-[11px] text-theme-dim">{emptyLabel}</span>
+          <span className="text-[11px] text-theme-dim">
+            {emptyLabel ?? t("settingsShortcuts.notSet")}
+          </span>
         )}
       </button>
       {onReset && !isDefault && (
-        <Tooltip label="Reset to default">
+        <Tooltip label={t("shared.resetToDefault")}>
           <button
             type="button"
             className="flex cursor-pointer rounded-lg p-1 text-muted-foreground hover:text-foreground"
-            aria-label="Reset to default"
+            aria-label={t("shared.resetToDefault")}
             onClick={() => {
               setError(null);
               onReset();

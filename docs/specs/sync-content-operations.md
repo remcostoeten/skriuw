@@ -58,6 +58,8 @@ digest is not 64 lowercase hex characters does not match a route at all.
 | Sync batch | 64 operations / 8 MiB |
 | Pull page | 3 MiB serialized, at least one operation |
 | Content per workspace | 2 GiB (`quota_exceeded`, HTTP 413) |
+| Sync requests per workspace | 1,200 per minute (`rate_limited`, HTTP 429) |
+| Sign-in posts per client address | 20 per minute (`rate_limited`, HTTP 429) |
 | Retained checkpoints | 2 |
 | Device idle expiry | 30 days |
 | Unreferenced chunk grace | 24 h after upload |
@@ -65,6 +67,11 @@ digest is not 64 lowercase hex characters does not match a route at all.
 The workspace byte total lives in the Durable Object (`sync_storage_usage`)
 and is incremented by a `recordChunkUpload` call after each successful `PUT`;
 a `PUT` that would exceed the quota is rejected before any R2 write.
+
+A device that hits the quota reports `quota_exceeded`, keeps the changes queued,
+and uploads them once checkpoint retention has freed space. Nothing is parked or
+discarded. Request limits use the Workers rate limiting binding, which counts
+per Cloudflare location, and answer with `Retry-After`.
 
 ## Deduplication and isolation
 

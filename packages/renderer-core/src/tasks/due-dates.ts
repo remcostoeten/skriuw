@@ -25,13 +25,39 @@ const WEEKDAY_NAMES = [
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const SHORT_WEEKDAY = new Intl.DateTimeFormat("en", { weekday: "short" });
-const MONTH_DAY = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" });
-const MONTH_DAY_YEAR = new Intl.DateTimeFormat("en", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-});
+export type DueWording = {
+  today: string;
+  tomorrow: string;
+  yesterday: string;
+  locale: string;
+};
+
+const ENGLISH_DUE_WORDING: DueWording = {
+  today: "Today",
+  tomorrow: "Tomorrow",
+  yesterday: "Yesterday",
+  locale: "en",
+};
+
+type DueFormatters = Record<"weekday" | "monthDay" | "monthDayYear", Intl.DateTimeFormat>;
+
+const dueFormatters = new Map<string, DueFormatters>();
+
+function formattersFor(locale: string): DueFormatters {
+  const existing = dueFormatters.get(locale);
+  if (existing) return existing;
+  const created = {
+    weekday: new Intl.DateTimeFormat(locale, { weekday: "short" }),
+    monthDay: new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }),
+    monthDayYear: new Intl.DateTimeFormat(locale, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    }),
+  };
+  dueFormatters.set(locale, created);
+  return created;
+}
 
 /**
  * @name isDueDate
@@ -229,24 +255,29 @@ export function dueBucket(dueDate: DateKey | null, done: boolean, today: DateKey
  * formatDueLabel("2026-10-01", "2026-09-30"); // "Tomorrow"
  * formatDueLabel("2026-11-12", "2026-09-30"); // "Nov 12"
  */
-export function formatDueLabel(dueDate: DateKey, today: DateKey): string {
+export function formatDueLabel(
+  dueDate: DateKey,
+  today: DateKey,
+  wording: DueWording = ENGLISH_DUE_WORDING,
+): string {
   const offset = daysBetween(today, dueDate);
   if (offset === 0) {
-    return "Today";
+    return wording.today;
   }
   if (offset === 1) {
-    return "Tomorrow";
+    return wording.tomorrow;
   }
   if (offset === -1) {
-    return "Yesterday";
+    return wording.yesterday;
   }
   const date = parseDateKey(dueDate);
+  const formatters = formattersFor(wording.locale);
   if (offset > 1 && offset < 7) {
-    return SHORT_WEEKDAY.format(date);
+    return formatters.weekday.format(date);
   }
   return dueDate.slice(0, 4) === today.slice(0, 4)
-    ? MONTH_DAY.format(date)
-    : MONTH_DAY_YEAR.format(date);
+    ? formatters.monthDay.format(date)
+    : formatters.monthDayYear.format(date);
 }
 
 /**

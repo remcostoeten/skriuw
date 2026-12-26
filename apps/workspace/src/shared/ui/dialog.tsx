@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { createContext, useCallback, useContext, useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
@@ -200,6 +201,7 @@ function DialogShell({
   showHeader,
   keepKeyboardDown,
 }: ShellProps) {
+  const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
   const blockerRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -427,7 +429,7 @@ function DialogShell({
             <button
               type="button"
               className="dialog-close flex cursor-pointer rounded-[var(--radius)] border-none bg-transparent p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-              aria-label="Close dialog"
+              aria-label={t("settings.closeDialog")}
               onClick={close}
             >
               <CloseIcon size={16} />

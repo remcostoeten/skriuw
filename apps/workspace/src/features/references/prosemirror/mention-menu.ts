@@ -13,30 +13,34 @@ import {
   mentionState,
   type MentionContext,
 } from "./mention-commands";
+import { t } from "@/shared/i18n/translate";
 
 type MenuView = {
   update: (view: EditorView, previousState: EditorState) => void;
   destroy: () => void;
 };
 
-const GROUP_LABELS: Record<string, string> = {
-  tags: "Tags",
-  people: "People",
-  notes: "Notes",
-  events: "Events",
-};
+const GROUP_LABELS = {
+  tags: "references.groupTags",
+  people: "references.groupPeople",
+  notes: "references.groupNotes",
+  events: "references.groupEvents",
+} as const;
 
-const CREATE_LABELS: Record<"tag" | "person" | "note", string> = {
-  tag: "Create tag",
-  person: "Create person",
-  note: "Create note",
-};
+const CREATE_LABELS = {
+  tag: "references.createTag",
+  person: "references.createPerson",
+  note: "references.createNote",
+} as const;
 
 function optionLabel(item: MentionMenuItem): string {
   if (item.type === "event") return item.event.label;
   if (item.type === "create-event") return item.label;
   if (item.type === "create") {
-    return `${CREATE_LABELS[item.kind]} "${item.name}"`;
+    return t("references.createNamed", {
+      action: t(CREATE_LABELS[item.kind]),
+      name: item.name,
+    });
   }
   const prefix =
     item.suggestion.kind === "tag" ? "#" : item.suggestion.kind === "person" ? "$" : "@";
@@ -73,7 +77,7 @@ export function createMentionMenu(view: EditorView, context: MentionContext): Me
   const root = view.dom.ownerDocument.createElement("div");
   root.className = "mention-menu";
   root.setAttribute("role", "listbox");
-  root.setAttribute("aria-label", "Reference suggestions");
+  root.setAttribute("aria-label", t("references.suggestions"));
   root.hidden = true;
   const status = view.dom.ownerDocument.createElement("div");
   status.className = "mention-menu-status";
@@ -106,9 +110,9 @@ export function createMentionMenu(view: EditorView, context: MentionContext): Me
       empty.setAttribute("role", "option");
       empty.setAttribute("aria-disabled", "true");
       empty.setAttribute("aria-selected", "false");
-      empty.textContent = "No matches";
+      empty.textContent = t("references.noMatches");
       root.append(empty);
-      status.textContent = "No matches";
+      status.textContent = t("references.noMatches");
     } else {
       let renderedGroup = "";
       items.forEach((item, index) => {
@@ -118,7 +122,7 @@ export function createMentionMenu(view: EditorView, context: MentionContext): Me
           const heading = view.dom.ownerDocument.createElement("div");
           heading.className = "mention-menu-group";
           heading.setAttribute("aria-hidden", "true");
-          heading.textContent = GROUP_LABELS[group] ?? group;
+          heading.textContent = t(GROUP_LABELS[group]);
           root.append(heading);
         }
         const option = view.dom.ownerDocument.createElement("button");
@@ -153,7 +157,7 @@ export function createMentionMenu(view: EditorView, context: MentionContext): Me
         });
         root.append(option);
       });
-      status.textContent = `${items.length} suggestion${items.length === 1 ? "" : "s"}`;
+      status.textContent = t("references.suggestionCount", { count: items.length });
       view.dom.setAttribute("aria-activedescendant", `mention-option-${selected}`);
     }
     const coords = view.coordsAtPos(current.to);

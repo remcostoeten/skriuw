@@ -1,11 +1,14 @@
+import { attachmentType } from "@/platform/browser/media-types";
 import { isCalendarMentionKind } from "@skriuw/renderer-core/references/calendar-mentions";
 import type { WorkspaceImage } from "@skriuw/renderer-core/contracts/workspace";
 import {
   hasLosslessMarkdownDocument,
   productSchema,
   serializeProductMarkdown,
+  isReadableDocument,
 } from "@/features/editor/schema";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
+import { decodeStoredDocument } from "@skriuw/renderer-core/store/stored-document";
 
 export type MarkdownExportEntry = {
   relativePath: string;
@@ -37,7 +40,7 @@ export function imageFileExtension(mimeType: string): string {
     case "image/svg+xml":
       return "svg";
     default:
-      return "img";
+      return attachmentType(mimeType)?.extension ?? "img";
   }
 }
 
@@ -160,7 +163,7 @@ export function referenceSafeMarkdown(
   nodes: ExportSource["nodes"],
   calendarMentions: "links" | "text" = "links",
 ): string {
-  if (hasLosslessMarkdownDocument(documentJson)) {
+  if (hasLosslessMarkdownDocument(documentJson) || !isReadableDocument(documentJson)) {
     return storedMarkdown;
   }
   function visit(value: unknown): unknown {
@@ -172,7 +175,7 @@ export function referenceSafeMarkdown(
     }
     const node = value as {
       type?: unknown;
-      attrs?: { kind?: unknown; id?: unknown; label?: unknown };
+      attrs?: { kind?: unknown; id?: unknown; label?: unknown; noteId?: unknown };
       content?: unknown[];
     };
     if (
@@ -182,6 +185,11 @@ export function referenceSafeMarkdown(
     ) {
       const target = nodes.get(node.attrs.id);
       return target ? { ...node, attrs: { ...node.attrs, label: target.title } } : node;
+    }
+    if (node.type === "block_embed") {
+      const noteId = node.attrs?.noteId;
+      const target = nodes.get(String(noteId));
+      return target ? { ...node, attrs: { ...node.attrs, target: target.title } } : node;
     }
     if (
       calendarMentions === "text" &&
@@ -198,7 +206,9 @@ export function referenceSafeMarkdown(
     };
   }
   try {
-    const rendered = serializeProductMarkdown(productSchema.nodeFromJSON(visit(documentJson)));
+    const rendered = serializeProductMarkdown(
+      productSchema.nodeFromJSON(visit(decodeStoredDocument(documentJson))),
+    );
     return rendered.length === 0 && storedMarkdown.length > 0 ? storedMarkdown : rendered;
   } catch {
     return storedMarkdown;

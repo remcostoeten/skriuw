@@ -1,7 +1,5 @@
 import { useMemo, useRef, useState } from "react";
 import {
-  formatDayHeading,
-  formatMonthTitle,
   monthOfKey,
   parseDateKey,
   type DateKey,
@@ -9,28 +7,18 @@ import {
 } from "@skriuw/renderer-core/journal/dates";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { useToday } from "@/shared/format/use-today";
+import { localDateFormat } from "@/shared/i18n/format";
+import { useT } from "@/shared/i18n/use-t";
 import { JournalCalendar } from "../calendar/month-calendar";
 import { groupEntriesByMonth } from "@skriuw/renderer-core/journal/totals";
 import { openJournalDay } from "../navigation";
+import { dayCount, dayHeading, entryCount, monthTitle, wordCountText } from "../text";
 import { FindField, useFind } from "./find";
 import { useEntries, useTotals } from "./hooks";
-import {
-  MoodDot,
-  count,
-  dayRow,
-  entryTitle,
-  excerptOf,
-  moveFocus,
-  quietButton,
-  shortDate,
-} from "./parts";
+import { MoodDot, dayRow, entryTitle, excerptOf, moveFocus, quietButton, shortDate } from "./parts";
 import { TrendStrip } from "./trend-strip";
 
-const DAY_OF_YEAR = new Intl.DateTimeFormat("en", {
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-});
+const DAY_OF_YEAR = localDateFormat({ day: "numeric", month: "long", year: "numeric" }, "en");
 
 type Props = {
   store: RendererStore;
@@ -39,6 +27,7 @@ type Props = {
 };
 
 export function LookBack({ store, selected, onClose }: Props) {
+  const t = useT();
   const today = useToday();
   const [month, setMonth] = useState<MonthKey>(() => monthOfKey(selected));
   const { entries, byDate, tags } = useEntries(store);
@@ -61,7 +50,7 @@ export function LookBack({ store, selected, onClose }: Props) {
           value={query}
           onChange={setQuery}
           onLeave={onClose}
-          hint={text ? count(matches.length, "entry", "entries") : ""}
+          hint={text ? entryCount(matches.length) : ""}
           onEnter={() => {
             const key = day ?? matches[0]?.dateKey;
             if (key && text) open(key);
@@ -83,16 +72,21 @@ export function LookBack({ store, selected, onClose }: Props) {
               <TrendStrip entries={entries} />
             </div>
             <p className="mt-6 text-[15px] leading-relaxed text-theme-secondary">
-              <b className="font-medium text-foreground">
-                {count(totals.entries, "entry", "entries")}
-              </b>
-              {" and "}
-              <b className="font-medium text-foreground">{count(totals.words, "word")}</b>
+              <b className="font-medium text-foreground">{entryCount(totals.entries)}</b>
+              {` ${t("journal.and")} `}
+              <b className="font-medium text-foreground">{wordCountText(totals.words)}</b>
               {", "}
-              {totals.thisMonth} this month. The current streak is {count(totals.streak, "day")}
               {totals.goalDays === null
-                ? "."
-                : `, and you met your word goal on ${count(totals.goalDays, "day")}, ${totals.goalStreak ?? 0} in a row.`}
+                ? t("journal.thisMonthStreak", {
+                    thisMonth: totals.thisMonth,
+                    streak: dayCount(totals.streak),
+                  })
+                : t("journal.thisMonthStreakGoal", {
+                    thisMonth: totals.thisMonth,
+                    streak: dayCount(totals.streak),
+                    goalDays: dayCount(totals.goalDays),
+                    inARow: totals.goalStreak ?? 0,
+                  })}
             </p>
             <div className="-mx-2.5 mt-4 flex flex-wrap">
               {tags.map((tag) => (
@@ -116,19 +110,21 @@ export function LookBack({ store, selected, onClose }: Props) {
         >
           {day !== null && (
             <button type="button" data-row className={dayRow} onClick={() => open(day)}>
-              Go to {formatDayHeading(day, today)}
-              <span className="text-theme-secondary">{DAY_OF_YEAR.format(parseDateKey(day))}</span>
+              {t("journal.goToDay", { day: dayHeading(day, today) })}
+              <span className="text-theme-secondary">
+                {DAY_OF_YEAR().format(parseDateKey(day))}
+              </span>
             </button>
           )}
           {text.length > 0 && matches.length === 0 && day === null && (
             <p className="px-2.5 text-[13px] text-theme-secondary">
-              No entry or date matches “{query.trim()}”. Press Escape to clear.
+              {t("journal.noEntryOrDateFor", { query: query.trim() })}
             </p>
           )}
           {months.map(({ month, entries: rows }) => (
-            <section key={formatMonthTitle(month)} className="mb-6">
+            <section key={monthTitle(month)} className="mb-6">
               <h2 className="m-0 px-2.5 pb-1 text-[13px] font-normal text-theme-dim">
-                {formatMonthTitle(month)}
+                {monthTitle(month)}
               </h2>
               {rows.map((entry) => (
                 <button

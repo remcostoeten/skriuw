@@ -396,8 +396,8 @@ fn trusted_token(token: String) -> Result<String, MobileError> {
 }
 
 /// Accepts only the cloud origins this build trusts with the bearer
-/// credential: `https` under a Skriuw-controlled suffix, or a development host
-/// in debug builds, including the Android emulator's route to the host
+/// credential: `https` on a hosted Skriuw Worker or the one this build was
+/// compiled for, or a development host in debug builds, including the Android emulator's route to the host
 /// machine, which is how a local Worker is reached during the two-device
 /// convergence test.
 fn trusted_cloud_base_url(base_url: &str) -> Result<TrustedCloudOrigin, MobileError> {
@@ -468,10 +468,9 @@ mod tests {
     #[test]
     fn only_skriuw_origins_are_trusted_with_the_session_credential() {
         assert!(trusted_cloud_base_url("https://skriuw-v2-cloud.remcostoeten.workers.dev").is_ok());
-        assert!(trusted_cloud_base_url("https://sync.skriuw.app").is_ok());
+        assert!(trusted_cloud_base_url("https://sync.skriuw.app").is_err());
+        assert!(trusted_cloud_base_url("https://anyone.workers.dev").is_err());
         assert!(trusted_cloud_base_url("https://evil.example").is_err());
-        assert!(trusted_cloud_base_url("https://skriuw.app.evil.example").is_err());
-        assert!(trusted_cloud_base_url("http://sync.skriuw.app").is_err());
         assert_eq!(
             trusted_cloud_base_url("http://10.0.2.2:8787").is_ok(),
             cfg!(debug_assertions)
@@ -487,10 +486,10 @@ mod tests {
             Err(MobileError::UntrustedCloud),
         ));
         assert_eq!(
-            trusted_cloud_base_url("https://sync.skriuw.app/")
+            trusted_cloud_base_url("https://skriuw-v2-cloud.remcostoeten.workers.dev/")
                 .expect("trusted")
                 .as_str(),
-            "https://sync.skriuw.app",
+            "https://skriuw-v2-cloud.remcostoeten.workers.dev",
         );
     }
 
@@ -543,7 +542,10 @@ mod tests {
         );
 
         assert!(matches!(
-            sync.connect("token".into(), "https://sync.skriuw.app".into()),
+            sync.connect(
+                "token".into(),
+                "https://skriuw-v2-cloud.remcostoeten.workers.dev".into()
+            ),
             Err(MobileError::SessionExpired),
         ));
         assert_eq!(sync.linked_workspace_id().expect("linked"), None);
@@ -573,7 +575,10 @@ mod tests {
         // The first connect provisions a device id the core generated, so the
         // fake echoes an empty one back and the mismatch guard fires first.
         assert!(matches!(
-            sync.connect("token".into(), "https://sync.skriuw.app".into()),
+            sync.connect(
+                "token".into(),
+                "https://skriuw-v2-cloud.remcostoeten.workers.dev".into()
+            ),
             Err(MobileError::Sync { .. }),
         ));
         assert_eq!(sync.linked_workspace_id().expect("linked"), None);

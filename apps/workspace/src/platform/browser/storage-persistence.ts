@@ -1,3 +1,5 @@
+import { t } from "@/shared/i18n/translate";
+
 export type PersistenceState =
   | { kind: "unavailable" }
   | { kind: "persisted" }
@@ -63,8 +65,8 @@ export async function requestWorkspacePersistence(): Promise<PersistenceState> {
 export function describePersistenceRisk(state: PersistenceState): PersistenceRisk | null {
   if (state.kind === "low-space") {
     return {
-      message: "This device is almost out of storage",
-      description: "Free some space, or Skriuw may not be able to save.",
+      message: t("shared.storageAlmostFull"),
+      description: t("shared.storageAlmostFullDescription"),
     };
   }
   return null;

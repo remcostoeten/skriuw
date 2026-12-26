@@ -14,6 +14,8 @@ import {
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
 import { cn } from "@skriuw/shared/helpers/cn";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { setJournalWordGoal } from "../actions";
 import {
   MAX_WORD_GOAL,
@@ -81,12 +83,12 @@ function ProgressRing({ fraction, met }: { fraction: number | null; met: boolean
 
 function milestoneMessage(milestone: WordGoalMilestone, goal: number): string {
   return milestone === "reached"
-    ? `Word goal reached: ${goal} words.`
-    : `Halfway to your ${goal} word goal.`;
+    ? t("journal.goalReached", { goal })
+    : t("journal.goalHalfway", { goal });
 }
 
 function goalLabel(words: number): string {
-  return `${words} words`;
+  return t("journal.goalWords", { count: words });
 }
 
 function useMilestoneAnnouncement(
@@ -117,6 +119,7 @@ function useMilestoneAnnouncement(
 }
 
 export function WordGoalControl({ store, noteId, dateKey, today, wordCount }: Props) {
+  const t = useT();
   const history = useRendererSelector(store, selectWordGoalHistory);
   const goal = wordGoalOn(history, dateKey);
   const currentGoal = wordGoalOn(history, today);
@@ -173,14 +176,14 @@ export function WordGoalControl({ store, noteId, dateKey, today, wordCount }: Pr
   const fraction = goal === null ? null : wordGoalFraction(wordCount, goal);
   const triggerLabel =
     goal === null
-      ? "Daily word goal"
-      : `${wordCount} of ${goal} words${met ? ", goal met" : ""}. Change the daily word goal`;
+      ? t("journal.dailyWordGoal")
+      : t(met ? "journal.goalProgressMet" : "journal.goalProgress", { words: wordCount, goal });
 
   return (
     <>
       {editing ? (
         <label className="flex h-8 items-center gap-1.5 text-[11px] text-muted-foreground pointer-coarse:h-11">
-          <span className="sr-only">Daily word goal</span>
+          <span className="sr-only">{t("journal.dailyWordGoal")}</span>
           <input
             ref={inputRef}
             type="text"
@@ -190,17 +193,20 @@ export function WordGoalControl({ store, noteId, dateKey, today, wordCount }: Pr
             onKeyDown={handleInputKeyDown}
             onBlur={() => finishCustom(true)}
             aria-describedby="journal-word-goal-hint"
-            placeholder="Words"
+            placeholder={t("journal.wordsPlaceholder")}
             className="h-7 w-16 rounded-md border border-border bg-background px-2 text-[11px] tabular-nums text-foreground outline-none focus:border-foreground/40"
           />
-          <span aria-hidden="true">words</span>
+          <span aria-hidden="true">{t("journal.words")}</span>
           <span id="journal-word-goal-hint" className="sr-only">
-            {`A whole number from 1 to ${MAX_WORD_GOAL}. Enter saves, Escape cancels.`}
+            {t("journal.goalRange", { max: MAX_WORD_GOAL })}
           </span>
         </label>
       ) : (
         <DropdownMenu>
-          <Tooltip label={goal === null ? "Daily word goal" : "Word goal"} side="bottom">
+          <Tooltip
+            label={goal === null ? t("journal.dailyWordGoal") : t("journal.wordGoal")}
+            side="bottom"
+          >
             <DropdownMenuTrigger asChild>
               <button
                 ref={triggerRef}
@@ -210,7 +216,7 @@ export function WordGoalControl({ store, noteId, dateKey, today, wordCount }: Pr
               >
                 <ProgressRing fraction={fraction} met={met} />
                 <span aria-hidden="true" className={cn(met && "text-foreground/80")}>
-                  {goal === null ? "Set a goal" : `${wordCount} / ${goal}`}
+                  {goal === null ? t("journal.setGoal") : `${wordCount} / ${goal}`}
                 </span>
               </button>
             </DropdownMenuTrigger>
@@ -227,12 +233,12 @@ export function WordGoalControl({ store, noteId, dateKey, today, wordCount }: Pr
               }
             }}
           >
-            <DropdownMenuLabel>Daily word goal, from today</DropdownMenuLabel>
+            <DropdownMenuLabel>{t("journal.goalFromToday")}</DropdownMenuLabel>
             <DropdownMenuCheckboxItem
               checked={currentGoal === null}
               onSelect={() => setJournalWordGoal(store, 0)}
             >
-              Off
+              {t("journal.off")}
             </DropdownMenuCheckboxItem>
             {WORD_GOAL_PRESETS.map((words) => (
               <DropdownMenuCheckboxItem
@@ -246,8 +252,8 @@ export function WordGoalControl({ store, noteId, dateKey, today, wordCount }: Pr
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={requestCustom}>
               {currentGoal !== null && !WORD_GOAL_PRESETS.includes(currentGoal)
-                ? `Custom: ${goalLabel(currentGoal)}`
-                : "Custom…"}
+                ? t("journal.customGoal", { goal: goalLabel(currentGoal) })
+                : t("journal.custom")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

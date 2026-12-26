@@ -8,6 +8,8 @@ import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-se
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { anchoredThreadIds, threadsForNote } from "./annotation-model";
 import { inspectorIconButton, inspectorRowClass, inspectorTransition } from "./inspector-classes";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 
 type Filter = "open" | "resolved" | "all";
 
@@ -23,12 +25,19 @@ function selectAnnotations(state: RendererState) {
 }
 
 const filterLabels: Record<Filter, string> = {
-  open: "Open",
-  resolved: "Resolved",
-  all: "All",
+  get open() {
+    return t("noteChrome.filterOpen");
+  },
+  get resolved() {
+    return t("noteChrome.filterResolved");
+  },
+  get all() {
+    return t("noteChrome.filterAll");
+  },
 };
 
 export function AnnotationList({ store, noteId }: Props) {
+  const t = useT();
   const annotations = useRendererSelector(store, selectAnnotations);
   const markdown = useRendererSelector(
     store,
@@ -65,7 +74,7 @@ export function AnnotationList({ store, noteId }: Props) {
 
   if (threads.length === 0) {
     return (
-      <p className="m-0 px-2 text-[12.5px] text-muted-foreground">No comments in this note.</p>
+      <p className="m-0 px-2 text-[12.5px] text-muted-foreground">{t("noteChrome.noComments")}</p>
     );
   }
 
@@ -96,7 +105,7 @@ export function AnnotationList({ store, noteId }: Props) {
     <div ref={listRef} className="flex flex-col gap-2">
       <div
         role="radiogroup"
-        aria-label="Filter comments"
+        aria-label={t("noteChrome.filterComments")}
         onKeyDown={moveFilter}
         className="flex gap-0.5 rounded-lg bg-muted/40 p-0.5"
       >
@@ -122,10 +131,13 @@ export function AnnotationList({ store, noteId }: Props) {
       </div>
       {visible.length === 0 ? (
         <p className="m-0 px-2 text-[12.5px] text-muted-foreground">
-          {filter === "open" ? "All threads are resolved." : "No resolved threads yet."}
+          {filter === "open" ? t("noteChrome.allResolved") : t("noteChrome.noResolved")}
         </p>
       ) : (
-        <ul aria-label="Comment threads" className="m-0 flex list-none flex-col gap-0.5 p-0">
+        <ul
+          aria-label={t("noteChrome.commentThreads")}
+          className="m-0 flex list-none flex-col gap-0.5 p-0"
+        >
           {visible.map((thread) => {
             const orphaned = !anchored.has(thread.id);
             const first = thread.comments[0];
@@ -168,18 +180,19 @@ export function AnnotationList({ store, noteId }: Props) {
                     <span className="tabular-nums">{formatRelativeTime(thread.createdAt)}</span>
                     {thread.comments.length > 1 ? (
                       <span>
-                        {thread.comments.length - 1}{" "}
-                        {thread.comments.length === 2 ? "reply" : "replies"}
+                        {t("noteChrome.replyCount", { count: thread.comments.length - 1 })}
                       </span>
                     ) : null}
-                    {orphaned ? <span>original text deleted</span> : null}
+                    {orphaned ? <span>{t("noteChrome.originalDeleted")}</span> : null}
                   </span>
                 </button>
                 <button
                   type="button"
                   data-inspector-skip=""
-                  aria-label={resolved ? "Reopen thread" : "Resolve thread"}
-                  title={resolved ? "Reopen (R)" : "Resolve (R)"}
+                  aria-label={
+                    resolved ? t("noteChrome.reopenThread") : t("noteChrome.resolveThread")
+                  }
+                  title={resolved ? t("noteChrome.reopenKey") : t("noteChrome.resolveKey")}
                   onClick={() => toggleResolved(thread.id, !resolved)}
                   className={cn(
                     inspectorIconButton,

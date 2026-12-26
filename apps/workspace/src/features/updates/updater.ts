@@ -1,10 +1,10 @@
+import { t } from "@/shared/i18n/translate";
 import { updateState } from "@/features/updates/update-state";
 import { flushPendingWork } from "@/store/pending-work";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check, type DownloadEvent, type Update } from "@tauri-apps/plugin-updater";
 import { hasTauriRuntime } from "@/platform/runtime/runtime";
 import { updateInstallMethod } from "@/platform/runtime/commands";
-import { settingsCopy } from "@/shared/ui/settings-copy";
 
 export type UpdateOutcome =
   | { status: "unsupported" }
@@ -117,7 +117,7 @@ function replacePendingUpdate(next: Update): void {
 export async function preparePendingUpdate(): Promise<void> {
   const update = pendingUpdate;
   if (!update) {
-    throw new Error(settingsCopy.about.checkAgainBeforeInstalling);
+    throw new Error(t("settingsAbout.checkAgainBeforeInstalling"));
   }
   const progress: InstallProgress = { downloadedBytes: 0, totalBytes: null };
   downloading ??= update
@@ -178,7 +178,7 @@ export async function installPendingUpdate(
 ): Promise<void> {
   const update = pendingUpdate;
   if (!update) {
-    throw new Error(settingsCopy.about.checkAgainBeforeInstalling);
+    throw new Error(t("settingsAbout.checkAgainBeforeInstalling"));
   }
   if (updateState.getSnapshot()) {
     onProgress({ downloadedBytes: 1, totalBytes: 1 });
@@ -219,16 +219,16 @@ export function downloadPercentage(progress: InstallProgress): number | null {
  */
 export function describeUpdateOutcome(outcome: UpdateOutcome): string {
   if (outcome.status === "unsupported") {
-    return settingsCopy.about.updatesComeWithTheDesktopApp;
+    return t("settingsAbout.updatesComeWithTheDesktopApp");
   }
   if (outcome.status === "upToDate") {
-    return settingsCopy.about.youreOnTheLatestVersion;
+    return t("settingsAbout.youreOnTheLatestVersion");
   }
   if (outcome.status === "available") {
-    return `Version ${outcome.version} is available.`;
+    return t("shell.versionAvailable", { version: outcome.version });
   }
   if (outcome.status === "packageManager") {
-    return `Version ${outcome.version} is available. ${settingsCopy.about.updateThroughPackageManager}`;
+    return `${t("shell.versionAvailable", { version: outcome.version })} ${t("settingsAbout.updateThroughPackageManager")}`;
   }
   return outcome.message;
 }

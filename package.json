@@ -21,7 +21,7 @@
     "tauri:build": "bin/build desktop",
     "test": "vitest run",
     "typecheck": "tools/scripts/run-in.sh apps/workspace typecheck",
-    "lint": "oxlint",
+    "lint": "oxlint && node tools/scripts/check-lint-ratchet.mjs",
     "lint:fix": "oxlint --fix",
     "format": "oxfmt --disable-nested-config",
     "format:check": "oxfmt --disable-nested-config --check",
@@ -39,6 +39,10 @@
     "oxc-parser": "0.152.0",
     "oxfmt": "0.70.0",
     "oxlint": "1.85.0",
-    "vitest": "4.1.10"
+    "vitest": "4.1.11"
+  },
+  "overrides": {
+    "markdown-it": "14.3.4",
+    "prosemirror-view": "1.42.3"
   }
 }

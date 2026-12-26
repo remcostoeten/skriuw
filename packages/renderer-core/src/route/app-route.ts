@@ -9,6 +9,7 @@ export type AppRoute =
   | "tasks"
   | "database"
   | "media"
+  | "graph"
   | "prompt-playground";
 
 /**
@@ -28,6 +29,9 @@ export function resolveAppRoute(hash: string): AppRoute {
   }
   if (hash === "#/media") {
     return "media";
+  }
+  if (hash === "#/graph") {
+    return "graph";
   }
   if (hash.startsWith("#/history/")) {
     return "history";
@@ -98,6 +102,9 @@ export function appRouteHash(route: AppRoute): string {
   }
   if (route === "media") {
     return "#/media";
+  }
+  if (route === "graph") {
+    return "#/graph";
   }
   return "#/notes";
 }

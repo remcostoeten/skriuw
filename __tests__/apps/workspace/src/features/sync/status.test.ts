@@ -1,15 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { WorkspaceSyncStatus } from "@skriuw/renderer-core/bridge/port";
+import { syncEnabled, syncTone } from "@skriuw/renderer-core/sync/status";
 import {
   sameSyncStatus,
   syncDescription,
   syncDetail,
-  syncEnabled,
   syncProgressText,
   syncProgressVisible,
   syncSummary,
-  syncTone,
 } from "@/features/sync/status";
 
 const EVERY_STATE: WorkspaceSyncStatus[] = [
@@ -54,18 +53,8 @@ test("a signed-in device that is local-only never reads as a user-chosen pause",
   assert.ok(text.includes("retries automatically"));
 });
 
-test("browser blocked copy never points at the desktop-only blocked list", () => {
-  for (const reason of [
-    "authorization_denied",
-    "rejected_acknowledgement",
-    "rejected_checkpoint",
-    "rejected_batch",
-  ]) {
-    const text = syncDescription({ state: "blocked", reason, detail: null }, true);
-    assert.ok(!text.toLowerCase().includes("below"));
-    assert.ok(text.includes("Retry sync"));
-  }
-  for (const reason of ["push_conflict", "protocol_mismatch", "storage_failure"]) {
+test("the browser and desktop explain a blocked sync the same way", () => {
+  for (const reason of ["authorization_denied", "rejected_batch", "quota_exceeded"]) {
     assert.equal(
       syncDescription({ state: "blocked", reason, detail: null }, true),
       syncDescription({ state: "blocked", reason, detail: null }, false),

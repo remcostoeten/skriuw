@@ -1,3 +1,11 @@
+import { t } from "@/shared/i18n/translate";
+import { todayKey, type DateKey } from "@skriuw/renderer-core/journal/dates";
+import { resolveDueExpression } from "@skriuw/renderer-core/tasks/due-dates";
+import {
+  normalizeRecurrence,
+  resolveRecurrenceExpression,
+} from "@skriuw/renderer-core/tasks/recurrence";
+
 export const MAX_PLAN_ITEMS = 50;
 export const MAX_TASK_TITLE_BYTES = 500;
 export const MAX_TAG_NAME_BYTES = 64;
@@ -10,6 +18,8 @@ export const MAX_TAG_NAME_BYTES = 64;
 export type AiPlanItem = {
   key: string;
   text: string;
+  dueDate?: string;
+  recurrence?: string;
 };
 
 type AiPlanParse = { ok: true; items: readonly AiPlanItem[] } | { ok: false; message: string };
@@ -17,6 +27,8 @@ type AiPlanParse = { ok: true; items: readonly AiPlanItem[] } | { ok: false; mes
 const BULLET = /^\s*(?:[-*+•]|\d+[.)])\s+/;
 const CHECKBOX = /^\[[ xX]\]\s*/;
 const TRAILING_PUNCTUATION = /[.,;:]+$/;
+// A trailing "due: <words>" or "repeat: <rule>" segment of a task line.
+const TASK_MARKER = /^(due|repeat):\s*(.+?)[.,;]?$/i;
 
 function byteLength(value: string): number {
   return new TextEncoder().encode(value).length;
@@ -29,41 +41,81 @@ function candidateLines(output: string): string[] {
     .filter((line) => line.length > 0);
 }
 
+type Draft = Omit<AiPlanItem, "key">;
+
 function collect(
   lines: readonly string[],
-  normalize: (line: string) => string | null,
+  normalize: (line: string) => Draft | null,
 ): AiPlanItem[] {
   const seen = new Set<string>();
   const items: AiPlanItem[] = [];
   for (const line of lines) {
-    const text = normalize(line);
-    if (text === null) {
+    const draft = normalize(line);
+    if (draft === null) {
       continue;
     }
-    const key = text.toLowerCase();
+    const key = [draft.text.toLowerCase(), draft.dueDate, draft.recurrence]
+      .filter(Boolean)
+      .join(" ");
     if (seen.has(key)) {
       continue;
     }
     seen.add(key);
-    items.push({ key, text });
+    items.push({ key, ...draft });
   }
   return items;
 }
 
-function parsed(items: readonly AiPlanItem[], noun: string): AiPlanParse {
+function parsed(items: readonly AiPlanItem[], outcome: "tasks" | "tags"): AiPlanParse {
   if (items.length === 0) {
     return {
       ok: false,
-      message: `The model did not return a usable list of ${noun}. Try again, or pick a different model.`,
+      message: t(outcome === "tasks" ? "ai.noTaskList" : "ai.noTagList"),
     };
   }
   if (items.length > MAX_PLAN_ITEMS) {
     return {
       ok: false,
-      message: `The model proposed ${items.length} ${noun}, but the limit is ${MAX_PLAN_ITEMS}. Run it on a smaller note.`,
+      message: t(outcome === "tasks" ? "ai.tooManyTasks" : "ai.tooManyTags", {
+        count: items.length,
+        limit: MAX_PLAN_ITEMS,
+      }),
     };
   }
   return { ok: true, items };
+}
+
+/**
+ * Splits the date and repeat markers off a task line. A value the device cannot
+ * resolve goes back into the title, so nothing the note said is lost.
+ */
+function readTaskLine(line: string, today: DateKey): Draft {
+  const [first = "", ...segments] = line.split("|");
+  const title = [first.trim()];
+  const draft: Partial<Draft> = {};
+  for (const segment of segments) {
+    const marker = TASK_MARKER.exec(segment.trim());
+    if (!marker) {
+      title.push(`| ${segment.trim()}`);
+      continue;
+    }
+    const [, kind = "", value = ""] = marker;
+    if (kind.toLowerCase() === "due") {
+      const dueDate = resolveDueExpression(value, today);
+      if (dueDate !== null) {
+        draft.dueDate = dueDate;
+        continue;
+      }
+    } else {
+      const recurrence = normalizeRecurrence(value) ?? resolveRecurrenceExpression(value);
+      if (recurrence !== null) {
+        draft.recurrence = recurrence;
+        continue;
+      }
+    }
+    title.push(value);
+  }
+  return { ...draft, text: title.join(" ").replace(TRAILING_PUNCTUATION, "").trim() };
 }
 
 /**
@@ -71,13 +123,13 @@ function parsed(items: readonly AiPlanItem[], noun: string): AiPlanParse {
  * list is rejected rather than guessed at, so a confirmed plan never contains a
  * sentence of commentary posing as a task.
  */
-export function parseTaskPlan(output: string): AiPlanParse {
+export function parseTaskPlan(output: string, today: DateKey = todayKey()): AiPlanParse {
   const items = collect(candidateLines(output), (line) => {
-    const text = line.replace(TRAILING_PUNCTUATION, "").trim();
-    if (text.length === 0 || byteLength(text) > MAX_TASK_TITLE_BYTES) {
+    const draft = readTaskLine(line, today);
+    if (draft.text.length === 0 || byteLength(draft.text) > MAX_TASK_TITLE_BYTES) {
       return null;
     }
-    return text;
+    return draft;
   });
   return parsed(items, "tasks");
 }
@@ -96,7 +148,7 @@ export function parseTagPlan(output: string): AiPlanParse {
     if (text.length === 0 || byteLength(text) > MAX_TAG_NAME_BYTES) {
       return null;
     }
-    return text;
+    return { text };
   });
   return parsed(items, "tags");
 }
@@ -120,5 +172,5 @@ export function planApplyError(
   if (selected.length > 0) {
     return null;
   }
-  return `Choose at least one ${outcome === "tasks" ? "task" : "tag"} to add.`;
+  return t(outcome === "tasks" ? "ai.chooseTask" : "ai.chooseTag");
 }

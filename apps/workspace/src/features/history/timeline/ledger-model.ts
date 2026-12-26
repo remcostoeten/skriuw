@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { groupVersionRows, type VersionListItem } from "../versions/model";
 
 export type LedgerDayRow = {
@@ -98,10 +99,10 @@ export function describeWordDelta(delta: number | null): string | undefined {
     return undefined;
   }
   if (delta === 0) {
-    return "No change in length in this revision";
+    return t("history.noLengthChange");
   }
   const magnitude = Math.abs(delta);
-  return `${magnitude} ${magnitude === 1 ? "word" : "words"} ${delta > 0 ? "added" : "removed"} in this revision`;
+  return t(delta > 0 ? "history.wordsAdded" : "history.wordsRemoved", { count: magnitude });
 }
 
 /**

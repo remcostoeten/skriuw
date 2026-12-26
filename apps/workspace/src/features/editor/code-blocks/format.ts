@@ -1,4 +1,5 @@
 import type { Plugin } from "prettier";
+import { t } from "@/shared/i18n/translate";
 
 type Formatter = {
   parser: string;
@@ -91,7 +92,7 @@ export function canFormatCode(params: string): boolean {
  */
 export async function formatCode(params: string, code: string): Promise<string> {
   const formatter = formatterFor(params);
-  if (!formatter) throw new Error(`No formatter for "${params}"`);
+  if (!formatter) throw new Error(t("editor.noFormatter", { language: params }));
   const [{ format }, plugins] = await Promise.all([
     import("prettier/standalone"),
     formatter.plugins(),

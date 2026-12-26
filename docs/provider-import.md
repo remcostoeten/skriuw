@@ -5,10 +5,10 @@ Skriuw imports local exports. Note content stays on the device.
 Open the command palette and choose:
 
 - **Import notes from folder…** for Markdown, text, Obsidian vaults, extracted
-  Notion exports, TextBundles, Joplin RAW exports, or Google Keep Takeout
-  folders.
-- **Import provider export…** for ZIP, `.bear2bk`, `.enex`, Markdown, text,
-  Simplenote JSON, Standard Notes backups, or Notion CSV files.
+  Notion exports, TextBundles, Joplin RAW exports, Logseq graphs, or Google Keep
+  Takeout folders.
+- **Import provider export or files…** for ZIP, `.bear2bk`, `.enex`, Markdown, text,
+  Simplenote JSON, Standard Notes backups, Notion CSV, or OneNote `.mht` files.
 
 Skriuw scans the source before changing the workspace. Check the detected format,
 destination, re-import mode, counts, and warnings in the preview. Change the
@@ -33,6 +33,22 @@ update their content and imported properties, or create copies. Receipts whose
 note was deleted are ignored, so a trashed note re-imports instead of silently
 being skipped.
 
+## Step by step guides
+
+- [Obsidian](import/obsidian.md)
+- [Notion](import/notion.md)
+- [Bear](import/bear.md)
+- [Simplenote](import/simplenote.md)
+- [Apple Notes](import/apple-notes.md)
+- [Skriuw v1](import/skriuw-v1.md)
+- [Evernote](import/evernote.md)
+- [OneNote](import/onenote.md)
+- [Joplin](import/joplin.md)
+- [Google Keep](import/google-keep.md)
+- [Day One](import/day-one.md)
+- [Standard Notes](import/standard-notes.md)
+- [Logseq](import/logseq.md)
+
 ## Provider export routes
 
 ### Obsidian
@@ -42,6 +58,13 @@ maps supported frontmatter, resolves unambiguous image embeds, and imports
 wikilinks when their target title is unique. Alias (`[[target|label]]`) and
 heading (`[[target#heading]]`) wikilinks stay as source text. Complex
 frontmatter remains exact raw Markdown.
+
+### Logseq
+
+Choose the graph folder, the one that holds `pages` and `journals`. Journal files
+become journal days, and `TODO` and `DONE` blocks become checklist items with
+their scheduled or deadline date. Page properties and tags carry over. Block
+references and queries stay as text.
 
 ### Notion
 
@@ -74,13 +97,26 @@ so copy those files into a visible folder first.
 
 In Evernote, export a notebook as `.enex` and import the file directly, or place
 several `.enex` files in one folder to get a folder per notebook. Checkboxes,
-code blocks, tables, and formatting import. Encrypted and embedded attachments
-become placeholders listed in the report.
+code blocks, tables, formatting, and images import. Encrypted content and other
+attachments become placeholders listed in the report.
+
+### OneNote
+
+In the OneNote desktop app for Windows, export a page as a **Single File Web
+Page** (`.mht`). Import that file, or a folder of them. Text, headings, lists,
+tables, links and pictures import. OneNote's own `.one` and `.onepkg` files and
+PDF exports are not read.
 
 ### Joplin
 
 Export as **RAW** (a folder), not JEX, and choose that folder. Notebooks become
 nested folders, and resource links resolve to the exported `resources` files.
+
+### Day One
+
+In Day One, export a journal as JSON, then import the extracted folder or the
+ZIP. Each entry becomes a journal entry on the day it was written, with its
+tags, photos and place. Videos, recordings, PDFs and weather are not imported.
 
 ### Google Keep
 

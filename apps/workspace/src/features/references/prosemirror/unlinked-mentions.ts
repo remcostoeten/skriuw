@@ -5,8 +5,15 @@ import type { DateKey } from "@skriuw/renderer-core/journal/dates";
 import type { DocumentRecord, RendererState } from "@skriuw/renderer-core/store/types";
 import { JOURNAL_ROOT_ID } from "@skriuw/renderer-core/journal/constants";
 import { journalEntryDateKey } from "@skriuw/renderer-core/journal/days";
-import { countWords, productSchema, serializeProductMarkdown } from "@/features/editor/schema";
+import {
+  countWords,
+  productSchema,
+  serializeProductMarkdown,
+  parseStoredDocument,
+  storedDocumentJson,
+} from "@/features/editor/schema";
 import { availableNote } from "../relationships/model";
+import { t } from "@/shared/i18n/translate";
 
 export const UNLINKED_MENTION_CANDIDATE_LIMIT = 100;
 export const UNLINKED_MENTIONS_PER_NOTE = 5;
@@ -225,7 +232,7 @@ function parsedDocument(documentJson: unknown): ProseMirrorNode | null {
   }
   let document: ProseMirrorNode | null;
   try {
-    document = productSchema.nodeFromJSON(documentJson);
+    document = parseStoredDocument(documentJson);
   } catch {
     document = null;
   }
@@ -292,7 +299,7 @@ export function projectUnlinkedMentions(
     if (!document) {
       continue;
     }
-    const title = state.metadata.get(candidateId)?.title ?? "Untitled";
+    const title = state.metadata.get(candidateId)?.title ?? t("references.untitled");
     const dateKey =
       state.sourceNodes.get(candidateId)?.parentId === JOURNAL_ROOT_ID
         ? journalEntryDateKey(state, candidateId)
@@ -391,7 +398,7 @@ export function planLinkMentions(
       );
     }
     const linkedDocument = transform.doc;
-    const linkedJson = linkedDocument.toJSON();
+    const linkedJson = storedDocumentJson(linkedDocument);
     plan.operations.push({
       type: "save_document",
       noteId,

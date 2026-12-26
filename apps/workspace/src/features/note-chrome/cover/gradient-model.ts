@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 export type CoverGradient = {
   id: string;
   label: string;
@@ -24,18 +25,90 @@ const SLATE = "#6b7280";
  * only this table turns one into paint.
  */
 export const COVER_GRADIENTS: readonly CoverGradient[] = [
-  { id: "slate", label: "Slate", css: blend(SLATE, "#9aa2ad", 135) },
-  { id: "crimson", label: "Crimson", css: blend(RED, ORANGE, 135) },
-  { id: "sunset", label: "Sunset", css: blend(ORANGE, AMBER, 135) },
-  { id: "gold", label: "Gold", css: blend(AMBER, GREEN, 135) },
-  { id: "meadow", label: "Meadow", css: blend(GREEN, TEAL, 135) },
-  { id: "lagoon", label: "Lagoon", css: blend(TEAL, BLUE, 135) },
-  { id: "ocean", label: "Ocean", css: blend(BLUE, VIOLET, 135) },
-  { id: "dusk", label: "Dusk", css: blend(VIOLET, PINK, 135) },
-  { id: "bloom", label: "Bloom", css: blend(PINK, RED, 135) },
-  { id: "aurora", label: "Aurora", css: blend(GREEN, VIOLET, 115) },
-  { id: "midnight", label: "Midnight", css: blend(BLUE, SLATE, 160) },
-  { id: "orchid", label: "Orchid", css: blend(VIOLET, BLUE, 115) },
+  {
+    id: "slate",
+    get label() {
+      return t("noteChrome.gradientSlate");
+    },
+    css: blend(SLATE, "#9aa2ad", 135),
+  },
+  {
+    id: "crimson",
+    get label() {
+      return t("noteChrome.gradientCrimson");
+    },
+    css: blend(RED, ORANGE, 135),
+  },
+  {
+    id: "sunset",
+    get label() {
+      return t("noteChrome.gradientSunset");
+    },
+    css: blend(ORANGE, AMBER, 135),
+  },
+  {
+    id: "gold",
+    get label() {
+      return t("noteChrome.gradientGold");
+    },
+    css: blend(AMBER, GREEN, 135),
+  },
+  {
+    id: "meadow",
+    get label() {
+      return t("noteChrome.gradientMeadow");
+    },
+    css: blend(GREEN, TEAL, 135),
+  },
+  {
+    id: "lagoon",
+    get label() {
+      return t("noteChrome.gradientLagoon");
+    },
+    css: blend(TEAL, BLUE, 135),
+  },
+  {
+    id: "ocean",
+    get label() {
+      return t("noteChrome.gradientOcean");
+    },
+    css: blend(BLUE, VIOLET, 135),
+  },
+  {
+    id: "dusk",
+    get label() {
+      return t("noteChrome.gradientDusk");
+    },
+    css: blend(VIOLET, PINK, 135),
+  },
+  {
+    id: "bloom",
+    get label() {
+      return t("noteChrome.gradientBloom");
+    },
+    css: blend(PINK, RED, 135),
+  },
+  {
+    id: "aurora",
+    get label() {
+      return t("noteChrome.gradientAurora");
+    },
+    css: blend(GREEN, VIOLET, 115),
+  },
+  {
+    id: "midnight",
+    get label() {
+      return t("noteChrome.gradientMidnight");
+    },
+    css: blend(BLUE, SLATE, 160),
+  },
+  {
+    id: "orchid",
+    get label() {
+      return t("noteChrome.gradientOrchid");
+    },
+    css: blend(VIOLET, BLUE, 115),
+  },
 ];
 
 const BY_ID = new Map(COVER_GRADIENTS.map((gradient) => [gradient.id, gradient]));

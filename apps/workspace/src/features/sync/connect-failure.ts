@@ -1,3 +1,5 @@
+import { t } from "@/shared/i18n/translate";
+
 /**
  * The last failure of an attempt to start sync for the signed-in account.
  * Sign-in connects in the background, so its failure has no caller to report
@@ -50,5 +52,5 @@ export function subscribeConnectFailure(listener: () => void): () => void {
 
 /** Settings-row description for a sign-in whose sync never started. */
 export function connectFailureDescription(reason: string): string {
-  return `Sync could not start: ${reason}`;
+  return t("sync.couldNotStart", { reason });
 }

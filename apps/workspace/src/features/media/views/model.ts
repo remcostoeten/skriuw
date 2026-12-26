@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import {
   imageFormatLabel,
   isUnusedMedia,
@@ -9,11 +10,36 @@ import { formatSizeBytes } from "@/shared/format/bytes";
 export type MediaFilter = "all" | "inline" | "cover" | "journal" | "unused";
 
 export const MEDIA_FILTERS: readonly { id: MediaFilter; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "inline", label: "Inline" },
-  { id: "cover", label: "Covers" },
-  { id: "journal", label: "Journal" },
-  { id: "unused", label: "Unused" },
+  {
+    id: "all",
+    get label() {
+      return t("settingsMedia.all");
+    },
+  },
+  {
+    id: "inline",
+    get label() {
+      return t("settingsMedia.inline");
+    },
+  },
+  {
+    id: "cover",
+    get label() {
+      return t("settingsMedia.covers");
+    },
+  },
+  {
+    id: "journal",
+    get label() {
+      return t("settingsMedia.journal");
+    },
+  },
+  {
+    id: "unused",
+    get label() {
+      return t("settingsMedia.unused");
+    },
+  },
 ];
 
 export type NoteMediaGroup = {
@@ -123,7 +149,7 @@ export function mediaFacts(entry: MediaLibraryEntry): string {
     imageFormatLabel(entry.mimeType),
     ...dimensions,
     formatSizeBytes(entry.byteSize),
-    ...(entry.missingBlob ? ["file missing"] : []),
+    ...(entry.missingBlob ? [t("media.fileMissingFact")] : []),
   ].join(", ");
 }
 
@@ -135,7 +161,7 @@ export function mediaFacts(entry: MediaLibraryEntry): string {
  * countFiles(1); // "1 file"
  */
 export function countFiles(count: number): string {
-  return `${count} ${count === 1 ? "file" : "files"}`;
+  return t("media.fileCount", { count });
 }
 
 /**

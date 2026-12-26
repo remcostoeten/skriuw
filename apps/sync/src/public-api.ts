@@ -10,6 +10,8 @@ import {
 } from "./access";
 import { readBoundedBytes } from "./bounded-body";
 import { type WorkspaceContentStore, isContentDigest } from "./content-store";
+import { type ErrorDescription, describeError } from "./log";
+import { RATE_LIMIT_RETRY_SECONDS, type RateLimiter, withinRateLimit } from "./rate-limit";
 import {
   type AcknowledgementResult,
   MAX_CLIENT_CAPABILITY,
@@ -101,7 +103,7 @@ export type SyncSecurityLogEvent = {
   route: SyncRouteName;
   method: string;
   reason?: string;
-};
+} & Partial<ErrorDescription>;
 
 export type PublicSyncDependencies = {
   accessConfiguration: SyncAccessConfiguration;
@@ -109,6 +111,7 @@ export type PublicSyncDependencies = {
   contentStore: WorkspaceContentStore;
   log(event: SyncSecurityLogEvent): void;
   nowEpochSeconds(): number;
+  rateLimiter?: RateLimiter;
 };
 
 type SyncRoute = {
@@ -132,6 +135,7 @@ type PublicErrorCode =
   | "checkpoint_not_found"
   | "log_truncated"
   | "quota_exceeded"
+  | "rate_limited"
   | "upgrade_required"
   | "internal_error";
 
@@ -168,6 +172,9 @@ export async function handlePublicSyncRequest(
       throw accessError(access.code);
     }
     requireMethod(request.method, route);
+    if (!(await withinRateLimit(dependencies.rateLimiter, route.workspaceId))) {
+      throw new PublicApiError(429, "rate_limited");
+    }
 
     if (route.name === "events") {
       return await handleEventsRequest(request, route, access.access, dependencies);
@@ -264,24 +271,31 @@ export async function handlePublicSyncRequest(
     return jsonResponse(parseSyncPullResponse(page));
   } catch (error) {
     const publicError = normalizePublicError(error);
-    dependencies.log({
+    const line: SyncSecurityLogEvent = {
       event: publicError.status >= 500 ? "sync_request_failed" : "sync_request_rejected",
       code: publicError.code,
       status: publicError.status,
       route: route.name,
       method: request.method,
       ...(publicError.reason === undefined ? {} : { reason: publicError.reason }),
-    });
-    return jsonError(publicError.status, publicError.code, authHeaders(publicError.code));
+    };
+    const unexpected = publicError.status >= 500 && !(error instanceof PublicApiError);
+    dependencies.log(unexpected ? { ...line, ...describeError(error) } : line);
+    return jsonError(
+      publicError.status,
+      publicError.code,
+      publicError.status === 429
+        ? { "Retry-After": String(RATE_LIMIT_RETRY_SECONDS) }
+        : authHeaders(publicError.code),
+    );
   }
 }
 
 export function logSyncSecurityEvent(event: SyncSecurityLogEvent): void {
-  const serialized = JSON.stringify(event);
   if (event.status >= 500) {
-    console.error(serialized);
+    console.error(event);
   } else {
-    console.warn(serialized);
+    console.warn(event);
   }
 }
 

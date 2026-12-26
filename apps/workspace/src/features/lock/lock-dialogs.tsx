@@ -24,6 +24,8 @@ import {
 } from "./state/model";
 import type { LockDialogRequest } from "./state/model";
 import { changeNoteSecret, recoverNotes, setUpNoteLock, unlockNotes } from "./session/backend";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 
 type HostProps = {
   store: RendererStore;
@@ -34,6 +36,7 @@ type HostProps = {
  * request is open, and every dialog mounts fresh so no secret lingers in state.
  */
 export function LockDialogHost({ store }: HostProps) {
+  useT();
   const [request, setRequest] = useState<LockDialogRequest | null>(null);
   useEffect(() => registerLockDialog(setRequest), []);
   if (request === null) {
@@ -59,17 +62,27 @@ export function LockDialogHost({ store }: HostProps) {
 function dialogTitle(request: LockDialogRequest): string {
   switch (request.kind) {
     case "setup":
-      return "Lock notes";
+      return t("lock.lockNotesTitle");
     case "unlock":
-      return "Unlock notes";
+      return t("lock.unlockNotesTitle");
     case "change":
-      return "Change lock";
+      return t("lock.changeLock");
   }
 }
 
 const KIND_OPTIONS = [
-  { value: "pin", label: "PIN" },
-  { value: "passphrase", label: "Passphrase" },
+  {
+    value: "pin",
+    get label() {
+      return t("lock.pin");
+    },
+  },
+  {
+    value: "passphrase",
+    get label() {
+      return t("lock.passphrase");
+    },
+  },
 ] as const;
 
 const bodyClass = "flex flex-col px-4";
@@ -147,6 +160,7 @@ function focusErrorField(idBase: string, error: FormError): void {
 }
 
 function SecretFields({ idBase, value, onChange, error, autoFocus = true }: SecretFieldsProps) {
+  const t = useT();
   const noun = secretNoun(value.kind);
   const isPin = value.kind === "pin";
 
@@ -170,17 +184,17 @@ function SecretFields({ idBase, value, onChange, error, autoFocus = true }: Secr
 
   return (
     <>
-      <LedgerRow label="Type">
+      <LedgerRow label={t("lock.type")}>
         <SegmentedControl
-          label="Lock type"
+          label={t("lock.lockType")}
           value={value.kind}
           options={KIND_OPTIONS}
           onChange={(kind) => onChange({ ...value, kind, secret: "", confirm: "" })}
         />
       </LedgerRow>
       <LedgerRow
-        label={isPin ? "PIN" : "Passphrase"}
-        detail={isPin ? "At least 4 digits" : "At least 6 characters"}
+        label={isPin ? t("lock.pin") : t("lock.passphrase")}
+        detail={isPin ? t("lock.minPinDigits") : t("lock.minPassphraseCharacters")}
         htmlFor={fieldId(idBase, "secret")}
       >
         <input
@@ -194,28 +208,28 @@ function SecretFields({ idBase, value, onChange, error, autoFocus = true }: Secr
         />
         {message("secret")}
       </LedgerRow>
-      <LedgerRow label="Repeat" htmlFor={fieldId(idBase, "confirm")}>
+      <LedgerRow label={t("lock.repeat")} htmlFor={fieldId(idBase, "confirm")}>
         <input
           {...describe("confirm")}
           type="password"
           inputMode={isPin ? "numeric" : "text"}
           autoComplete="new-password"
-          aria-label={`Repeat the ${noun}`}
+          aria-label={t("lock.repeatSecret", { noun })}
           value={value.confirm}
           onChange={(event) => onChange({ ...value, confirm: event.target.value })}
         />
         {message("confirm")}
       </LedgerRow>
       <LedgerRow
-        label="Hint"
-        detail="Shown after a wrong attempt"
+        label={t("lock.hint")}
+        detail={t("lock.hintDescription")}
         htmlFor={fieldId(idBase, "hint")}
       >
         <input
           {...describe("hint")}
           type="text"
           autoComplete="off"
-          placeholder="Optional"
+          placeholder={t("lock.optional")}
           value={value.hint}
           onChange={(event) => onChange({ ...value, hint: event.target.value })}
         />
@@ -231,14 +245,17 @@ function secretFieldsError(value: SecretFieldsValue): FormError | null {
     return { field: "secret", message: secretError };
   }
   if (value.secret !== value.confirm) {
-    return { field: "confirm", message: `The two ${secretNoun(value.kind)} entries differ.` };
+    return { field: "confirm", message: t("lock.entriesDiffer", { noun: secretNoun(value.kind) }) };
   }
   const hintError = validateHint(value.hint);
   if (hintError) {
     return { field: "hint", message: hintError };
   }
   if (hintRevealsSecret(value.hint, value.secret)) {
-    return { field: "hint", message: `The hint contains the ${secretNoun(value.kind)} itself.` };
+    return {
+      field: "hint",
+      message: t("lock.hintRevealsSecret", { noun: secretNoun(value.kind) }),
+    };
   }
   return null;
 }
@@ -268,6 +285,7 @@ type SetupProps = {
 };
 
 function SetupLockBody({ store, onDone }: SetupProps) {
+  const t = useT();
   const closeDialog = useDialogClose();
   const idBase = useId();
   const [value, setValue] = useState<SecretFieldsValue>({
@@ -307,16 +325,17 @@ function SetupLockBody({ store, onDone }: SetupProps) {
   if (recoveryCode !== null) {
     return (
       <div className={bodyClass}>
-        <p className={introClass}>
-          Your notes can be unlocked with this recovery code if you forget your{" "}
-          {secretNoun(value.kind)}.
-        </p>
+        <p className={introClass}>{t("lock.recoveryIntro", { noun: secretNoun(value.kind) })}</p>
         <div>
-          <LedgerRow label="Recovery code" detail="Shown once and never stored" stack>
+          <LedgerRow
+            label={t("lock.recoveryCode")}
+            detail={t("lock.recoveryCodeDescription")}
+            stack
+          >
             <code
               ref={(element) => element?.focus()}
               tabIndex={0}
-              aria-label="Recovery code"
+              aria-label={t("lock.recoveryCode")}
               className={cn(
                 "block w-full select-all rounded-[7px] border border-border bg-background px-2.5 py-2 text-center font-mono text-[12.5px] leading-[1.7] tracking-[0.08em] text-foreground [overflow-wrap:anywhere]",
                 settingsFieldFocus,
@@ -326,8 +345,7 @@ function SetupLockBody({ store, onDone }: SetupProps) {
               {recoveryCode}
             </code>
             <p className={cn(rowDetailClass, "m-0")}>
-              Without the {secretNoun(value.kind)} or this code, nobody can read the locked notes
-              again.
+              {t("lock.withoutSecretOrCode", { noun: secretNoun(value.kind) })}
             </p>
           </LedgerRow>
         </div>
@@ -340,7 +358,7 @@ function SetupLockBody({ store, onDone }: SetupProps) {
               onDone?.();
             }}
           >
-            I saved it
+            {t("lock.savedIt")}
           </button>
         </div>
       </div>
@@ -349,20 +367,17 @@ function SetupLockBody({ store, onDone }: SetupProps) {
 
   return (
     <form className={bodyClass} noValidate onSubmit={(event) => void submit(event)}>
-      <p className={introClass}>
-        One {secretNoun(value.kind)} protects every note you lock. Locked notes are encrypted on
-        this device and left out of search, backlinks and history until unlocked.
-      </p>
+      <p className={introClass}>{t("lock.setupIntro", { noun: secretNoun(value.kind) })}</p>
       <div>
         <SecretFields idBase={idBase} value={value} onChange={setValue} error={error} />
       </div>
       <FormErrorText error={error} />
       <div className={footerClass}>
         <button type="button" className={settingsButton} onClick={closeDialog}>
-          Cancel
+          {t("common.cancel")}
         </button>
         <button type="submit" className={primaryButtonClass} disabled={busy}>
-          {busy ? "Setting up…" : "Set up lock"}
+          {busy ? t("lock.settingUp") : t("lock.setUpLock")}
         </button>
       </div>
     </form>
@@ -391,6 +406,7 @@ type UnlockProps = {
 };
 
 function UnlockBody({ store, onDone }: UnlockProps) {
+  const t = useT();
   const closeDialog = useDialogClose();
   const idBase = useId();
   const lock = useRendererSelector(store, selectNoteLock);
@@ -460,11 +476,14 @@ function UnlockBody({ store, onDone }: UnlockProps) {
     const recoveryId = `${idBase}-recovery`;
     return (
       <form className={bodyClass} noValidate onSubmit={(event) => void submitRecovery(event)}>
-        <p className={introClass}>
-          Enter the recovery code shown when the lock was set up, then choose a new {noun}.
-        </p>
+        <p className={introClass}>{t("lock.recoveryPrompt", { noun })}</p>
         <div>
-          <LedgerRow label="Recovery code" detail="Eight groups of four" htmlFor={recoveryId} stack>
+          <LedgerRow
+            label={t("lock.recoveryCode")}
+            detail={t("lock.recoveryCodeFormat")}
+            htmlFor={recoveryId}
+            stack
+          >
             <input
               id={recoveryId}
               className={cn(fieldClass(false), "font-mono tracking-[0.08em]")}
@@ -494,14 +513,14 @@ function UnlockBody({ store, onDone }: UnlockProps) {
               setPhase("secret");
             }}
           >
-            Back
+            {t("lock.back")}
           </button>
           <button
             type="submit"
             className={primaryButtonClass}
             disabled={busy || !recoveryCodeLooksComplete(recoveryCode)}
           >
-            {busy ? "Unlocking…" : "Unlock and set new lock"}
+            {busy ? t("lock.unlocking") : t("lock.unlockAndSetNewLock")}
           </button>
         </div>
       </form>
@@ -510,7 +529,7 @@ function UnlockBody({ store, onDone }: UnlockProps) {
 
   const secretId = `${idBase}-unlock`;
   const problem = presentation.throttled
-    ? `Too many attempts. Try again in ${formatWait(presentation.waitMs)}.`
+    ? t("lock.tooManyAttempts", { wait: formatWait(presentation.waitMs) })
     : (error?.message ?? null);
   const describedBy = [
     presentation.showHint ? "note-lock-hint" : null,
@@ -521,12 +540,9 @@ function UnlockBody({ store, onDone }: UnlockProps) {
 
   return (
     <form className={bodyClass} noValidate onSubmit={(event) => void submitSecret(event)}>
-      <p className={introClass}>
-        Enter your {noun} to open locked notes. They stay open until you lock them again or the
-        session relocks.
-      </p>
+      <p className={introClass}>{t("lock.unlockIntro", { noun })}</p>
       <div>
-        <LedgerRow label={isPin ? "PIN" : "Passphrase"} htmlFor={secretId}>
+        <LedgerRow label={isPin ? t("lock.pin") : t("lock.passphrase")} htmlFor={secretId}>
           <input
             ref={inputRef}
             id={secretId}
@@ -548,7 +564,7 @@ function UnlockBody({ store, onDone }: UnlockProps) {
           ) : null}
           {presentation.showHint && (
             <p id="note-lock-hint" className={cn(rowDetailClass, "m-0")}>
-              Hint: {lock.hint}
+              {t("lock.hintLine", { hint: lock.hint ?? "" })}
             </p>
           )}
         </LedgerRow>
@@ -562,18 +578,18 @@ function UnlockBody({ store, onDone }: UnlockProps) {
             setPhase("recovery");
           }}
         >
-          Forgot your {noun}?
+          {t("lock.forgotSecret", { noun })}
         </button>
         <span className="flex gap-1.5">
           <button type="button" className={settingsButton} onClick={closeDialog}>
-            Cancel
+            {t("common.cancel")}
           </button>
           <button
             type="submit"
             className={primaryButtonClass}
             disabled={busy || presentation.throttled || secret.length === 0}
           >
-            {busy ? "Unlocking…" : "Unlock"}
+            {busy ? t("lock.unlocking") : t("lock.unlock")}
           </button>
         </span>
       </div>
@@ -586,6 +602,7 @@ type ChangeProps = {
 };
 
 function ChangeSecretBody({ store }: ChangeProps) {
+  const t = useT();
   const closeDialog = useDialogClose();
   const idBase = useId();
   const lock = useRendererSelector(store, selectNoteLock);
@@ -624,17 +641,17 @@ function ChangeSecretBody({ store }: ChangeProps) {
 
   return (
     <form className={bodyClass} noValidate onSubmit={(event) => void submit(event)}>
-      <p className={introClass}>The recovery code from setup keeps working after the change.</p>
+      <p className={introClass}>{t("lock.changeIntro")}</p>
       <div>
         <SecretFields idBase={idBase} value={value} onChange={setValue} error={error} />
       </div>
       <FormErrorText error={error} />
       <div className={footerClass}>
         <button type="button" className={settingsButton} onClick={closeDialog}>
-          Cancel
+          {t("common.cancel")}
         </button>
         <button type="submit" className={primaryButtonClass} disabled={busy}>
-          {busy ? "Saving…" : "Change lock"}
+          {busy ? t("lock.saving") : t("lock.changeLock")}
         </button>
       </div>
     </form>

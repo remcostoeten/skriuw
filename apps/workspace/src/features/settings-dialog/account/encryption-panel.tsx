@@ -1,4 +1,4 @@
-import { settingsCopy } from "@/shared/ui/settings-copy";
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useState } from "react";
 import {
   enableWorkspaceEncryption,
@@ -23,6 +23,7 @@ type Props = {
 };
 
 export function SyncEncryptionPanel({ status }: Props) {
+  const t = useT();
   const [state, setState] = useState<WorkspaceEncryptionState | null>(null);
   const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
   const [entered, setEntered] = useState("");
@@ -76,29 +77,40 @@ export function SyncEncryptionPanel({ status }: Props) {
   return (
     <SettingsGroup
       id="encryption"
-      title="End-to-end encryption"
+      title={t("settingsAccount.endToEnd")}
       hint={
         stage === "on" && state?.sealedCheckpointAt === null
-          ? settingsCopy.account.changesMadeBeforeEncryptionWasTurned
+          ? t("settingsAccount.changesMadeBeforeEncryptionWasTurned")
           : undefined
       }
-      keywords="encryption end-to-end recovery code key"
+      keywords={t("settingsAccount.encryptionKeywords")}
     >
       <SettingsRow
-        label={stage === "on" || stage === "revealed" ? "Encrypted" : "Not encrypted"}
+        label={
+          stage === "on" || stage === "revealed"
+            ? t("settingsAccount.encrypted")
+            : t("settingsAccount.notEncrypted")
+        }
         detail={encryptionDescription(stage)}
         notes={
-          state?.keyId ? <span className={settingsRowDescription}>Key {state.keyId}</span> : null
+          state?.keyId ? (
+            <span className={settingsRowDescription}>
+              {t("settingsAccount.keyPrefix")}
+              {state.keyId}
+            </span>
+          ) : null
         }
       >
         {stage === "off" ? (
           <InlineConfirm
-            confirmLabel={busy ? "Encrypting…" : settingsCopy.account.showMyRecoveryCode}
-            message={settingsCopy.account.theCodeIsShownOnceWithout}
+            confirmLabel={
+              busy ? t("settingsAccount.encrypting") : t("settingsAccount.showMyRecoveryCode")
+            }
+            message={t("settingsAccount.theCodeIsShownOnceWithout")}
             messagePlacement="stacked"
             renderIdle={(arm) => (
               <button type="button" className={settingsButton} disabled={busy} onClick={arm}>
-                {settingsCopy.account.encryptThisWorkspace}
+                {t("settingsAccount.encryptThisWorkspace")}
               </button>
             )}
             onConfirm={() => void enable()}
@@ -107,12 +119,12 @@ export function SyncEncryptionPanel({ status }: Props) {
       </SettingsRow>
       {stage === "revealed" && recoveryCode ? (
         <SettingsRow
-          label="Recovery code"
+          label={t("settingsAccount.recoveryCode")}
           notes={
             <>
               <code className="mt-1 block font-mono text-sm tracking-widest">{recoveryCode}</code>
               <span className={settingsRowDescription}>
-                {settingsCopy.account.losingItMeansLosingTheCloud}
+                {t("settingsAccount.losingItMeansLosingTheCloud")}
               </span>
             </>
           }
@@ -124,14 +136,14 @@ export function SyncEncryptionPanel({ status }: Props) {
               setRecoveryCode(null);
             }}
           >
-            {settingsCopy.account.iWroteItDown}
+            {t("settingsAccount.iWroteItDown")}
           </button>
         </SettingsRow>
       ) : null}
       {stage === "locked" ? (
         <SettingsRow
-          label="Recovery code"
-          detail={settingsCopy.account.enterTheCodeThisWorkspaceShowed}
+          label={t("settingsAccount.recoveryCode")}
+          detail={t("settingsAccount.enterTheCodeThisWorkspaceShowed")}
         >
           <span className="flex items-center gap-1.5">
             <input
@@ -139,7 +151,7 @@ export function SyncEncryptionPanel({ status }: Props) {
               value={entered}
               spellCheck={false}
               autoComplete="off"
-              aria-label={settingsCopy.account.workspaceRecoveryCode}
+              aria-label={t("settingsAccount.workspaceRecoveryCode")}
               placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
               onChange={(event) => {
                 setEntered(normalizeRecoveryCodeInput(event.target.value));
@@ -151,7 +163,7 @@ export function SyncEncryptionPanel({ status }: Props) {
               disabled={busy || !recoveryCodeLooksComplete(entered)}
               onClick={() => void unlock()}
             >
-              {busy ? "Unlocking…" : "Unlock"}
+              {busy ? t("settingsAccount.unlocking") : t("settingsAccount.unlock")}
             </button>
           </span>
         </SettingsRow>

@@ -1,4 +1,4 @@
-import { settingsCopy } from "@/shared/ui/settings-copy";
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useState } from "react";
 import { useCloudSession } from "@/features/auth/cloud-session";
 import { authConfiguration } from "@/features/auth/config";
@@ -17,7 +17,7 @@ import { AccountAvatar } from "@/features/auth/account-avatar";
 import { accountInitials } from "@/features/auth/account-identity";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
-import { syncUpdateNotice } from "@skriuw/renderer-core/sync/update-notice";
+import { translatedSyncUpdateNotice } from "@/features/sync/update-notice";
 import {
   SettingToggle,
   SettingsGroup,
@@ -33,6 +33,14 @@ import {
   blockedItemLabel,
   blockedItemRetryable,
 } from "@/features/sync/blocked-operations";
+import { Devices } from "./devices";
+import { ExportBeforeDelete } from "./export-before-delete";
+import { revokeAllNoteShares } from "@/features/sharing/share-api";
+import {
+  forgetAllNoteShares,
+  loadNoteShares,
+  useNoteShares,
+} from "@/features/sharing/share-registry";
 import {
   syncDescription,
   syncDetail,
@@ -52,6 +60,7 @@ type AccountSectionProps = {
 };
 
 export function AccountSection({ store, onRequestSignIn }: AccountSectionProps) {
+  const t = useT();
   const { user, isPending } = useCloudSession();
   const sync = useWorkspaceSync();
   const [recovery, setRecovery] = useState<SyncRecoveryView | null>(null);
@@ -72,7 +81,7 @@ export function AccountSection({ store, onRequestSignIn }: AccountSectionProps) 
         if (mounted) setWorkspaceSlot(slot);
       },
       (error: unknown) => {
-        console.error(settingsCopy.account.couldNotReadTheActiveWorkspace, error);
+        console.error(t("settingsAccount.couldNotReadTheActiveWorkspace"), error);
       },
     );
     return () => {
@@ -81,7 +90,7 @@ export function AccountSection({ store, onRequestSignIn }: AccountSectionProps) 
   }, [user, sync.status.state]);
 
   useEffect(() => {
-    if (!user || browser) return;
+    if (!user) return;
     let mounted = true;
     function load() {
       listBlockedSyncOperations().then(
@@ -101,7 +110,7 @@ export function AccountSection({ store, onRequestSignIn }: AccountSectionProps) 
       mounted = false;
       window.clearInterval(interval);
     };
-  }, [browser, user]);
+  }, [user]);
 
   async function resolveBlocked(
     action: (blockedId: string) => Promise<SyncRecoveryView>,
@@ -134,23 +143,23 @@ export function AccountSection({ store, onRequestSignIn }: AccountSectionProps) 
   }
 
   return (
-    <section aria-label="Account" className={settingsSection}>
+    <section aria-label={t("settingsAccount.account")} className={settingsSection}>
       <SettingsGroup
         id="cloud"
-        title="Skriuw cloud"
-        keywords="sign in sign up register email password session sync"
+        title={t("settingsAccount.skriuwCloud")}
+        keywords={t("settingsAccount.cloudKeywords")}
       >
         <SettingsRow
-          label={user ? user.name || user.email : settingsCopy.account.notSignedIn}
+          label={user ? user.name || user.email : t("settingsAccount.notSignedIn")}
           detail={
             user
               ? user.email
-              : (unavailableReason ?? settingsCopy.account.useEmailAndPasswordToSign)
+              : (unavailableReason ?? t("settingsAccount.useEmailAndPasswordToSign"))
           }
         >
           {user ? (
             <button type="button" className={settingsButton} onClick={sync.signOut}>
-              Sign out
+              {t("settingsAccount.signOut")}
             </button>
           ) : (
             <button
@@ -159,24 +168,25 @@ export function AccountSection({ store, onRequestSignIn }: AccountSectionProps) 
               disabled={isPending || unavailableReason !== null}
               onClick={onRequestSignIn}
             >
-              {isPending ? "Checking…" : "Sign in"}
+              {isPending ? t("settingsAccount.checking") : t("settingsAccount.signIn")}
             </button>
           )}
         </SettingsRow>
         <SettingsRow
-          label={settingsCopy.account.notesOnThisDevice}
+          label={t("settingsAccount.notesOnThisDevice")}
           detail={workspaceOwnershipText(workspaceSlot, user !== null)}
           notes={
             workspaceSlot !== null ? (
               <span className={settingsRowDescription}>
-                Workspace {shortWorkspaceId(workspaceSlot)}
+                {t("settingsAccount.workspaceStatus")}
+                {shortWorkspaceId(workspaceSlot)}
               </span>
             ) : null
           }
         />
         {user ? (
           <SettingsRow
-            label="Workspace sync"
+            label={t("settingsAccount.workspaceSync")}
             detail={sync.error ?? syncDescription(sync.status, browser)}
             notes={
               <>
@@ -200,7 +210,7 @@ export function AccountSection({ store, onRequestSignIn }: AccountSectionProps) 
                 disabled={unavailableReason !== null}
                 onClick={onRequestSignIn}
               >
-                Sign in
+                {t("settingsAccount.signIn")}
               </button>
             ) : sync.status.state === "blocked" ? (
               <button
@@ -209,7 +219,7 @@ export function AccountSection({ store, onRequestSignIn }: AccountSectionProps) 
                 disabled={sync.pending}
                 onClick={sync.retry}
               >
-                {sync.pending ? "Retrying…" : "Retry sync"}
+                {sync.pending ? t("settingsAccount.retrying") : t("settingsAccount.retrySync")}
               </button>
             ) : null}
           </SettingsRow>
@@ -224,7 +234,7 @@ export function AccountSection({ store, onRequestSignIn }: AccountSectionProps) 
       ) : null}
       {signedIn ? <SyncEncryptionPanel status={sync.status} /> : null}
       {signedIn ? <SyncUpdateNotice store={store} /> : null}
-      {user && !browser ? (
+      {user ? (
         <BlockedChanges
           recovery={recovery}
           error={recoveryError}
@@ -233,11 +243,14 @@ export function AccountSection({ store, onRequestSignIn }: AccountSectionProps) 
           onDiscard={(blockedId) => void resolveBlocked(discardBlockedSyncOperation, blockedId)}
         />
       ) : null}
+      {user ? <Devices /> : null}
+      {user ? <PublicLinks /> : null}
       {user ? (
-        <SettingsGroup id="delete" title="Delete account" tone="danger">
+        <SettingsGroup id="delete" title={t("settingsAccount.deleteAccount")} tone="danger">
+          <ExportBeforeDelete disabled={deleteBusy} />
           <SettingsRow
-            label={settingsCopy.account.deleteAccountAndAllData}
-            detail={settingsCopy.account.permanentlyDeletesYourCloudAccountSynced}
+            label={t("settingsAccount.deleteAccountAndAllData")}
+            detail={t("settingsAccount.permanentlyDeletesYourCloudAccountSynced")}
             notes={
               deleteError ? (
                 <span className="text-[11px] text-destructive" role="alert">
@@ -248,8 +261,10 @@ export function AccountSection({ store, onRequestSignIn }: AccountSectionProps) 
           >
             <InlineConfirm
               className="shrink-0"
-              confirmLabel={deleteBusy ? "Deleting…" : "Delete account"}
-              message={settingsCopy.account.thisPermanentlyRemovesYourCloudAccount}
+              confirmLabel={
+                deleteBusy ? t("settingsAccount.deleting") : t("settingsAccount.deleteAccount")
+              }
+              message={t("settingsAccount.thisPermanentlyRemovesYourCloudAccount")}
               messagePlacement="stacked"
               onConfirm={() => void deleteAccountAndData()}
               renderIdle={(arm) => (
@@ -259,7 +274,7 @@ export function AccountSection({ store, onRequestSignIn }: AccountSectionProps) 
                   disabled={deleteBusy}
                   onClick={arm}
                 >
-                  Delete…
+                  {t("settingsAccount.deleteEllipsis")}
                 </button>
               )}
             />
@@ -270,6 +285,67 @@ export function AccountSection({ store, onRequestSignIn }: AccountSectionProps) 
   );
 }
 
+function PublicLinks() {
+  const t = useT();
+  const shares = useNoteShares();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const count = shares.status === "ready" ? shares.shares.size : 0;
+  if (count === 0) return null;
+
+  async function unshareAll() {
+    setBusy(true);
+    setError(null);
+    try {
+      await revokeAllNoteShares();
+      forgetAllNoteShares();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+      void loadNoteShares();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <SettingsGroup id="links" title={t("settingsAccount.publicLinks")} tone="danger">
+      <SettingsRow
+        label={
+          count === 1
+            ? t("settingsAccount.oneSharedNote")
+            : t("settingsAccount.sharedNotes", { count })
+        }
+        detail={t("settingsAccount.removeLinksDetail")}
+        notes={
+          error ? (
+            <span className="text-[11px] text-destructive" role="alert">
+              {error}
+            </span>
+          ) : null
+        }
+      >
+        <InlineConfirm
+          className="shrink-0"
+          confirmLabel={busy ? t("settingsAccount.removing") : t("settingsAccount.removeAllLinks")}
+          message={t("settingsAccount.linksStop")}
+          messagePlacement="stacked"
+          onConfirm={() => void unshareAll()}
+          renderIdle={(arm) => (
+            <button
+              type="button"
+              className={`${settingsButton} ${settingsButtonDanger}`}
+              disabled={busy}
+              onClick={arm}
+            >
+              {t("settingsAccount.removeAllEllipsis")}
+            </button>
+          )}
+        />
+      </SettingsRow>
+    </SettingsGroup>
+  );
+}
+
 type AvatarPreferenceProps = {
   store: RendererStore;
   seed: string;
@@ -277,11 +353,12 @@ type AvatarPreferenceProps = {
 };
 
 function AvatarPreference({ store, seed, initials }: AvatarPreferenceProps) {
+  const t = useT();
   const { settings, change, changed } = useEditableSettings(store);
   return (
     <SettingsGroup
       id="avatar"
-      title="Avatar"
+      title={t("settingsAccount.avatar")}
       preview={
         <span
           className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border border-border bg-theme-active text-[11px] font-medium tracking-[0.02em] text-foreground"
@@ -292,8 +369,8 @@ function AvatarPreference({ store, seed, initials }: AvatarPreferenceProps) {
       }
     >
       <SettingToggle
-        label="Facehash avatar"
-        detail={settingsCopy.account.showTheFaceGeneratedForYour}
+        label={t("settingsAccount.facehashAvatar")}
+        detail={t("settingsAccount.showTheFaceGeneratedForYour")}
         checked={settings.facehashAvatar}
         changed={changed("facehashAvatar")}
         onChange={(checked) => change("facehashAvatar", checked)}
@@ -315,23 +392,25 @@ function selectSyncCapability(state: RendererState) {
 }
 
 function SyncUpdateNotice({ store }: { store: RendererStore }) {
-  const notice = syncUpdateNotice(useRendererSelector(store, selectSyncCapability));
+  const t = useT();
+  const notice = translatedSyncUpdateNotice(useRendererSelector(store, selectSyncCapability));
   if (notice === null) return null;
   return (
-    <SettingsGroup id="sync-update" title="Waiting for an update">
+    <SettingsGroup id="sync-update" title={t("settingsAccount.waitingForUpdate")}>
       <p className="m-0 py-1.5 text-[12px] text-theme-secondary">{notice}</p>
     </SettingsGroup>
   );
 }
 
 function BlockedChanges({ recovery, error, busyId, onRetry, onDiscard }: BlockedChangesProps) {
+  const t = useT();
   const blocked = recovery?.blocked ?? [];
   const discarded = recovery?.discarded ?? [];
   if (!error && blocked.length === 0 && discarded.length === 0) return null;
   return (
     <>
       {error || blocked.length > 0 ? (
-        <SettingsGroup id="blocked" title="Blocked changes">
+        <SettingsGroup id="blocked" title={t("settingsAccount.blockedChanges")}>
           {error ? (
             <p role="alert" className="m-0 py-1.5 text-[11px] text-destructive">
               {error}
@@ -351,7 +430,7 @@ function BlockedChanges({ recovery, error, busyId, onRetry, onDiscard }: Blocked
         </SettingsGroup>
       ) : null}
       {discarded.length > 0 ? (
-        <SettingsGroup id="discarded" title="Discarded changes">
+        <SettingsGroup id="discarded" title={t("settingsAccount.discardedChanges")}>
           <ul className="m-0 list-none p-0">
             {discarded.map((item) => (
               <SettingsRow
@@ -360,8 +439,9 @@ function BlockedChanges({ recovery, error, busyId, onRetry, onDiscard }: Blocked
                 label={blockedItemLabel(item)}
                 detail={
                   <>
-                    Discarded {formatRelativeTime(item.discardedAt)}
-                    {settingsCopy.account.ItNeverUploadedAndOther}
+                    {t("settingsAccount.discardedPrefix")}
+                    {formatRelativeTime(item.discardedAt)}
+                    {t("settingsAccount.ItNeverUploadedAndOther")}
                   </>
                 }
               />
@@ -381,13 +461,16 @@ type BlockedChangeRowProps = {
 };
 
 function BlockedChangeRow({ item, busyId, onRetry, onDiscard }: BlockedChangeRowProps) {
+  const t = useT();
   return (
     <SettingsRow
       as="li"
       label={blockedItemLabel(item)}
       detail={
         <>
-          {blockedCauseText(item.reasonCode)} Blocked {formatRelativeTime(item.firstBlockedAt)}.
+          {blockedCauseText(item.reasonCode)}
+          {t("settingsAccount.blockedSuffix")}
+          {formatRelativeTime(item.firstBlockedAt)}.
         </>
       }
     >
@@ -399,13 +482,13 @@ function BlockedChangeRow({ item, busyId, onRetry, onDiscard }: BlockedChangeRow
             disabled={busyId !== null}
             onClick={() => onRetry(item.blockedId)}
           >
-            {busyId === item.blockedId ? "Retrying…" : "Retry"}
+            {busyId === item.blockedId ? t("settingsAccount.retrying") : t("settingsAccount.retry")}
           </button>
         ) : null}
         <InlineConfirm
           size="sm"
-          confirmLabel="Discard change"
-          message={settingsCopy.account.itWillNeverReachYourOther}
+          confirmLabel={t("settingsAccount.discardChange")}
+          message={t("settingsAccount.itWillNeverReachYourOther")}
           onConfirm={() => onDiscard(item.blockedId)}
           renderIdle={(arm) => (
             <button
@@ -414,7 +497,7 @@ function BlockedChangeRow({ item, busyId, onRetry, onDiscard }: BlockedChangeRow
               disabled={busyId !== null}
               onClick={arm}
             >
-              Discard…
+              {t("settingsAccount.discardEllipsis")}
             </button>
           )}
         />

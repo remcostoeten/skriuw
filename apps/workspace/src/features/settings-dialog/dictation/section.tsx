@@ -1,3 +1,5 @@
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AiTranscriptionModel } from "@/contracts/ai";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
@@ -14,7 +16,7 @@ import {
 } from "@/shared/ui/settings-controls";
 import { updateSettings } from "@/store/settings";
 import { selectAiEnabled } from "@/features/ai/opt-in-gate";
-import { parseAiModelSelection } from "@/features/ai/models/selection";
+import { parseAiModelSelection } from "@/features/ai/models";
 import {
   RAW_VOICE_MODE,
   changeVoiceModeSelection,
@@ -29,16 +31,14 @@ import {
   selectRawVoiceStylesSetting,
   voiceStyleRows,
   type VoiceStyleRow,
-} from "@/features/ai/voice/dictation";
-import { promptLibraryEntries, selectWorkspacePrompts } from "@/features/ai/prompts/library";
-import { appRouteHash } from "@skriuw/renderer-core/route/app-route";
-import {
   LOCAL_SPEECH_PROVIDER_ID,
   aiTranscriptionCatalogue,
   deleteSpeechModel,
   installSpeechModel,
   installedSpeechModels,
-} from "@/features/ai/voice/transcription-bridge";
+} from "@/features/ai/voice-settings";
+import { promptLibraryEntries, selectWorkspacePrompts } from "@/features/ai/prompts";
+import { appRouteHash } from "@skriuw/renderer-core/route/app-route";
 
 type Props = {
   store: RendererStore;
@@ -58,7 +58,7 @@ function errorMessage(reason: unknown): string {
 }
 
 function megabytes(bytes: number): string {
-  return `${Math.round(bytes / 1_000_000)} MB`;
+  return t("settingsDictation.megabytes", { size: Math.round(bytes / 1_000_000) });
 }
 
 function enabledIndex(rows: readonly VoiceStyleRow[], index: number): number | null {
@@ -69,6 +69,7 @@ function enabledIndex(rows: readonly VoiceStyleRow[], index: number): number | n
 }
 
 export function DictationSection({ store }: Props) {
+  const t = useT();
   const aiEnabled = useRendererSelector(store, selectAiEnabled);
   const rawModel = useRendererSelector(store, selectRawVoiceModelSetting);
   const rawMode = useRendererSelector(store, selectRawVoiceModeSetting);
@@ -207,21 +208,27 @@ export function DictationSection({ store }: Props) {
     if (entry.providerId !== LOCAL_SPEECH_PROVIDER_ID) {
       return `${entry.label} · ${entry.providerId}`;
     }
-    return `${entry.label} · on this device${installed.has(entry.modelId) ? "" : ", not downloaded"}`;
+    return t("settingsDictation.modelOption", {
+      label: entry.label,
+      downloaded: installed.has(entry.modelId) ? "" : t("settingsDictation.notDownloadedSuffix"),
+    });
   }
 
   return (
-    <section aria-label="Dictation preferences" className={settingsSection}>
+    <section aria-label={t("settingsDictation.preferences")} className={settingsSection}>
       <SettingsGroup
         id="dictation"
-        title="Dictation"
-        hint="Press Ctrl+K and search for dictate, voice or speech, or type /dictate in a note."
-        keywords="voice dictation dictate speech to text stt microphone mic talk audio record transcribe whisper parakeet prompt todo"
+        title={t("settingsDictation.dictation")}
+        hint={t("settingsDictation.dictationHint")}
+        keywords={t("settingsDictation.dictationKeywords")}
       >
-        <SettingsRow label="Transcription model" detail="Turns your recording into text.">
+        <SettingsRow
+          label={t("settingsDictation.transcriptionModel")}
+          detail={t("settingsDictation.transcriptionModelDetail")}
+        >
           {catalogue !== null && model !== null ? (
             <Select
-              label="Transcription model"
+              label={t("settingsDictation.transcriptionModel")}
               value={modelKey(model)}
               options={catalogue.map((entry) => ({
                 value: modelKey(entry),
@@ -231,19 +238,17 @@ export function DictationSection({ store }: Props) {
               align="end"
             />
           ) : (
-            <span className="text-xs text-theme-secondary">Loading models…</span>
+            <span className="text-xs text-theme-secondary">
+              {t("settingsDictation.loadingModels")}
+            </span>
           )}
         </SettingsRow>
         <SettingsRow
-          label="Output style"
-          detail={
-            aiEnabled
-              ? mode.description
-              : "Turn on AI to use styles other than raw. Until then dictation inserts the raw transcript."
-          }
+          label={t("settingsDictation.outputStyle")}
+          detail={aiEnabled ? mode.description : t("settingsDictation.outputStyleNeedsAi")}
         >
           <Select
-            label="Output style"
+            label={t("settingsDictation.outputStyle")}
             value={mode.id}
             options={styles.map((entry) => ({
               value: entry.id,
@@ -256,9 +261,9 @@ export function DictationSection({ store }: Props) {
       </SettingsGroup>
       <SettingsGroup
         id="dictation-styles"
-        title="Styles"
-        hint="The styles in the dictation bar, in this order. The number before each one is its key while dictating. Edit what a style does in the prompt library."
-        keywords="styles output style format order reorder hide show custom prompt add remove todo spelling cleaned structured"
+        title={t("settingsDictation.styles")}
+        hint={t("settingsDictation.stylesHint")}
+        keywords={t("settingsDictation.stylesKeywords")}
       >
         {styleRows.map((row, index) => {
           const key = enabledIndex(styleRows, index);
@@ -280,7 +285,7 @@ export function DictationSection({ store }: Props) {
                 <button
                   type="button"
                   className={settingsButton}
-                  aria-label={`Move ${row.mode.label} up`}
+                  aria-label={t("settingsDictation.moveUp", { label: row.mode.label })}
                   disabled={index === 0}
                   onClick={() => moveStyle(index, -1)}
                 >
@@ -289,7 +294,7 @@ export function DictationSection({ store }: Props) {
                 <button
                   type="button"
                   className={settingsButton}
-                  aria-label={`Move ${row.mode.label} down`}
+                  aria-label={t("settingsDictation.moveDown", { label: row.mode.label })}
                   disabled={index === styleRows.length - 1}
                   onClick={() => moveStyle(index, 1)}
                 >
@@ -301,12 +306,12 @@ export function DictationSection({ store }: Props) {
                     className={settingsButton}
                     onClick={() => removeStyle(index)}
                   >
-                    Remove
+                    {t("settingsDictation.remove")}
                   </button>
                 ) : (
                   <input
                     type="checkbox"
-                    aria-label={`Show ${row.mode.label}`}
+                    aria-label={t("settingsDictation.showStyle", { label: row.mode.label })}
                     className={settingsToggleInput}
                     checked={row.enabled}
                     disabled={row.mode.id === RAW_VOICE_MODE.id}
@@ -318,24 +323,24 @@ export function DictationSection({ store }: Props) {
           );
         })}
         <SettingsRow
-          label="Add a style"
+          label={t("settingsDictation.addStyle")}
           detail={
             addable.length > 0
-              ? "Turn one of your own prompts into a style. The transcript is sent as the text it works on."
-              : "Write a prompt of your own in the prompt library first, then add it here."
+              ? t("settingsDictation.addStyleDetail")
+              : t("settingsDictation.addStyleNeedsPrompt")
           }
         >
           {addable.length > 0 ? (
             <span className="flex items-center gap-1.5">
               <Select
-                label="Prompt"
+                label={t("settingsDictation.prompt")}
                 value={adding ?? addable[0]!.key}
                 options={addable.map((entry) => ({ value: entry.key, label: entry.name }))}
                 onChange={setAdding}
                 align="end"
               />
               <button type="button" className={settingsButtonPrimary} onClick={addStyle}>
-                Add
+                {t("settingsDictation.add")}
               </button>
             </span>
           ) : (
@@ -346,7 +351,7 @@ export function DictationSection({ store }: Props) {
                 window.location.hash = appRouteHash("prompt-playground");
               }}
             >
-              Open prompts
+              {t("settingsDictation.openPrompts")}
             </button>
           )}
         </SettingsRow>
@@ -354,9 +359,9 @@ export function DictationSection({ store }: Props) {
       {localModels.length > 0 && (
         <SettingsGroup
           id="dictation-models"
-          title="On-device models"
-          hint="Download a model once to transcribe free and offline. The recording never leaves this computer."
-          keywords="download install remove delete offline local whisper parakeet model size disk"
+          title={t("settingsDictation.onDeviceModels")}
+          hint={t("settingsDictation.onDeviceHint")}
+          keywords={t("settingsDictation.modelKeywords")}
         >
           {localModels.map((entry) => (
             <SettingsRow
@@ -365,20 +370,23 @@ export function DictationSection({ store }: Props) {
               detail={
                 download?.modelId === entry.modelId
                   ? download.totalBytes === null
-                    ? "Starting the download…"
-                    : `Downloading ${megabytes(download.completedBytes)} of ${megabytes(download.totalBytes)}`
+                    ? t("settingsDictation.startingDownload")
+                    : t("settingsDictation.downloadingBytes", {
+                        completed: megabytes(download.completedBytes),
+                        total: megabytes(download.totalBytes),
+                      })
                   : installed.has(entry.modelId)
-                    ? "Downloaded"
-                    : "Not downloaded"
+                    ? t("settingsDictation.downloaded")
+                    : t("settingsDictation.notDownloaded")
               }
             >
               {download?.modelId === entry.modelId ? (
                 <button type="button" className={settingsButton} onClick={cancelDownload}>
-                  Cancel
+                  {t("common.cancel")}
                 </button>
               ) : installed.has(entry.modelId) ? (
                 <button type="button" className={settingsButton} onClick={() => removeModel(entry)}>
-                  Remove
+                  {t("settingsDictation.remove")}
                 </button>
               ) : (
                 <button
@@ -387,7 +395,7 @@ export function DictationSection({ store }: Props) {
                   disabled={download !== null}
                   onClick={() => startDownload(entry)}
                 >
-                  Download
+                  {t("settingsDictation.download")}
                 </button>
               )}
             </SettingsRow>

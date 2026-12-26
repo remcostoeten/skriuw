@@ -3,7 +3,12 @@ import { test } from "vitest";
 import { occurrencesByDay } from "@skriuw/renderer-core/calendar/layout";
 import type { EventOccurrence } from "@skriuw/renderer-core/contracts/workspace";
 import type { TaskRow } from "@skriuw/renderer-core/tasks/rows";
-import { agendaDayCount, agendaTasksByDay, joinAgendaSpans } from "@/features/calendar/agenda-rows";
+import {
+  agendaDayCount,
+  agendaTasksByDay,
+  joinAgendaSpans,
+  tasksDueByDay,
+} from "@/features/calendar/agenda-rows";
 
 function allDay(
   key: string,
@@ -190,4 +195,21 @@ test("an undone pending task stays with today's overdue tasks", () => {
   );
   assert.deepEqual(byDay.get("2026-12-07"), [{ row, overdue: true }]);
   assert.equal(byDay.has("2026-12-03"), false);
+});
+
+test("a full range keeps every task on its own due date", () => {
+  const rows = [
+    { id: "late", dueDate: "2026-12-01", done: false },
+    { id: "next", dueDate: "2026-12-09", done: true },
+    { id: "out", dueDate: "2027-01-01", done: false },
+    { id: "undated", dueDate: null, done: false },
+  ] as unknown as TaskRow[];
+  const byDay = tasksDueByDay(rows, "2026-12-01", "2027-01-01");
+  assert.deepEqual(
+    [...byDay].map(([day, tasks]) => [day, tasks.map((task) => task.id)]),
+    [
+      ["2026-12-01", ["late"]],
+      ["2026-12-09", ["next"]],
+    ],
+  );
 });

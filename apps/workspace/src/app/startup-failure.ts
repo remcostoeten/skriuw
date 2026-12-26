@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { BrowserStorageErrorCode } from "../../../../crates/skriuw-sqlite-wasm/web/worker-client.ts";
 import type { StartupScreenAction } from "@/app/startup-screen";
 
@@ -45,10 +46,6 @@ const RESETTABLE_STARTUP_CODES: ReadonlySet<BrowserStorageErrorCode> = new Set([
   "worker_crashed",
 ]);
 
-const RESET_DETAIL =
-  "Every note stored in this browser is erased and Skriuw starts empty. Notes already synced to your account are downloaded again after you sign in.";
-const RESET_HINT = "This cannot be undone, and the unopenable database cannot be exported first.";
-
 /**
  * Reads the storage failure record out of a rejection. Codes survive being
  * wrapped in an `Error`, so the escape hatch below stays reachable even when a
@@ -70,7 +67,7 @@ function readCodedFailure(value: unknown, depth: number): StartupFailure | null 
       message:
         typeof candidate.message === "string"
           ? candidate.message
-          : `Browser storage failed (${candidate.code}).`,
+          : t("shell.storageFailed", { code: candidate.code }),
       recovery: typeof candidate.recovery === "string" ? candidate.recovery : null,
     };
   }
@@ -121,17 +118,17 @@ export function createStartupFailureFlow(port: StartupFailureFlowPort): StartupF
 
   function renderFailure(failure: StartupFailure): void {
     const actions: StartupScreenAction[] = [
-      { label: "Retry", variant: "primary", onSelect: port.retry },
+      { label: t("common.retry"), variant: "primary", onSelect: port.retry },
     ];
     if (isResettableFailure(failure, port.browserRuntime)) {
       actions.push({
-        label: "Reset workspace…",
+        label: t("shell.resetWorkspace"),
         variant: "danger",
         onSelect: () => renderConfirmation(failure),
       });
     }
     port.render({
-      title: "Skriuw could not open your workspace",
+      title: t("shell.openFailed"),
       detail: failure.message,
       hint: failure.recovery,
       actions,
@@ -140,13 +137,13 @@ export function createStartupFailureFlow(port: StartupFailureFlowPort): StartupF
 
   function renderConfirmation(failure: StartupFailure): void {
     port.render({
-      title: "Delete this browser workspace?",
-      detail: RESET_DETAIL,
-      hint: resetting ? "Deleting this browser workspace…" : RESET_HINT,
+      title: t("shell.deleteWorkspaceTitle"),
+      detail: t("shell.resetDetail"),
+      hint: resetting ? t("shell.deletingWorkspace") : t("shell.resetHint"),
       actions: [
-        { label: "Cancel", disabled: resetting, onSelect: () => renderFailure(failure) },
+        { label: t("common.cancel"), disabled: resetting, onSelect: () => renderFailure(failure) },
         {
-          label: "Delete and reload",
+          label: t("shell.deleteAndReload"),
           variant: "dangerFilled",
           disabled: resetting,
           onSelect: () => void runReset(failure),
@@ -168,8 +165,8 @@ export function createStartupFailureFlow(port: StartupFailureFlowPort): StartupF
       port.reportError?.(error);
       renderFailure({
         code: failure.code,
-        message: "Skriuw could not delete the browser workspace.",
-        recovery: "Clear this site's data from your browser settings, then reload Skriuw.",
+        message: t("shell.deleteWorkspaceFailed"),
+        recovery: t("shell.deleteWorkspaceRecovery"),
       });
     }
   }

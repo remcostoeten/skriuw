@@ -1,5 +1,6 @@
 import { invokeBrowser } from "@/platform/browser/invoke";
 import { invokeDesktop } from "@/platform/desktop/invoke";
+import { t } from "@/shared/i18n/translate";
 
 /** True when the renderer is running in a browser rather than the Tauri shell. */
 export function isBrowserRuntime(): boolean {
@@ -23,7 +24,7 @@ export function hasTauriRuntime(): boolean {
  */
 export function requireDesktopRuntime(capability: string): void {
   if (isBrowserRuntime()) {
-    throw new Error(`${capability} needs the desktop app.`);
+    throw new Error(t("shared.needsDesktopApp", { capability }));
   }
 }
 

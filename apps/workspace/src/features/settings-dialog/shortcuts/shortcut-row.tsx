@@ -1,3 +1,5 @@
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import type { Ref } from "react";
 import { formatShortcut } from "@remcostoeten/use-shortcut/formatter";
 import { cn } from "@skriuw/shared/helpers/cn";
@@ -28,7 +30,6 @@ import {
   setShortcutCondition,
 } from "@/features/settings/update-settings";
 import { SettingsRow, settingsToggleInput } from "@/shared/ui/settings-controls";
-import { settingsCopy } from "@/shared/ui/settings-copy";
 import { ShortcutRecorder } from "@/shared/ui/shortcut-recorder";
 import type { ShortcutRecorderHandle } from "@/shared/ui/shortcut-recorder";
 
@@ -84,24 +85,26 @@ function usageExplanation(definition: ShortcutDefinition, usage: ShortcutUsage):
   const other = shortcutDefinition(usage.actionId);
   switch (usage.overlap) {
     case "conflict":
-      return "Both fire on the same keypress.";
+      return t("settingsShortcuts.bothFire");
     case "prefix":
       return usage.keys.includes(" then ")
-        ? `Its sequence ${formatKeys(usage.keys)} starts with this key, so both react.`
-        : "This sequence starts with its key, so both react.";
+        ? t("settingsShortcuts.sequenceStartsWithKey", { keys: formatKeys(usage.keys) })
+        : t("settingsShortcuts.thisSequenceStarts");
     case "separate":
-      return "They are never live on the same screen.";
+      return t("settingsShortcuts.neverSameScreen");
     case "layered":
       if (shortcutTakesPrecedence(other)) {
-        return `It takes the key ${shortcutConditionLabel(other, {}, usage.keys).toLowerCase()}.`;
+        return t("settingsShortcuts.takesKeyWhen", {
+          condition: shortcutConditionLabel(other, {}, usage.keys).toLowerCase(),
+        });
       }
       if (shortcutTakesPrecedence(definition)) {
         const where = shortcutConditionLabel(other, {}, usage.keys).split(" · ")[0] ?? "";
-        return where === "Everywhere"
-          ? "Outside drawing it gets the key everywhere."
-          : `Outside drawing it gets the key in ${where}.`;
+        return where === t("settingsShortcuts.everywhere")
+          ? t("settingsShortcuts.outsideDrawingEverywhere")
+          : t("settingsShortcuts.outsideDrawingIn", { where });
       }
-      return "The editor decides per keypress which one runs.";
+      return t("settingsShortcuts.editorDecides");
   }
 }
 
@@ -112,35 +115,37 @@ function ConflictPrompt({
   pending: PendingAssignment;
   onResolve: Props["onResolve"];
 }) {
-  const owner = pending.conflict.slot === "secondary" ? "an alternate for" : "used by";
+  const t = useT();
+  const message =
+    pending.conflict.slot === "secondary"
+      ? "settingsShortcuts.conflictAlternate"
+      : "settingsShortcuts.conflictUsed";
   return (
     <div
       role="alert"
       className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive"
     >
-      <span>
-        {formatKeys(pending.combo)} is {owner} “{pending.conflict.label}”, and both would fire.
-      </span>
+      <span>{t(message, { keys: formatKeys(pending.combo), label: pending.conflict.label })}</span>
       <span className="flex flex-wrap items-center gap-1">
         {pending.conflict.slot === "primary" && (
           <button type="button" className={linkClass} onClick={() => onResolve("replace")}>
-            Replace
+            {t("settingsShortcuts.replace")}
           </button>
         )}
         {pending.canSwap && (
           <button type="button" className={linkClass} onClick={() => onResolve("swap")}>
-            Swap
+            {t("settingsShortcuts.swap")}
           </button>
         )}
         <button type="button" className={linkClass} onClick={() => onResolve("assign")}>
-          Assign anyway
+          {t("settingsShortcuts.assignAnyway")}
         </button>
         <button
           type="button"
           className={cn(linkClass, "text-theme-secondary")}
           onClick={() => onResolve("cancel")}
         >
-          Cancel
+          {t("common.cancel")}
         </button>
       </span>
     </div>
@@ -158,8 +163,9 @@ function UsageList({
   usages: readonly ShortcutUsage[];
   onJump: Props["onJump"];
 }) {
+  const t = useT();
   if (usages.length === 0) {
-    return <p className="m-0 text-xs text-theme-secondary">No other shortcut uses these keys.</p>;
+    return <p className="m-0 text-xs text-theme-secondary">{t("settingsShortcuts.noOtherUses")}</p>;
   }
   return (
     <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
@@ -195,7 +201,7 @@ function UsageList({
                   applyShortcutOverrides(store, [{ actionId: usage.actionId, combo: null }])
                 }
               >
-                Remove theirs
+                {t("settingsShortcuts.removeTheirs")}
               </button>
             )}
           </li>
@@ -216,10 +222,12 @@ function ConditionEditor({
   conditions: ShortcutConditions;
   keys: string;
 }) {
+  const t = useT();
   if (!shortcutConditionEditable(definition)) {
     return (
       <p className="m-0 text-xs text-theme-secondary">
-        {shortcutConditionLabel(definition, conditions, keys)}. Set by the surface it belongs to.
+        {shortcutConditionLabel(definition, conditions, keys)}
+        {t("settingsShortcuts.setBySurface")}
       </p>
     );
   }
@@ -243,8 +251,12 @@ function ConditionEditor({
     <div className="flex flex-col gap-2.5">
       {reach.length > 1 && (
         <div className="flex flex-col gap-1.5">
-          <span className="text-[11px] text-theme-secondary">Fires on</span>
-          <div role="group" aria-label="Screens" className="flex flex-wrap gap-1">
+          <span className="text-[11px] text-theme-secondary">{t("settingsShortcuts.firesOn")}</span>
+          <div
+            role="group"
+            aria-label={t("settingsShortcuts.screens")}
+            className="flex flex-wrap gap-1"
+          >
             {reach.map((route) => {
               const on = routes.includes(route);
               return (
@@ -283,11 +295,11 @@ function ConditionEditor({
           }
         />
         <span className="flex flex-col">
-          <span>Also while typing</span>
+          <span>{t("settingsShortcuts.alsoWhileTyping")}</span>
           <span className="text-[11px] text-theme-secondary">
             {typingPossible
-              ? "Fires with the caret in a note or a text field."
-              : "Needs Ctrl, Cmd or Alt, so plain keys keep typing."}
+              ? t("settingsShortcuts.firesWithCaret")
+              : t("settingsShortcuts.needsModifier")}
           </span>
         </span>
       </label>
@@ -300,7 +312,7 @@ function ConditionEditor({
           )}
           onClick={() => setShortcutCondition(store, definition, null)}
         >
-          Reset when it fires
+          {t("settingsShortcuts.resetWhenFires")}
         </button>
       )}
     </div>
@@ -324,12 +336,15 @@ export function ShortcutRow({
   onJump,
   onResolve,
 }: Props) {
+  const t = useT();
   const unbound = storedOverrides[definition.id] === null;
   const keys = unbound ? "" : effectiveShortcutKeys(definition, storedOverrides);
   const isDefault = isDefaultBinding(definition, storedOverrides);
   const shadowed = !unbound && shortcutShadowedByQuit(definition, keys, overrides);
   const summary = usageSummary(usages);
-  const whenLabel = unbound ? "Unbound" : shortcutConditionLabel(definition, conditions, keys);
+  const whenLabel = unbound
+    ? t("settingsShortcuts.unbound")
+    : shortcutConditionLabel(definition, conditions, keys);
   const conditionChanged = conditions[definition.id] !== undefined;
   const panelId = `shortcut-panel-${definition.id}`;
 
@@ -337,7 +352,7 @@ export function ShortcutRow({
     <>
       <SettingsRow
         label={definition.label}
-        detail={shadowed ? settingsCopy.shortcuts.unboundWhileQuitUsesTheSame : null}
+        detail={shadowed ? t("settingsShortcuts.unboundWhileQuitUsesTheSame") : null}
         notes={
           <button
             type="button"
@@ -368,7 +383,9 @@ export function ShortcutRow({
               )}
               onClick={onToggle}
             >
-              {summary.conflicts === 1 ? "Conflict" : `${summary.conflicts} conflicts`}
+              {summary.conflicts === 1
+                ? t("settingsShortcuts.conflict")
+                : t("settingsShortcuts.conflictCount", { count: summary.conflicts })}
             </button>
           )}
           {summary.conflicts === 0 && summary.shared > 0 && (
@@ -379,14 +396,15 @@ export function ShortcutRow({
               className={cn(chipClass, "bg-theme-hover text-theme-secondary hover:text-foreground")}
               onClick={onToggle}
             >
-              Shared ×{summary.shared + 1}
+              {t("settingsShortcuts.sharedTimes")}
+              {summary.shared + 1}
             </button>
           )}
           <ShortcutRecorder
             value={keys}
-            emptyLabel="Not set"
+            emptyLabel={t("settingsShortcuts.notSet")}
             isDefault={isDefault}
-            aria-label={`Change shortcut for ${definition.label}`}
+            aria-label={t("settingsShortcuts.changeShortcutFor", { label: definition.label })}
             handleRef={handleRef}
             onRecordingChange={onRecordingChange}
             onRecord={onRecord}
@@ -413,12 +431,16 @@ export function ShortcutRow({
               {definition.description}
             </p>
           )}
-          <section className="flex flex-col gap-2" aria-label="Same keys">
-            <h4 className="m-0 text-[11px] font-medium text-theme-secondary">Same keys</h4>
+          <section className="flex flex-col gap-2" aria-label={t("settingsShortcuts.sameKeys")}>
+            <h4 className="m-0 text-[11px] font-medium text-theme-secondary">
+              {t("settingsShortcuts.sameKeys")}
+            </h4>
             <UsageList store={store} definition={definition} usages={usages} onJump={onJump} />
           </section>
-          <section className="flex flex-col gap-2" aria-label="When it fires">
-            <h4 className="m-0 text-[11px] font-medium text-theme-secondary">When it fires</h4>
+          <section className="flex flex-col gap-2" aria-label={t("settingsShortcuts.whenItFires")}>
+            <h4 className="m-0 text-[11px] font-medium text-theme-secondary">
+              {t("settingsShortcuts.whenItFires")}
+            </h4>
             <ConditionEditor
               store={store}
               definition={definition}
@@ -429,7 +451,7 @@ export function ShortcutRow({
           <section className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
             {definition.secondaryKeys && (
               <span className="text-theme-secondary">
-                Alternate{" "}
+                {t("settingsShortcuts.alternate")}{" "}
                 <span className="font-mono text-[11px]">
                   {formatKeys(definition.secondaryKeys)}
                 </span>
@@ -441,7 +463,7 @@ export function ShortcutRow({
                 className={linkClass}
                 onClick={() => clearShortcutOverride(store, definition.id)}
               >
-                Restore default
+                {t("settingsShortcuts.restoreDefault")}
               </button>
             ) : (
               <button
@@ -451,7 +473,7 @@ export function ShortcutRow({
                   applyShortcutOverrides(store, [{ actionId: definition.id, combo: null }])
                 }
               >
-                Remove shortcut
+                {t("settingsShortcuts.removeShortcut")}
               </button>
             )}
           </section>

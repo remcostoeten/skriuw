@@ -1,3 +1,5 @@
+import { t as translate } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { EditorView } from "prosemirror-view";
 import type { Node as ProseMirrorNode } from "prosemirror-model";
@@ -7,6 +9,11 @@ import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-se
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { updateSettings } from "@/store/settings";
 import { replaceRangeTransaction } from "@/features/ai/actions/apply";
+import {
+  isWithheldFromAi,
+  lockedNoteAiRefusal,
+  transcriptionRefusal,
+} from "@/features/ai/locked-note";
 import { openDictationSettings, registerVoiceDictationListener } from "./dictation-controller";
 import {
   LOCAL_SPEECH_PROVIDER_ID,
@@ -104,12 +111,15 @@ function isTextField(target: EventTarget | null): boolean {
 function DictationBar({
   store,
   signal,
-  aiEnabled,
+  aiEnabled: aiSettingEnabled,
   getView,
   getNoteId,
   session,
   onClose,
 }: BarProps) {
+  const t = useT();
+  const locked = useRendererSelector(store, (state) => isWithheldFromAi(state, session.noteId));
+  const aiEnabled = aiSettingEnabled && !locked;
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const [voiceModel, setVoiceModel] = useState<AiTranscriptionModel | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -165,10 +175,15 @@ function DictationBar({
         }
         const model = resolveVoiceModel(parseAiModelSelection(rawVoiceModelRef.current), catalogue);
         if (model === null) {
-          setPhase({ kind: "failed", message: "No transcription model is available." });
+          setPhase({ kind: "failed", message: translate("ai.noTranscriptionModel") });
           return;
         }
         setVoiceModel(model);
+        const refusal = transcriptionRefusal(store.getState(), session.noteId, model.providerId);
+        if (refusal !== null) {
+          setPhase({ kind: "failed", message: refusal });
+          return;
+        }
         if (model.providerId === LOCAL_SPEECH_PROVIDER_ID && !installed.includes(model.modelId)) {
           setPhase({ kind: "missing-model", label: model.label });
           return;
@@ -184,7 +199,7 @@ function DictationBar({
     return () => {
       live = false;
     };
-  }, [start]);
+  }, [session.noteId, start, store]);
 
   useEffect(() => {
     barRef.current?.focus({ preventScroll: true });
@@ -349,6 +364,11 @@ function DictationBar({
     if (voiceModel === null) {
       return;
     }
+    const refusal = transcriptionRefusal(store.getState(), session.noteId, voiceModel.providerId);
+    if (refusal !== null) {
+      setPhase({ kind: "failed", message: refusal });
+      return;
+    }
     setPhase({ kind: "transcribing" });
     const requestId = crypto.randomUUID();
     activeRequestIdRef.current = requestId;
@@ -367,7 +387,7 @@ function DictationBar({
       }
       const transcript = result.transcript.trim();
       if (transcript.length === 0) {
-        setPhase({ kind: "failed", message: "Nothing was heard. Try again closer to the mic." });
+        setPhase({ kind: "failed", message: t("ai.nothingHeard") });
         return;
       }
       transcriptRef.current = transcript;
@@ -414,8 +434,8 @@ function DictationBar({
           event.type === "provider_error"
             ? event.error.message
             : event.type === "timeout"
-              ? "The model did not respond in time."
-              : "The model returned nothing.",
+              ? t("ai.modelNoResponse")
+              : t("ai.modelReturnedNothing"),
         );
       },
     });
@@ -451,7 +471,7 @@ function DictationBar({
     }
     const prompt = target.promptKey === null ? null : promptEntry(target.promptKey);
     if (completionModel === null || prompt === null) {
-      setNotice("Choose an AI model in settings to use this style. Inserted the raw text.");
+      setNotice(t("ai.styleNeedsModel"));
       insert(transcript, null);
       return;
     }
@@ -471,7 +491,7 @@ function DictationBar({
         insert(text, target.label);
       },
       (message) => {
-        setNotice(`Formatting failed: ${message} Inserted the raw text.`);
+        setNotice(t("ai.formattingFailed", { error: message }));
         insert(transcript, null);
       },
     );
@@ -495,10 +515,10 @@ function DictationBar({
     stream(
       request,
       "voice:refine",
-      "Changing it",
-      (text) => insert(text, "your change"),
+      t("ai.changingIt"),
+      (text) => insert(text, t("ai.yourChange")),
       (message) => {
-        setNotice(`The change failed: ${message}`);
+        setNotice(t("ai.changeFailed", { error: message }));
         setPhase({ kind: "inserted", label: null });
       },
     );
@@ -507,7 +527,7 @@ function DictationBar({
   function replaceInserted(text: string): boolean {
     const view = getView();
     if (view === null || getNoteId() !== session.noteId) {
-      setPhase({ kind: "failed", message: "Another note is open now. Nothing was inserted." });
+      setPhase({ kind: "failed", message: t("ai.otherNoteOpen") });
       return false;
     }
     const previous = insertedRef.current;
@@ -515,7 +535,7 @@ function DictationBar({
     let to: number;
     if (previous !== null) {
       if (view.state.doc !== previous.doc) {
-        setNotice("The note was edited, so the text was left as it is.");
+        setNotice(t("ai.noteWasEdited"));
         return false;
       }
       from = previous.from;
@@ -588,7 +608,7 @@ function DictationBar({
         ref={barRef}
         tabIndex={-1}
         role="region"
-        aria-label="Dictation"
+        aria-label={t("ai.dictation")}
         className="dictation-bar-enter flex flex-col gap-2 rounded-xl border border-border bg-popover px-3 py-2.5 text-[12.5px] text-foreground shadow-md outline-none"
       >
         <div className="flex items-center gap-3">
@@ -602,17 +622,23 @@ function DictationBar({
                 {recorder.state.error}
               </span>
             )}
-            {phase.kind === "loading" && <Muted>Getting the microphone ready…</Muted>}
+            {phase.kind === "loading" && <Muted>{t("ai.micStarting")}</Muted>}
             {phase.kind === "transcribing" && (
-              <Muted>Transcribing with {voiceModel?.label ?? "the model"}…</Muted>
+              <Muted>
+                {t("ai.transcribingWith", { model: voiceModel?.label ?? t("ai.theModel") })}
+              </Muted>
             )}
             {phase.kind === "writing" && <Muted>{phase.label}…</Muted>}
             {phase.kind === "inserted" && (
               <Muted>
-                Inserted{phase.label === null ? "" : ` as ${phase.label.toLowerCase()}`}.
+                {phase.label === null
+                  ? t("ai.inserted")
+                  : t("ai.insertedAs", { style: phase.label.toLowerCase() })}
               </Muted>
             )}
-            {phase.kind === "missing-model" && <Muted>{phase.label} is not downloaded yet.</Muted>}
+            {phase.kind === "missing-model" && (
+              <Muted>{t("ai.notDownloaded", { model: phase.label })}</Muted>
+            )}
             {phase.kind === "failed" && (
               <span role="alert" className="text-destructive">
                 {phase.message}
@@ -621,14 +647,14 @@ function DictationBar({
           </div>
           {recording && (
             <span className="font-mono text-[11.5px] tabular-nums text-theme-secondary">
-              {paused ? "Paused " : ""}
+              {paused ? `${t("ai.paused")} ` : ""}
               {formatRecordingClock(recorder.state.seconds)}
             </span>
           )}
           {phase.kind === "inserted" && versions.length > 1 && (
             <div className="flex items-center gap-0.5 text-[11.5px] text-theme-secondary">
               <IconButton
-                label="Previous version"
+                label={t("ai.previousVersion")}
                 disabled={versionIndex === 0}
                 onClick={() => showVersion(versionIndex - 1)}
               >
@@ -638,7 +664,7 @@ function DictationBar({
                 {versionIndex + 1}/{versions.length}
               </span>
               <IconButton
-                label="Next version"
+                label={t("ai.nextVersion")}
                 disabled={versionIndex === versions.length - 1}
                 onClick={() => showVersion(versionIndex + 1)}
               >
@@ -650,10 +676,10 @@ function DictationBar({
             {recording && (
               <>
                 <BarButton onClick={recorder.togglePause} disabled={!recorder.state.recording}>
-                  {paused ? "Resume" : "Pause"} <Kbd>Space</Kbd>
+                  {paused ? t("ai.resume") : t("ai.pause")} <Kbd>Space</Kbd>
                 </BarButton>
                 <BarButton primary onClick={stopAndTranscribe} disabled={!recorder.state.recording}>
-                  Done <Kbd>↵</Kbd>
+                  {t("ai.done")} <Kbd>↵</Kbd>
                 </BarButton>
               </>
             )}
@@ -665,7 +691,7 @@ function DictationBar({
                   openDictationSettings();
                 }}
               >
-                Download in settings
+                {t("ai.downloadInSettings")}
               </BarButton>
             )}
             {phase.kind === "failed" && lastRecordingRef.current !== null && (
@@ -677,22 +703,22 @@ function DictationBar({
                   }
                 }}
               >
-                Retry
+                {t("ai.retry")}
               </BarButton>
             )}
             {phase.kind === "inserted" && insertedRef.current !== null && (
               <>
                 <BarButton onClick={undoInsert}>
-                  Undo <Kbd>⌫</Kbd>
+                  {t("ai.undo")} <Kbd>⌫</Kbd>
                 </BarButton>
                 <BarButton primary onClick={close}>
-                  Keep <Kbd>↵</Kbd>
+                  {t("ai.keep")} <Kbd>↵</Kbd>
                 </BarButton>
               </>
             )}
             {phase.kind !== "inserted" && (
               <BarButton onClick={close}>
-                Cancel <Kbd>Esc</Kbd>
+                {t("common.cancel")} <Kbd>Esc</Kbd>
               </BarButton>
             )}
           </div>
@@ -705,9 +731,13 @@ function DictationBar({
         )}
 
         {showStyles && (
-          <div className="flex flex-wrap items-center gap-1" role="radiogroup" aria-label="Style">
+          <div
+            className="flex flex-wrap items-center gap-1"
+            role="radiogroup"
+            aria-label={t("ai.style")}
+          >
             {styles.map((candidate, index) => {
-              const locked = !aiEnabled && candidate.promptId !== null;
+              const unavailable = !aiEnabled && candidate.promptId !== null;
               return (
                 <button
                   key={candidate.id}
@@ -715,9 +745,13 @@ function DictationBar({
                   role="radio"
                   aria-checked={candidate.id === mode.id}
                   aria-keyshortcuts={String(index + 1)}
-                  disabled={locked}
+                  disabled={unavailable}
                   title={
-                    locked ? "Turn on AI in settings to use this style" : candidate.description
+                    !unavailable
+                      ? candidate.description
+                      : locked
+                        ? lockedNoteAiRefusal()
+                        : t("ai.styleNeedsAi")
                   }
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => chooseMode(candidate)}
@@ -749,13 +783,13 @@ function DictationBar({
               ref={refineRef}
               value={instruction}
               onChange={(event) => setInstruction(event.target.value)}
-              placeholder="Ask for a change, like “drop the last part” or “make it shorter”"
-              aria-label="Ask for a change"
+              placeholder={t("ai.changePlaceholder")}
+              aria-label={t("ai.askForChange")}
               className="min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-1 text-[12px] text-foreground outline-none placeholder:text-theme-dim focus:border-ring"
             />
             {instruction.trim().length > 0 && (
               <BarButton onClick={refine}>
-                Apply <Kbd>↵</Kbd>
+                {t("ai.apply")} <Kbd>↵</Kbd>
               </BarButton>
             )}
           </form>

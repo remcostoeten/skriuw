@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type {
   LocalAiModel,
   LocalAiStatus,
@@ -37,22 +38,32 @@ export type AiModelInventory = {
 };
 
 const OLLAMA_UNAVAILABLE_REASONS: Record<string, string> = {
-  not_installed: "Ollama is not installed",
-  installed_stopped: "Ollama is not running",
-  starting: "Ollama is still starting",
+  get not_installed() {
+    return t("ai.ollamaNotInstalled");
+  },
+  get installed_stopped() {
+    return t("ai.ollamaNotRunning");
+  },
+  get starting() {
+    return t("ai.ollamaStillStarting");
+  },
   running: "",
-  failed: "Ollama stopped unexpectedly",
-  unsupported: "Ollama needs a manual install on this system",
+  get failed() {
+    return t("ai.ollamaStoppedUnexpectedly");
+  },
+  get unsupported() {
+    return t("ai.ollamaManualInstall");
+  },
 };
 
 function ollamaRuntimeReason(status: LocalAiStatus | null): string | null {
   if (status === null) {
-    return "Checking Ollama…";
+    return t("ai.checkingOllama");
   }
   if (status.state === "running") {
     return null;
   }
-  return OLLAMA_UNAVAILABLE_REASONS[status.state] ?? "Ollama is not available";
+  return OLLAMA_UNAVAILABLE_REASONS[status.state] ?? t("ai.ollamaUnavailable");
 }
 
 function installedModelDetail(model: LocalAiModel): string {
@@ -85,7 +96,7 @@ function ollamaGroup(
       label: entry.label,
       detail: entry.approxSize,
       available: false,
-      disabledReason: runtimeReason ?? "Not installed. Pull it in AI settings",
+      disabledReason: runtimeReason ?? t("ai.pullInSettings"),
     });
   }
   return { providerId: OLLAMA_PROVIDER_ID, label: OLLAMA_PROVIDER_LABEL, options };
@@ -93,12 +104,12 @@ function ollamaGroup(
 
 function remoteProviderReason(provider: RemoteAiProviderState): string | null {
   if (!provider.keyTier) {
-    return "No API key saved";
+    return t("ai.noApiKey");
   }
   if (!remoteAiConsentIsCurrent(provider)) {
     return provider.acceptedDisclosureVersion == null
-      ? "Disclosure not accepted"
-      : "Disclosure changed since you accepted it";
+      ? t("ai.disclosureNotAccepted")
+      : t("ai.disclosureChanged");
   }
   return null;
 }
@@ -157,7 +168,7 @@ export function describeAiSelection(
   selection: AiModelSelection | null,
 ): string {
   if (selection === null) {
-    return "No default model chosen";
+    return t("ai.noDefaultModel");
   }
   const group = groups.find((candidate) => candidate.providerId === selection.providerId);
   const option = aiModelOptionFor(groups, selection);

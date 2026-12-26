@@ -12,13 +12,17 @@ import type { EventOccurrence } from "@skriuw/renderer-core/contracts/workspace"
 import { formatClock, occurrencesByDay } from "@skriuw/renderer-core/calendar/layout";
 import { monthGrid, monthOfKey, shiftDay, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import { sameDateKeySet, selectEntryDateKeys } from "@skriuw/renderer-core/journal/entries";
+import { taskFocusHash } from "@skriuw/renderer-core/route/app-route";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
+import { projectTaskRows, taskRowsEqual } from "@skriuw/renderer-core/tasks/rows";
 import { PlusIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
+import { tasksDueByDay } from "./agenda-rows";
 import { chipClass, dotClass } from "./colors";
 import { deviceZone, useCalendarOccurrences, useRangeCalendars } from "./ranges";
 import type { CalendarActions, CalendarDraftPreview } from "./week-grid";
+import { useT } from "@/shared/i18n/use-t";
 
 type Props = CalendarActions & {
   store: RendererStore;
@@ -55,7 +59,15 @@ type ActiveMonthDrag =
       targetDay: DateKey;
     };
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEKDAY_KEYS = [
+  "calendar.monShort",
+  "calendar.tueShort",
+  "calendar.wedShort",
+  "calendar.thuShort",
+  "calendar.friShort",
+  "calendar.satShort",
+  "calendar.sunShort",
+] as const;
 const SHOWN = 3;
 const DRAG_THRESHOLD_PX = 5;
 
@@ -82,6 +94,7 @@ export const MonthGrid = memo(function MonthGrid({
   onMoveEvent,
   onOpenDay,
 }: Props) {
+  const t = useT();
   const monthText = date.slice(0, 7);
   const cells = useMemo(() => monthGrid(monthOfKey(`${monthText}-01`)), [monthText]);
   const cellKeys = useMemo(() => cells.map((cell) => cell.key), [cells]);
@@ -90,6 +103,11 @@ export const MonthGrid = memo(function MonthGrid({
   const occurrences = useCalendarOccurrences(first, shiftDay(last, 1));
   const calendars = useRangeCalendars();
   const entryDates = useRendererSelector(store, selectEntryDateKeys, sameDateKeySet);
+  const taskRows = useRendererSelector(store, projectTaskRows, taskRowsEqual);
+  const tasksByDay = useMemo(
+    () => tasksDueByDay(taskRows, first, shiftDay(last, 1)),
+    [taskRows, first, last],
+  );
   const colors = useMemo(
     () => new Map(calendars.map((calendar) => [calendar.id, calendar.color])),
     [calendars],
@@ -215,7 +233,7 @@ export const MonthGrid = memo(function MonthGrid({
 
   function handleCellPointerDown(event: ReactPointerEvent<HTMLDivElement>, day: DateKey): void {
     if (event.button !== 0 || event.pointerType === "touch") return;
-    if ((event.target as HTMLElement).closest("button")) return;
+    if ((event.target as HTMLElement).closest("button, a")) return;
     startPointerTracking({
       kind: "range",
       pointerId: event.pointerId,
@@ -249,12 +267,12 @@ export const MonthGrid = memo(function MonthGrid({
 
   function handleCellClick(event: ReactMouseEvent<HTMLDivElement>, day: DateKey): void {
     if (suppressClickRef.current) return;
-    if ((event.target as HTMLElement).closest("button")) return;
+    if ((event.target as HTMLElement).closest("button, a")) return;
     onCreate({ day, hour: null, allDay: true });
   }
 
   function handleCellDoubleClick(event: ReactMouseEvent<HTMLDivElement>, day: DateKey): void {
-    if ((event.target as HTMLElement).closest("button")) return;
+    if ((event.target as HTMLElement).closest("button, a")) return;
     onCreate({ day, hour: null, allDay: true });
   }
 
@@ -265,9 +283,9 @@ export const MonthGrid = memo(function MonthGrid({
       className={cn("flex min-h-0 flex-1 flex-col select-none", dragPreview && "cursor-grabbing")}
     >
       <div className="grid grid-cols-7 border-b border-border">
-        {WEEKDAYS.map((weekday) => (
+        {WEEKDAY_KEYS.map((weekday) => (
           <div key={weekday} className="px-2 py-1.5 text-[11.5px] text-theme-secondary">
-            {weekday}
+            {t(weekday)}
           </div>
         ))}
       </div>
@@ -282,8 +300,10 @@ export const MonthGrid = memo(function MonthGrid({
               minute: placed.startMinute as number | null,
             })) ?? []),
           ];
+          const tasks = tasksByDay.get(cell.key) ?? [];
           const shown = items.slice(0, SHOWN);
-          const more = items.length - shown.length;
+          const shownTasks = tasks.slice(0, SHOWN - shown.length);
+          const more = items.length - shown.length + tasks.length - shownTasks.length;
           const inDragRange =
             dragPreview?.kind === "range" &&
             cell.key >= dragPreview.startDay &&
@@ -313,7 +333,7 @@ export const MonthGrid = memo(function MonthGrid({
                     type="button"
                     data-compact-control=""
                     onClick={() => onOpenDay(cell.key)}
-                    aria-label={`Open ${cell.key}`}
+                    aria-label={t("calendar.openDay", { day: cell.key })}
                     className={cn(
                       "flex size-6 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-[12px] tabular-nums transition-[background-color,color] duration-75 ease-out hover:bg-theme-hover",
                       cell.key === today
@@ -327,7 +347,7 @@ export const MonthGrid = memo(function MonthGrid({
                   </button>
                   {entryDates.has(cell.key) ? (
                     <span
-                      aria-label="Journal entry"
+                      aria-label={t("calendar.journalEntry")}
                       className="size-1.5 rounded-full bg-theme-secondary"
                     />
                   ) : null}
@@ -336,7 +356,7 @@ export const MonthGrid = memo(function MonthGrid({
                   type="button"
                   data-compact-control=""
                   tabIndex={-1}
-                  aria-label={`New event on ${cell.key}`}
+                  aria-label={t("calendar.newEventOn", { day: cell.key })}
                   onClick={() => onCreate({ day: cell.key, hour: null, allDay: true })}
                   className="flex size-5 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-theme-secondary pointer-fine:opacity-0 transition-[opacity,background-color,color] duration-75 ease-out pointer-fine:group-hover/cell:opacity-100 hover:bg-theme-hover hover:text-foreground pointer-fine:focus-visible:opacity-100 max-[720px]:hidden"
                 >
@@ -380,13 +400,39 @@ export const MonthGrid = memo(function MonthGrid({
                         </span>
                       </>
                     ) : null}
-                    <span className="truncate">{occurrence.title || "Untitled event"}</span>
+                    <span className="truncate">
+                      {occurrence.title || t("calendar.untitledEvent")}
+                    </span>
                   </button>
                 );
               })}
+              {shownTasks.map((task) => (
+                <a
+                  key={task.id}
+                  href={taskFocusHash(task.id)}
+                  data-compact-control=""
+                  className={cn(
+                    "flex min-w-0 items-center gap-1 rounded-[5px] px-1 py-px text-[11px] text-foreground no-underline transition-colors duration-75 ease-out hover:bg-theme-hover",
+                    task.done && "text-theme-secondary line-through",
+                  )}
+                >
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "size-2 shrink-0 rounded-[2px] border",
+                      !task.done && cell.key < today
+                        ? "border-destructive"
+                        : "border-theme-secondary",
+                      task.done && "bg-theme-secondary",
+                    )}
+                  />
+                  <span className="sr-only">{t("calendar.taskPrefix")} </span>
+                  <span className="truncate">{task.title || t("calendar.untitledTask")}</span>
+                </a>
+              ))}
               {inDraftRange && !inDragRange && !isDropTarget ? (
                 <div className="pointer-events-none truncate rounded-[4px] border border-dashed border-accent-ink bg-accent-ink/15 px-1 py-px text-[11px] font-medium text-accent-ink">
-                  New event
+                  {t("calendar.newEvent")}
                 </div>
               ) : null}
               {isDropTarget && dragPreview?.kind === "move" ? (
@@ -396,7 +442,7 @@ export const MonthGrid = memo(function MonthGrid({
                     chipClass(colors.get(dragPreview.occurrence.calendarId)),
                   )}
                 >
-                  {dragPreview.occurrence.title || "Untitled event"}
+                  {dragPreview.occurrence.title || t("calendar.untitledEvent")}
                 </div>
               ) : null}
               {more > 0 ? (
@@ -406,7 +452,7 @@ export const MonthGrid = memo(function MonthGrid({
                   onClick={() => onOpenDay(cell.key)}
                   className="cursor-pointer border-0 bg-transparent px-1 text-left text-[11px] text-theme-secondary transition-colors duration-75 hover:text-foreground"
                 >
-                  {more} more
+                  {t("calendar.moreCount", { count: more })}
                 </button>
               ) : null}
             </div>

@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { referenceSafeMarkdown } from "@/features/transfer/export/entries";
 
@@ -18,7 +19,7 @@ export async function shareNoteAsText(store: RendererStore, noteId: string): Pro
   }
   const record = state.documents.get(noteId);
   if ((record?.sealed ?? null) !== null) {
-    throw new Error("Unlock the note before sharing it.");
+    throw new Error(t("transfer.unlockBeforeShare"));
   }
   const text = referenceSafeMarkdown(record?.documentJson, record?.markdown ?? "", state.nodes);
   try {

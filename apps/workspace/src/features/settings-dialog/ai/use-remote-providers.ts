@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useState } from "react";
 import type {
   CredentialVaultDetection,
@@ -40,6 +41,7 @@ export type RemoteAiProviders = {
  * prompt the operating-system keyring, so it happens once per explicit action.
  */
 export function useRemoteAiProviders(signal: AbortSignal): RemoteAiProviders {
+  const t = useT();
   const [providers, setProviders] = useState<RemoteAiProviderState[]>([]);
   const [models, setModels] = useState<RemoteAiModelDirectory | null>(null);
   const [vault, setVault] = useState<CredentialVaultDetection | null>(null);
@@ -101,7 +103,7 @@ export function useRemoteAiProviders(signal: AbortSignal): RemoteAiProviders {
         changeDraft(providerId, { key: "" });
         return next;
       },
-      tier === "vault" ? "Key stored in the system keyring." : "Key held for this session.",
+      tier === "vault" ? t("settingsAi.keyInKeyring") : t("settingsAi.keyForSession"),
     );
   }
 
@@ -118,7 +120,7 @@ export function useRemoteAiProviders(signal: AbortSignal): RemoteAiProviders {
         await verifyRemoteAiKey(providerId, modelId, draft?.key.trim() || null);
         return null;
       },
-      "The provider accepted this key.",
+      t("settingsAi.keyAccepted"),
     );
   }
 
@@ -134,7 +136,7 @@ export function useRemoteAiProviders(signal: AbortSignal): RemoteAiProviders {
         changeDraft(providerId, { removeArmed: false });
         return next;
       },
-      "Key removed from this device.",
+      t("settingsAi.keyRemoved"),
     );
   }
 
@@ -149,7 +151,7 @@ export function useRemoteAiProviders(signal: AbortSignal): RemoteAiProviders {
       ).length;
       changeDraft(providerId, {
         busy: false,
-        status: `The provider listed ${fetched} model${fetched === 1 ? "" : "s"} beyond the catalog.`,
+        status: t("settingsAi.providerListed", { count: fetched }),
       });
     } catch (reason) {
       if (signal.aborted) return;
@@ -173,7 +175,7 @@ export function useRemoteAiProviders(signal: AbortSignal): RemoteAiProviders {
       void run(
         providerId,
         () => revokeRemoteAiProvider(providerId),
-        "Consent withdrawn and the key deleted.",
+        t("settingsAi.consentWithdrawn"),
       ),
     refreshModels: (providerId) => void refreshModels(providerId),
   };

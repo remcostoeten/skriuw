@@ -4,6 +4,13 @@
   "description": "The repository-owned remote model catalog. Prices are integer micro-dollars\nper million tokens so the contract carries no floating-point money, and\n`pricing_as_of` lets the settings surface admit how old the figures are\ninstead of implying live pricing.",
   "type": "object",
   "properties": {
+    "deprecated": {
+      "description": "Models the upstream source marks as retired; the picker drops them.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/RemoteAiModelRef"
+      }
+    },
     "models": {
       "type": "array",
       "items": {
@@ -62,6 +69,23 @@
         "contextWindowTokens",
         "inputPriceMicrosPerMtok",
         "outputPriceMicrosPerMtok"
+      ]
+    },
+    "RemoteAiModelRef": {
+      "description": "A model named without its details, as the catalog's retired entries are.",
+      "type": "object",
+      "properties": {
+        "modelId": {
+          "type": "string"
+        },
+        "providerId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "providerId",
+        "modelId"
       ]
     }
   }

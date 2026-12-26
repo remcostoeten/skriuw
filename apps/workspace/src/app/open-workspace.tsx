@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { StrictMode } from "react";
 import type { Root } from "react-dom/client";
 import type { UnlistenFn } from "@tauri-apps/api/event";
@@ -20,16 +21,22 @@ import { seedRelationshipFixture } from "@/features/onboarding/debug-seed";
 import { bindStarterReclaim } from "@/features/onboarding/reclaim";
 import { seedStarterWorkspace } from "@/features/onboarding/seed";
 import { rendersRawEditor } from "@/features/editor/editor-mode";
+import { isReadableDocument } from "@/features/editor/schema";
 import { preloadRawMarkdownEditor } from "@/features/editor/raw-markdown-editor-loader";
 import { bindSettingsToRoot } from "@/features/settings/apply-settings";
+import { bindLanguage } from "@/features/settings/bind-language";
 import { projectSettings } from "@/features/settings/settings-model";
 import { bindOpenedFiles } from "@/features/transfer/opened-files";
+import { bindQuickAddTasks } from "@/features/capture/quick-add";
 import { installEditorExtensions } from "@/app/editor-extensions";
 import { isBrowserRuntime } from "@/platform/runtime/runtime";
 import { showToast } from "@/shared/ui/toast";
 import { bindThemeColor } from "@/shell/theme-color";
+import { rejectUnreadableCommits } from "@/store/commit";
 import { flushPendingWork } from "@/store/pending-work";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
+
+rejectUnreadableCommits(isReadableDocument);
 
 async function seedWorkspace(store: RendererStore): Promise<void> {
   bindStarterReclaim(store);
@@ -52,7 +59,7 @@ function captureLaunchShare(store: RendererStore): void {
   applyLaunchCapture(store, launchCapture).catch((error) => {
     console.error("launch capture failed", error);
     showToast({
-      message: "Skriuw could not capture what was shared. Try pasting it into a note.",
+      message: t("shell.captureFailed"),
       durationMs: 8_000,
     });
   });
@@ -105,6 +112,8 @@ export async function openWorkspace(root: Root): Promise<() => Promise<void>> {
   let unlistenSessionExpiry: UnlistenFn | null = null;
   let unlistenOpenedFiles: UnlistenFn | null = null;
   let unbindAgentBridge: (() => void) | null = null;
+  let unlistenQuickAdd: UnlistenFn | null = null;
+  let unbindLanguage: (() => void) | null = null;
   try {
     ({ sync, unlistenSessionExpiry, history } = await listenBeforeBootstrap());
     const store = await loadWorkspaceStore();
@@ -119,7 +128,9 @@ export async function openWorkspace(root: Root): Promise<() => Promise<void>> {
       liveHistory.dispose();
       unlistenSessionExpiry?.();
       unlistenOpenedFiles?.();
+      unlistenQuickAdd?.();
       unbindAgentBridge?.();
+      unbindLanguage?.();
       unbindWindowClosePersistence();
       unbindLockSession();
       unbindThemeColor();
@@ -130,6 +141,7 @@ export async function openWorkspace(root: Root): Promise<() => Promise<void>> {
     bindSettingsToRoot(store, document.documentElement);
     const unbindLockSession = bindLockSession(store);
     const unbindThemeColor = bindThemeColor(store, document.documentElement);
+    unbindLanguage = await bindLanguage(store);
     void announcePersistenceRisk();
     captureLaunchShare(store);
     const openedFiles = isBrowserRuntime() ? null : bindOpenedFiles(store);
@@ -144,6 +156,13 @@ export async function openWorkspace(root: Root): Promise<() => Promise<void>> {
     );
     if (openedFiles) {
       unlistenOpenedFiles = await openedFiles;
+    }
+    if (!isBrowserRuntime()) {
+      bindQuickAddTasks(store)
+        .then((unlisten) => {
+          unlistenQuickAdd = unlisten;
+        })
+        .catch((error) => console.error("quick add could not attach", error));
     }
     bindAgentBridge(store)
       .then((unbind) => {

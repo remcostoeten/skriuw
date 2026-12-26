@@ -36,6 +36,8 @@ export type RunSession = {
   fire: (template: AiCompletionRequest) => void;
   /** Re-sends the last request. No-op before a first run or while streaming. */
   retry: () => void;
+  /** Asks for a changed version of a finished result, keeping the earlier rounds. */
+  reply: (text: string) => void;
   cancel: () => void;
   /** Ends the session for good: no delta or terminal reaches state afterwards. */
   dispose: () => void;
@@ -53,6 +55,26 @@ type Options = {
   mintRequestId?: () => string;
   now?: () => number;
 };
+
+/**
+ * @name followUpRequest
+ * @description The next request after a reply to a result. It extends the last
+ * request, so the original input, instruction and every earlier result and
+ * reply travel along.
+ *
+ * @example
+ * session.fire(followUpRequest(lastRequest, preview, "less formal"));
+ */
+export function followUpRequest(
+  request: AiCompletionRequest,
+  answer: string,
+  reply: string,
+): AiCompletionRequest {
+  return {
+    ...request,
+    userPrompt: `${request.userPrompt}\n\n---\n\nYour previous answer:\n\n${answer.trim()}\n\nReply: ${reply.trim()}\n\nAnswer with the new version only.`,
+  };
+}
 
 function frameScheduler(flush: () => void): () => void {
   const frame = requestAnimationFrame(flush);
@@ -230,6 +252,13 @@ export function createRunSession(options: Options): RunSession {
     fire(lastRequest);
   }
 
+  function reply(text: string): void {
+    if (run.phase !== "done" || lastRequest === null || text.trim().length === 0) {
+      return;
+    }
+    fire(followUpRequest(lastRequest, run.preview, text));
+  }
+
   /**
    * Answered here rather than at the provider. The seam is still asked to stop,
    * but a run whose start invocation has not resolved has nothing to ask yet,
@@ -264,6 +293,7 @@ export function createRunSession(options: Options): RunSession {
     },
     fire,
     retry,
+    reply,
     cancel,
     dispose,
     isDisposed: () => disposed,

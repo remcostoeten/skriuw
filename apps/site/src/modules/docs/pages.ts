@@ -6,6 +6,8 @@ export type DocPage = {
   metaTitle: string;
   description: string;
   source: string;
+  /** Canonical path when the page is not served under /docs/. */
+  href?: string;
   outlineLabels?: boolean;
   detail?: DocPage;
 };
@@ -46,6 +48,28 @@ export const docPages: DocPage[] = [
   featuresPage,
   importGuidePage,
   {
+    slug: "shortcuts",
+    title: "Keyboard shortcuts",
+    metaTitle: "Skriuw keyboard shortcuts: a printable sheet",
+    description: "Every default Skriuw shortcut on Windows, Linux and macOS, ready to print.",
+    source: "docs/shortcuts.md",
+  },
+  {
+    slug: "cli",
+    title: "Command line",
+    metaTitle: "skriuw-cli: inspect, search, back up and export a Skriuw workspace",
+    description: "Every skriuw-cli command and the JSON fields scripts can rely on.",
+    source: "docs/cli.md",
+  },
+  {
+    slug: "data-storage",
+    title: "How your data is stored",
+    metaTitle: "Where Skriuw keeps your notes: database, archives and verified backups",
+    description:
+      "Where your Skriuw workspace lives, what an archive contains and how backups are checked, in plain language.",
+    source: "docs/data-storage.md",
+  },
+  {
     slug: "architecture",
     title: "Architecture",
     metaTitle: "Architecture: Rust core, SQLite storage and the operation pipeline",
@@ -68,7 +92,7 @@ export function findDocPage(slug: string) {
 }
 
 export function docHref(page: DocPage) {
-  return `/docs/${page.slug}/`;
+  return page.href ?? `/docs/${page.slug}/`;
 }
 
 export function docSourceUrl(page: DocPage) {

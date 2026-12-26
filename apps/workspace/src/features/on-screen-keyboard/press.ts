@@ -1,5 +1,6 @@
 import { LATCH_LABELS } from "./keys";
 import type { KeyDefinition, Latch } from "./keys";
+import { t } from "@/shared/i18n/translate";
 
 export type Latches = Record<Latch, boolean>;
 
@@ -142,7 +143,9 @@ function toggledLatch(latches: Latches, latch: Latch): PressResult {
   return {
     latches: next,
     stroke: null,
-    announcement: `${LATCH_LABELS[latch]} ${next[latch] ? "on" : "off"}`,
+    announcement: t(next[latch] ? "onScreenKeyboard.latchOn" : "onScreenKeyboard.latchOff", {
+      key: LATCH_LABELS[latch],
+    }),
     scroll: 0,
   };
 }

@@ -1,4 +1,5 @@
 import { noop } from "@skriuw/shared/helpers/noop";
+import { t } from "@/shared/i18n/translate";
 import type { WorkspaceSyncStatus } from "@skriuw/renderer-core/bridge/port";
 import { openBrowserPushChannel, type PushChannelConnection } from "./sync-channel";
 import {
@@ -295,7 +296,7 @@ export function createBrowserSyncDriver(
       return {
         state: "blocked",
         reason: DRIVER_FAILURE_REASON,
-        detail: `cloud sync could not be re-established after ${reconnectFailures} attempts`,
+        detail: t("sync.reconnectFailed", { attempts: reconnectFailures }),
       };
     }
     if (consecutiveFailures >= RETRYING_OVERLAY_AFTER_FAILURES && nextAttemptAt !== null) {
@@ -347,12 +348,10 @@ export function createBrowserSyncDriver(
     const deviceId = existing?.deviceId ?? dependencies.createDeviceId();
     const provisioned = await dependencies.provision(token, deviceId, baseUrl);
     if (provisioned.deviceId !== deviceId) {
-      throw new Error("cloud provisioning returned a different device identity");
+      throw new Error(t("sync.deviceMismatch"));
     }
     if (existing && existing.workspaceId !== provisioned.workspaceId) {
-      throw new Error(
-        "This local workspace is linked to another cloud workspace. Sign back into its original account and cloud environment, or open a fresh local workspace before linking a different account.",
-      );
+      throw new Error(t("sync.linkedElsewhere"));
     }
     const connected = (await dependencies.port.request(
       "sync_connect",
@@ -523,21 +522,17 @@ async function provisionBrowserDevice(
     body: JSON.stringify({ deviceId }),
   });
   if (response.status === 401) {
-    throw new SyncSessionRejectedError("your Skriuw session expired; sign in again");
+    throw new SyncSessionRejectedError(t("sync.sessionExpired"));
   }
   if (response.status === 403) {
-    throw new Error("this device is not allowed to use cloud sync");
+    throw new Error(t("sync.deviceNotAllowed"));
   }
   if (!response.ok) {
-    throw new Error(
-      response.status >= 500
-        ? "Skriuw cloud is temporarily unavailable"
-        : "Skriuw cloud rejected the sync setup request",
-    );
+    throw new Error(response.status >= 500 ? t("sync.cloudUnavailable") : t("sync.setupRejected"));
   }
   const provisioned = (await response.json()) as Partial<ProvisionedWorkspace>;
   if (typeof provisioned.workspaceId !== "string" || typeof provisioned.deviceId !== "string") {
-    throw new Error("cloud provisioning response was invalid");
+    throw new Error(t("sync.provisioningInvalid"));
   }
   return { workspaceId: provisioned.workspaceId, deviceId: provisioned.deviceId };
 }

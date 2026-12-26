@@ -3,6 +3,8 @@ import { rowProperty, type DatabaseColumn } from "@skriuw/renderer-core/database
 import type { DatabaseRow } from "@skriuw/renderer-core/database/rows";
 import type { NotePropertyType } from "@skriuw/renderer-core/properties/types";
 import type { PersonRecord } from "@skriuw/renderer-core/references/types";
+import { formatLocale, localDateFormat } from "@/shared/i18n/format";
+import { t } from "@/shared/i18n/translate";
 
 export type CellDisplay =
   | { kind: "empty" }
@@ -12,7 +14,7 @@ export type CellDisplay =
   | { kind: "rating"; value: number }
   | { kind: "mismatch"; text: string; storedType: NotePropertyType };
 
-const dateFormat = new Intl.DateTimeFormat(undefined, {
+const dateFormat = localDateFormat({
   month: "short",
   day: "numeric",
   year: "numeric",
@@ -22,11 +24,11 @@ export function formatDateKey(key: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
   if (!match) return key;
   const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-  return Number.isNaN(date.getTime()) ? key : dateFormat.format(date);
+  return Number.isNaN(date.getTime()) ? key : dateFormat().format(date);
 }
 
 export function formatTimestamp(timestamp: number): string {
-  return timestamp > 0 ? dateFormat.format(new Date(timestamp)) : "";
+  return timestamp > 0 ? dateFormat().format(new Date(timestamp)) : "";
 }
 
 /** What a cell shows. A property stored under another type shows its raw value, muted. */
@@ -38,7 +40,7 @@ export function cellDisplay(
   if (column.kind === "built-in") {
     switch (column.key) {
       case "title":
-        return { kind: "text", text: row.title.trim() || "Untitled" };
+        return { kind: "text", text: row.title.trim() || t("database.untitled") };
       case "folder":
         return row.folderPath ? { kind: "text", text: row.folderPath } : { kind: "empty" };
       case "created":
@@ -47,7 +49,7 @@ export function cellDisplay(
         return { kind: "text", text: formatTimestamp(row.updatedAt) };
       case "words":
         return row.wordCount === null
-          ? { kind: "text", text: "Locked" }
+          ? { kind: "text", text: t("database.locked") }
           : { kind: "text", text: String(row.wordCount), numeric: true };
     }
   }
@@ -76,7 +78,7 @@ function propertyDisplay(
     case "number":
       return value.value === null
         ? { kind: "empty" }
-        : { kind: "text", text: value.value.toLocaleString(), numeric: true };
+        : { kind: "text", text: value.value.toLocaleString(formatLocale()), numeric: true };
     case "rating":
       return value.value === null || value.value === 0
         ? { kind: "empty" }
@@ -111,15 +113,15 @@ function propertyDisplay(
 export function displayText(display: CellDisplay): string {
   switch (display.kind) {
     case "empty":
-      return "Empty";
+      return t("database.empty");
     case "text":
     case "mismatch":
       return display.text;
     case "options":
       return display.options.map((option) => option.label).join(", ");
     case "checkbox":
-      return display.checked ? "Checked" : "Not checked";
+      return display.checked ? t("database.checked") : t("database.notChecked");
     case "rating":
-      return `${display.value} of 5`;
+      return t("database.ratingOf", { value: display.value });
   }
 }

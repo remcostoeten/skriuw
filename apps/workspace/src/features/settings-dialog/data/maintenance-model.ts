@@ -1,4 +1,4 @@
-import { settingsCopy } from "@/shared/ui/settings-copy";
+import { t } from "@/shared/i18n/translate";
 import type { ArchiveExportReport, ArchiveImportReport } from "@/platform/ports/archive";
 import type {
   BackupRotationReport,
@@ -109,21 +109,35 @@ export function backupNotDue(state: MaintenancePhase, nextDueAt: number): Mainte
 }
 
 export function describeExportReport(report: ArchiveExportReport): string {
-  return `Exported ${report.nodes} item(s), ${report.documents} document(s), and ${report.images} image(s) to ${report.fileName}.`;
+  return t("settingsData.exportReport", {
+    nodes: report.nodes,
+    documents: report.documents,
+    images: report.images,
+    fileName: report.fileName,
+  });
 }
 
 export function describeImportReport(report: ArchiveImportReport): string {
-  return `Imported ${report.nodes} item(s), ${report.documents} document(s), and ${report.images} image(s). The previous workspace was kept as ${report.safetyBackupFileName}.`;
+  return t("settingsData.importReport", {
+    nodes: report.nodes,
+    documents: report.documents,
+    images: report.images,
+    backupName: report.safetyBackupFileName,
+  });
 }
 
 export function describeBackupReport(
   report: BackupRotationReport,
 ): { created: true; detail: string } | { created: false; nextDueAt: number } {
   if (report.status === "created") {
-    const pruned = report.pruned > 0 ? ` ${report.pruned} old backup(s) were pruned.` : "";
+    const pruned =
+      report.pruned > 0 ? t("settingsData.prunedBackups", { pruned: report.pruned }) : "";
     return {
       created: true,
-      detail: `Backup ${report.artifactFileName ?? "created"} was written and verified.${pruned}`,
+      detail: t("settingsData.backupWritten", {
+        fileName: report.artifactFileName ?? t("settingsData.unnamedBackup"),
+        pruned,
+      }),
     };
   }
   return { created: false, nextDueAt: report.nextDueAt ?? 0 };
@@ -135,14 +149,14 @@ export function describeSwapReport(report: DatabaseSwapReport): {
 } {
   if (report.status === "replaced") {
     const rollback = report.rollbackFileName
-      ? ` The replaced database is kept as ${report.rollbackFileName}.`
+      ? t("settingsData.replacedKept", { fileName: report.rollbackFileName })
       : "";
-    return { restored: true, detail: `Backup restored.${rollback}` };
+    return { restored: true, detail: t("settingsData.backupRestored", { rollback }) };
   }
   const failure = report.failure ? ` ${report.failure}.` : "";
   return {
     restored: false,
-    detail: `Restore verification failed and the previous workspace was kept.${failure}`,
+    detail: t("settingsData.restoreVerifyFailed", { failure }),
   };
 }
 
@@ -153,22 +167,22 @@ export function confirmationCopy(confirmation: MaintenanceConfirmation): {
 } {
   if (confirmation.kind === "import") {
     return {
-      title: settingsCopy.data.replaceWorkspaceFromArchive,
-      body: settingsCopy.data.importingReplacesEveryNoteFolderAnd,
-      confirmLabel: "Replace workspace",
+      title: t("settingsData.replaceWorkspaceFromArchive"),
+      body: t("settingsData.importingReplacesEveryNoteFolderAnd"),
+      confirmLabel: t("settingsData.replaceWorkspace"),
     };
   }
   if (confirmation.kind === "relocate") {
     return {
-      title: settingsCopy.data.moveWorkspaceStorage,
-      body: `The database, images, history, and backups are copied to ${confirmation.targetDir}, then the app restarts using the new location. The current folder is kept untouched as a fallback.`,
-      confirmLabel: settingsCopy.data.moveAndRestart,
+      title: t("settingsData.moveWorkspaceStorage"),
+      body: t("settingsData.relocateBody", { targetDir: confirmation.targetDir }),
+      confirmLabel: t("settingsData.moveAndRestart"),
     };
   }
   return {
-    title: "Restore backup",
-    body: `Restoring replaces the current workspace database with ${confirmation.artifactFileName}. The replaced database is retained as a rollback file.`,
-    confirmLabel: "Restore backup",
+    title: t("settingsData.restoreBackup"),
+    body: t("settingsData.restoreBody", { fileName: confirmation.artifactFileName }),
+    confirmLabel: t("settingsData.restoreBackup"),
   };
 }
 

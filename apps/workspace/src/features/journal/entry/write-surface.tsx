@@ -1,5 +1,7 @@
 import type { KeyboardEvent } from "react";
-import { formatLongDate, type DateKey } from "@skriuw/renderer-core/journal/dates";
+import type { DateKey } from "@skriuw/renderer-core/journal/dates";
+import { useT } from "@/shared/i18n/use-t";
+import { longDate } from "@/shared/i18n/dates";
 
 type Props = {
   dateKey: DateKey;
@@ -18,6 +20,7 @@ function isWriting(event: KeyboardEvent): boolean {
 }
 
 export function WriteSurface({ dateKey, onWrite, onLeave }: Props) {
+  const t = useT();
   function handleKeyDownCapture(event: KeyboardEvent<HTMLDivElement>): void {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -38,7 +41,7 @@ export function WriteSurface({ dateKey, onWrite, onLeave }: Props) {
       aria-multiline="true"
       tabIndex={0}
       data-journal-write=""
-      aria-label={`Write about ${formatLongDate(dateKey)}`}
+      aria-label={t("journal.writeAbout", { date: longDate(dateKey) })}
       className="min-h-[var(--entry-min,18rem)] cursor-text text-theme-dim transition-colors duration-150 focus-visible:text-theme-secondary focus-visible:outline-none max-[899px]:min-h-[var(--entry-min,11rem)]"
       onKeyDownCapture={handleKeyDownCapture}
       onMouseDown={(event) => {
@@ -48,7 +51,7 @@ export function WriteSurface({ dateKey, onWrite, onLeave }: Props) {
       }}
       onClick={onWrite}
     >
-      Write about this day
+      {t("journal.writeAboutThisDay")}
     </div>
   );
 }

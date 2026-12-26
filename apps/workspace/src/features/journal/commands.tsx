@@ -1,3 +1,10 @@
+import { todayKey } from "@skriuw/renderer-core/journal/dates";
+import { selectJournalEntries } from "@skriuw/renderer-core/journal/entries";
+import { buildReviewMarkdown, type ReviewPeriod } from "@skriuw/renderer-core/journal/review";
+import { appRouteHash } from "@skriuw/renderer-core/route/app-route";
+import type { RendererStore } from "@skriuw/renderer-core/store/types";
+import { createNoteFromTemplate } from "@/features/templates/create-note";
+import { showToast } from "@/shared/ui/toast";
 import { shortcutDefinition } from "@/commands/bindings";
 import { onRoute, type AppCommand } from "@/commands/registry";
 import {
@@ -21,17 +28,55 @@ import {
   setJournalViewMode,
   type JournalViewMode,
 } from "./view-mode";
+import { t } from "@/shared/i18n/translate";
 
 const onJournalRoute = onRoute("journal");
 
 const VIEW_LABELS: Record<JournalViewMode, string> = {
-  page: "Journal page",
-  stream: "Journal stream",
-  month: "Journal month",
+  get page() {
+    return t("journal.pageCommand");
+  },
+  get stream() {
+    return t("journal.streamCommand");
+  },
+  get month() {
+    return t("journal.monthCommand");
+  },
 };
 
-export function journalCommands(): AppCommand[] {
+async function createReview(store: RendererStore, period: ReviewPeriod): Promise<void> {
+  const state = store.getState();
+  const markdown = buildReviewMarkdown({
+    period,
+    today: todayKey(),
+    entries: selectJournalEntries(state),
+    tasks: [...state.tasks.values()],
+  });
+  const template = {
+    id: "review",
+    name: "Review",
+    description: "",
+    propertyTemplateId: null,
+    buildMarkdown: () => markdown,
+  };
+  await createNoteFromTemplate(store, template, null);
+  window.location.hash = appRouteHash("notes");
+}
+
+export function journalCommands(store: RendererStore): AppCommand[] {
   return [
+    ...(["week", "month"] as const).map((period): AppCommand => ({
+      id: `journal-review-${period}`,
+      label: period === "week" ? t("journal.createWeeklyReview") : t("journal.createMonthlyReview"),
+      group: "Journal",
+      keywords: ["journal", "review", "summary", "reflection", period],
+      icon: <CalendarDaysIcon size={15} />,
+      run: () => {
+        createReview(store, period).catch((error: unknown) =>
+          showToast({ message: error instanceof Error ? error.message : String(error) }),
+        );
+      },
+    })),
     ...JOURNAL_VIEW_MODES.map((mode): AppCommand => ({
       id: `journal-view-${mode}`,
       label: VIEW_LABELS[mode],
@@ -43,7 +88,7 @@ export function journalCommands(): AppCommand[] {
     })),
     {
       id: "journal-next-view",
-      label: "Next journal view",
+      label: t("journal.nextViewCommand"),
       group: "Journal",
       keywords: ["journal", "view", "switch", "page", "stream", "month"],
       icon: <CalendarDaysIcon size={15} />,
@@ -53,7 +98,7 @@ export function journalCommands(): AppCommand[] {
     },
     {
       id: "journal-focus-search",
-      label: "Search journal entries",
+      label: t("journal.searchEntries"),
       group: "Journal",
       keywords: ["journal", "search", "find", "entry"],
       icon: <SearchIcon size={15} />,
@@ -64,7 +109,7 @@ export function journalCommands(): AppCommand[] {
     },
     {
       id: "journal-today",
-      label: "Go to today's entry",
+      label: t("journal.goToTodaysEntry"),
       group: "Journal",
       keywords: ["journal", "today", "now"],
       icon: <CalendarDaysIcon size={15} />,
@@ -74,7 +119,7 @@ export function journalCommands(): AppCommand[] {
     },
     {
       id: "journal-previous-day",
-      label: "Previous day",
+      label: t("journal.previousDay"),
       group: "Journal",
       keywords: ["journal", "yesterday", "back", "day"],
       icon: <ChevronLeftIcon size={15} />,
@@ -84,7 +129,7 @@ export function journalCommands(): AppCommand[] {
     },
     {
       id: "journal-next-day",
-      label: "Next day",
+      label: t("journal.nextDay"),
       group: "Journal",
       keywords: ["journal", "tomorrow", "forward", "day"],
       icon: <ChevronRightIcon size={15} />,
@@ -94,7 +139,7 @@ export function journalCommands(): AppCommand[] {
     },
     {
       id: "journal-previous-week",
-      label: "Previous week",
+      label: t("journal.previousWeek"),
       group: "Journal",
       keywords: ["journal", "week", "back"],
       icon: <ChevronLeftIcon size={15} />,
@@ -104,7 +149,7 @@ export function journalCommands(): AppCommand[] {
     },
     {
       id: "journal-next-week",
-      label: "Next week",
+      label: t("journal.nextWeek"),
       group: "Journal",
       keywords: ["journal", "week", "forward"],
       icon: <ChevronRightIcon size={15} />,
@@ -114,7 +159,7 @@ export function journalCommands(): AppCommand[] {
     },
     {
       id: "journal-previous-month",
-      label: "Previous month",
+      label: t("journal.previousMonth"),
       group: "Journal",
       keywords: ["journal", "month", "back"],
       icon: <ChevronLeftIcon size={15} />,
@@ -124,7 +169,7 @@ export function journalCommands(): AppCommand[] {
     },
     {
       id: "journal-next-month",
-      label: "Next month",
+      label: t("journal.nextMonth"),
       group: "Journal",
       keywords: ["journal", "month", "forward"],
       icon: <ChevronRightIcon size={15} />,
@@ -134,7 +179,7 @@ export function journalCommands(): AppCommand[] {
     },
     {
       id: "journal-previous-year",
-      label: "Previous year",
+      label: t("journal.previousYear"),
       group: "Journal",
       keywords: ["journal", "year", "back"],
       icon: <ChevronLeftIcon size={15} />,
@@ -144,7 +189,7 @@ export function journalCommands(): AppCommand[] {
     },
     {
       id: "journal-next-year",
-      label: "Next year",
+      label: t("journal.nextYear"),
       group: "Journal",
       keywords: ["journal", "year", "forward"],
       icon: <ChevronRightIcon size={15} />,
@@ -154,7 +199,7 @@ export function journalCommands(): AppCommand[] {
     },
     {
       id: "journal-go-to-date",
-      label: "Go to date…",
+      label: t("journal.goToDateCommand"),
       group: "Journal",
       keywords: ["journal", "date", "jump", "calendar", "day", "month", "year"],
       icon: <CalendarDaysIcon size={15} />,

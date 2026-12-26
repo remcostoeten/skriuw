@@ -24,6 +24,7 @@ import {
   type SearchOptions,
   type EditorSearchTarget,
 } from "./plugin";
+import { t } from "@/shared/i18n/translate";
 
 const SEARCH_OPTION_BY_SHORTCUT: Record<EditorSearchShortcutId, keyof SearchOptions> = {
   searchMatchCase: "caseSensitive",
@@ -220,7 +221,7 @@ export function useEditorSearch(
         );
       }),
       $.bind("escape").on(closeSearch, {
-        description: "Close find and replace",
+        description: t("editor.closeFindReplace"),
         preventDefault: true,
       }),
     ];

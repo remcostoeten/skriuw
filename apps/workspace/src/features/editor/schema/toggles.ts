@@ -1,4 +1,5 @@
 import type { NodeSpec } from "prosemirror-model";
+import { t } from "@/shared/i18n/translate";
 
 export const toggleListSpec: NodeSpec = {
   content: "toggle_item+",
@@ -28,7 +29,7 @@ export const toggleItemSpec: NodeSpec = {
           type: "button",
           contenteditable: "false",
           "aria-expanded": open ? "true" : "false",
-          "aria-label": `${open ? "Collapse" : "Expand"} collapsible item`,
+          "aria-label": open ? t("editor.collapseItem") : t("editor.expandItem"),
           "aria-keyshortcuts": "Alt+Enter",
         },
       ],

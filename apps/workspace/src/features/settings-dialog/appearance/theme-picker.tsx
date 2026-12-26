@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useState } from "react";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent } from "react";
 import { THEME_TOKENS, isBuiltinThemeId, type ThemeColorScheme } from "@skriuw/theme";
@@ -49,6 +50,7 @@ type Props = {
 };
 
 export function ThemePicker({ value, onSelect }: Props) {
+  const t = useT();
   const [remembered, setRemembered] = useState<Record<string, string>>({});
   const [sweeps, setSweeps] = useState<Record<string, number>>({});
   const [intro] = useState(() => !introShimmerPlayed);
@@ -87,7 +89,7 @@ export function ThemePicker({ value, onSelect }: Props) {
   return (
     <div
       role="radiogroup"
-      aria-label="Color theme"
+      aria-label={t("settingsAppearance.colorTheme")}
       className="theme-picker grid grid-cols-3 gap-2.5 py-1.5 max-[480px]:grid-cols-2"
       onKeyDown={handleKeyDown}
     >
@@ -118,6 +120,7 @@ type TileProps = {
 };
 
 function ThemeTile({ entry, value, shown, focusable, sweep, intro, onChoose }: TileProps) {
+  const t = useT();
   const checked = entry.variants ? isVariantActive(entry, value) : value === entry.id;
   const scheme =
     entry.variants?.find((variant) => variant.id === shown)?.colorScheme ?? entry.colorScheme;
@@ -163,7 +166,7 @@ function ThemeTile({ entry, value, shown, focusable, sweep, intro, onChoose }: T
             <CheckIcon size={13} className="flex-none" />
           ) : (
             <span className="flex-none text-[10.5px] text-theme-dim">
-              {scheme === "dark" ? "Dark" : "Light"}
+              {scheme === "dark" ? t("settingsAppearance.dark") : t("settingsAppearance.light")}
             </span>
           )}
         </span>
@@ -171,7 +174,7 @@ function ThemeTile({ entry, value, shown, focusable, sweep, intro, onChoose }: T
       {entry.variants ? (
         <span
           role="group"
-          aria-label={`${entry.label} variant`}
+          aria-label={t("settingsAppearance.variantsOf", { label: entry.label })}
           className="mx-px flex gap-0.5 rounded-[7px] border border-border bg-theme-deep p-0.5"
         >
           {entry.variants.map((variant) => (

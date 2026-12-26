@@ -12,6 +12,7 @@ import { appleNotesSource } from "@/features/transfer/import/sources/apple-notes
 import { evernoteSource } from "@/features/transfer/import/sources/evernote";
 import { joplinSource } from "@/features/transfer/import/sources/joplin";
 import { keepSource } from "@/features/transfer/import/sources/keep";
+import { oneNoteSource } from "@/features/transfer/import/sources/onenote";
 import { standardNotesSource } from "@/features/transfer/import/sources/standard-notes";
 
 const fixtures = repositoryPath("__tests__/fixtures/provider-import");
@@ -29,7 +30,7 @@ async function fixtureTree(name: string): Promise<MarkdownTree> {
       if (entry.isDirectory()) {
         directories.push(relativePath);
         await visit(path);
-      } else if (/\.(md|markdown|txt|json|csv|enex)$/i.test(entry.name)) {
+      } else if (/\.(md|markdown|txt|json|csv|enex|mht)$/i.test(entry.name)) {
         files.push({ relativePath, content: await readFile(path, "utf8") });
       } else if (/\.(png|jpe?g|gif|webp)$/i.test(entry.name)) {
         assets.push(relativePath);
@@ -76,6 +77,9 @@ test("provider fixture corpus matches documented export shapes", async () => {
   assert.ok(evernote.notes[0]?.markdown.includes("[x] Draft announcement"));
   assert.ok(evernote.notes[1]?.markdown.includes("```\ngrep -rn TODO src/"));
   assert.ok(evernote.warnings.some((warning) => warning.message.includes("attachment")));
+
+  const onenote = oneNoteSource.parse(await fixtureTree("onenote"));
+  assert.equal(onenote.notes.length, 1);
 
   const joplin = joplinSource.parse(await fixtureTree("joplin"));
   assert.equal(joplin.notes.length, 1);

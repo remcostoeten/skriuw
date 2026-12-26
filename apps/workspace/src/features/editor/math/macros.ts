@@ -1,4 +1,5 @@
 import type { WorkspaceSettings } from "@skriuw/renderer-core/contracts/workspace";
+import { t } from "@/shared/i18n/translate";
 
 export type MathMacros = Record<string, string>;
 export type MathMacrosDraft = { ok: true; macros: MathMacros } | { ok: false; message: string };
@@ -62,17 +63,17 @@ export function parseMathMacrosDraft(source: string): MathMacrosDraft {
     if (separator === -1 || !/^\\[a-zA-Z]+$/.test(name) || name.length > 64) {
       return {
         ok: false,
-        message: `Line ${index + 1}: use a command such as \\R followed by = and its TeX definition.`,
+        message: t("editor.mathLineFormat", { line: index + 1 }),
       };
     }
     const definition = line.slice(separator + 1).trim();
     if (!definition || encoder.encode(definition).length > 4096) {
-      return { ok: false, message: `Line ${index + 1}: enter a definition of 1 to 4096 bytes.` };
+      return { ok: false, message: t("editor.mathLineLength", { line: index + 1 }) };
     }
     if (name in macros)
-      return { ok: false, message: `Line ${index + 1}: ${name} is defined twice.` };
+      return { ok: false, message: t("editor.mathLineDuplicate", { line: index + 1, name }) };
     macros[name] = definition;
   }
-  if (Object.keys(macros).length > 64) return { ok: false, message: "Use at most 64 math macros." };
+  if (Object.keys(macros).length > 64) return { ok: false, message: t("editor.mathTooMany") };
   return { ok: true, macros };
 }

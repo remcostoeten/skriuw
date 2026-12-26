@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import {
   useEffect,
   useRef,
@@ -38,6 +39,7 @@ const EXIT_MS = 220;
  * behind it inert; the sheet itself only owns focus while open.
  */
 export function MobileSheet({ side, open, label, onClose, children }: Props) {
+  const t = useT();
   const [mounted, setMounted] = useState(open);
   const panelRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragState | null>(null);
@@ -178,7 +180,7 @@ export function MobileSheet({ side, open, label, onClose, children }: Props) {
           <button
             type="button"
             className="inline-flex size-11 items-center justify-center text-sidebar-foreground/60 active:text-sidebar-foreground"
-            aria-label={`Close ${label}`}
+            aria-label={t("shell.closeNamed", { label })}
             onClick={onClose}
           >
             <CloseIcon size={18} />

@@ -11,17 +11,17 @@ use rusqlite::{
     params,
 };
 use skriuw_domain::{
-    CalendarConnection, CalendarEvent, CalendarEventDetail, CalendarRange, HistoryHeader,
-    MirrorCalendar, MirrorEventRef, MirrorPage, NodeKind, NoteLockState, OperationAck,
-    SEARCH_INDEX_VERSION, SearchHit, SearchIndexStatus, WorkspaceArchive, WorkspaceDelta,
-    WorkspaceDocument, WorkspaceImage, WorkspaceOperation, WorkspaceOperationEnvelope,
-    WorkspaceSnapshot,
+    CalendarConnection, CalendarEvent, CalendarEventDetail, CalendarRange, EmbeddedChunk,
+    EmbeddingSource, HistoryHeader, MirrorCalendar, MirrorEventRef, MirrorPage, NodeKind,
+    NoteLockState, OperationAck, SEARCH_INDEX_VERSION, SearchHit, SearchIndexStatus,
+    SemanticCoverage, WorkspaceArchive, WorkspaceDelta, WorkspaceDocument, WorkspaceImage,
+    WorkspaceOperation, WorkspaceOperationEnvelope, WorkspaceSnapshot,
 };
 use skriuw_storage::{
     ConfigureNoteLockRequest, Diagnostic, HistoryCache, HistoryMaterialization, HistoryProvenance,
     HistoryQueue, ImportSummary, IntegrityReport, NoteLockAccess, PendingHistoryRevision,
-    ReplaceNoteLockSecretRequest, SearchIndexMaintenance, StorageError, WorkspaceMaintenance,
-    WorkspaceStorage,
+    PendingImageText, ReplaceNoteLockSecretRequest, SearchIndexMaintenance, StorageError,
+    WorkspaceMaintenance, WorkspaceStorage,
 };
 
 mod ai_history;
@@ -29,12 +29,15 @@ mod backup;
 mod calendar;
 mod calendar_mirror;
 mod calendar_range;
+mod connection;
 mod error;
+mod image_text;
 mod lock;
 mod migration;
 mod operations;
 mod queries;
 mod recovery;
+mod semantic;
 mod sync;
 mod sync_discard;
 mod sync_heads;
@@ -48,10 +51,7 @@ use crate::backup::{
 };
 use crate::error::{backend, json_backend};
 use crate::lock::LockSession;
-use crate::migration::{
-    MIGRATIONS, checksum, read_migrations, upgrade_legacy_ledger, validate_migration_list,
-    verify_migration,
-};
+use crate::migration::read_migrations;
 use crate::operations::{
     apply_submitted_operations, enqueue_history, fts_query, insert_fts, replace_references,
     require_changed, require_worker, validate_operations,
@@ -76,30 +76,6 @@ pub struct SqliteWorkspace {
 }
 
 impl SqliteWorkspace {
-    pub fn open(path: impl AsRef<Path>) -> Result<Self, StorageError> {
-        let mut connection = Connection::open(path).map_err(backend)?;
-        Self::configure(&connection)?;
-        Self::migrate(&mut connection)?;
-        Self::replicate_legacy_database_views(&mut connection)?;
-        Ok(Self {
-            connection: Mutex::new(connection),
-            recovery_gate: Mutex::new(()),
-            lock_session: LockSession::default(),
-        })
-    }
-
-    pub fn open_in_memory() -> Result<Self, StorageError> {
-        let mut connection = Connection::open_in_memory().map_err(backend)?;
-        Self::configure(&connection)?;
-        Self::migrate(&mut connection)?;
-        Self::replicate_legacy_database_views(&mut connection)?;
-        Ok(Self {
-            connection: Mutex::new(connection),
-            recovery_gate: Mutex::new(()),
-            lock_session: LockSession::default(),
-        })
-    }
-
     pub fn quick_check(&self) -> Result<String, StorageError> {
         self.lock()?
             .query_row("PRAGMA quick_check", [], |row| row.get(0))
@@ -187,102 +163,6 @@ impl SqliteWorkspace {
             let _ = fs::remove_file(&temporary);
         }
         result
-    }
-
-    fn configure(connection: &Connection) -> Result<(), StorageError> {
-        connection
-            .busy_timeout(Duration::from_secs(5))
-            .map_err(backend)?;
-        connection
-            .pragma_update(None, "foreign_keys", "ON")
-            .map_err(backend)?;
-        if !connection.is_autocommit() {
-            return Err(StorageError::Backend(
-                "database opened inside a transaction".into(),
-            ));
-        }
-        connection
-            .pragma_update(None, "journal_mode", "WAL")
-            .map_err(backend)?;
-        connection
-            .pragma_update(None, "synchronous", "NORMAL")
-            .map_err(backend)?;
-        connection
-            .pragma_update(None, "secure_delete", "ON")
-            .map_err(backend)?;
-        connection
-            .pragma_update(None, "cache_size", -16_000)
-            .map_err(backend)?;
-        connection
-            .pragma_update(None, "mmap_size", 268_435_456)
-            .map_err(backend)?;
-        connection.set_prepared_statement_cache_capacity(PREPARED_STATEMENT_CACHE_CAPACITY);
-        Ok(())
-    }
-
-    fn migrate(connection: &mut Connection) -> Result<(), StorageError> {
-        validate_migration_list()?;
-        connection
-            .execute_batch(
-                "CREATE TABLE IF NOT EXISTS schema_migrations (\
-                     version INTEGER PRIMARY KEY,\
-                     name TEXT NOT NULL,\
-                     checksum TEXT NOT NULL,\
-                     applied_at INTEGER NOT NULL\
-                 ) STRICT;",
-            )
-            .map_err(backend)?;
-        upgrade_legacy_ledger(connection)?;
-
-        let applied = read_migrations(connection)?;
-        for (version, record) in &applied {
-            let Some(migration) = MIGRATIONS
-                .iter()
-                .find(|migration| migration.version == *version)
-            else {
-                return Err(StorageError::Backend(format!(
-                    "database migration {version} is newer than this application"
-                )));
-            };
-            verify_migration(migration, record)?;
-        }
-
-        for migration in MIGRATIONS {
-            if applied.contains_key(&migration.version) {
-                continue;
-            }
-            let transaction = connection
-                .transaction_with_behavior(TransactionBehavior::Immediate)
-                .map_err(backend)?;
-            if let Some(record) = read_migrations(&transaction)?.get(&migration.version) {
-                verify_migration(migration, record)?;
-                transaction.rollback().map_err(backend)?;
-                continue;
-            }
-            transaction.execute_batch(migration.sql).map_err(backend)?;
-            transaction
-                .execute(
-                    "INSERT INTO schema_migrations(version, name, checksum, applied_at) \
-                     VALUES (?1, ?2, ?3, unixepoch('subsec') * 1000)",
-                    params![migration.version, migration.name, checksum(migration.sql)],
-                )
-                .map_err(backend)?;
-            transaction
-                .pragma_update(None, "user_version", migration.version)
-                .map_err(backend)?;
-            transaction.commit().map_err(backend)?;
-        }
-        Ok(())
-    }
-
-    fn replicate_legacy_database_views(connection: &mut Connection) -> Result<(), StorageError> {
-        let transaction = connection
-            .transaction_with_behavior(TransactionBehavior::Immediate)
-            .map_err(backend)?;
-        crate::sync_heads::backfill_outbox_targets(&transaction)?;
-        crate::sync::replicate_legacy_database_views(&transaction)?;
-        crate::calendar::build_references_once(&transaction)?;
-        transaction.commit().map_err(backend)
     }
 
     fn lock(&self) -> Result<MutexGuard<'_, Connection>, StorageError> {
@@ -466,7 +346,24 @@ impl WorkspaceStorage for SqliteWorkspace {
             })
             .map_err(backend)?;
 
-        rows.collect::<Result<Vec<_>, _>>().map_err(backend)
+        let mut hits = rows.collect::<Result<Vec<_>, _>>().map_err(backend)?;
+        image_text::append_matches(&connection, &query, filter.as_deref(), limit, &mut hits)?;
+        Ok(hits)
+    }
+
+    fn pending_image_text(&self) -> Result<Vec<PendingImageText>, StorageError> {
+        let connection = self.lock()?;
+        image_text::pending(&connection)
+    }
+
+    fn save_image_text(&self, content_hash: &str, text: &str) -> Result<(), StorageError> {
+        let connection = self.lock()?;
+        image_text::save(&connection, content_hash, text)
+    }
+
+    fn clear_image_text(&self) -> Result<(), StorageError> {
+        let connection = self.lock()?;
+        image_text::clear(&connection)
     }
 
     fn read_workspace_delta(&self, ids: &[String]) -> Result<WorkspaceDelta, StorageError> {
@@ -549,10 +446,6 @@ impl WorkspaceStorage for SqliteWorkspace {
     }
 }
 
-/// A single save runs about twenty distinct cached statements; rusqlite's
-/// default of 16 would evict them on every save.
-const PREPARED_STATEMENT_CACHE_CAPACITY: usize = 128;
-
 /// `app_state` key holding the [`SEARCH_INDEX_VERSION`] the stored full-text
 /// projection was written with.
 const SEARCH_INDEX_VERSION_KEY: &str = "search_index_version";
@@ -631,6 +524,45 @@ fn read_search_index_status(connection: &Connection) -> Result<SearchIndexStatus
 }
 
 impl SearchIndexMaintenance for SqliteWorkspace {
+    fn notes_awaiting_embedding(
+        &self,
+        model: &str,
+        limit: usize,
+    ) -> Result<Vec<EmbeddingSource>, StorageError> {
+        let connection = self.lock()?;
+        semantic::awaiting(&connection, model, limit)
+    }
+
+    fn store_note_embeddings(
+        &self,
+        model: &str,
+        source: &EmbeddingSource,
+        chunks: &[EmbeddedChunk],
+    ) -> Result<bool, StorageError> {
+        let mut connection = self.lock()?;
+        semantic::store(&mut connection, model, source, chunks)
+    }
+
+    fn nearest_notes(
+        &self,
+        model: &str,
+        query: &[f32],
+        limit: usize,
+    ) -> Result<Vec<SearchHit>, StorageError> {
+        let connection = self.lock()?;
+        semantic::nearest(&connection, model, query, limit)
+    }
+
+    fn semantic_coverage(&self, model: &str) -> Result<SemanticCoverage, StorageError> {
+        let connection = self.lock()?;
+        semantic::coverage(&connection, model)
+    }
+
+    fn clear_note_embeddings(&self) -> Result<(), StorageError> {
+        let connection = self.lock()?;
+        semantic::clear(&connection)
+    }
+
     fn search_index_status(&self) -> Result<SearchIndexStatus, StorageError> {
         let connection = self.lock()?;
         read_search_index_status(&connection)
@@ -1255,8 +1187,8 @@ pub(crate) fn replace_workspace_in_transaction(
                 "INSERT INTO workspace_tasks \
                  (id, title, status, priority, due_date, description, tag_ids_json, \
                   assignee_ids_json, source_note_id, source_block_id, detached_at, \
-                  created_at, updated_at) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+                  created_at, updated_at, reminder_time, reminder_enabled) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
                 params![
                     task.id,
                     task.title,
@@ -1270,7 +1202,11 @@ pub(crate) fn replace_workspace_in_transaction(
                     task.source.as_ref().map(|source| &source.block_id),
                     task.detached_at,
                     task.created_at,
-                    task.updated_at
+                    task.updated_at,
+                    task.reminder.as_ref().map(|reminder| &reminder.time),
+                    task.reminder
+                        .as_ref()
+                        .is_some_and(|reminder| reminder.enabled)
                 ],
             )
             .map_err(backend)?;

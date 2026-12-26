@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useCallback, useEffect, useState } from "react";
 import type { ComponentProps, ReactNode } from "react";
 import type { AppRoute } from "@skriuw/renderer-core/route/app-route";
@@ -108,10 +109,11 @@ function RailNavItem({
   numbersHeld,
   marker,
 }: RailNavItemProps) {
+  const t = useT();
   const showNumber = numbersHeld && shortcut?.endsWith(String(position)) === true;
   const markerLabel =
     marker?.kind === "count"
-      ? `, ${marker.count} due`
+      ? t("navigation.dueCount", { count: marker.count })
       : marker?.kind === "dot"
         ? `, ${marker.label}`
         : "";
@@ -171,6 +173,7 @@ export function PrimaryRail({
   onToggleLabels,
   accountMenu,
 }: Props) {
+  const t = useT();
   const hints = useShortcutHints(store, RAIL_SHORTCUT_IDS);
   const today = useToday();
   const selectDueCount = useCallback((state: RendererState) => dueTaskCount(state, today), [today]);
@@ -188,7 +191,7 @@ export function PrimaryRail({
       return { kind: "count", count: dueCount };
     }
     if (item.actionId === "goToJournal" && journalUnwritten) {
-      return { kind: "dot", label: "today not written yet" };
+      return { kind: "dot", label: t("navigation.journalUnwritten") };
     }
     return null;
   }
@@ -209,11 +212,11 @@ export function PrimaryRail({
     );
   }
 
-  const labelsAction = wide ? "Hide labels" : "Show labels";
+  const labelsAction = wide ? t("navigation.hideLabels") : t("navigation.showLabels");
 
   return (
     <nav
-      aria-label="Primary"
+      aria-label={t("navigation.primary")}
       className={cn(
         "relative z-[2] flex min-w-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar",
         hidden && "sidebar-pane-collapsed",
@@ -227,7 +230,7 @@ export function PrimaryRail({
           <a
             href="#/notes"
             className="flex h-9 min-w-0 items-center gap-2.5 rounded-lg px-[9px] text-sidebar-foreground/92 outline-none transition-colors hover:bg-sidebar-accent/50 hover:text-sidebar-foreground focus-visible:shadow-[inset_0_0_0_1px_hsl(var(--foreground)/0.35)]"
-            aria-label="Go to home"
+            aria-label={t("navigation.goHome")}
           >
             <SkriuwLogo size={22} className="shrink-0" />
             <span
@@ -243,17 +246,17 @@ export function PrimaryRail({
       </div>
       <div className="mt-auto flex flex-col gap-0.5 p-2 pb-3">
         {RAIL_ITEMS.filter((item) => item.section === "utility").map(navItem)}
-        <RailTooltip wide={wide} label="Settings" shortcut={hints.openSettings}>
+        <RailTooltip wide={wide} label={t("navigation.settings")} shortcut={hints.openSettings}>
           <button
             type="button"
             className={cn(railItemClass, settingsOpen ? railActiveClass : railInactiveClass)}
-            aria-label="Settings"
+            aria-label={t("navigation.settings")}
             aria-haspopup="dialog"
             aria-expanded={settingsOpen}
             onClick={onOpenSettings}
           >
             <AppIcon name="settings" size={18} className="shrink-0" />
-            <span className={labelClass(wide)}>Settings</span>
+            <span className={labelClass(wide)}>{t("navigation.settings")}</span>
           </button>
         </RailTooltip>
         <RailTooltip wide={wide} label={labelsAction} shortcut={hints.toggleRailLabels}>
@@ -265,7 +268,7 @@ export function PrimaryRail({
             onClick={onToggleLabels}
           >
             <PanelLeftIcon size={18} className="shrink-0" />
-            <span className={labelClass(wide)}>Hide labels</span>
+            <span className={labelClass(wide)}>{t("navigation.hideLabels")}</span>
           </button>
         </RailTooltip>
         {accountMenu}

@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { JOURNAL_ROOT_ID } from "@skriuw/renderer-core/journal/constants";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { flushPendingWork } from "@/store/pending-work";
@@ -179,5 +180,5 @@ export function restoreEmptyNotes(store: RendererStore, cleanup: EmptyNoteCleanu
  * describeEmptyNoteCount(3); // "3 empty notes"
  */
 export function describeEmptyNoteCount(count: number): string {
-  return count === 1 ? "1 empty note" : `${count} empty notes`;
+  return t("sidebar.emptyNoteCount", { count });
 }

@@ -37,6 +37,7 @@ test("a linked plaintext workspace offers encryption", () => {
 test("a freshly revealed recovery code outranks every other stage", () => {
   assert.equal(encryptionStage(state({ enabled: true }), UP_TO_DATE, "AAAA-BBBB"), "revealed");
   assert.match(encryptionDescription("revealed"), /never shown again/);
+  assert.match(encryptionDescription("on"), /cannot be recovered/);
 });
 
 test("a device holding the key reads as encrypted", () => {

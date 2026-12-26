@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import {
+  SAVED_SEARCH_LIMIT,
+  SAVED_SEARCH_MAX_LENGTH,
+} from "@skriuw/renderer-core/search/saved-queries";
 import { test } from "vitest";
 import { createMemoryBridge } from "@skriuw/renderer-core/bridge/memory-adapter";
 import type { WorkspaceSession } from "@/bridge/commit";
 import {
-  SAVED_SEARCH_LIMIT,
-  SAVED_SEARCH_MAX_LENGTH,
   savedSearchView,
   savedSearchViewsEqual,
   savedSearches,

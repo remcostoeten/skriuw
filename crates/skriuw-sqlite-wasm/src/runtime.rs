@@ -1,8 +1,8 @@
 use serde_json::Value;
 use skriuw_storage::{
     ConfigureNoteLockRequest, DiagnosticCategory, DiagnosticContext, NoteLockAccess,
-    ReplaceNoteLockSecretRequest, SearchIndexMaintenance, StorageError, WorkspaceMaintenance,
-    WorkspaceStorage, WorkspaceSyncQueue,
+    ReplaceNoteLockSecretRequest, SearchIndexMaintenance, StorageError, SyncRecovery,
+    WorkspaceMaintenance, WorkspaceStorage, WorkspaceSyncQueue,
 };
 
 use crate::protocol::{
@@ -361,6 +361,9 @@ where
             | BrowserWorkerCommand::SyncRefresh
             | BrowserWorkerCommand::SyncEncryptionState
             | BrowserWorkerCommand::ReadSyncCapability
+            | BrowserWorkerCommand::ListBlockedSyncOperations
+            | BrowserWorkerCommand::RetryBlockedSyncOperation { .. }
+            | BrowserWorkerCommand::DiscardBlockedSyncOperation { .. }
             | BrowserWorkerCommand::AcceptOlderDevicePause { .. }
             | BrowserWorkerCommand::EnableSyncEncryption { .. }
             | BrowserWorkerCommand::UnlockSyncEncryption { .. } => {
@@ -412,7 +415,8 @@ where
         + WorkspaceMaintenance
         + SearchIndexMaintenance
         + NoteLockAccess
-        + WorkspaceSyncQueue,
+        + WorkspaceSyncQueue
+        + SyncRecovery,
 {
     /// Dispatches sync commands against the worker-owned sync runtime and
     /// routes everything else through [`Self::dispatch`]. Sync stays a
@@ -481,6 +485,20 @@ where
                 .sync_capability()
                 .map(BrowserWorkerValue::SyncCapability)
                 .map_err(map_storage_error),
+            BrowserWorkerCommand::ListBlockedSyncOperations => backend
+                .sync_recovery_view()
+                .map(BrowserWorkerValue::SyncRecovery)
+                .map_err(map_storage_error),
+            BrowserWorkerCommand::RetryBlockedSyncOperation { blocked_id, now_ms } => backend
+                .retry_blocked_sync_operation(&blocked_id, now_ms)
+                .and_then(|()| backend.sync_recovery_view())
+                .map(BrowserWorkerValue::SyncRecovery)
+                .map_err(map_storage_error),
+            BrowserWorkerCommand::DiscardBlockedSyncOperation { blocked_id, now_ms } => backend
+                .discard_blocked_sync_operation(&blocked_id, now_ms)
+                .and_then(|()| backend.sync_recovery_view())
+                .map(BrowserWorkerValue::SyncRecovery)
+                .map_err(map_storage_error),
             BrowserWorkerCommand::AcceptOlderDevicePause { now_ms } => backend
                 .accept_older_device_pause(now_ms)
                 .and_then(|()| backend.sync_capability())
@@ -518,6 +536,9 @@ fn is_sync_command(command: &BrowserWorkerCommand) -> bool {
             | BrowserWorkerCommand::SyncRefresh
             | BrowserWorkerCommand::SyncEncryptionState
             | BrowserWorkerCommand::ReadSyncCapability
+            | BrowserWorkerCommand::ListBlockedSyncOperations
+            | BrowserWorkerCommand::RetryBlockedSyncOperation { .. }
+            | BrowserWorkerCommand::DiscardBlockedSyncOperation { .. }
             | BrowserWorkerCommand::AcceptOlderDevicePause { .. }
             | BrowserWorkerCommand::EnableSyncEncryption { .. }
             | BrowserWorkerCommand::UnlockSyncEncryption { .. }

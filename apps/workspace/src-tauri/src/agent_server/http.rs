@@ -1,6 +1,7 @@
 use std::io::{BufRead, BufReader, Read, Write};
 
 pub(crate) const ENDPOINT_PATH: &str = "/mcp";
+pub(crate) const CLIP_PATH: &str = "/clip";
 pub(crate) const MAX_HEADER_BYTES: usize = 16 * 1024;
 pub(crate) const MAX_BODY_BYTES: usize = 4 * 1024 * 1024;
 
@@ -75,7 +76,10 @@ impl ReadError {
 /// What the router needs to know about the running server to admit a request.
 pub(crate) struct Admission<'a> {
     pub(crate) port: u16,
-    pub(crate) token: &'a str,
+    /// Absent while agent access is off.
+    pub(crate) token: Option<&'a str>,
+    /// Absent while the web clipper is off.
+    pub(crate) clip_token: Option<&'a str>,
 }
 
 /// The renderer's answer to one forwarded JSON-RPC request.
@@ -169,9 +173,12 @@ pub(crate) fn route(
     admission: &Admission<'_>,
     forward: impl FnOnce(String) -> Forwarded,
 ) -> Response {
-    if request.path != ENDPOINT_PATH {
-        return Response::empty(404);
+    if request.path == CLIP_PATH {
+        return route_clip(request, admission, forward);
     }
+    let Some(token) = admission.token.filter(|_| request.path == ENDPOINT_PATH) else {
+        return Response::empty(404);
+    };
     if !loopback_host(request.header("host"), admission.port) {
         return Response::empty(403);
     }
@@ -180,7 +187,7 @@ pub(crate) fn route(
     {
         return Response::empty(403);
     }
-    if !authorized(request.header("authorization"), admission.token) {
+    if !authorized(request.header("authorization"), token) {
         return Response::empty(401).with_header("WWW-Authenticate", "Bearer");
     }
     if request.method != "POST" {
@@ -206,6 +213,51 @@ pub(crate) fn route(
         Forwarded::Answer(body) => Response::json(200, body),
         Forwarded::Unavailable(reason) => Response::json(200, rpc_error(id, -32000, &reason)),
     }
+}
+
+/// Admits one clipped page from the browser extension. It is wrapped in a
+/// `clip` envelope without a `method`, which no forwarded MCP request can take.
+fn route_clip(
+    request: &Request,
+    admission: &Admission<'_>,
+    forward: impl FnOnce(String) -> Forwarded,
+) -> Response {
+    let Some(token) = admission.clip_token else {
+        return Response::empty(404);
+    };
+    if !loopback_host(request.header("host"), admission.port) {
+        return Response::empty(403);
+    }
+    if let Some(origin) = request.header("origin")
+        && !extension_origin(origin)
+    {
+        return Response::empty(403);
+    }
+    if !authorized(request.header("authorization"), token) {
+        return Response::empty(401).with_header("WWW-Authenticate", "Bearer");
+    }
+    if request.method != "POST" {
+        return Response::empty(405).with_header("Allow", "POST");
+    }
+    let Ok(clip @ serde_json::Value::Object(_)) = serde_json::from_slice(&request.body) else {
+        return Response::json(400, clip_error("The clip is not a JSON object."));
+    };
+    match forward(serde_json::json!({ "clip": clip }).to_string()) {
+        Forwarded::Answer(body) => Response::json(200, body),
+        Forwarded::Unavailable(reason) => Response::json(503, clip_error(&reason)),
+    }
+}
+
+fn clip_error(message: &str) -> String {
+    serde_json::json!({ "error": message }).to_string()
+}
+
+/// Web pages always send their own origin on a cross-origin POST, so only an
+/// extension, or a local program that sends none, gets past this.
+fn extension_origin(origin: &str) -> bool {
+    ["chrome-extension://", "moz-extension://"]
+        .iter()
+        .any(|scheme| origin.starts_with(scheme))
 }
 
 pub(crate) fn rpc_error(id: Option<serde_json::Value>, code: i64, message: &str) -> String {
@@ -280,10 +332,26 @@ mod tests {
     const PORT: u16 = 41783;
     const TOKEN: &str = "secret-token";
 
+    const CLIP_TOKEN: &str = "clip-token";
+
     fn admission() -> Admission<'static> {
         Admission {
             port: PORT,
-            token: TOKEN,
+            token: Some(TOKEN),
+            clip_token: Some(CLIP_TOKEN),
+        }
+    }
+
+    fn clip(body: &str) -> Request {
+        Request {
+            method: "POST".into(),
+            path: CLIP_PATH.into(),
+            headers: vec![
+                ("Host".into(), format!("127.0.0.1:{PORT}")),
+                ("Authorization".into(), format!("Bearer {CLIP_TOKEN}")),
+                ("Origin".into(), "chrome-extension://abcdef".into()),
+            ],
+            body: body.as_bytes().to_vec(),
         }
     }
 
@@ -382,6 +450,56 @@ mod tests {
         assert_eq!(
             route(&local_origin, &admission(), unreachable_forward).status,
             202
+        );
+    }
+
+    #[test]
+    fn forwards_a_clip_from_an_extension_in_an_envelope() {
+        let response = route(&clip(r#"{"title":"A page"}"#), &admission(), |message| {
+            assert_eq!(message, r#"{"clip":{"title":"A page"}}"#);
+            Forwarded::Answer(r#"{"noteId":"n"}"#.into())
+        });
+        assert_eq!(response.status, 200);
+        assert_eq!(response.body, r#"{"noteId":"n"}"#);
+    }
+
+    #[test]
+    fn refuses_clips_from_web_pages_and_with_the_agent_token() {
+        let mut page = clip("{}");
+        page.headers[2].1 = "https://attacker.example".into();
+        assert_eq!(route(&page, &admission(), unreachable_forward).status, 403);
+
+        let mut agent = clip("{}");
+        agent.headers[1].1 = format!("Bearer {TOKEN}");
+        assert_eq!(route(&agent, &admission(), unreachable_forward).status, 401);
+
+        let mut mcp = post("{}");
+        mcp.headers[1].1 = format!("Bearer {CLIP_TOKEN}");
+        assert_eq!(route(&mcp, &admission(), unreachable_forward).status, 401);
+
+        assert_eq!(
+            route(&clip("[]"), &admission(), unreachable_forward).status,
+            400
+        );
+    }
+
+    #[test]
+    fn serves_only_the_routes_that_are_switched_on() {
+        let clipper_only = Admission {
+            token: None,
+            ..admission()
+        };
+        assert_eq!(
+            route(&post("{}"), &clipper_only, unreachable_forward).status,
+            404
+        );
+        let agents_only = Admission {
+            clip_token: None,
+            ..admission()
+        };
+        assert_eq!(
+            route(&clip("{}"), &agents_only, unreachable_forward).status,
+            404
         );
     }
 

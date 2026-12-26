@@ -1,5 +1,6 @@
+import { t } from "@/shared/i18n/translate";
 import type { AppCommand } from "@/commands/registry";
-import { AI_EDITOR_ACTIONS, aiEditorAction, type AiEditorAction } from "./catalog";
+import { AI_EDITOR_ACTIONS, aiActionOffered, aiEditorAction, type AiEditorAction } from "./catalog";
 import { guardAiRegistrations } from "@/features/ai/opt-in-gate";
 
 type Props = {
@@ -106,9 +107,11 @@ export function requestAiRepeat(): boolean {
 function actionCommand(action: AiEditorAction): AppCommand {
   return {
     id: `ai-action-${action.id}`,
-    label: `AI: ${action.label}`,
+    label: t("ai.commandAction", { action: action.label }),
     group: "AI",
     keywords: ["ai", action.scope === "selection" ? "selection" : "note", ...action.keywords],
+    visible:
+      action.outcome === "event" ? (state) => aiActionOffered(action, state.settings) : undefined,
     enabled: (state, ui) => ui.route === "notes" && state.activeNoteId !== null,
     run: () => requestAiAction(action.id),
   };
@@ -124,7 +127,7 @@ export function aiEditorActionCommands(enabled: boolean): readonly AppCommand[] 
   return guardAiRegistrations(enabled, () => [
     {
       id: "ai-actions",
-      label: "AI: Ask AI",
+      label: t("ai.commandAsk"),
       group: "AI",
       keywords: ["ai", "rewrite", "translate", "summarize", "assistant", "actions"],
       enabled: (state, ui) => ui.route === "notes" && state.activeNoteId !== null,

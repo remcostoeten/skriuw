@@ -4,6 +4,7 @@ import {
   parseEventMentionHref,
 } from "@skriuw/renderer-core/references/calendar-mentions";
 import { extractDrawingFence } from "@/features/drawing/layer";
+import { blockEmbedSyntax } from "@skriuw/renderer-core/references/block-anchors";
 import { isDueDate } from "@skriuw/renderer-core/tasks/due-dates";
 import { normalizeRecurrence } from "@skriuw/renderer-core/tasks/recurrence";
 import { findBareDomain } from "@skriuw/shared/helpers/bare-domain";
@@ -17,6 +18,9 @@ import {
 } from "../diagrams/model";
 import { inlineMathRule, mathBlockRule } from "../math/markdown";
 import { isHighlightColor } from "./attributes";
+import { convertBlockEmbeds } from "./block-embed-markdown";
+import { convertCallouts } from "./callout-markdown";
+import { footnoteDefinitionRule, footnoteReferenceRule } from "./footnote-markdown";
 import { DATABASE_FENCE_LANGUAGE, databaseFolderFromSource } from "./database";
 import { excalidrawSceneFromFence } from "./excalidraw";
 import { EMPTY_EXCALIDRAW_SCENE_SOURCE, EXCALIDRAW_FENCE_LANGUAGE } from "../excalidraw/scene";
@@ -24,6 +28,7 @@ import { normalizeAutolink } from "./links";
 import { isAnnotationThreadId } from "./marks";
 import type { MediaKind } from "./media";
 import { productSchema } from "./product-schema";
+import { parseStoredDocument } from "./stored-document";
 
 type MarkdownTokenizer = typeof defaultMarkdownParser.tokenizer;
 type InlineRuleState = Parameters<Parameters<MarkdownTokenizer["inline"]["ruler"]["before"]>[2]>[0];
@@ -154,6 +159,23 @@ if (!hasMarkdownRule(defaultMarkdownParser.tokenizer.block.ruler, "math_block"))
   });
 }
 
+if (!hasMarkdownRule(defaultMarkdownParser.tokenizer.inline.ruler, "footnote_reference")) {
+  defaultMarkdownParser.tokenizer.inline.ruler.before(
+    "link",
+    "footnote_reference",
+    footnoteReferenceRule,
+  );
+}
+
+if (!hasMarkdownRule(defaultMarkdownParser.tokenizer.block.ruler, "footnote_definition")) {
+  defaultMarkdownParser.tokenizer.block.ruler.before(
+    "reference",
+    "footnote_definition",
+    footnoteDefinitionRule,
+    { alt: ["paragraph", "reference", "blockquote", "list"] },
+  );
+}
+
 if (!hasMarkdownRule(defaultMarkdownParser.tokenizer.inline.ruler, "skriuw_rich_formatting")) {
   defaultMarkdownParser.tokenizer.inline.ruler.before(
     "text",
@@ -200,6 +222,14 @@ function wrapTableCellContent(state: CoreRuleState): boolean {
 
 if (!hasMarkdownRule(defaultMarkdownParser.tokenizer.core.ruler, "table_cell_paragraphs")) {
   defaultMarkdownParser.tokenizer.core.ruler.push("table_cell_paragraphs", wrapTableCellContent);
+}
+
+if (!hasMarkdownRule(defaultMarkdownParser.tokenizer.core.ruler, "skriuw_callouts")) {
+  defaultMarkdownParser.tokenizer.core.ruler.push("skriuw_callouts", convertCallouts);
+}
+
+if (!hasMarkdownRule(defaultMarkdownParser.tokenizer.core.ruler, "skriuw_block_embeds")) {
+  defaultMarkdownParser.tokenizer.core.ruler.push("skriuw_block_embeds", convertBlockEmbeds);
 }
 
 function applyTextAlignmentMarkers(state: CoreRuleState): boolean {
@@ -372,6 +402,13 @@ const productMarkdownParser = new MarkdownParser(productSchema, defaultMarkdownP
       textAlign: tok.meta?.textAlign ?? "left",
     }),
   },
+  skriuw_callout: {
+    block: "callout",
+    getAttrs: (tok) => ({
+      kind: tok.meta?.calloutKind ?? "note",
+      fold: tok.meta?.calloutFold ?? "",
+    }),
+  },
   skriuw_underline: { mark: "underline" },
   skriuw_highlight: {
     mark: "highlight",
@@ -385,6 +422,10 @@ const productMarkdownParser = new MarkdownParser(productSchema, defaultMarkdownP
     node: "diagram",
     getAttrs: (tok) => ({ model: tok.meta?.diagramModel ?? createDefaultDiagram() }),
   },
+  skriuw_block_embed: {
+    node: "block_embed",
+    getAttrs: (tok) => ({ target: tok.meta?.target ?? "", anchor: tok.meta?.anchor ?? "" }),
+  },
   skriuw_database: {
     node: "database_view",
     getAttrs: (tok) => ({ folder: tok.meta?.databaseFolder ?? "" }),
@@ -392,6 +433,14 @@ const productMarkdownParser = new MarkdownParser(productSchema, defaultMarkdownP
   skriuw_excalidraw: {
     node: "excalidraw",
     getAttrs: (tok) => ({ scene: tok.meta?.excalidrawScene ?? EMPTY_EXCALIDRAW_SCENE_SOURCE }),
+  },
+  footnote_definition: {
+    block: "footnote_def",
+    getAttrs: (tok) => ({ label: tok.meta?.label ?? "1" }),
+  },
+  footnote_reference: {
+    node: "footnote_ref",
+    getAttrs: (tok) => ({ label: tok.meta?.label ?? "1" }),
   },
   math_block: { block: "math_block", noCloseToken: true },
   math_inline: {
@@ -786,8 +835,7 @@ function parseMarkdownBody(markdown: string): ProseMirrorNode {
 
 export function requiresLosslessMarkdownSource(markdown: string): boolean {
   const frontmatter = /^(?:\uFEFF)?---[ \t]*\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/;
-  const footnote = /(?:^|[^\\])\[\^[^\]\r\n]+\]/m;
-  return frontmatter.test(markdown) || footnote.test(markdown);
+  return frontmatter.test(markdown);
 }
 
 export function hasLosslessMarkdownDocument(documentJson: unknown): boolean {
@@ -848,17 +896,29 @@ export function parseProductMarkdownWithImages(
   const parsed = parseProductMarkdown(markdown);
   try {
     const previous =
-      previousDocumentJson === undefined ? null : productSchema.nodeFromJSON(previousDocumentJson);
+      previousDocumentJson === undefined ? null : parseStoredDocument(previousDocumentJson);
     const previousDiagrams: ProseMirrorNode[] = [];
     previous?.descendants((node) => {
       if (node.type.name === "diagram") previousDiagrams.push(node);
       return true;
     });
+    const embedNotes = new Map<string, unknown>();
+    previous?.descendants((node) => {
+      if (node.type.name === "block_embed" && node.attrs.noteId) {
+        embedNotes.set(node.textContent, node.attrs.noteId);
+      }
+      return true;
+    });
     let diagramIndex = 0;
     const relinked = relinkImageNode(parsed.toJSON(), knownImageIds);
-    function preserveDiagramLayouts(value: unknown): unknown {
+    function preserveStoredAttributes(value: unknown): unknown {
       if (value === null || typeof value !== "object") return value;
       const record = value as Record<string, unknown>;
+      if (record.type === "block_embed") {
+        const attrs = Object(record.attrs);
+        const noteId = embedNotes.get(blockEmbedSyntax(String(attrs.target), String(attrs.anchor)));
+        return noteId ? { ...record, attrs: { ...attrs, noteId } } : record;
+      }
       if (record.type === "diagram") {
         const previousDiagram = previousDiagrams[diagramIndex];
         diagramIndex += 1;
@@ -875,10 +935,10 @@ export function parseProductMarkdownWithImages(
         return reconciled.ok ? { ...record, attrs: { ...attrs, model: reconciled.model } } : record;
       }
       return Array.isArray(record.content)
-        ? { ...record, content: record.content.map(preserveDiagramLayouts) }
+        ? { ...record, content: record.content.map(preserveStoredAttributes) }
         : record;
     }
-    return productSchema.nodeFromJSON(preserveDiagramLayouts(relinked));
+    return productSchema.nodeFromJSON(preserveStoredAttributes(relinked));
   } catch {
     return parsed;
   }

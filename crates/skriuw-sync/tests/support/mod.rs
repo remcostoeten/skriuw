@@ -790,6 +790,8 @@ pub enum PushFault {
     RateLimited(i64),
     /// The service rejects the batch as invalid with a stable answer.
     Rejected,
+    /// The workspace's cloud storage is full.
+    QuotaExceeded,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1129,6 +1131,9 @@ impl SyncTransport for FakeTransport {
             Some(PushFault::RateLimited(retry_after_ms)) => Err(TransportError::RateLimited {
                 retry_after_ms: Some(retry_after_ms),
             }),
+            Some(PushFault::QuotaExceeded) => Err(TransportError::Validation(
+                skriuw_sync::VALIDATION_DETAIL_QUOTA_EXCEEDED.into(),
+            )),
             Some(PushFault::Rejected) => Err(TransportError::Validation("request_rejected".into())),
             None => self.server.push(&self.device_id, workspace_id, request),
         };

@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
@@ -45,10 +46,6 @@ function selectDocuments(state: RendererState) {
 
 function selectMetadata(state: RendererState) {
   return state.mediaMetadata;
-}
-
-function fileCount(count: number): string {
-  return `${count} ${count === 1 ? "file" : "files"}`;
 }
 
 /**
@@ -115,9 +112,9 @@ export function useMediaLibrary(store: RendererStore): MediaLibrary {
       refresh();
       showToast(
         firstError === null
-          ? { message: `Added ${fileCount(stored)}`, durationMs: 2500 }
+          ? { message: t("media.addedFiles", { count: stored }), durationMs: 2500 }
           : {
-              message: `Could not add ${fileCount(files.length - stored)}`,
+              message: t("media.addFilesFailed", { count: files.length - stored }),
               description: firstError,
             },
       );
@@ -134,7 +131,7 @@ export function useMediaLibrary(store: RendererStore): MediaLibrary {
       refresh();
       if (firstError === null) return;
       showToast({
-        message: `Could not delete ${fileCount(removed.length - stored)}`,
+        message: t("media.deleteFilesFailed", { count: removed.length - stored }),
         description: firstError,
       });
     });
@@ -146,14 +143,15 @@ export function useMediaLibrary(store: RendererStore): MediaLibrary {
       (removed) => {
         refresh();
         showToast({
-          message: removed === 0 ? "Nothing deleted" : `Deleted ${fileCount(removed)}`,
-          description: removed === 0 ? "Files added in the last minute are kept." : undefined,
+          message:
+            removed === 0 ? t("media.nothingDeleted") : t("media.deletedFiles", { count: removed }),
+          description: removed === 0 ? t("media.recentFilesKept") : undefined,
           durationMs: 4000,
         });
       },
       (error) => {
         refresh();
-        showToast({ message: "Could not delete unused files", description: String(error) });
+        showToast({ message: t("media.deleteUnusedFailed"), description: String(error) });
       },
     );
   }
@@ -161,19 +159,19 @@ export function useMediaLibrary(store: RendererStore): MediaLibrary {
   function rename(entry: MediaLibraryEntry, fields: Partial<MediaFields>): void {
     const { name, alt } = { name: entry.name, alt: entry.alt, ...fields };
     setMediaMetadata(store, entry.contentHash, { name, alt }).catch((error) => {
-      showToast({ message: "Could not save the change", description: String(error) });
+      showToast({ message: t("media.saveChangeFailed"), description: String(error) });
     });
   }
 
   function reveal(entry: MediaLibraryEntry): void {
     revealMediaBlob(entry.contentHash, entry.mimeType).catch((error) => {
-      showToast({ message: "Could not show this file", description: String(error) });
+      showToast({ message: t("media.showFileFailed"), description: String(error) });
     });
   }
 
   function revealFolder(): void {
     revealWorkspaceImages().catch((error) => {
-      showToast({ message: "Could not open the media folder", description: String(error) });
+      showToast({ message: t("media.openFolderFailed"), description: String(error) });
     });
   }
 
