@@ -1,3 +1,5 @@
+import { logFailure } from "./log";
+
 export const AI_CATALOG_ROUTE = "/catalog/ai/v1";
 export const AI_CATALOG_KEY = "catalog/ai/v1.json";
 
@@ -236,9 +238,9 @@ export async function refreshAiCatalog(
     await bucket.put(AI_CATALOG_KEY, JSON.stringify(build.catalog), {
       httpMetadata: { contentType: "application/json" },
     });
-    console.log(JSON.stringify({ event: "ai_catalog_published", ...build.report }));
+    console.log({ event: "ai_catalog_published", ...build.report });
   } catch (error) {
-    console.error(JSON.stringify({ event: "ai_catalog_refresh_failed", message: String(error) }));
+    logFailure("ai_catalog_refresh_failed", error);
   }
 }
 

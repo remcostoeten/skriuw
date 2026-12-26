@@ -27,6 +27,8 @@ traces are off.
 | `push_reminder_rejected` | warn | `status`, `pushService` | A push service refused a reminder |
 | `push_reminder_failed` | error | error fields | A reminder could not be sent |
 | `reminder_delivery_failed` | error | error fields | The scheduled run failed |
+| `ai_catalog_published` | log | `added`, `repriced`, `deprecated`, `missing` model names | A changed model catalog was published |
+| `ai_catalog_refresh_failed` | error | error fields | The model catalog could not be refreshed |
 | `auth_library` | by level | `level`, `message` (redacted), error fields | Better Auth |
 
 `errorSource` is `d1` when the database raised the error.

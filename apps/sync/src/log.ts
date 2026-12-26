@@ -12,6 +12,7 @@ const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS"]);
 
 const FIXED_ROUTES = new Map([
   ["/health", "health"],
+  ["/catalog/ai/v1", "ai_catalog"],
   ["/v1/account", "account"],
   ["/v1/auth/desktop/complete", "auth_desktop_complete"],
   ["/v1/auth/desktop/start", "auth_desktop_start"],
