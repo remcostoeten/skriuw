@@ -246,6 +246,7 @@ const MetadataPanelContent = memo(function MetadataPanelContent({
 
   return (
     <aside
+      data-region="metadata"
       className={asideClass}
       aria-label={t("noteChrome.noteMetadata")}
       onKeyDown={(event) => inspectorKeyDown(event, visible, jumpToSection)}
