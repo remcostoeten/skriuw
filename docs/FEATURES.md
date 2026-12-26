@@ -8,6 +8,7 @@ Skriuw is a desktop knowledge base. Every interaction gets same-frame feedback, 
 
 A rich text editor that saves plain Markdown, with a raw source view, Vim mode, comments, ink, and blocks for media, diagrams, and math.
 
+- **First note**: a new visitor starts in a preview workspace, and one small card leads on to their own first note. Escape or Skip dismisses it, and it does not return once that note has words. See [ADR-0086](adr/0086-first-run-path.md).
 - **Rich text editor**: six heading levels, bullet, numbered, checklist, and collapsible lists, quotes, code, tables, alignment, underline, and highlight colors.
   - Toggles can use a real heading as their summary, so they still feed the note outline.
   - Markdown-style input rules work as you type, such as `# `, `- `, and `**bold**`.

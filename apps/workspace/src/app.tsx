@@ -79,6 +79,7 @@ import {
   readFocusMode,
   writeFocusMode,
 } from "@/shell/focus-mode";
+import { FirstRunPath } from "@/features/onboarding/first-run-path";
 import { OnScreenKeyboard } from "@/features/on-screen-keyboard/on-screen-keyboard";
 import { readKeyboardOpen, writeKeyboardOpen } from "@/features/on-screen-keyboard/preferences";
 import {
@@ -846,6 +847,7 @@ function WorkspaceShell({ store }: Props) {
         onOpenChange={setShortcutHelpOpen}
       />
       {keyboardOpen && mode !== "compact" && <OnScreenKeyboard onClose={closeOnScreenKeyboard} />}
+      {route === "notes" && !focusActive && <FirstRunPath store={store} />}
       <ToastHost visible={showToasts} />
       <TemplatePickerHost store={store} />
       <LockDialogHost store={store} />
