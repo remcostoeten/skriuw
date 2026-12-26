@@ -1,5 +1,6 @@
 mod agent_server;
 mod ai;
+mod ai_catalog;
 mod ai_credentials;
 mod ai_history;
 mod ai_models;
@@ -297,6 +298,7 @@ pub fn run() {
             commands::ai::remote_ai_catalogue,
             commands::ai::remote_ai_models,
             commands::ai::refresh_remote_ai_models,
+            commands::ai::refresh_remote_ai_sources,
             commands::ai::save_remote_ai_key,
             commands::ai::remove_remote_ai_key,
             commands::ai::accept_remote_ai_disclosure,

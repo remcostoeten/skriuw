@@ -8,6 +8,7 @@ import type {
 } from "@/contracts/ai";
 import {
   catalogPricingNote,
+  remoteAiAccountLinks,
   remoteAiCanComplete,
   remoteAiConsentIsCurrent,
   remoteAiConsentStatus,
@@ -15,9 +16,11 @@ import {
   remoteAiKeyLabel,
   remoteAiModelSummary,
   remoteAiModelsFor,
+  useRemoteSourceStatus,
   vaultAcceptsNewKeys,
   vaultMessage,
 } from "@/features/ai/remote-providers";
+import { openExternalUrl } from "@/platform/runtime/external-links";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { Radio } from "@/shared/ui/radio";
 import { Select } from "@/shared/ui/select";
@@ -110,6 +113,26 @@ export function RemoteProvidersPanel({
         ))}
       </div>
       <p className="mt-3 text-[11px] text-theme-secondary">{catalogPricingNote(models)}</p>
+      <RemoteSourceNote />
+    </div>
+  );
+}
+
+function RemoteSourceNote() {
+  const status = useRemoteSourceStatus();
+  if (status === null) return null;
+  return (
+    <div role="status" className="mt-1 text-[11px] text-theme-secondary">
+      {status.catalogCheckedAtMs !== null && (
+        <p className="m-0">
+          Catalog last updated {new Date(status.catalogCheckedAtMs).toLocaleString()}.
+        </p>
+      )}
+      {status.errors.map((error) => (
+        <p key={error} className="m-0 text-destructive">
+          Couldn't refresh: {error}
+        </p>
+      ))}
     </div>
   );
 }
@@ -155,6 +178,18 @@ function RemoteProviderCard({
           <span className="block text-[13px] font-medium">{provider.label}</span>
           <span className={settingsRowDescription}>
             {remoteAiKeyLabel(provider)} · {remoteAiConsentStatus(provider)}
+          </span>
+          <span className="mt-0.5 flex flex-wrap gap-x-2">
+            {remoteAiAccountLinks(provider.providerId).map((link) => (
+              <button
+                key={link.url}
+                type="button"
+                className="cursor-pointer text-[11px] text-theme-secondary underline underline-offset-2 outline-none hover:text-foreground focus-visible:text-foreground"
+                onClick={() => void openExternalUrl(link.url)}
+              >
+                {link.label}
+              </button>
+            ))}
           </span>
         </span>
         {consented ? (

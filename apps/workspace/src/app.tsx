@@ -61,6 +61,7 @@ import { replaceRouteHash, useAppRoute, useRouteFocus } from "@/shared/routing/a
 import {
   CloudSignInDrawer,
   JournalAutoTitles,
+  RemoteSourceRefresher,
   ModelSwitcherHost,
   PromptPlaygroundView,
 } from "@/app/lazy-surfaces";
@@ -857,6 +858,7 @@ function WorkspaceShell({ store }: Props) {
           <Suspense fallback={null}>
             <ModelSwitcherHost store={store} openAiSettings={openAiSettings} />
             <JournalAutoTitles store={store} signal={signal} />
+            <RemoteSourceRefresher store={store} signal={signal} />
           </Suspense>
         )}
       </AiOptInGate>

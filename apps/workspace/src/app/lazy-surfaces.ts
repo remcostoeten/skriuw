@@ -21,6 +21,11 @@ export const ModelSwitcherHost = lazy(async () => {
   return { default: module.ModelSwitcherHost };
 });
 
+export const RemoteSourceRefresher = lazy(async () => {
+  const module = await import("@/features/ai/remote-sources");
+  return { default: module.RemoteSourceRefresher };
+});
+
 export const JournalAutoTitles = lazy(async () => {
   const module = await import("@/features/journal/auto-title-runner");
   return { default: module.JournalAutoTitles };

@@ -32,6 +32,90 @@ const RECOVERY_HINTS: Record<AiRecoveryAction, string | null> = {
   none: null,
 };
 
+export type ProviderAccountLink = { label: string; url: string };
+
+const PROVIDER_ACCOUNT_LINKS: ReadonlyMap<string, readonly ProviderAccountLink[]> = new Map([
+  ["gemini", [{ label: "Get API key", url: "https://aistudio.google.com/apikey" }]],
+  [
+    "groq",
+    [
+      { label: "Get API key", url: "https://console.groq.com/keys" },
+      { label: "Billing", url: "https://console.groq.com/settings/billing" },
+    ],
+  ],
+  [
+    "deepseek",
+    [
+      { label: "Get API key", url: "https://platform.deepseek.com/api_keys" },
+      { label: "Top up", url: "https://platform.deepseek.com/top_up" },
+    ],
+  ],
+  [
+    "moonshot",
+    [
+      { label: "Get API key", url: "https://platform.kimi.ai/console/api-keys" },
+      { label: "Top up", url: "https://platform.kimi.ai/console/pay" },
+    ],
+  ],
+  [
+    "zai",
+    [
+      { label: "Get API key", url: "https://z.ai/manage-apikey/apikey-list" },
+      { label: "Billing", url: "https://z.ai/manage-apikey/billing" },
+    ],
+  ],
+  [
+    "dashscope",
+    [
+      {
+        label: "Get API key",
+        url: "https://modelstudio.console.alibabacloud.com/?tab=playground#/api-key",
+      },
+      { label: "Billing", url: "https://usercenter2-intl.aliyun.com/billing" },
+    ],
+  ],
+  [
+    "aimlapi",
+    [
+      { label: "Get API key", url: "https://aimlapi.com/app/keys" },
+      { label: "Top up", url: "https://aimlapi.com/app/billing" },
+    ],
+  ],
+  [
+    "anthropic",
+    [
+      { label: "Get API key", url: "https://console.anthropic.com/settings/keys" },
+      { label: "Billing", url: "https://console.anthropic.com/settings/billing" },
+    ],
+  ],
+  [
+    "openai",
+    [
+      { label: "Get API key", url: "https://platform.openai.com/api-keys" },
+      { label: "Billing", url: "https://platform.openai.com/settings/organization/billing" },
+    ],
+  ],
+  [
+    "openrouter",
+    [
+      { label: "Get API key", url: "https://openrouter.ai/settings/keys" },
+      { label: "Top up", url: "https://openrouter.ai/settings/credits" },
+    ],
+  ],
+]);
+
+/**
+ * @name remoteAiAccountLinks
+ * @description Where to create a key and add credit for a provider; empty for
+ * an unknown provider.
+ *
+ * @example
+ * remoteAiAccountLinks("groq");
+ */
+export function remoteAiAccountLinks(providerId: string): readonly ProviderAccountLink[] {
+  return PROVIDER_ACCOUNT_LINKS.get(providerId) ?? [];
+}
+
 export function remoteAiKeyLabel(provider: RemoteAiProviderState): string {
   return provider.keyTier ? KEY_TIER_LABELS[provider.keyTier] : "No key configured";
 }

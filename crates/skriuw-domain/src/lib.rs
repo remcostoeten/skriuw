@@ -99,9 +99,10 @@ pub use references::*;
 pub use remote_ai::{
     AiCredentialError, CredentialVaultDetection, CredentialVaultState,
     MAX_REMOTE_AI_CATALOG_MODELS, MAX_REMOTE_AI_CONTEXT_TOKENS, MAX_REMOTE_AI_LABEL_BYTES,
-    MAX_REMOTE_AI_PRICE_MICROS, REMOTE_AI_DISCLOSURE_VERSION, RemoteAiCatalog,
-    RemoteAiCatalogError, RemoteAiConsent, RemoteAiKeyTier, RemoteAiModel, RemoteAiModelDirectory,
-    RemoteAiModelListing, RemoteAiModelSource, RemoteAiProviderState,
+    MAX_REMOTE_AI_LISTED_MODELS, MAX_REMOTE_AI_PRICE_MICROS, REMOTE_AI_DISCLOSURE_VERSION,
+    RemoteAiCatalog, RemoteAiCatalogError, RemoteAiConsent, RemoteAiKeyTier, RemoteAiModel,
+    RemoteAiModelDirectory, RemoteAiModelListing, RemoteAiModelRef, RemoteAiModelSource,
+    RemoteAiProviderState,
 };
 pub use search::{SEARCH_INDEX_VERSION, SearchIndexStatus, index_text};
 pub use settings::*;

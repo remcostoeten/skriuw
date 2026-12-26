@@ -1,6 +1,12 @@
 export { WorkspaceSyncObject } from "./workspace-sync-object";
 
 import { productionSyncAccessConfiguration } from "./access";
+import {
+  AI_CATALOG_ROUTE,
+  catalogRefreshDue,
+  refreshAiCatalog,
+  serveAiCatalog,
+} from "./ai-catalog";
 import { WorkspaceContentStore } from "./content-store";
 import {
   AUTH_FRESH_SESSION_AGE_SECONDS,
@@ -68,6 +74,9 @@ export default {
       return Response.json(healthReport(env), {
         headers: { "Access-Control-Allow-Origin": "*" },
       });
+    }
+    if (request.method === "GET" && url.pathname === AI_CATALOG_ROUTE) {
+      return serveAiCatalog(request, env.SYNC_CONTENT);
     }
     if (url.pathname.startsWith("/shares/")) {
       return handlePublicShareRequest(request, env.AUTH_DB, env.SYNC_CONTENT);
@@ -165,7 +174,12 @@ export default {
     }
     return jsonError(404, "not_found");
   },
-  async scheduled(_controller: ScheduledController, env: Env, context: ExecutionContext) {
+  async scheduled(controller: ScheduledController, env: Env, context: ExecutionContext) {
+    if (catalogRefreshDue(controller.scheduledTime)) {
+      context.waitUntil(
+        refreshAiCatalog(env.SYNC_CONTENT, (url) => fetch(url), new Date(controller.scheduledTime)),
+      );
+    }
     const vapid = vapidKeys(env as Env & PushEnv);
     if (!vapid) return;
     context.waitUntil(
