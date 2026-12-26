@@ -39,7 +39,7 @@ without the escapes plain text would need.
 ### Stored form for builds without these nodes
 
 A released build cannot be patched, and it shows a note with one unknown node
-as empty. Callouts, footnotes and [block embeds](0108-block-references-and-transclusion.md)
+as empty. Callouts, footnotes and [block embeds](0087-block-references-and-transclusion.md)
 are therefore stored as nodes it already has, marked by the title of a link,
 which it keeps:
 
