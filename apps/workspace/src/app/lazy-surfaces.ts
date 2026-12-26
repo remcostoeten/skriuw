@@ -21,6 +21,11 @@ export const ModelSwitcherHost = lazy(async () => {
   return { default: module.ModelSwitcherHost };
 });
 
+export const AiChatHost = lazy(async () => {
+  const module = await import("@/features/ai/chat-host");
+  return { default: module.AiChatHost };
+});
+
 export const RemoteSourceRefresher = lazy(async () => {
   const module = await import("@/features/ai/remote-sources");
   return { default: module.RemoteSourceRefresher };

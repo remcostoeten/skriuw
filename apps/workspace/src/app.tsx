@@ -25,7 +25,7 @@ import { SettingsDialog } from "@/features/settings-dialog/settings-dialog";
 
 import { ShortcutHelpOverlay } from "@/commands/shortcut-help-overlay";
 import { TrashView } from "@/features/trash/trash-view";
-import { EntityView } from "@/features/references/shell";
+import { activateReference, EntityView } from "@/features/references/shell";
 import { TasksView } from "@/features/tasks/tasks-view";
 import { DatabaseView } from "@/features/database/database-view";
 import { MediaLibraryView } from "@/features/media/media-library-view";
@@ -61,6 +61,7 @@ import { replaceRouteHash, useAppRoute, useRouteFocus } from "@/shared/routing/a
 import {
   CloudSignInDrawer,
   JournalAutoTitles,
+  AiChatHost,
   RemoteSourceRefresher,
   ModelSwitcherHost,
   PromptPlaygroundView,
@@ -859,6 +860,11 @@ function WorkspaceShell({ store }: Props) {
             <ModelSwitcherHost store={store} openAiSettings={openAiSettings} />
             <JournalAutoTitles store={store} signal={signal} />
             <RemoteSourceRefresher store={store} signal={signal} />
+            <AiChatHost
+              store={store}
+              signal={signal}
+              onOpenNote={(noteId) => activateReference(store, "note", noteId)}
+            />
           </Suspense>
         )}
       </AiOptInGate>

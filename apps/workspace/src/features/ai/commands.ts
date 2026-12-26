@@ -1,4 +1,5 @@
 import type { AppCommand } from "@/commands/registry";
+import { aiChatCommands } from "./chat/commands";
 import { aiEditorActionCommands, lastAiAction, requestAiRepeat } from "./editor-actions";
 import { aiSettingsCommands, selectAiEnabled } from "./opt-in-gate";
 import { audioNoteCommands } from "./voice/audio-note-controller";
@@ -27,6 +28,7 @@ export function aiCommands(
     },
     ...aiSettingsCommands(enabled, openSettings, openPlayground),
     ...aiEditorActionCommands(enabled),
+    ...aiChatCommands(enabled),
     ...voiceDictationCommands(),
     ...audioNoteCommands(),
   ];
