@@ -34,7 +34,14 @@ const CALLOUT_TONES: ReadonlyMap<string, CalloutTone> = new Map([
 
 const CALLOUT_KIND = /^[A-Za-z][\w-]{0,39}$/;
 
-function calloutLabel(kind: string): string {
+/**
+ * @name calloutLabel
+ * @description The name shown for a callout kind.
+ *
+ * @example
+ * calloutLabel("WARNING"); // "Warning"
+ */
+export function calloutLabel(kind: string): string {
   const lower = kind.toLowerCase();
   return `${lower.slice(0, 1).toUpperCase()}${lower.slice(1)}`;
 }

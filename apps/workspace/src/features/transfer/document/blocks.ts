@@ -1,6 +1,7 @@
 import type { Mark, Node as ProseMirrorNode } from "prosemirror-model";
 import { isRenderableMermaidFence, serializeMermaidFlowchart } from "@/features/editor/diagrams";
 import { highlightColors } from "@/features/editor/schema";
+import { calloutLabel } from "@/features/editor/schema/callouts";
 
 /** A picture ready to embed: image bytes, or UTF-8 SVG source. */
 export type ExportAsset = {
@@ -118,6 +119,8 @@ async function inlineOf(node: ProseMirrorNode, resources: ExportResources): Prom
     case "tag_ref":
     case "mention_ref":
       return textInline(mentionText(node), styleOf(node.marks));
+    case "footnote_ref":
+      return textInline(`[${String(node.attrs.label)}]`, styleOf(node.marks));
     case "math_inline": {
       const tex = String(node.attrs.tex);
       return { kind: "math", tex, mathml: await resources.math(tex, false) };
@@ -195,6 +198,41 @@ async function tableBlockOf(
   return { kind: "table", rows };
 }
 
+function emphasized(inline: ExportInline): ExportInline {
+  if (inline.kind !== "text") return inline;
+  return { ...inline, style: { ...inline.style, bold: true } };
+}
+
+async function calloutBlockOf(
+  node: ProseMirrorNode,
+  resources: ExportResources,
+): Promise<ExportBlock> {
+  const [title, ...body] = children(node);
+  const written = title ? await inlinesOf(title, resources) : [];
+  const inlines =
+    written.length > 0 ? written : [textInline(calloutLabel(String(node.attrs.kind)))];
+  return {
+    kind: "quote",
+    blocks: [
+      { kind: "paragraph", inlines: inlines.map(emphasized), align: "left" },
+      ...(await blocksOf(body, resources)),
+    ],
+  };
+}
+
+async function footnoteBlocksOf(
+  node: ProseMirrorNode,
+  resources: ExportResources,
+): Promise<ExportBlock[]> {
+  const marker = textInline(`[${String(node.attrs.label)}] `);
+  const blocks = await blocksOf(children(node), resources);
+  const [first, ...rest] = blocks;
+  if (first?.kind === "paragraph") {
+    return [{ ...first, inlines: [marker, ...first.inlines] }, ...rest];
+  }
+  return [{ kind: "paragraph", inlines: [marker], align: "left" }, ...blocks];
+}
+
 async function blockOf(node: ProseMirrorNode, resources: ExportResources): Promise<ExportBlock[]> {
   switch (node.type.name) {
     case "paragraph":
@@ -233,6 +271,10 @@ async function blockOf(node: ProseMirrorNode, resources: ExportResources): Promi
     }
     case "blockquote":
       return [{ kind: "quote", blocks: await blocksOf(children(node), resources) }];
+    case "callout":
+      return [await calloutBlockOf(node, resources)];
+    case "footnote_def":
+      return footnoteBlocksOf(node, resources);
     case "toggle_list": {
       const toggles: ExportBlock[] = [];
       for (const item of children(node)) {
