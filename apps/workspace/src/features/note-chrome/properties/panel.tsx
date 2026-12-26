@@ -52,6 +52,8 @@ import { PropertyPopover } from "./popover";
 import { BUILT_IN_PROPERTY_TEMPLATES } from "@skriuw/renderer-core/properties/templates";
 import { TYPE_ICON } from "./type-icons";
 import { NOTE_PROPERTY_COLORS, NOTE_PROPERTY_TYPES } from "@skriuw/renderer-core/properties/types";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 
 type Props = {
   store: RendererStore;
@@ -81,6 +83,21 @@ const ghostSelectTriggerClass =
 const iconButtonClass =
   "inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-30";
 
+const BUILT_IN_TEMPLATE_NAMES: ReadonlyMap<string, () => string> = new Map([
+  ["blank", () => t("templates.propertyBlank")],
+  ["meeting", () => t("templates.propertyMeeting")],
+  ["project", () => t("templates.propertyProject")],
+  ["contact", () => t("templates.propertyContact")],
+  ["journal", () => t("templates.propertyJournal")],
+  ["idea", () => t("templates.propertyIdea")],
+  ["reading", () => t("templates.propertyReading")],
+]);
+
+function builtInTemplateName(template: NotePropertyTemplate): string | null {
+  if (!BUILT_IN_PROPERTY_TEMPLATES.includes(template)) return null;
+  return BUILT_IN_TEMPLATE_NAMES.get(template.id)?.() ?? null;
+}
+
 function selectActiveNoteId(state: RendererState): string | null {
   return state.activeNoteId;
 }
@@ -94,6 +111,7 @@ function selectPeople(state: RendererState): ReadonlyMap<string, PersonRecord> {
 }
 
 export function NotePropertiesPanel({ store, selectNoteId = selectActiveNoteId }: Props) {
+  const t = useT();
   const noteId = useRendererSelector(store, selectNoteId);
   const selectProperties = useMemo(
     () =>
@@ -145,7 +163,7 @@ export function NotePropertiesPanel({ store, selectNoteId = selectActiveNoteId }
           <span>{error}</span>
           <button
             type="button"
-            aria-label="Dismiss property error"
+            aria-label={t("noteChrome.dismissPropertyError")}
             onClick={() => setError(null)}
             className="shrink-0 cursor-pointer rounded-md p-0.5 hover:bg-destructive/10"
           >
@@ -184,7 +202,7 @@ export function NotePropertiesPanel({ store, selectNoteId = selectActiveNoteId }
         />
         {pending > 0 && (
           <span role="status" className="ml-auto text-[10px] text-muted-foreground">
-            Saving…
+            {t("noteChrome.saving")}
           </span>
         )}
       </div>
@@ -199,6 +217,7 @@ function PropertyTypePicker({
   property: NoteProperty;
   onChange: (next: NoteProperty) => void;
 }) {
+  const t = useT();
   const Icon = TYPE_ICON[property.value.type];
   const headingId = useId();
   return (
@@ -207,10 +226,10 @@ function PropertyTypePicker({
         <button
           type="button"
           onClick={toggle}
-          aria-label={`Change ${property.name} type`}
+          aria-label={t("noteChrome.changeType", { name: property.name })}
           aria-haspopup="menu"
           aria-expanded={open}
-          title={`Type: ${PROPERTY_TYPE_LABELS[property.value.type]}`}
+          title={t("noteChrome.typeTitle", { type: PROPERTY_TYPE_LABELS[property.value.type] })}
           className={typeIconButtonClass}
         >
           <Icon size={14} />
@@ -220,7 +239,7 @@ function PropertyTypePicker({
       {({ close }) => (
         <div className="w-44 p-1">
           <p id={headingId} className={menuHeadingClass}>
-            Type
+            {t("noteChrome.type")}
           </p>
           <div role="menu" aria-labelledby={headingId}>
             {NOTE_PROPERTY_TYPES.map((type) => {
@@ -257,6 +276,7 @@ function AddPropertyButton({
 }: {
   onAdd: (type: NotePropertyValue["type"], name: string) => void;
 }) {
+  const t = useT();
   const [name, setName] = useState("");
   const headingId = useId();
 
@@ -271,7 +291,7 @@ function AddPropertyButton({
           className={ghostButtonClass}
         >
           <PlusIcon size={14} className="shrink-0" />
-          Add property
+          {t("noteChrome.addProperty")}
         </button>
       )}
     >
@@ -279,15 +299,15 @@ function AddPropertyButton({
         <div className="w-56 p-1">
           <input
             autoFocus
-            aria-label="New property name"
+            aria-label={t("noteChrome.newPropertyName")}
             name="new-property-name"
             value={name}
-            placeholder="Property name…"
+            placeholder={t("noteChrome.propertyNamePlaceholder")}
             onChange={(event) => setName(event.target.value)}
             className="mb-1 w-full rounded-md bg-accent/70 px-2 py-1.5 text-xs outline-none transition-colors placeholder:text-muted-foreground/55 focus-visible:bg-accent"
           />
           <p id={headingId} className={menuHeadingClass}>
-            Type
+            {t("noteChrome.type")}
           </p>
           <div role="menu" aria-labelledby={headingId}>
             {NOTE_PROPERTY_TYPES.map((type) => {
@@ -328,6 +348,7 @@ function TemplatePicker({
   replaceCount: number;
   onApply: (template: NotePropertyTemplate) => void;
 }) {
+  const t = useT();
   const [armedTemplate, setArmedTemplate] = useState<NotePropertyTemplate | null>(null);
   const headingId = useId();
 
@@ -353,7 +374,9 @@ function TemplatePicker({
           armedTemplate?.id === template.id && "bg-accent text-foreground",
         )}
       >
-        <span className="min-w-0 flex-1 truncate">{template.name}</span>
+        <span className="min-w-0 flex-1 truncate">
+          {builtInTemplateName(template) ?? template.name}
+        </span>
       </button>
     );
   }
@@ -369,21 +392,21 @@ function TemplatePicker({
           className={ghostButtonClass}
         >
           <LayoutDashboardIcon size={14} className="shrink-0" />
-          Templates
+          {t("noteChrome.templates")}
         </button>
       )}
     >
       {({ close }) => (
         <div className="w-52 p-1">
           <p id={headingId} className={menuHeadingClass}>
-            Replace properties with
+            {t("noteChrome.replacePropertiesWith")}
           </p>
           <div role="menu" aria-labelledby={headingId} className="max-h-64 overflow-y-auto">
             {builtInTemplates.map((template) => renderTemplateItem(template, close))}
             {customTemplates.length > 0 && (
               <>
                 <div className="my-1 h-px bg-border/60" />
-                <p className={menuHeadingClass}>Workspace</p>
+                <p className={menuHeadingClass}>{t("noteChrome.workspaceTemplates")}</p>
                 {customTemplates.map((template) => renderTemplateItem(template, close))}
               </>
             )}
@@ -392,8 +415,8 @@ function TemplatePicker({
             <InlineConfirm
               size="sm"
               className="border-t border-border/60 px-1 pt-1"
-              message={`Replace ${replaceCount} ${replaceCount === 1 ? "property" : "properties"}?`}
-              confirmLabel="Replace"
+              message={t("noteChrome.replaceConfirm", { count: replaceCount })}
+              confirmLabel={t("noteChrome.replace")}
               armed
               onArmedChange={(armed) => {
                 if (!armed) setArmedTemplate(null);
@@ -421,6 +444,7 @@ type RowProps = {
 };
 
 function PropertyRow({ property, people, onCommit, onReorder, idFactory }: RowProps) {
+  const t = useT();
   function update(next: NoteProperty): void {
     onCommit(updatePropertyOperations(next, Date.now()));
   }
@@ -448,15 +472,15 @@ function PropertyRow({ property, people, onCommit, onReorder, idFactory }: RowPr
         </div>
         <InlineConfirm
           size="sm"
-          confirmLabel="Delete"
-          message="Delete this property?"
+          confirmLabel={t("noteChrome.delete")}
+          message={t("noteChrome.deleteThisProperty")}
           onConfirm={() => onCommit(deletePropertyOperations(property, Date.now()))}
           renderIdle={(arm) => (
             <button
               type="button"
               onClick={arm}
-              aria-label={`Delete ${property.name}`}
-              title={`Delete ${property.name} (Alt+↑/↓ reorders)`}
+              aria-label={t("noteChrome.deleteNamed", { name: property.name })}
+              title={t("noteChrome.deleteNamedHint", { name: property.name })}
               className="mt-0.5 cursor-pointer rounded-md p-1.5 text-muted-foreground pointer-fine:opacity-0 transition-opacity hover:bg-accent hover:text-foreground pointer-fine:focus-visible:opacity-100 pointer-fine:group-hover/row:opacity-100"
             >
               <Trash2Icon size={13} />
@@ -475,6 +499,7 @@ function PropertyName({
   property: NoteProperty;
   onUpdate: (property: NoteProperty) => void;
 }) {
+  const t = useT();
   const [draft, setDraft] = useState(property.name);
   const [invalid, setInvalid] = useState(false);
 
@@ -495,7 +520,7 @@ function PropertyName({
 
   return (
     <input
-      aria-label="Property name"
+      aria-label={t("noteChrome.propertyName")}
       name={`property-${property.id}-name`}
       aria-invalid={invalid}
       value={draft}
@@ -526,6 +551,7 @@ function ValueEditor({
   people: ReadonlyMap<string, PersonRecord>;
   onUpdate: (property: NoteProperty) => void;
 }) {
+  const t = useT();
   const value = property.value;
 
   if (value.type === "number") {
@@ -544,7 +570,7 @@ function ValueEditor({
             onUpdate({ ...property, value: { ...value, value: event.target.checked } })
           }
         />
-        {value.value ? "Checked" : "Unchecked"}
+        {value.value ? t("noteChrome.checked") : t("noteChrome.unchecked")}
       </label>
     );
   }
@@ -552,14 +578,14 @@ function ValueEditor({
     return (
       <div
         role="group"
-        aria-label={`${property.name} rating`}
+        aria-label={t("noteChrome.ratingLabel", { name: property.name })}
         className="flex min-h-7 items-center"
       >
         {[1, 2, 3, 4, 5].map((rating) => (
           <button
             key={rating}
             type="button"
-            aria-label={`${rating} of 5`}
+            aria-label={t("noteChrome.ratingOption", { rating })}
             aria-pressed={(value.value ?? 0) >= rating}
             className="size-6 cursor-pointer rounded-md text-[15px] text-muted-foreground/60 outline-none transition-colors hover:text-foreground aria-pressed:text-amber-500"
             onClick={() =>
@@ -578,7 +604,7 @@ function ValueEditor({
   if (value.type === "select") {
     return (
       <Select
-        label={`${property.name} value`}
+        label={t("noteChrome.valueLabel", { name: property.name })}
         className="min-w-0 max-w-full"
         triggerClassName={cn(
           ghostSelectTriggerClass,
@@ -588,7 +614,7 @@ function ValueEditor({
         menuClassName="w-max min-w-44 max-w-80"
         value={value.value ?? ""}
         options={[
-          { value: "", label: "Empty" },
+          { value: "", label: t("noteChrome.empty") },
           ...property.options.map(({ id, label }) => ({ value: id, label })),
         ]}
         onChange={(next) => onUpdate({ ...property, value: { ...value, value: next || null } })}
@@ -616,7 +642,7 @@ function ValueEditor({
           .map(({ id, name }) => ({ id, label: name }))}
         selected={value.value}
         fieldName={`property-${property.id}-value`}
-        emptyLabel="No people in this workspace"
+        emptyLabel={t("noteChrome.noPeople")}
         onChange={(selected) => onUpdate({ ...property, value: { ...value, value: selected } })}
       />
     );
@@ -651,6 +677,7 @@ function StringValueEditor({
   inputType: string;
   onUpdate: (property: NoteProperty) => void;
 }) {
+  const t = useT();
   const [draft, setDraft] = useState(value.value);
 
   useEffect(() => setDraft(value.value), [value.value]);
@@ -664,10 +691,10 @@ function StringValueEditor({
   return (
     <input
       type={inputType}
-      aria-label={`${property.name} value`}
+      aria-label={t("noteChrome.valueLabel", { name: property.name })}
       name={`property-${property.id}-value`}
       value={draft}
-      placeholder="Empty"
+      placeholder={t("noteChrome.empty")}
       onChange={(event) => setDraft(event.target.value)}
       onBlur={save}
       onKeyDown={(event) => {
@@ -691,6 +718,7 @@ function NumberEditor({
   value: Extract<NotePropertyValue, { type: "number" }>;
   onUpdate: (property: NoteProperty) => void;
 }) {
+  const t = useT();
   const [draft, setDraft] = useState(value.value?.toString() ?? "");
   const [invalid, setInvalid] = useState(false);
 
@@ -715,11 +743,11 @@ function NumberEditor({
     <input
       type="text"
       inputMode="decimal"
-      aria-label={`${property.name} value`}
+      aria-label={t("noteChrome.valueLabel", { name: property.name })}
       name={`property-${property.id}-value`}
       aria-invalid={invalid}
       value={draft}
-      placeholder="Empty"
+      placeholder={t("noteChrome.empty")}
       onChange={(event) => setDraft(event.target.value)}
       onBlur={save}
       onKeyDown={(event) => {
@@ -736,7 +764,7 @@ function MultiValueEditor({
   selected,
   fieldName,
   onChange,
-  emptyLabel = "No options yet",
+  emptyLabel,
 }: {
   label: string;
   choices: readonly { id: string; label: string }[];
@@ -745,6 +773,7 @@ function MultiValueEditor({
   onChange: (selected: string[]) => void;
   emptyLabel?: string;
 }) {
+  const t = useT();
   const selectedSet = new Set(selected);
   const selectedLabels = choices
     .filter((choice) => selectedSet.has(choice.id))
@@ -759,16 +788,18 @@ function MultiValueEditor({
         )}
       >
         <span className="truncate">
-          {selected.length === 0 ? "Empty" : selectedLabels.join(", ")}
+          {selected.length === 0 ? t("noteChrome.empty") : selectedLabels.join(", ")}
         </span>
         <ChevronDownIcon size={12} className="shrink-0 text-muted-foreground" />
       </summary>
       <fieldset
-        aria-label={`${label} choices`}
+        aria-label={t("noteChrome.choices", { name: label })}
         className="absolute top-[calc(100%+4px)] left-0 z-50 max-h-40 w-max min-w-44 max-w-80 space-y-0.5 overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-xl"
       >
         {choices.length === 0 ? (
-          <p className="px-1.5 py-1 text-[11px] text-muted-foreground">{emptyLabel}</p>
+          <p className="px-1.5 py-1 text-[11px] text-muted-foreground">
+            {emptyLabel ?? t("noteChrome.noOptions")}
+          </p>
         ) : (
           choices.map((choice) => (
             <label
@@ -803,6 +834,7 @@ function OptionEditor({
   onUpdate: (property: NoteProperty) => void;
   idFactory: IdFactory;
 }) {
+  const t = useT();
   const [label, setLabel] = useState("");
 
   function addOption(): void {
@@ -821,7 +853,7 @@ function OptionEditor({
           size={10}
           className="shrink-0 transition-transform duration-150 group-open/options:rotate-90 motion-reduce:transition-none"
         />
-        Options
+        {t("noteChrome.options")}
         <span className="tabular-nums text-muted-foreground/40">{property.options.length}</span>
       </summary>
       <div className="mb-1 ml-[9px] space-y-0.5 border-l border-border/60 pl-1">
@@ -853,10 +885,10 @@ function OptionEditor({
           }}
         >
           <input
-            aria-label={`New option for ${property.name}`}
+            aria-label={t("noteChrome.newOptionFor", { name: property.name })}
             name={`property-${property.id}-new-option`}
             value={label}
-            placeholder="New option"
+            placeholder={t("noteChrome.newOption")}
             onChange={(event) => setLabel(event.target.value)}
             className={inputClass}
           />
@@ -865,7 +897,7 @@ function OptionEditor({
             disabled={!label.trim()}
             className={cn(compactButtonClass, "w-24 shrink-0 justify-start px-1")}
           >
-            Add
+            {t("noteChrome.add")}
           </button>
         </form>
       </div>
@@ -888,6 +920,7 @@ function OptionRow({
   onDelete: () => void;
   onMove: (offset: -1 | 1) => void;
 }) {
+  const t = useT();
   const [label, setLabel] = useState(option.label);
 
   useEffect(() => setLabel(option.label), [option.label]);
@@ -895,7 +928,7 @@ function OptionRow({
   return (
     <div className="group/option flex items-center gap-1">
       <input
-        aria-label={`${option.label} option name`}
+        aria-label={t("noteChrome.optionName", { name: option.label })}
         name={`property-option-${option.id}-name`}
         value={label}
         onChange={(event) => setLabel(event.target.value)}
@@ -910,7 +943,7 @@ function OptionRow({
         <button
           type="button"
           disabled={first}
-          aria-label={`Move ${option.label} option up`}
+          aria-label={t("noteChrome.moveOptionUp", { name: option.label })}
           onClick={() => onMove(-1)}
           className={cn(iconButtonClass, "size-6")}
         >
@@ -919,7 +952,7 @@ function OptionRow({
         <button
           type="button"
           disabled={last}
-          aria-label={`Move ${option.label} option down`}
+          aria-label={t("noteChrome.moveOptionDown", { name: option.label })}
           onClick={() => onMove(1)}
           className={cn(iconButtonClass, "size-6")}
         >
@@ -927,7 +960,7 @@ function OptionRow({
         </button>
         <button
           type="button"
-          aria-label={`Delete ${option.label} option`}
+          aria-label={t("noteChrome.deleteOption", { name: option.label })}
           onClick={onDelete}
           className={cn(iconButtonClass, "size-6")}
         >
@@ -935,7 +968,7 @@ function OptionRow({
         </button>
       </span>
       <Select
-        label={`${option.label} color`}
+        label={t("noteChrome.optionColor", { name: option.label })}
         className="w-24"
         triggerClassName={cn(ghostSelectTriggerClass, "w-full")}
         value={option.color}

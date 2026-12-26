@@ -29,6 +29,7 @@ import {
   vimPluginKey,
   INITIAL_STATE,
 } from "./state";
+import { t } from "@/shared/i18n/translate";
 
 export { vimModeOf, vimPluginKey } from "./state";
 export type { VimHost, VimMode } from "./state";
@@ -177,7 +178,7 @@ export function createVimPlugin(host: VimHost): Plugin<VimPluginState> {
     if (session.prompt) parts.push(`${session.prompt.prefix}${session.prompt.text}`);
     else if (session.message) parts.push(session.message);
     else if (session.keys.length > 0) parts.push(describePendingKeys(session.keys));
-    if (session.macro) parts.push(`recording @${session.macro.register}`);
+    if (session.macro) parts.push(t("editor.recordingMacro", { register: session.macro.register }));
     const detailText = parts.join("  ");
     if (detailText !== lastDetail) {
       if (detailElement) detailElement.textContent = detailText;

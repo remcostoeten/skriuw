@@ -1,10 +1,13 @@
 import "./database.css";
-import { useCallback, useRef } from "react";
+import { Suspense, lazy, useCallback, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { DatabaseScopeStatus } from "@skriuw/renderer-core/database/rows";
-import type { RendererStore } from "@skriuw/renderer-core/store/types";
+import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
+import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { renameNode } from "@/features/notes/operations";
 import { activateReference } from "@/features/references/shell";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { COMPACT_EMPTY_STATE_STYLE, EMPTY_STATE_COLORS } from "@/shared/empty-state/app-theme";
 import { EmptyState, type EmptyStateAction } from "@/shared/empty-state/empty-state";
 import { IconStack, SearchIllustration } from "@/shared/empty-state/illustrations";
@@ -14,6 +17,14 @@ import { DatabaseTable } from "./view/table";
 import { DatabaseToolbar } from "./view/toolbar";
 import { useDatabase } from "./view/use-database";
 
+const PropertySuggestions = lazy(async () => ({
+  default: (await import("@/features/ai/property-suggestions")).PropertySuggestionsDialog,
+}));
+
+function selectAiEnabled(state: RendererState): boolean {
+  return state.settings.aiEnabled === true;
+}
+
 type Props = {
   store: RendererStore;
   folderId: string | null;
@@ -22,10 +33,18 @@ type Props = {
 };
 
 const UNAVAILABLE: Readonly<Record<Exclude<DatabaseScopeStatus, "ready">, string>> = {
-  missing: "This folder no longer exists.",
-  trashed: "This folder is in the trash. Restore it to open it as a database.",
-  journal: "Journal entries are organized by date, so the journal does not open as a database.",
-  "not-folder": "Only folders open as a database.",
+  get missing() {
+    return t("database.folderGone");
+  },
+  get trashed() {
+    return t("database.folderTrashed");
+  },
+  get journal() {
+    return t("database.journalNotDatabase");
+  },
+  get "not-folder"() {
+    return t("database.onlyFolders");
+  },
 };
 
 const keyHintClass =
@@ -34,9 +53,9 @@ const keyHintClass =
 const FIRST_ROW_SELECTOR = '[data-cell="1:0"], [data-note-id][tabindex="0"]';
 
 function summaryText(status: DatabaseScopeStatus, shown: number, total: number): string {
-  if (status !== "ready") return "Not available";
-  if (shown === total) return `${total} ${total === 1 ? "note" : "notes"}`;
-  return `${shown} of ${total} notes`;
+  if (status !== "ready") return t("database.notAvailable");
+  if (shown === total) return t("database.noteCount", { count: total });
+  return t("database.shownOfTotal", { shown, total });
 }
 
 /**
@@ -46,7 +65,10 @@ function summaryText(status: DatabaseScopeStatus, shown: number, total: number):
  * navigation or startup.
  */
 export function DatabaseView({ store, folderId, windowControls, sidebarToggle }: Props) {
+  const t = useT();
   const model = useDatabase(store, folderId);
+  const aiEnabled = useRendererSelector(store, selectAiEnabled);
+  const [suggesting, setSuggesting] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
   const openNote = useCallback(
     (noteId: string) => activateReference(store, "note", noteId),
@@ -77,7 +99,7 @@ export function DatabaseView({ store, folderId, windowControls, sidebarToggle }:
     if (searching) {
       actions.push({
         id: "clear-search",
-        label: "Clear search",
+        label: t("database.clearSearch"),
         variant: "secondary",
         onClick: () => model.setSearch(""),
       });
@@ -85,7 +107,7 @@ export function DatabaseView({ store, folderId, windowControls, sidebarToggle }:
     if (filtering) {
       actions.push({
         id: "clear-filters",
-        label: "Clear filters",
+        label: t("database.clearFilters"),
         variant: "secondary",
         onClick: () => model.updateView({ filters: [] }),
       });
@@ -120,6 +142,7 @@ export function DatabaseView({ store, folderId, windowControls, sidebarToggle }:
               folderScoped={folderId !== null}
               onNewNote={newNote}
               onLeaveSearch={focusFirstRow}
+              onSuggest={aiEnabled && shown > 0 ? () => setSuggesting(true) : undefined}
             />
           </div>
         )}
@@ -130,9 +153,7 @@ export function DatabaseView({ store, folderId, windowControls, sidebarToggle }:
         )}
         {inactive > 0 && (
           <p role="status" className="mt-2.5 mb-0 text-xs leading-[1.45] text-theme-secondary">
-            {inactive === 1
-              ? "One filter names a property no notes here have, so it is ignored."
-              : `${inactive} filters name properties no notes here have, so they are ignored.`}
+            {t("database.oneInactiveFilter", { count: inactive })}
           </p>
         )}
         {model.notice && (
@@ -143,7 +164,7 @@ export function DatabaseView({ store, folderId, windowControls, sidebarToggle }:
             <span className="min-w-0 flex-1">{model.notice}</span>
             <button
               type="button"
-              aria-label="Dismiss"
+              aria-label={t("database.dismiss")}
               className="inline-flex size-[22px] shrink-0 cursor-pointer items-center justify-center rounded-md text-current opacity-80 outline-none transition-[background-color,opacity] duration-150 hover:bg-destructive/15 hover:opacity-100 focus-visible:bg-destructive/15 focus-visible:opacity-100"
               onClick={() => model.setNotice(null)}
             >
@@ -158,7 +179,7 @@ export function DatabaseView({ store, folderId, windowControls, sidebarToggle }:
           <EmptyState
             colors={EMPTY_STATE_COLORS}
             illustration={<IconStack icon={<DatabaseIcon />} />}
-            title="Nothing to show"
+            title={t("database.nothingToShow")}
             description={UNAVAILABLE[model.status]}
           />
         </div>
@@ -167,13 +188,11 @@ export function DatabaseView({ store, folderId, windowControls, sidebarToggle }:
           <EmptyState
             colors={EMPTY_STATE_COLORS}
             illustration={<IconStack icon={<DatabaseIcon />} />}
-            title="No notes here yet"
+            title={t("database.noNotesHere")}
             description={
-              folderId === null
-                ? "Every note in the workspace shows up here with its properties."
-                : "Notes in this folder show up here with their properties."
+              folderId === null ? t("database.allNotesAppear") : t("database.folderNotesAppear")
             }
-            actions={[{ id: "new-note", label: "New note", onClick: newNote }]}
+            actions={[{ id: "new-note", label: t("database.newNote"), onClick: newNote }]}
           />
         </div>
       ) : shown === 0 ? (
@@ -182,11 +201,15 @@ export function DatabaseView({ store, folderId, windowControls, sidebarToggle }:
             colors={EMPTY_STATE_COLORS}
             style={COMPACT_EMPTY_STATE_STYLE}
             illustration={<SearchIllustration />}
-            title={searching ? `No notes match “${model.search.trim()}”` : "No notes match"}
+            title={
+              searching
+                ? t("database.noNotesMatchQuery", { query: model.search.trim() })
+                : t("database.noNotesMatch")
+            }
             description={
               filtering
-                ? `${total} ${total === 1 ? "note is" : "notes are"} hidden by the filters on this view.`
-                : "Names are searched as you type."
+                ? t("database.hiddenByFilters", { count: total })
+                : t("database.searchAsYouType")
             }
             actions={unmatchedActions()}
           />
@@ -197,42 +220,53 @@ export function DatabaseView({ store, folderId, windowControls, sidebarToggle }:
         <DatabaseTable model={model} onOpenNote={openNote} onRename={rename} />
       )}
 
+      {suggesting && aiEnabled && (
+        <Suspense fallback={null}>
+          <PropertySuggestions
+            store={store}
+            rows={model.arranged.rows}
+            columns={model.columns}
+            onClose={() => setSuggesting(false)}
+          />
+        </Suspense>
+      )}
+
       {ready && shown > 0 && (
         <p id="database-keyboard-help" data-keyboard-hint="" className={keyHintClass}>
           {model.view.layout === "board" ? (
             <>
               <span>
-                <kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> Move
+                <kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> {t("database.move")}
               </span>
               <span>
-                <kbd>Enter</kbd> Open note
+                <kbd>Enter</kbd> {t("database.openNote")}
               </span>
               <span>
-                <kbd>Alt</kbd> <kbd>←</kbd> <kbd>→</kbd> Move card to the next group
+                <kbd>Alt</kbd> <kbd>←</kbd> <kbd>→</kbd> {t("database.moveCardNext")}
               </span>
             </>
           ) : (
             <>
               <span>
-                <kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> Move
+                <kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> {t("database.move")}
               </span>
               <span>
-                <kbd>Enter</kbd> Open note or edit
+                <kbd>Enter</kbd> {t("database.openOrEdit")}
               </span>
               <span>
-                <kbd>Ctrl</kbd> <kbd>Enter</kbd> Open note from any cell
+                <kbd>Ctrl</kbd> <kbd>Enter</kbd> {t("database.openFromAnyCell")}
               </span>
               <span>
-                <kbd>F2</kbd> Rename or edit
+                <kbd>F2</kbd> {t("database.renameOrEdit")}
               </span>
               <span>
-                <kbd>Space</kbd> Toggle
+                <kbd>Space</kbd> {t("database.toggle")}
               </span>
               <span>
-                <kbd>1</kbd> to <kbd>5</kbd> Rate
+                <kbd>1</kbd> {t("database.to")} <kbd>5</kbd> {t("database.rate")}
               </span>
               <span>
-                <kbd>Delete</kbd> Clear
+                <kbd>Delete</kbd> {t("database.clear")}
               </span>
             </>
           )}

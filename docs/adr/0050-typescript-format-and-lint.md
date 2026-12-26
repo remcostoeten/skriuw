@@ -53,10 +53,30 @@ before it can gate:
   code that reads refs deliberately under the performance contract.
 - `jsx-a11y`: roughly 150 findings, mostly role and focus semantics that
   change interaction behavior when fixed.
-- `anti-slop` boundary rules (`no-runtime-typeof`, `no-unknown-parameters`,
-  `no-unknown-returns`, `no-unsafe-dictionary-type`,
-  `require-safety-comment-for-type-assertion`): these conflict with decoding
-  at trust boundaries until those boundaries have schema parsers.
+## Ratcheted
+
+The other eight `anti-slop` rules conflict with decoding at trust boundaries
+until those boundaries have schema parsers, so they do not gate outright. They
+are vendored and ratcheted instead: `.oxlintrc.ratchet.json` enables them and
+`tools/scripts/check-lint-ratchet.mjs`, part of `bun run lint`, compares the
+findings per rule and directory with `tools/oxlint/ratchet-baseline.txt`. A new
+finding fails the lint, a removed one has to be recorded with `--update`, and
+`--update` refuses to raise a rule's total. Nothing is suppressed inline.
+
+Counts when the ratchet started:
+
+| Rule | Findings |
+| --- | ---: |
+| `no-runtime-typeof` | 551 |
+| `require-safety-comment-for-type-assertion` | 516 |
+| `no-unknown-parameters` | 397 |
+| `no-known-value-widening` | 192 |
+| `no-shape-in-symbol-names` | 188 |
+| `no-unsafe-dictionary-type` | 84 |
+| `no-conditional-empty-object-spread` | 58 |
+| `no-unknown-returns` | 48 |
+
+Test code, harnesses and e2e drivers are not counted.
 
 ## Consequences
 

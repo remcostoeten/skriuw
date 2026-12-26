@@ -40,6 +40,7 @@ import { googleCalendarWrite, readCalendarEvent } from "@/platform/runtime/comma
 import { showToast } from "@/shared/ui/toast";
 import { commitOperations } from "@/store/commit";
 import { calendarRanges, deviceZone } from "./ranges";
+import { t } from "@/shared/i18n/translate";
 
 export type LoadedEventDetail = {
   master: CalendarEvent | null;
@@ -110,13 +111,13 @@ export async function moveOccurrence(
     return runWrite(
       store,
       googleSave(draft, { master, current, occurrence }, recurring ? "one" : "all"),
-      "The calendar did not move the event",
+      t("calendar.moveFailed"),
     );
   }
   const operations = recurring
     ? updateOneDateOperations(master, current, occurrence, draft, newId(), now)
     : updateEventOperations(master, draft, now);
-  return runWrite(store, operations, "The event was not moved");
+  return runWrite(store, operations, t("calendar.eventNotMoved"));
 }
 
 /**
@@ -193,8 +194,8 @@ export async function moveOccurrenceToCalendar(
     newId(),
     Date.now(),
   );
-  const ok = await runSteps(store, steps, "The event was not moved");
-  if (ok) showToast({ message: `Moved to ${to.name}.` });
+  const ok = await runSteps(store, steps, t("calendar.eventNotMoved"));
+  if (ok) showToast({ message: t("calendar.movedToCalendar", { name: to.name }) });
   return ok;
 }
 
@@ -216,7 +217,7 @@ export async function duplicateOccurrence(
     calendars,
     duplicateEventDraft(occurrence, master, zone, description),
   );
-  if (ok) showToast({ message: "Event duplicated." });
+  if (ok) showToast({ message: t("calendar.duplicated") });
   return ok;
 }
 
@@ -231,11 +232,11 @@ async function createCopy(
     ) ?? calendars.find((calendar) => calendar.access !== "reader");
   const targetDraft = writableCalendar ? { ...draft, calendarId: writableCalendar.id } : draft;
   return isRemoteCalendar(calendars, targetDraft.calendarId)
-    ? runWrite(store, googleSave(targetDraft, null, "all"), "The calendar did not copy the event")
+    ? runWrite(store, googleSave(targetDraft, null, "all"), t("calendar.copyFailed"))
     : runWrite(
         store,
         createEventOperations(targetDraft, calendars, newId(), Date.now()),
-        "The event was not copied",
+        t("calendar.eventNotCopied"),
       );
 }
 
@@ -248,7 +249,7 @@ let copiedEvent: EventOccurrence | null = null;
  */
 export function copyOccurrence(occurrence: EventOccurrence): void {
   copiedEvent = occurrence;
-  showToast({ message: "Event copied. Right-click a time or day to paste it." });
+  showToast({ message: t("calendar.copied") });
 }
 
 /**
@@ -278,7 +279,7 @@ export async function pasteOccurrence(
   const description = current?.details.description ?? master?.details.description ?? "";
   const draft = pastedEventDraft(source, master, target, zone, description);
   const ok = await createCopy(store, calendars, draft);
-  if (ok) showToast({ message: "Event pasted." });
+  if (ok) showToast({ message: t("calendar.pasted") });
   return ok;
 }
 
@@ -306,14 +307,14 @@ export async function setOccurrenceRepeat(
     return runWrite(
       store,
       googleSave(draft, { master, current, occurrence }, "all"),
-      "The calendar did not change the repeat",
+      t("calendar.repeatFailed"),
     );
   }
   const operations =
     occurrence.seriesId === null
       ? updateEventOperations(master, draft, Date.now())
       : updateAllDatesOperations(master, occurrence, draft, Date.now());
-  return runWrite(store, operations, "The repeat was not changed");
+  return runWrite(store, operations, t("calendar.repeatNotChanged"));
 }
 
 /**
@@ -336,14 +337,14 @@ export async function deleteOccurrence(
     return runWrite(
       store,
       googleDelete({ master, current, occurrence }, scope),
-      "The calendar did not delete the event",
+      t("calendar.deleteFailed"),
     );
   }
   const operations =
     recurring && scope === "one"
       ? deleteOneDateOperations(master, current, occurrence, newId(), now)
       : deleteEventOperations(master.id, now);
-  return runWrite(store, operations, "The event was not deleted");
+  return runWrite(store, operations, t("calendar.eventNotDeleted"));
 }
 
 export async function copyOccurrenceDetails(occurrence: EventOccurrence): Promise<void> {
@@ -364,8 +365,8 @@ export async function copyOccurrenceDetails(occurrence: EventOccurrence): Promis
   if (occurrence.location) lines.push(occurrence.location);
   try {
     await navigator.clipboard.writeText(lines.join("\n"));
-    showToast({ message: "Event details copied." });
+    showToast({ message: t("calendar.detailsCopied") });
   } catch {
-    showToast({ message: "Could not copy to clipboard." });
+    showToast({ message: t("calendar.clipboardFailed") });
   }
 }

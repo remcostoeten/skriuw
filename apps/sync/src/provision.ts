@@ -4,6 +4,7 @@ import {
   authenticateSyncRequest,
 } from "./access";
 import { readBoundedBytes } from "./bounded-body";
+import { logFailure } from "./log";
 import { type WorkspaceSyncState } from "./contracts";
 
 const MAX_PROVISION_BODY_BYTES = 1_024;
@@ -96,7 +97,8 @@ export async function handleSyncWorkspaceStateRequest(
   let state: WorkspaceSyncState;
   try {
     state = await dependencies.resolveWorkspace(workspaceId).workspaceState();
-  } catch {
+  } catch (error) {
+    logFailure("provision_failed", error);
     return errorResponse(503, "sync_service_unavailable");
   }
   if (

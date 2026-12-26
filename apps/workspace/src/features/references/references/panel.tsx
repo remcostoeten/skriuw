@@ -22,6 +22,7 @@ import {
   type ReferenceDetailEntry,
 } from "./panel-model";
 import type { ReferenceOperation } from "@skriuw/renderer-core/references/types";
+import { useT } from "@/shared/i18n/use-t";
 
 const noEntries: BacklinkEntry[] = [];
 const noDetails: ReferenceDetailEntry[] = [];
@@ -93,20 +94,22 @@ type BacklinksListProps = {
 };
 
 export function BacklinksList({ store, entries }: BacklinksListProps) {
+  const t = useT();
   return (
     <NoteList
       entries={entries}
-      emptyLabel="No notes link to this note."
+      emptyLabel={t("references.noBacklinks")}
       onOpenNote={(id) => activateNote(store, id)}
     />
   );
 }
 
 export function OutgoingNotesList({ store, entries }: BacklinksListProps) {
+  const t = useT();
   return (
     <NoteList
       entries={entries}
-      emptyLabel="This note doesn't link to any other notes."
+      emptyLabel={t("references.noOutgoing")}
       onOpenNote={(id) => activateNote(store, id)}
     />
   );
@@ -118,6 +121,7 @@ type DetailRowProps = {
 };
 
 function ReferenceDetailRow({ store, entry }: DetailRowProps) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -128,7 +132,6 @@ function ReferenceDetailRow({ store, entry }: DetailRowProps) {
   );
   const notes = useRendererSelector(store, selector, backlinksEqual);
   const sigil = entry.kind === "tag" ? "#" : "$";
-  const noun = entry.kind === "tag" ? "Tag" : "Person";
 
   function commit(operation: ReferenceOperation | null): void {
     if (operation) {
@@ -151,7 +154,10 @@ function ReferenceDetailRow({ store, entry }: DetailRowProps) {
       <div className="group flex items-center gap-1 rounded-md px-1 transition-colors duration-100 hover:bg-muted/30 focus-within:bg-muted/30">
         <button
           type="button"
-          aria-label={`Recolor ${noun.toLowerCase()} ${entry.name}`}
+          aria-label={t(
+            entry.kind === "tag" ? "references.recolorTagNamed" : "references.recolorPersonNamed",
+            { name: entry.name },
+          )}
           aria-expanded={picking}
           className="flex size-5 shrink-0 items-center justify-center rounded"
           onClick={() => setPicking((value) => !value)}
@@ -165,12 +171,16 @@ function ReferenceDetailRow({ store, entry }: DetailRowProps) {
                 : "border border-dashed border-muted-foreground/50",
             )}
             style={entry.color ? { backgroundColor: entry.color } : undefined}
+            data-color-sample
           />
         </button>
         {renaming ? (
           <InlineEdit
             defaultValue={entry.name}
-            ariaLabel={`Rename ${noun.toLowerCase()} ${entry.name}`}
+            ariaLabel={t(
+              entry.kind === "tag" ? "references.renameTagNamed" : "references.renamePersonNamed",
+              { name: entry.name },
+            )}
             onSubmit={submitRename}
             onCancel={() => setRenaming(false)}
             className="gap-0 px-0 py-0"
@@ -194,14 +204,19 @@ function ReferenceDetailRow({ store, entry }: DetailRowProps) {
         {!renaming && (
           <InlineConfirm
             size="sm"
-            confirmLabel="Delete"
+            confirmLabel={t("references.delete")}
             onConfirm={() => commit(buildDeleteReferenceOperation(entry))}
             className="shrink-0"
             renderIdle={(arm) => (
               <span className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-100 focus-within:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 group-focus-within:transition-none pointer-coarse:opacity-100">
                 <button
                   type="button"
-                  aria-label={`Rename ${noun.toLowerCase()} ${entry.name}`}
+                  aria-label={t(
+                    entry.kind === "tag"
+                      ? "references.renameTagNamed"
+                      : "references.renamePersonNamed",
+                    { name: entry.name },
+                  )}
                   className="flex size-5 items-center justify-center rounded text-muted-foreground hover:text-foreground pointer-coarse:size-11"
                   onClick={() => setRenaming(true)}
                 >
@@ -209,7 +224,12 @@ function ReferenceDetailRow({ store, entry }: DetailRowProps) {
                 </button>
                 <button
                   type="button"
-                  aria-label={`Delete ${noun.toLowerCase()} ${entry.name}`}
+                  aria-label={t(
+                    entry.kind === "tag"
+                      ? "references.deleteTagNamed"
+                      : "references.deletePersonNamed",
+                    { name: entry.name },
+                  )}
                   className="flex size-5 items-center justify-center rounded text-muted-foreground hover:text-destructive pointer-coarse:size-11"
                   onClick={arm}
                 >
@@ -223,7 +243,7 @@ function ReferenceDetailRow({ store, entry }: DetailRowProps) {
       {picking && (
         <ColorSwatchRow
           className="mx-2 mt-1.5"
-          label={`Color for ${entry.name}`}
+          label={t("references.colorFor", { name: entry.name })}
           value={entry.color}
           onChange={recolor}
         />
@@ -232,7 +252,7 @@ function ReferenceDetailRow({ store, entry }: DetailRowProps) {
         <div className="pl-3 pt-1">
           <NoteList
             entries={notes}
-            emptyLabel="No referencing notes."
+            emptyLabel={t("references.noReferencing")}
             onOpenNote={(id) => activateNote(store, id)}
           />
         </div>
@@ -247,8 +267,11 @@ type DetailListProps = {
 };
 
 export function ReferenceDetailLists({ store, details }: DetailListProps) {
+  const t = useT();
   if (details.length === 0) {
-    return <p className="m-0 text-[13px] text-muted-foreground">No tags or people yet.</p>;
+    return (
+      <p className="m-0 text-[13px] text-muted-foreground">{t("references.noTagsOrPeople")}</p>
+    );
   }
   return (
     <ul className="m-0 list-none space-y-1 p-0">

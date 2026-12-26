@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { WorkspacePrompt } from "@skriuw/renderer-core/contracts/workspace";
 import { showToast } from "@/shared/ui/toast";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
@@ -27,10 +28,10 @@ export function deletePrompt(store: RendererStore, prompt: WorkspacePrompt): voi
   showToast({
     message:
       prompt.builtInId === null
-        ? `Deleted “${prompt.name}”`
-        : `Reset “${prompt.name}” to the built-in`,
+        ? t("ai.promptDeleted", { name: prompt.name })
+        : t("ai.promptReset", { name: prompt.name }),
     action: {
-      label: "Undo",
+      label: t("ai.undo"),
       run: () => savePrompt(store, prompt),
     },
   });

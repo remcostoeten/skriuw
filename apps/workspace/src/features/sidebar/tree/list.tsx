@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { memo } from "react";
 import type { KeyboardEvent } from "react";
 import { isVirtualRow } from "@skriuw/renderer-core/store/tree-view";
@@ -38,6 +39,7 @@ export const TreeList = memo(function TreeList({
   pointer,
   onKeyDown,
 }: Props) {
+  const t = useT();
   const { rowPitch, treeWindow, onScroll } = useTreeViewport(
     store,
     treeRef,
@@ -53,7 +55,8 @@ export const TreeList = memo(function TreeList({
       className="relative min-h-0 flex-1 overflow-y-auto px-1.5"
       style={touchRows ? { touchAction: "pan-y" } : undefined}
       role="tree"
-      aria-label="Workspace"
+      aria-label={t("sidebar.workspaceTree")}
+      aria-multiselectable="true"
       tabIndex={-1}
       onFocus={(event) => {
         if (event.target === event.currentTarget) {

@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { AiCompletionRequest } from "@/contracts/ai";
@@ -74,6 +75,7 @@ function errorMessage(reason: unknown): string {
 }
 
 export function PromptPlaygroundView({ store, signal }: Props) {
+  const t = useT();
   const [prefill] = useState(takePlaygroundPrefill);
   const [systemPrompt, setSystemPrompt] = useState(prefill?.systemPrompt ?? "");
   const [promptKey, setPromptKey] = useState("");
@@ -144,7 +146,7 @@ export function PromptPlaygroundView({ store, signal }: Props) {
     [],
   );
 
-  const groups = useMemo(() => playgroundModelGroups(inventory), [inventory]);
+  const groups = useMemo(() => playgroundModelGroups(inventory), [inventory, t]);
   const selection = useMemo(
     () => selected ?? defaultPlaygroundSelection(groups, storedDefault),
     [groups, selected, storedDefault],
@@ -344,7 +346,7 @@ export function PromptPlaygroundView({ store, signal }: Props) {
           className="flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-[var(--radius)] border-none bg-transparent pl-1 pr-2 text-[12px] font-[560] text-theme-secondary transition-colors hover:bg-theme-hover hover:text-foreground"
         >
           <ChevronLeftIcon size={15} />
-          Back to notes
+          {t("ai.backToNotes")}
         </button>
         <span aria-hidden className="h-4 w-px shrink-0 bg-theme-divider" />
         <StarIcon size={14} className="shrink-0 text-theme-secondary" />
@@ -352,7 +354,7 @@ export function PromptPlaygroundView({ store, signal }: Props) {
           id="prompt-playground-title"
           className="min-w-0 truncate text-[13px] font-[650] tracking-[-0.01em] text-foreground"
         >
-          Prompt playground
+          {t("ai.playground")}
         </h1>
         <div className="ml-auto flex shrink-0 items-center">
           <WindowControlsSlot />
@@ -362,16 +364,19 @@ export function PromptPlaygroundView({ store, signal }: Props) {
       <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] overflow-y-auto">
         <div className="mx-auto w-[min(100%,860px)] px-[clamp(20px,4vw,40px)] pt-5">
           <div className={cn(paramLabelClass, "mb-2")}>
-            Prompt
+            {t("ai.prompt")}
             <Select
-              label="Prompt"
+              label={t("ai.prompt")}
               className="max-w-[280px]"
               value={promptKey}
               options={[
-                { value: "", label: "Blank" },
+                { value: "", label: t("ai.blank") },
                 ...promptEntries.map((entry) => ({
                   value: entry.key,
-                  label: entry.origin === "customised" ? `${entry.name} (modified)` : entry.name,
+                  label:
+                    entry.origin === "customised"
+                      ? t("ai.modifiedPrompt", { name: entry.name })
+                      : entry.name,
                 })),
               ]}
               disabled={streaming}
@@ -381,14 +386,14 @@ export function PromptPlaygroundView({ store, signal }: Props) {
           </div>
           <label className="mb-3 block">
             <span className="mb-1 block text-[11px] font-[560] text-theme-secondary">
-              System prompt
+              {t("ai.systemPrompt")}
             </span>
             <textarea
               className={promptFieldClass}
               rows={3}
               value={systemPrompt}
-              aria-label="System prompt"
-              placeholder="Optional instructions for the model"
+              aria-label={t("ai.systemPrompt")}
+              placeholder={t("ai.systemPlaceholder")}
               onChange={(event) => {
                 setPromptKey("");
                 setSystemPrompt(event.target.value);
@@ -397,23 +402,23 @@ export function PromptPlaygroundView({ store, signal }: Props) {
           </label>
           <label className="mb-3 block">
             <span className="mb-1 block text-[11px] font-[560] text-theme-secondary">
-              User prompt
+              {t("ai.userPrompt")}
             </span>
             <textarea
               className={cn(promptFieldClass, "min-h-[96px]")}
               rows={4}
               value={userPrompt}
-              aria-label="User prompt"
-              placeholder="Ask the model something…"
+              aria-label={t("ai.userPrompt")}
+              placeholder={t("ai.userPlaceholder")}
               onChange={(event) => setUserPrompt(event.target.value)}
             />
           </label>
 
           <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
             <div className={paramLabelClass}>
-              Model
+              {t("ai.model")}
               <Select
-                label="Model"
+                label={t("ai.model")}
                 className="max-w-[260px]"
                 value={modelValue}
                 options={groups.flatMap((group) =>
@@ -434,21 +439,21 @@ export function PromptPlaygroundView({ store, signal }: Props) {
               />
             </div>
             <label className={paramLabelClass}>
-              Temperature
+              {t("ai.temperature")}
               <input
-                aria-label="Temperature"
+                aria-label={t("ai.temperature")}
                 className={paramFieldClass}
                 inputMode="decimal"
-                placeholder="default"
+                placeholder={t("ai.temperatureDefault")}
                 value={temperatureRaw}
                 disabled={streaming}
                 onChange={(event) => setTemperatureRaw(event.target.value)}
               />
             </label>
             <label className={paramLabelClass}>
-              Max output bytes
+              {t("ai.maxOutputBytes")}
               <input
-                aria-label="Max output bytes"
+                aria-label={t("ai.maxOutputBytes")}
                 className={paramFieldClass}
                 inputMode="numeric"
                 placeholder={`${MAX_OUTPUT_BYTES}`}
@@ -461,26 +466,24 @@ export function PromptPlaygroundView({ store, signal }: Props) {
 
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <Button variant="primary" onClick={submit} disabled={streaming || byteError !== null}>
-              Run
+              {t("ai.run")}
             </Button>
             <Button onClick={cancelRun} disabled={!streaming}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button onClick={retry} disabled={streaming || lastRequestRef.current === null}>
-              Retry
+              {t("ai.retry")}
             </Button>
             <Button onClick={copyOutput} disabled={output.length === 0}>
-              {copied ? "Copied" : "Copy"}
+              {copied ? t("ai.copied") : t("ai.copy")}
             </Button>
             <Button
               onClick={clearRun}
               disabled={streaming ? false : output.length === 0 && run.phase === "idle"}
             >
-              Clear
+              {t("ai.clear")}
             </Button>
-            <span className="text-[10.5px] text-theme-secondary">
-              ⌘/Ctrl+Enter runs · Esc cancels
-            </span>
+            <span className="text-[10.5px] text-theme-secondary">{t("ai.playgroundKeys")}</span>
           </div>
 
           <p
@@ -506,10 +509,10 @@ export function PromptPlaygroundView({ store, signal }: Props) {
           <div className="h-full min-h-[160px] overflow-y-auto rounded-lg border border-border bg-background px-3 py-2.5 font-mono text-[12.5px] leading-[1.55] text-foreground">
             {output.length === 0 && (
               <span className="text-theme-dim">
-                {streaming ? "Waiting for the first token…" : "Output streams here."}
+                {streaming ? t("ai.firstToken") : t("ai.outputHere")}
               </span>
             )}
-            <div aria-label="Model output" className="whitespace-pre-wrap">
+            <div aria-label={t("ai.modelOutput")} className="whitespace-pre-wrap">
               {output}
             </div>
           </div>

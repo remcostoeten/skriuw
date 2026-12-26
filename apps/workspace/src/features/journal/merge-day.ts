@@ -9,13 +9,19 @@ import type {
   RendererState,
   RendererStore,
 } from "@skriuw/renderer-core/store/types";
-import { countWords, productSchema, serializeProductMarkdown } from "@/features/editor/schema";
+import {
+  countWords,
+  productSchema,
+  serializeProductMarkdown,
+  isReadableDocument,
+  parseStoredDocument,
+} from "@/features/editor/schema";
 import { documentSaveOperations, withFreshPastedTaskIdentities } from "@/features/editor/tasks";
 import { isNodeLocked, isNoteSealed } from "@/features/lock/lock";
 import { commitOperations, isRevisionConflict } from "@/store/commit";
 import { flushPendingWork } from "@/store/pending-work";
 
-export type MergeRefusal = "locked" | "ink" | "changed";
+export type MergeRefusal = "locked" | "ink" | "changed" | "unreadable";
 
 export type DayMerge = {
   primaryId: string;
@@ -45,8 +51,12 @@ export function mergeRefusal(
   const ids = [primaryId, extraId];
   if (ids.some((id) => isNoteSealed(state, id) || isNodeLocked(state, id))) return "locked";
   const extra = state.documents.get(extraId);
-  if (!extra || !state.documents.has(primaryId)) return "changed";
-  return productSchema.nodeFromJSON(extra.documentJson).attrs.drawing === null ? null : "ink";
+  const primary = state.documents.get(primaryId);
+  if (!extra || !primary) return "changed";
+  if (!isReadableDocument(primary.documentJson) || !isReadableDocument(extra.documentJson)) {
+    return "unreadable";
+  }
+  return parseStoredDocument(extra.documentJson).attrs.drawing === null ? null : "ink";
 }
 
 function withoutAnnotations(fragment: Fragment): Fragment {
@@ -97,8 +107,8 @@ export function mergeDayOperations(
   const extra = state.documents.get(extraId);
   if (!primary || !extra) return [];
   const document = mergedDayDocument(
-    productSchema.nodeFromJSON(primary.documentJson),
-    productSchema.nodeFromJSON(extra.documentJson),
+    parseStoredDocument(primary.documentJson),
+    parseStoredDocument(extra.documentJson),
   );
   const operations = documentSaveOperations(
     document,

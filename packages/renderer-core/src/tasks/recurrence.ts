@@ -11,7 +11,7 @@ export const RECURRENCE_SIGNIFIER = "🔁";
 
 type RecurrenceUnit = "day" | "week" | "month" | "year";
 
-type RecurrenceRule =
+export type RecurrenceRule =
   | { kind: "weekday" }
   | { kind: "interval"; count: number; unit: RecurrenceUnit };
 
@@ -64,7 +64,8 @@ function ruleText(rule: RecurrenceRule): string {
   return rule.count === 1 ? `every ${rule.unit}` : `every ${rule.count} ${rule.unit}s`;
 }
 
-function parseRule(recurrence: string): RecurrenceRule | null {
+/** The parts of a stored recurrence, or null for one Skriuw does not read. */
+export function parseRecurrence(recurrence: string): RecurrenceRule | null {
   const match = /^every (.+)$/.exec(recurrence);
   return match ? ruleFromWords(match[1] ?? "") : null;
 }
@@ -83,7 +84,7 @@ export function isRecurrence(value: unknown): value is string {
   if (typeof value !== "string") {
     return false;
   }
-  const rule = parseRule(value);
+  const rule = parseRecurrence(value);
   return rule !== null && ruleText(rule) === value;
 }
 
@@ -135,7 +136,7 @@ function addMonths(from: DateKey, months: number): DateKey {
  * nextOccurrence("every weekday", "2026-10-02"); // "2026-10-05"
  */
 export function nextOccurrence(recurrence: string, from: DateKey): DateKey | null {
-  const rule = parseRule(recurrence);
+  const rule = parseRecurrence(recurrence);
   if (rule === null || !isDateKey(from)) {
     return null;
   }
@@ -164,7 +165,7 @@ export function nextOccurrence(recurrence: string, from: DateKey): DateKey | nul
  * formatRecurrenceLabel("every 3 days"); // "Every 3 days"
  */
 export function formatRecurrenceLabel(recurrence: string): string {
-  const rule = parseRule(recurrence);
+  const rule = parseRecurrence(recurrence);
   if (rule === null) {
     return recurrence;
   }

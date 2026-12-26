@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { collectLocalImageSources } from "./images";
 import type { MarkdownTree } from "@/features/transfer/import/parsing/tree";
 import type { ImportBundle } from "@/features/transfer/import/parsing/bundle";
@@ -14,10 +15,6 @@ export type ImportPreviewCandidate = {
   sourcePropertyNoteCount: number;
   warningLines: string[];
 };
-
-function count(amount: number, noun: string): string {
-  return `${amount} ${noun}${amount === 1 ? "" : "s"}`;
-}
 
 export function buildImportPreviewCandidate(
   bundle: ImportBundle,
@@ -37,45 +34,45 @@ export function buildImportPreviewCandidate(
   );
   const warningLines = [
     ...(plan.duplicateTitles > 0
-      ? [`${count(plan.duplicateTitles, "duplicate title")} needs review`]
+      ? [t("transfer.duplicateTitlesReview", { count: plan.duplicateTitles })]
       : []),
     ...(plan.unresolvedReferences > 0
-      ? [
-          `${count(plan.unresolvedReferences, "ambiguous or unresolved wiki-link")} will stay as source text`,
-        ]
+      ? [t("transfer.wikiLinksStaySource", { count: plan.unresolvedReferences })]
       : []),
     ...(plan.remoteImages > 0
-      ? [`${count(plan.remoteImages, "remote image")} will stay blocked`]
+      ? [t("transfer.remoteStayBlocked", { count: plan.remoteImages })]
       : []),
     ...(plan.preservedSources > 0
-      ? [`${count(plan.preservedSources, "note")} will be kept in raw mode`]
+      ? [t("transfer.keptInRawMode", { count: plan.preservedSources })]
       : []),
-    ...(plan.journalDays > 0 ? [`${count(plan.journalDays, "day")} will go to the journal`] : []),
+    ...(plan.journalDays > 0 ? [t("transfer.daysToJournal", { count: plan.journalDays })] : []),
     ...(plan.journalConflicts > 0
-      ? [
-          `${count(plan.journalConflicts, "journal day")} will stay a note because the journal already has that date`,
-        ]
+      ? [t("transfer.journalDaysStayNotes", { count: plan.journalConflicts })]
       : []),
     ...(plan.updatedNotes > 0
-      ? [`${count(plan.updatedNotes, "previously imported note")} will be updated`]
+      ? [t("transfer.previousWillUpdate", { count: plan.updatedNotes })]
       : []),
     ...(plan.skippedDuplicates > 0
-      ? [`${count(plan.skippedDuplicates, "previously imported note")} will be skipped`]
+      ? [t("transfer.previousWillSkip", { count: plan.skippedDuplicates })]
       : []),
     ...(readableLocalImageCount !== undefined && localImageCount > readableLocalImageCount
-      ? [`${count(localImageCount - readableLocalImageCount, "unreadable image")} will be skipped`]
+      ? [
+          t("transfer.unreadableImagesWillSkip", {
+            count: localImageCount - readableLocalImageCount,
+          }),
+        ]
       : []),
     ...(plan.tagSkippedNotes > 0
-      ? [`Tags cannot attach to ${count(plan.tagSkippedNotes, "raw-preserved note")}`]
+      ? [t("transfer.tagsCannotAttach", { count: plan.tagSkippedNotes })]
       : []),
     ...(plan.tagPropertyNotes > 0
-      ? [`Tags will use a Tags property on ${count(plan.tagPropertyNotes, "raw-preserved note")}`]
+      ? [t("transfer.tagsAsProperty", { count: plan.tagPropertyNotes })]
       : []),
     ...(plan.skippedTags > 0
-      ? [`${count(plan.skippedTags, "invalid or oversized tag")} will be skipped`]
+      ? [t("transfer.invalidTagsWillSkip", { count: plan.skippedTags })]
       : []),
-    ...(tree.skipped > 0 ? [`${count(tree.skipped, "unreadable file")} will be skipped`] : []),
-    ...(tree.unsupported ?? []).map((path) => `${path}: unsupported attachment will be skipped`),
+    ...(tree.skipped > 0 ? [t("transfer.unreadableFilesWillSkip", { count: tree.skipped })] : []),
+    ...(tree.unsupported ?? []).map((path) => t("transfer.attachmentWillSkip", { path })),
     ...bundle.warnings.map((warning) =>
       warning.path ? `${warning.path}: ${warning.message}` : warning.message,
     ),

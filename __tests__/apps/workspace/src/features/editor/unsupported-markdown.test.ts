@@ -10,7 +10,7 @@ import { planMarkdownImport } from "@/features/transfer/markdown";
 import { buildRestoreDocument } from "@/features/history/restore";
 
 const frontmatter = "---\ntitle: Exact\naliases:\n  - one\n---\n\n# Body\n";
-const footnotes = "Text with a note[^source].\n\n[^source]: Exact source.\n";
+const unsupported = "---\ntitle: Raw\n---\n\nText with a note[^source].\n";
 
 test("frontmatter remains exact opaque source", () => {
   const document = parseProductMarkdown(frontmatter);
@@ -20,12 +20,13 @@ test("frontmatter remains exact opaque source", () => {
   assert.equal(serializeProductMarkdown(document), frontmatter);
 });
 
-test("footnotes remain exact opaque source", () => {
-  const document = parseProductMarkdown(footnotes);
+test("footnotes parse as structured nodes", () => {
+  const markdown = "Text with a note[^source].\n\n[^source]: Exact source.";
+  const document = parseProductMarkdown(markdown);
 
-  assert.equal(requiresLosslessMarkdownSource(footnotes), true);
-  assert.equal(hasLosslessMarkdownDocument(document.toJSON()), true);
-  assert.equal(serializeProductMarkdown(document), footnotes);
+  assert.equal(requiresLosslessMarkdownSource(markdown), false);
+  assert.equal(hasLosslessMarkdownDocument(document.toJSON()), false);
+  assert.equal(serializeProductMarkdown(document), markdown);
 });
 
 test("history restore keeps unsupported Markdown byte-for-byte", () => {
@@ -39,7 +40,7 @@ test("Markdown import reports notes preserved in raw mode", () => {
   const plan = planMarkdownImport(
     {
       directories: [],
-      files: [{ relativePath: "Exact.md", content: footnotes }],
+      files: [{ relativePath: "Exact.md", content: unsupported }],
       skipped: 0,
     },
     1,
@@ -49,6 +50,6 @@ test("Markdown import reports notes preserved in raw mode", () => {
   assert.equal(plan.preservedSources, 1);
   assert.equal(
     plan.contentOperations[0]?.type === "save_document" ? plan.contentOperations[0].markdown : null,
-    footnotes,
+    unsupported,
   );
 });

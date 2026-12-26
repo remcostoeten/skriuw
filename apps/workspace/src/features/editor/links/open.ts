@@ -1,6 +1,7 @@
 import { openExternalUrl, openLinkInApp } from "@/platform/runtime/external-links";
 import type { WorkspaceSettings } from "@skriuw/renderer-core/contracts/workspace";
 import { opensLinksInApp } from "@/features/settings/settings-model";
+import { t } from "@/shared/i18n/translate";
 
 export type LinkTarget = "app" | "system";
 
@@ -14,7 +15,7 @@ export function otherLinkTarget(target: LinkTarget): LinkTarget {
 }
 
 export function linkTargetLabel(target: LinkTarget): string {
-  return target === "app" ? "Open in Skriuw" : "Open in browser";
+  return target === "app" ? t("editor.openInSkriuw") : t("editor.openInBrowser");
 }
 
 export function openLinkAt(target: LinkTarget, href: string): Promise<void> {

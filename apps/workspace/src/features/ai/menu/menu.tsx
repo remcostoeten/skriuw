@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import {
   useEffect,
   useId,
@@ -116,6 +117,8 @@ type AiMenuProps = {
   from: number;
   to: number;
   hasSelection: boolean;
+  offered: (action: AiEditorAction) => boolean;
+  contextFor: (action: AiEditorAction) => string;
   /** The text a selection action would be given, for the request preview. */
   selectionInput: string;
   noteInput: string;
@@ -146,6 +149,8 @@ export function AiMenu({
   from,
   to,
   hasSelection,
+  offered,
+  contextFor,
   selectionInput,
   noteInput,
   modelLabel,
@@ -159,6 +164,7 @@ export function AiMenu({
   onDictate,
   onClose,
 }: AiMenuProps) {
+  const t = useT();
   const geometry = useRangeGeometry(getView, from, to);
   const [pending, setPending] = useState<AiEditorAction | null>(initialAction);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -209,7 +215,7 @@ export function AiMenu({
         ref={containerRef}
         className="w-[min(380px,calc(100vw-24px))] overflow-hidden rounded-[calc(var(--radius)+3px)] border border-border bg-popover font-sans text-popover-foreground shadow-[0_14px_40px_hsl(var(--scrim)/0.3)]"
         role="dialog"
-        aria-label="AI actions"
+        aria-label={t("ai.actions")}
         aria-modal="false"
         initial={{ opacity: 0, scale: 0.97, y: 4 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -238,6 +244,7 @@ export function AiMenu({
             >
               <AiMenuList
                 hasSelection={hasSelection}
+                offered={offered}
                 blocked={blocked}
                 modelLabel={modelLabel}
                 onChangeModel={onChangeModel}
@@ -264,6 +271,7 @@ export function AiMenu({
               <AiMenuCompose
                 action={pending}
                 input={pending.scope === "selection" ? selectionInput : noteInput}
+                context={contextFor(pending)}
                 modelLabel={modelLabel}
                 remote={remote}
                 blocked={blocked}
@@ -282,6 +290,7 @@ export function AiMenu({
 
 type ListProps = {
   hasSelection: boolean;
+  offered: (action: AiEditorAction) => boolean;
   blocked: string | null;
   modelLabel: string | null;
   onChangeModel: () => void;
@@ -297,6 +306,7 @@ function dictateKeys(): string[] {
 
 function AiMenuList({
   hasSelection,
+  offered,
   blocked,
   modelLabel,
   onChangeModel,
@@ -305,9 +315,10 @@ function AiMenuList({
   onDictate,
   onPick,
 }: ListProps) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const listboxId = useId();
-  const all = useMemo(() => aiMenuRows(hasSelection), [hasSelection]);
+  const all = useMemo(() => aiMenuRows(hasSelection, offered), [hasSelection, offered, t]);
   const rows = useMemo(() => filterAiMenuRows(all, query), [all, query]);
 
   const { activeIndex, listRef, onKeyDown, setActiveIndex } = useListboxNavigation({
@@ -333,8 +344,9 @@ function AiMenuList({
             setActiveIndex(0);
           }}
           onKeyDown={onKeyDown}
-          placeholder="Rewrite, translate, extract tasks…"
+          placeholder={t("ai.searchPlaceholder")}
           role="combobox"
+          aria-label={t("ai.searchActions")}
           aria-expanded="true"
           aria-controls={listboxId}
           aria-autocomplete="list"
@@ -348,20 +360,23 @@ function AiMenuList({
           onClick={onDictate}
         >
           <MicIcon size={14} className="flex-none text-muted-foreground" aria-hidden="true" />
-          <span className="flex-auto">Dictate</span>
+          <span className="flex-auto">{t("ai.dictate")}</span>
           <KeyCaps keys={dictateKeys()} />
         </button>
       )}
+      <p role="status" className="sr-only">
+        {t("ai.actionCount", { count: rows.length })}
+      </p>
       <div
         ref={listRef}
         id={listboxId}
         role="listbox"
-        aria-label="AI actions"
+        aria-label={t("ai.actions")}
         className="max-h-[max(120px,min(46dvh,calc(var(--ai-menu-room,100dvh)-96px)))] overflow-y-auto p-[5px] [scrollbar-width:thin]"
       >
         {rows.length === 0 ? (
           <p className="px-4 py-[34px] text-center text-[13px] text-muted-foreground">
-            No AI action matches “{query}”
+            {t("ai.noActionMatches", { query })}
           </p>
         ) : (
           rows.map((row, index) => (
@@ -412,14 +427,14 @@ function AiMenuList({
       )}
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-border/80 px-3 py-[7px] text-[11px]">
         <span className="min-w-0 flex-[0_1_auto] overflow-hidden text-ellipsis whitespace-nowrap text-[11px] text-muted-foreground">
-          {modelLabel ?? "No model chosen"}
+          {modelLabel ?? t("ai.noModelChosen")}
         </span>
         <button
           type="button"
           className="-mx-0.5 -my-[3px] rounded-lg bg-foreground/7 px-2 py-[3px] text-[11px] text-foreground/85 transition-colors duration-[110ms] hover:bg-foreground/12 hover:text-foreground focus-visible:bg-foreground/16 focus-visible:text-foreground"
           onClick={onChangeModel}
         >
-          Change model
+          {t("ai.changeModel")}
         </button>
         <span className="ml-auto flex gap-2.5">
           <button
@@ -427,7 +442,7 @@ function AiMenuList({
             className="-mx-0.5 -my-[3px] rounded-lg bg-foreground/7 px-2 py-[3px] text-[11px] text-foreground/85 transition-colors duration-[110ms] hover:bg-foreground/12 hover:text-foreground focus-visible:bg-foreground/16 focus-visible:text-foreground"
             onClick={onOpenPrompts}
           >
-            Prompts
+            {t("ai.prompts")}
           </button>
           <button
             type="button"
@@ -435,14 +450,14 @@ function AiMenuList({
             onClick={onOpenSettings}
           >
             <SettingsIcon size={12} aria-hidden="true" />
-            AI settings
+            {t("ai.settings")}
           </button>
         </span>
       </div>
       <div className="flex gap-3 border-t border-border/80 px-3 py-[7px] text-[11px] text-muted-foreground">
-        <span>↑↓ navigate</span>
-        <span>↵ run</span>
-        <span className="ml-auto">esc close</span>
+        <span>{t("ai.keyNavigate")}</span>
+        <span>{t("ai.keyRun")}</span>
+        <span className="ml-auto">{t("ai.keyClose")}</span>
       </div>
     </div>
   );
@@ -451,6 +466,7 @@ function AiMenuList({
 type ComposeProps = {
   action: AiEditorAction;
   input: string;
+  context: string;
   modelLabel: string | null;
   remote: boolean;
   blocked: string | null;
@@ -463,6 +479,7 @@ type ComposeProps = {
 function AiMenuCompose({
   action,
   input,
+  context,
   modelLabel,
   remote,
   blocked,
@@ -471,6 +488,7 @@ function AiMenuCompose({
   onChangeModel,
   onRun,
 }: ComposeProps) {
+  const t = useT();
   const [instruction, setInstruction] = useState("");
   const [showPayload, setShowPayload] = useState(false);
   // Only the instruction's own problem disables Run. A refusal from the last
@@ -489,14 +507,14 @@ function AiMenuCompose({
             className="-mx-1 -my-0.5 cursor-pointer rounded-[3px] px-1 py-0.5 text-[11px] text-theme-secondary hover:text-foreground focus-visible:bg-foreground/14 focus-visible:text-foreground"
             onClick={onBack}
           >
-            ← All actions
+            {t("ai.allActions")}
           </button>
         )}
         <span className="text-[13px] font-[560] text-foreground">{action.label}</span>
       </div>
       <label className="flex flex-col gap-[5px] px-3 pt-[11px] pb-[9px]">
         <span className="text-[11px] font-[560] text-theme-secondary">
-          {shape?.label ?? "Instruction"}
+          {shape?.label ?? t("ai.inputInstruction")}
         </span>
         <input
           autoFocus
@@ -523,14 +541,14 @@ function AiMenuCompose({
         aria-expanded={showPayload}
         onClick={() => setShowPayload((open) => !open)}
       >
-        {showPayload ? "Hide" : "Show"} exactly what is sent
+        {showPayload ? t("ai.hideSending") : t("ai.showSending")}
       </button>
       {showPayload && (
         <pre
           className="mx-3 mb-[9px] max-h-[150px] overflow-y-auto whitespace-pre-wrap rounded-lg border border-border bg-background px-2.5 py-2 font-mono text-[11.5px] leading-[1.55] text-foreground/85 [overflow-wrap:anywhere]"
-          aria-label="Request preview"
+          aria-label={t("ai.requestPreview")}
         >
-          {aiActionUserPrompt(action, input, instruction)}
+          {aiActionUserPrompt(action, input, instruction, context)}
         </pre>
       )}
       <div className="flex items-center gap-[9px] border-t border-border/80 px-3 py-[9px]">
@@ -540,21 +558,21 @@ function AiMenuCompose({
           disabled={instructionError !== null}
           onClick={() => onRun(instruction)}
         >
-          Run
+          {t("ai.run")}
         </button>
         <span className="min-w-0 flex-auto overflow-hidden text-ellipsis whitespace-nowrap text-[11px] text-muted-foreground">
           {modelLabel === null
-            ? "No model chosen"
+            ? t("ai.noModelChosen")
             : remote
-              ? `${modelLabel} · leaves your device`
-              : `${modelLabel} · on your device`}
+              ? t("ai.leavesDevice", { model: modelLabel })
+              : t("ai.onDevice", { model: modelLabel })}
         </span>
         <button
           type="button"
           className="-mx-0.5 -my-[3px] rounded-lg bg-foreground/7 px-2 py-[3px] text-[11px] text-foreground/85 transition-colors duration-[110ms] hover:bg-foreground/12 hover:text-foreground focus-visible:bg-foreground/16 focus-visible:text-foreground"
           onClick={onChangeModel}
         >
-          Change
+          {t("ai.change")}
         </button>
       </div>
     </div>

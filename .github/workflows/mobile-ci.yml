@@ -12,6 +12,7 @@ on:
         paths: &mobile-paths
             - "apps/mobile/**"
             - "packages/renderer-core/**"
+            - "packages/shared/**"
             - "packages/theme/**"
             - "packages/icons/**"
             - "crates/skriuw-mobile/**"

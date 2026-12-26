@@ -1,3 +1,4 @@
+import { parseBlockEmbedSyntax } from "@skriuw/renderer-core/references/block-anchors";
 import { InputRule } from "prosemirror-inputrules";
 import type { Attrs, MarkType, Node as ProseMirrorNode, NodeType } from "prosemirror-model";
 import {
@@ -253,5 +254,33 @@ export function diagramInputRule(): InputRule {
     });
     if (position !== null) tr.setSelection(NodeSelection.create(tr.doc, position));
     return tr.scrollIntoView();
+  });
+}
+
+const TYPED_BLOCK_EMBED = /!\[\[[^[\]\n\ufffc]+#\^[A-Za-z0-9-]{1,64}\]\]$/;
+
+/**
+ * @name blockEmbedInputRule
+ * @description Typing the last bracket of `![[Note#^id]]` on a line of its own
+ * turns that line into a block embed.
+ *
+ * @example
+ * inputRules({ rules: [blockEmbedInputRule()] });
+ */
+export function blockEmbedInputRule(): InputRule {
+  return new InputRule(atLineStart(TYPED_BLOCK_EMBED), (state, match, start, end) => {
+    const reference = parseBlockEmbedSyntax(match[0]);
+    const tr = reference && removeTriggerAndIsolateLine(state, start, end);
+    const embed = productSchema.nodes.block_embed;
+    const paragraph = productSchema.nodes.paragraph;
+    if (!reference || !tr || !embed || !paragraph) return null;
+    const { $from } = tr.selection;
+    const parent = $from.node(-1);
+    if ($from.parent.content.size > 0) return null;
+    if (!parent.canReplaceWith($from.index(-1), $from.indexAfter(-1), embed)) return null;
+    const at = $from.before();
+    const node = embed.create(reference);
+    tr.replaceWith(at, $from.after(), [node, paragraph.create()]);
+    return tr.setSelection(TextSelection.create(tr.doc, at + node.nodeSize + 1));
   });
 }

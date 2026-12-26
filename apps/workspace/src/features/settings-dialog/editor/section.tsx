@@ -1,6 +1,7 @@
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { MathMacrosSettings } from "@/features/settings-dialog/editor/math-macros";
 import { ReminderNotificationsSetting } from "@/features/settings-dialog/editor/reminder-notifications";
-import { settingsCopy } from "@/shared/ui/settings-copy";
 import { useEffect, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { isBrowserRuntime } from "@/platform/runtime/runtime";
@@ -42,13 +43,19 @@ const BROWSER_RUNTIME = isBrowserRuntime();
 
 const CUSTOM_GOAL = "custom";
 
-const WORD_GOAL_OPTIONS: readonly SelectOption<string>[] = [
-  { value: "0", label: "Off" },
-  ...WORD_GOAL_PRESETS.map((words) => ({ value: `${words}`, label: `${words} words` })),
-  { value: CUSTOM_GOAL, label: "Custom" },
-];
+function wordGoalOptions(): readonly SelectOption<string>[] {
+  return [
+    { value: "0", label: t("settingsEditor.goalOff") },
+    ...WORD_GOAL_PRESETS.map((words) => ({
+      value: `${words}`,
+      label: t("settingsEditor.goalWords", { words }),
+    })),
+    { value: CUSTOM_GOAL, label: t("settingsEditor.goalCustom") },
+  ];
+}
 
 export function EditorSection({ store }: SectionProps) {
+  const t = useT();
   const { settings, change, changed } = useEditableSettings(store);
   const coarsePointer = useMediaQuery(COARSE_POINTER_QUERY);
 
@@ -73,10 +80,14 @@ export function EditorSection({ store }: SectionProps) {
   }
 
   return (
-    <section aria-label="Editor preferences" className={settingsSection} onKeyDown={handleKeyDown}>
+    <section
+      aria-label={t("settingsEditor.preferences")}
+      className={settingsSection}
+      onKeyDown={handleKeyDown}
+    >
       <SettingsGroup
         id="typography"
-        title="Typography"
+        title={t("settingsEditor.typography")}
         preview={
           <EditorTypePreview
             font={settings.editorFont}
@@ -86,19 +97,19 @@ export function EditorSection({ store }: SectionProps) {
             vimCursorBlink={settings.vimCursorBlink}
           />
         }
-        keywords="font sans serif mono line spacing cozy comfortable relaxed"
+        keywords={t("settingsEditor.typographyKeywords")}
       >
         <SettingSegmented
-          label="Editor font"
-          detail={settingsCopy.editor.usedForNoteContentInThe}
+          label={t("settingsEditor.editorFont")}
+          detail={t("settingsEditor.usedForNoteContentInThe")}
           value={settings.editorFont}
           options={EDITOR_FONT_OPTIONS}
           changed={changed("editorFont")}
           onChange={(value) => change("editorFont", value)}
         />
         <SettingSegmented
-          label="Line spacing"
-          detail={settingsCopy.editor.howMuchRoomEachLineOf}
+          label={t("settingsEditor.lineSpacing")}
+          detail={t("settingsEditor.howMuchRoomEachLineOf")}
           value={settings.editorLineHeight}
           options={EDITOR_LINE_HEIGHT_OPTIONS}
           changed={changed("editorLineHeight")}
@@ -107,8 +118,8 @@ export function EditorSection({ store }: SectionProps) {
       </SettingsGroup>
       <SettingsGroup
         id="writing"
-        title="Writing"
-        keywords="placeholder vim modal line numbers gutter"
+        title={t("settingsEditor.writing")}
+        keywords={t("settingsEditor.writingKeywords")}
       >
         <PlaceholderField
           store={store}
@@ -116,22 +127,22 @@ export function EditorSection({ store }: SectionProps) {
           changed={changed("editorPlaceholder")}
         />
         <SettingToggle
-          label={settingsCopy.editor.defaultToRawMarkdown}
-          detail={settingsCopy.editor.newNotesOpenInTheRaw}
+          label={t("settingsEditor.defaultToRawMarkdown")}
+          detail={t("settingsEditor.newNotesOpenInTheRaw")}
           checked={settings.editorDefaultRawMode}
           changed={changed("editorDefaultRawMode")}
           onChange={(checked) => change("editorDefaultRawMode", checked)}
         />
         <SettingToggle
-          label="Line numbers"
-          detail="Number every line in the left margin of the rendered editor. Each line of a code block counts, and an image or table row counts as one."
+          label={t("settingsEditor.lineNumbers")}
+          detail={t("settingsEditor.lineNumbersDetail")}
           checked={settings.editorLineNumbers}
           changed={changed("editorLineNumbers")}
           onChange={(checked) => change("editorLineNumbers", checked)}
         />
         <SettingToggle
-          label="Line numbers in raw Markdown"
-          detail="Number every row in the raw Markdown editor."
+          label={t("settingsEditor.rawLineNumbers")}
+          detail={t("settingsEditor.rawLineNumbersDetail")}
           checked={settings.showLineNumbers}
           changed={changed("showLineNumbers")}
           onChange={(checked) => change("showLineNumbers", checked)}
@@ -139,23 +150,23 @@ export function EditorSection({ store }: SectionProps) {
         {coarsePointer ? null : (
           <>
             <SettingToggle
-              label="Vim keybindings"
-              detail={settingsCopy.editor.modalEditingInBothEditorsNormal}
+              label={t("settingsEditor.vimKeybindings")}
+              detail={t("settingsEditor.modalEditingInBothEditorsNormal")}
               checked={settings.vimMode}
               changed={changed("vimMode")}
               onChange={(checked) => change("vimMode", checked)}
             />
             <SettingSegmented
-              label="Vim cursor"
-              detail={settingsCopy.editor.theCursorShapeUsedInNormal}
+              label={t("settingsEditor.vimCursor")}
+              detail={t("settingsEditor.theCursorStyleUsedInNormal")}
               value={settings.vimCursorStyle}
               options={VIM_CURSOR_STYLE_OPTIONS}
               changed={changed("vimCursorStyle")}
               onChange={(value) => change("vimCursorStyle", value)}
             />
             <SettingToggle
-              label={settingsCopy.editor.blinkVimCursor}
-              detail={settingsCopy.editor.blinkTheNormalmodeCursorInBoth}
+              label={t("settingsEditor.blinkVimCursor")}
+              detail={t("settingsEditor.blinkTheNormalmodeCursorInBoth")}
               checked={settings.vimCursorBlink}
               changed={changed("vimCursorBlink")}
               onChange={(checked) => change("vimCursorBlink", checked)}
@@ -163,17 +174,21 @@ export function EditorSection({ store }: SectionProps) {
           </>
         )}
       </SettingsGroup>
-      <SettingsGroup id="focus" title="Focus" keywords="typewriter dim paragraphs">
+      <SettingsGroup
+        id="focus"
+        title={t("settingsEditor.focus")}
+        keywords={t("settingsEditor.focusKeywords")}
+      >
         <SettingToggle
-          label="Typewriter scrolling"
-          detail={settingsCopy.editor.keepTheLineYouAreTyping}
+          label={t("settingsEditor.typewriterScrolling")}
+          detail={t("settingsEditor.keepTheLineYouAreTyping")}
           checked={settings.typewriterScrolling}
           changed={changed("typewriterScrolling")}
           onChange={(checked) => change("typewriterScrolling", checked)}
         />
         <SettingToggle
-          label={settingsCopy.editor.dimOtherParagraphsInFocusMode}
-          detail={settingsCopy.editor.focusModeModshiftfFadesEveryBlock}
+          label={t("settingsEditor.dimOtherParagraphsInFocusMode")}
+          detail={t("settingsEditor.focusModeModshiftfFadesEveryBlock")}
           checked={settings.focusDimParagraphs}
           changed={changed("focusDimParagraphs")}
           onChange={(checked) => change("focusDimParagraphs", checked)}
@@ -181,27 +196,29 @@ export function EditorSection({ store }: SectionProps) {
       </SettingsGroup>
       <SettingsGroup
         id="blocks"
-        title={BROWSER_RUNTIME ? "Blocks and tabs" : "Blocks, tabs and links"}
-        keywords="block handle drag gutter tabs links browser"
+        title={
+          BROWSER_RUNTIME ? t("settingsEditor.blocksAndTabs") : t("settingsEditor.blocksTabsLinks")
+        }
+        keywords={t("settingsEditor.blocksKeywords")}
       >
         <SettingToggle
-          label={settingsCopy.editor.blockHandleOnHover}
-          detail={settingsCopy.editor.hoveringABlockShowsAGutter}
+          label={t("settingsEditor.blockHandleOnHover")}
+          detail={t("settingsEditor.hoveringABlockShowsAGutter")}
           checked={settings.blockDragHandle}
           changed={changed("blockDragHandle")}
           onChange={(checked) => change("blockDragHandle", checked)}
         />
         <SettingToggle
-          label={settingsCopy.editor.openNotesInTabs}
-          detail={settingsCopy.editor.everyNoteYouOpenGetsIts}
+          label={t("settingsEditor.openNotesInTabs")}
+          detail={t("settingsEditor.everyNoteYouOpenGetsIts")}
           checked={settings.openNotesInTabs}
           changed={changed("openNotesInTabs")}
           onChange={(checked) => change("openNotesInTabs", checked)}
         />
         {BROWSER_RUNTIME ? null : (
           <SettingToggle
-            label={settingsCopy.editor.openLinksInSkriuw}
-            detail={settingsCopy.editor.linksOpenInASkriuwBrowser}
+            label={t("settingsEditor.openLinksInSkriuw")}
+            detail={t("settingsEditor.linksOpenInASkriuwBrowser")}
             checked={settings.openLinksInApp}
             changed={changed("openLinksInApp")}
             onChange={(checked) => change("openLinksInApp", checked)}
@@ -210,12 +227,12 @@ export function EditorSection({ store }: SectionProps) {
       </SettingsGroup>
       <SettingsGroup
         id="journal"
-        title="Journal"
-        keywords="daily word goal target count streak calendar preview events"
+        title={t("settingsEditor.journal")}
+        keywords={t("settingsEditor.journalKeywords")}
       >
         <SettingToggle
-          label="Calendar preview"
-          detail="Replace the Journal with a calendar that holds your diary, your tasks and your own events."
+          label={t("settingsEditor.calendarPreview")}
+          detail={t("settingsEditor.calendarPreviewDetail")}
           checked={settings.calendarPreview}
           changed={changed("calendarPreview")}
           onChange={(checked) => change("calendarPreview", checked)}
@@ -235,6 +252,7 @@ type Props = {
 };
 
 function PlaceholderField({ store, settings, changed }: Props) {
+  const t = useT();
   const [value, setValue] = useState(settings.editorPlaceholder);
 
   useEffect(() => {
@@ -246,8 +264,8 @@ function PlaceholderField({ store, settings, changed }: Props) {
       as="label"
       htmlFor="settings-placeholder"
       className={settingsInputRow}
-      label={settingsCopy.editor.emptyNotePrompt}
-      detail={settingsCopy.editor.shownBeforeANoteHasContent}
+      label={t("settingsEditor.emptyNotePrompt")}
+      detail={t("settingsEditor.shownBeforeANoteHasContent")}
       changed={changed}
     >
       <input
@@ -269,6 +287,7 @@ function PlaceholderField({ store, settings, changed }: Props) {
 }
 
 function WordGoalSetting({ store }: { store: SectionProps["store"] }) {
+  const t = useT();
   const history = useRendererSelector(store, selectWordGoalHistory);
   const goal = wordGoalOn(history, todayKey()) ?? 0;
   const isPreset = goal === 0 || WORD_GOAL_PRESETS.includes(goal);
@@ -301,8 +320,8 @@ function WordGoalSetting({ store }: { store: SectionProps["store"] }) {
   return (
     <SettingsRow
       className={settingsInputRow}
-      label={settingsCopy.editor.dailyWordGoal}
-      detail={settingsCopy.editor.showsQuietProgressInTheJournal}
+      label={t("settingsEditor.dailyWordGoal")}
+      detail={t("settingsEditor.showsQuietProgressInTheJournal")}
       changed={goal !== 0}
     >
       <span className="flex shrink-0 items-center gap-2">
@@ -310,11 +329,11 @@ function WordGoalSetting({ store }: { store: SectionProps["store"] }) {
           <input
             type="text"
             inputMode="numeric"
-            aria-label={settingsCopy.editor.customDailyWordGoal}
+            aria-label={t("settingsEditor.customDailyWordGoal")}
             data-directional-focus
             className={cn(settingsTextInput, "w-20 tabular-nums")}
             value={draft}
-            placeholder={`1 to ${MAX_WORD_GOAL}`}
+            placeholder={t("settingsEditor.goalRange", { max: MAX_WORD_GOAL })}
             onChange={(event) => setDraft(event.currentTarget.value)}
             onBlur={commitDraft}
             onKeyDown={(event) => {
@@ -326,9 +345,9 @@ function WordGoalSetting({ store }: { store: SectionProps["store"] }) {
           />
         )}
         <Select
-          label={settingsCopy.editor.dailyWordGoal}
+          label={t("settingsEditor.dailyWordGoal")}
           value={choice}
-          options={WORD_GOAL_OPTIONS}
+          options={wordGoalOptions()}
           onChange={choose}
           align="end"
         />

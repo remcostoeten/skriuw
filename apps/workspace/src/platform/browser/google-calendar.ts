@@ -1,5 +1,6 @@
 import type { CalendarConnection, MirrorCalendar } from "@skriuw/renderer-core/contracts/workspace";
 import type { GoogleCalendarWrite } from "@skriuw/renderer-core/calendar/google-writes";
+import { t } from "@/shared/i18n/translate";
 import {
   GRAPH_API,
   OutlookStatus,
@@ -72,7 +73,7 @@ let interactive = 0;
 
 function clientId(): string {
   const id = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
-  if (!id) throw new Error("This build has no Google client. Set VITE_GOOGLE_CLIENT_ID.");
+  if (!id) throw new Error(t("shared.noGoogleClient"));
   return id;
 }
 
@@ -89,11 +90,11 @@ function loadIdentity(): Promise<GoogleIdentity> {
     script.onload = () => {
       const loaded = loadedIdentity();
       if (loaded) resolve(loaded);
-      else reject(new Error("Google sign-in did not load."));
+      else reject(new Error(t("shared.googleDidNotLoad")));
     };
     script.onerror = () => {
       identity = null;
-      reject(new Error("Google sign-in could not load. Check the connection."));
+      reject(new Error(t("shared.googleCouldNotLoad")));
     };
     document.head.append(script);
   });
@@ -135,15 +136,15 @@ async function requestToken(
         if (response.access_token) {
           resolve({ token: response.access_token, lifetime: response.expires_in ?? 3_600 });
         } else {
-          reject(new Error(response.error ?? "Google did not grant access."));
+          reject(new Error(response.error ?? t("shared.googleNoAccess")));
         }
       },
       error_callback: (error) =>
         reject(
           new Error(
             error.type === "popup_closed"
-              ? "The Google window was closed."
-              : (error.message ?? "Google sign-in was blocked. Allow pop-ups and try again."),
+              ? t("shared.googleWindowClosed")
+              : (error.message ?? t("shared.googleBlocked")),
           ),
         ),
     });
@@ -154,7 +155,7 @@ async function requestToken(
 async function accessToken(connection: CalendarConnection, fresh: boolean): Promise<string> {
   const cached = readTokens()[connection.id];
   if (!fresh && cached && cached.until > Date.now()) return cached.token;
-  if (interactive === 0) throw new Error("Sign in to Google again to keep this calendar in sync.");
+  if (interactive === 0) throw new Error(t("shared.googleSignInAgain"));
   const granted = await requestToken("", connection.account);
   saveToken(connection.id, granted.token, granted.lifetime);
   return granted.token;
@@ -187,12 +188,12 @@ async function call(
       }
       throw new GoogleStatus(
         response.status,
-        `Google answered ${response.status}. ${reason}`.trim(),
+        t("shared.googleAnswered", { status: response.status, reason }).trim(),
       );
     }
     return text.trim() === "" ? null : (JSON.parse(text) as Record<string, unknown>);
   }
-  throw new Error("Google refused the sign-in twice.");
+  throw new Error(t("shared.googleRefusedTwice"));
 }
 
 async function pages(
@@ -452,7 +453,7 @@ async function sendWrite(change: GoogleCalendarWrite): Promise<void> {
   const connection = (await browserGoogleConnections()).find(
     (item) => item.id === plan.calendar.connectionId,
   );
-  if (!connection) throw new Error("That account is no longer connected.");
+  if (!connection) throw new Error(t("shared.accountDisconnected"));
   try {
     if (connection.provider === "outlook") {
       await outlookCall(connection, plan.method, plan.url, plan.body);
@@ -488,7 +489,7 @@ export async function browserGoogleEvent(eventId: string): Promise<Record<string
   const connection = (await browserGoogleConnections()).find(
     (item) => item.id === plan.calendar.connectionId,
   );
-  if (!connection) throw new Error("That Google account is no longer connected.");
+  if (!connection) throw new Error(t("shared.googleAccountDisconnected"));
   return call(connection, plan.method, plan.url);
 }
 

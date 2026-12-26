@@ -1,15 +1,19 @@
+import { t } from "@/shared/i18n/translate";
 import type { MarkdownTree } from "@/features/transfer/import/parsing/tree";
-import { sanitizeFileName } from "@/features/transfer/export/entries";
-import type {
-  ImportBundle,
-  ImportSourceAdapter,
-  ImportedNote,
-  ImportWarning,
+import { imageFileExtension, sanitizeFileName } from "@/features/transfer/export/entries";
+import {
+  relativeLinkBetween,
+  type ImportBundle,
+  type ImportSourceAdapter,
+  type ImportedNote,
+  type ImportWarning,
 } from "@/features/transfer/import/parsing/bundle";
+import { md5Hex } from "@/features/transfer/import/parsing/md5";
 import { decodeXmlEntities, enmlToMarkdown } from "./enml-to-markdown";
 
 const ENEX_FILE = /\.enex$/i;
 const NOTE_BLOCK = /<note[\s>][\s\S]*?<\/note>/gi;
+const RESOURCE_BLOCK = /<resource>[\s\S]*?<\/resource>/gi;
 const EVERNOTE_TIMESTAMP = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/;
 
 function isEnexExport(content: string): boolean {
@@ -19,6 +23,43 @@ function isEnexExport(content: string): boolean {
 function textElement(block: string, name: string): string | null {
   const match = new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`, "i").exec(block);
   return match ? decodeXmlEntities((match[1] ?? "").trim()) : null;
+}
+
+type EmbeddedImage = {
+  path: string;
+  name: string;
+  bytes: Uint8Array;
+};
+
+function decodeBase64(value: string): Uint8Array | null {
+  try {
+    return Uint8Array.from(atob(value.replace(/\s+/g, "")), (character) => character.charCodeAt(0));
+  } catch {
+    return null;
+  }
+}
+
+/** A note body points at its attachments by the MD5 of their bytes. */
+function noteImages(block: string): Map<string, EmbeddedImage> {
+  const images = new Map<string, EmbeddedImage>();
+  for (const [resource] of block.matchAll(RESOURCE_BLOCK)) {
+    const mimeType = textElement(resource, "mime")?.toLowerCase() ?? "";
+    const data = /<data[^>]*>([\s\S]*?)<\/data>/i.exec(resource)?.[1];
+    if (!mimeType.startsWith("image/") || data === undefined) {
+      continue;
+    }
+    const bytes = decodeBase64(data);
+    if (bytes === null || bytes.length === 0) {
+      continue;
+    }
+    const hash = md5Hex(bytes);
+    images.set(hash, {
+      path: `_attachments/${hash}.${imageFileExtension(mimeType)}`,
+      name: (textElement(resource, "file-name") ?? "").replace(/[[\]]/g, ""),
+      bytes,
+    });
+  }
+  return images;
 }
 
 function noteContent(block: string): string {
@@ -78,12 +119,13 @@ function parse(tree: MarkdownTree): ImportBundle {
   const taken = new Set<string>();
   let mediaCount = 0;
   let encryptedCount = 0;
+  const embeddedFiles = new Map<string, Uint8Array>();
   for (const file of exports) {
     const blocks = file.content.match(NOTE_BLOCK) ?? [];
     if (blocks.length === 0) {
       warnings.push({
         path: file.relativePath,
-        message: "No notes found in this Evernote export",
+        message: t("transfer.evernoteNoNotes"),
       });
       continue;
     }
@@ -92,9 +134,6 @@ function parse(tree: MarkdownTree): ImportBundle {
       directories.push(folder);
     }
     for (const [index, block] of blocks.entries()) {
-      const conversion = enmlToMarkdown(noteContent(block));
-      mediaCount += conversion.mediaCount;
-      encryptedCount += conversion.encryptedCount;
       const title = textElement(block, "title") || `Untitled ${index + 1}`;
       const baseName = sanitizeFileName(title);
       const prefix = folder.length > 0 ? `${folder}/` : "";
@@ -105,6 +144,17 @@ function parse(tree: MarkdownTree): ImportBundle {
         counter += 1;
       }
       taken.add(relativePath.toLowerCase());
+      const images = noteImages(block);
+      const conversion = enmlToMarkdown(noteContent(block), (hash) => {
+        const image = images.get(hash);
+        if (!image) {
+          return null;
+        }
+        embeddedFiles.set(image.path, image.bytes);
+        return `![${image.name}](${relativeLinkBetween(relativePath, image.path)})`;
+      });
+      mediaCount += conversion.mediaCount;
+      encryptedCount += conversion.encryptedCount;
       const tags = noteTags(block);
       notes.push({
         relativePath,
@@ -118,12 +168,12 @@ function parse(tree: MarkdownTree): ImportBundle {
   }
   if (mediaCount > 0) {
     warnings.push({
-      message: `${mediaCount} attachment${mediaCount === 1 ? "" : "s"} became "(attachment)" placeholders because ENEX embeds are not imported`,
+      message: t("transfer.evernoteAttachments", { count: mediaCount }),
     });
   }
   if (encryptedCount > 0) {
     warnings.push({
-      message: `${encryptedCount} encrypted block${encryptedCount === 1 ? "" : "s"} could not be imported`,
+      message: t("transfer.evernoteEncrypted", { count: encryptedCount }),
       severity: "error",
     });
   }
@@ -133,6 +183,7 @@ function parse(tree: MarkdownTree): ImportBundle {
     directories,
     notes,
     warnings,
+    embeddedFiles,
   };
 }
 

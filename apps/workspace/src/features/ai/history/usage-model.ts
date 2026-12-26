@@ -1,11 +1,28 @@
+import { t } from "@/shared/i18n/translate";
+import { formatLocale } from "@/shared/i18n/format";
 import type { AiRunRecord, AiRunState, AiUsageAggregate } from "@/contracts/ai";
 
 export type UsagePeriod = "7d" | "30d" | "all";
 
 export const USAGE_PERIODS: readonly { value: UsagePeriod; label: string }[] = [
-  { value: "7d", label: "Last 7 days" },
-  { value: "30d", label: "Last 30 days" },
-  { value: "all", label: "All time" },
+  {
+    value: "7d",
+    get label() {
+      return t("ai.lastSevenDays");
+    },
+  },
+  {
+    value: "30d",
+    get label() {
+      return t("ai.lastThirtyDays");
+    },
+  },
+  {
+    value: "all",
+    get label() {
+      return t("ai.allTime");
+    },
+  },
 ];
 
 const DAY_MS = 86_400_000;
@@ -93,7 +110,7 @@ export function formatCostMicros(costMicros: number): string {
 }
 
 export function formatTokens(tokens: number): string {
-  return tokens.toLocaleString();
+  return tokens.toLocaleString(formatLocale());
 }
 
 export function formatDuration(durationMs: number): string {
@@ -104,10 +121,18 @@ export function formatDuration(durationMs: number): string {
 }
 
 const STATE_LABELS: Record<AiRunState, string> = {
-  done: "Done",
-  cancelled: "Cancelled",
-  timed_out: "Timed out",
-  failed: "Failed",
+  get done() {
+    return t("ai.runDone");
+  },
+  get cancelled() {
+    return t("ai.cancelled");
+  },
+  get timed_out() {
+    return t("ai.timedOut");
+  },
+  get failed() {
+    return t("ai.failed");
+  },
 };
 
 export function runStateLabel(state: AiRunState): string {
@@ -119,11 +144,14 @@ export function runStateLabel(state: AiRunState): string {
  * Every token or cost figure derived from estimated counts must carry it.
  */
 export function tokenSourceNote(estimated: boolean): string | null {
-  return estimated ? "Estimated. This provider reported no token counts." : null;
+  return estimated ? t("ai.estimatedTokens") : null;
 }
 
 export function runTokenSummary(run: AiRunRecord): string {
-  const counts = `${formatTokens(run.tokens.inputTokens)} in / ${formatTokens(run.tokens.outputTokens)} out`;
+  const counts = t("ai.tokenCounts", {
+    input: formatTokens(run.tokens.inputTokens),
+    output: formatTokens(run.tokens.outputTokens),
+  });
   return run.tokens.source === "estimated" ? `~${counts}` : counts;
 }
 
@@ -165,5 +193,5 @@ export function runFilterOptions(aggregates: readonly AiUsageAggregate[]): {
 }
 
 export function formatRunTimestamp(startedAtMs: number): string {
-  return new Date(startedAtMs).toLocaleString();
+  return new Date(startedAtMs).toLocaleString(formatLocale());
 }

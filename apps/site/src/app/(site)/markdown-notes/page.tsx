@@ -152,7 +152,7 @@ export default function MarkdownNotesPage() {
       <PageSection
         lead="Markdown Skriuw can't convert"
         trail="stays as source text."
-        intro="When the structured editor can't represent some Markdown safely, Skriuw keeps the exact source in raw mode. Frontmatter and footnotes stay as source text until the structured editor supports them."
+        intro="When the structured editor can't represent some Markdown safely, Skriuw keeps the exact source in raw mode. Frontmatter stays as source text until the structured editor supports it."
       >
         <TermGrid terms={portability} />
       </PageSection>

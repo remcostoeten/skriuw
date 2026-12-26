@@ -64,6 +64,10 @@ import { countWords, parseProductMarkdownWithImages } from "./schema";
 import { SaveFailureBanner } from "./persistence/save-failure-banner";
 import { SaveSequencer } from "./persistence/save-sequencer";
 import { toastActionIsAvailable } from "@/shared/ui/toast";
+import { isReadableDocument } from "./schema/stored-document";
+import { keepUnsavedDraft } from "./document/unsaved-drafts";
+import { t as translate } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 
 const SAVE_DEBOUNCE_MS = 500;
 const WORD_COUNT_DEBOUNCE_MS = 250;
@@ -118,6 +122,7 @@ function replaceDocument(view: EditorView, text: string, resetCursor: boolean): 
 }
 
 export function RawMarkdownEditor({ store, selectNoteId }: Props) {
+  const t = useT();
   const activeNoteId = useRendererSelector(store, selectNoteId);
   const showLineNumbers = useRendererSelector(store, selectShowLineNumbers);
   const vimEnabled = useRendererSelector(store, selectVimMode);
@@ -191,6 +196,10 @@ export function RawMarkdownEditor({ store, selectNoteId }: Props) {
   function persistMarkdown(noteId: string, markdown: string): Promise<void> {
     const current = store.getState().documents.get(noteId);
     if (!current) {
+      return Promise.resolve();
+    }
+    if (!isReadableDocument(current.documentJson)) {
+      keepUnsavedDraft(store, noteId, markdown);
       return Promise.resolve();
     }
     const document = parseProductMarkdownWithImages(
@@ -371,7 +380,7 @@ export function RawMarkdownEditor({ store, selectNoteId }: Props) {
           EditorView.lineWrapping,
           EditorView.contentAttributes.of({
             spellcheck: "false",
-            "aria-label": "Raw Markdown source",
+            "aria-label": translate("editor.rawMarkdownSource"),
           }),
           rawMarkdownSyntax(),
           keymap.of([
@@ -569,19 +578,15 @@ export function RawMarkdownEditor({ store, selectNoteId }: Props) {
 
   const selectionSummary =
     cursorStatus.selectedCharacters > 0
-      ? `${cursorStatus.selectedWords} words · ${cursorStatus.selectedCharacters} chars selected`
-      : `Ln ${cursorRow}, Col ${cursorStatus.column}`;
+      ? `${t("editor.words", { count: cursorStatus.selectedWords })} · ${t("editor.charactersSelected", { count: cursorStatus.selectedCharacters })}`
+      : t("editor.cursorPosition", { line: cursorRow, column: cursorStatus.column });
   const editorPane = surfaceHost?.closest<HTMLElement>(".editor-pane") ?? null;
 
   return (
     <div ref={setSurfaceHost}>
       {failedSaveNoteIds.size > 0 && (
         <SaveFailureBanner
-          message={
-            failedSaveNoteIds.size === 1
-              ? "Changes couldn’t be saved. Your Markdown draft is still here."
-              : `Markdown changes in ${failedSaveNoteIds.size} notes couldn’t be saved. Your drafts are still here.`
-          }
+          message={t("editor.markdownSaveFailed", { count: failedSaveNoteIds.size })}
           onRetry={() => {
             const retries = [...failedSaveNoteIds].flatMap((noteId) => {
               const draft = draftsByNoteIdRef.current.get(noteId);
@@ -619,8 +624,11 @@ export function RawMarkdownEditor({ store, selectNoteId }: Props) {
         style={{ "--raw-markdown-digits": Math.max(2, String(rowCount).length) } as CSSProperties}
       >
         <div ref={setEditorHost} className="raw-markdown-surface" />
-        <div className="raw-markdown-status" aria-label={`${wordCount} words, ${selectionSummary}`}>
-          <span>{wordCount} words</span>
+        <div
+          className="raw-markdown-status"
+          aria-label={`${t("editor.words", { count: wordCount })}, ${selectionSummary}`}
+        >
+          <span>{t("editor.words", { count: wordCount })}</span>
           <span className="raw-markdown-status-end">
             {vimFeedback ? (
               <span role="status" aria-live="polite">

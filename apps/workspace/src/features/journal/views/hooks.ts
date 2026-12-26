@@ -3,6 +3,7 @@ import type { DateKey } from "@skriuw/renderer-core/journal/dates";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { useToday } from "@/shared/format/use-today";
+import { useT } from "@/shared/i18n/use-t";
 import { onThisDay } from "@skriuw/renderer-core/journal/on-this-day";
 import { journalTotals } from "@skriuw/renderer-core/journal/totals";
 import {
@@ -13,6 +14,7 @@ import {
 } from "@skriuw/renderer-core/journal/entries";
 import { journalNoteIdForDate } from "@skriuw/renderer-core/journal/days";
 import { journalDayState } from "../day-state";
+import { anniversaryLabel } from "../text";
 import { projectJournalTags } from "../tags/projection";
 import { selectWordGoalHistory, wordGoalStats } from "@skriuw/renderer-core/journal/word-goal";
 
@@ -67,7 +69,15 @@ export function useTotals(store: RendererStore, entries: readonly JournalEntry[]
 }
 
 export function useRecalled(entries: readonly JournalEntry[], dateKey: DateKey) {
-  return useMemo(() => onThisDay(entries, dateKey), [entries, dateKey]);
+  const t = useT();
+  return useMemo(
+    () =>
+      onThisDay(entries, dateKey).map(({ entry }) => ({
+        entry,
+        label: anniversaryLabel(dateKey, entry.dateKey),
+      })),
+    [entries, dateKey, t],
+  );
 }
 
 export function useScrollTopOn(key: DateKey) {

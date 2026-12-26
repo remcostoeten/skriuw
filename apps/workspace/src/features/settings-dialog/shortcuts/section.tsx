@@ -1,4 +1,4 @@
-import { settingsCopy } from "@/shared/ui/settings-copy";
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { MutableRefObject, KeyboardEvent as ReactKeyboardEvent } from "react";
 import { formatShortcut } from "@remcostoeten/use-shortcut/formatter";
@@ -19,7 +19,7 @@ import {
   selectShortcutOverrides,
   shortcutDefinition,
 } from "@/commands/bindings";
-import { SHORTCUT_DEFINITIONS } from "@/commands/definitions";
+import { SHORTCUT_DEFINITIONS, shortcutGroupTitle } from "@/commands/definitions";
 import type { ShortcutActionId, ShortcutDefinition } from "@/commands/definitions";
 import {
   analyzeShortcutUsage,
@@ -79,6 +79,7 @@ export function ShortcutsSection({
   store,
   recordingCountRef,
 }: SectionProps & { recordingCountRef: MutableRefObject<number> }) {
+  const t = useT();
   const overrides = useRendererSelector(store, selectShortcutOverrides, sameShortcutOverrides);
   const storedOverrides = useRendererSelector(
     store,
@@ -238,8 +239,8 @@ export function ShortcutsSection({
         actionId: definition.id,
         message:
           conflict.slot === "hold"
-            ? settingsCopy.shortcuts.reservedForHoldToQuit
-            : settingsCopy.shortcuts.reservedForQuit,
+            ? t("settingsShortcuts.reservedForHoldToQuit")
+            : t("settingsShortcuts.reservedForQuit"),
       });
       setExpandedId(definition.id);
       return null;
@@ -354,32 +355,51 @@ export function ShortcutsSection({
   }
 
   const viewOptions: readonly { value: ShortcutView; label: string }[] = [
-    { value: "all", label: "All" },
-    { value: "changed", label: counts.changed > 0 ? `Changed ${counts.changed}` : "Changed" },
+    { value: "all", label: t("settingsShortcuts.all") },
+    {
+      value: "changed",
+      label:
+        counts.changed > 0
+          ? t("settingsShortcuts.changedCount", { count: counts.changed })
+          : t("settingsShortcuts.changed"),
+    },
     {
       value: "conflicts",
-      label: counts.conflicts > 0 ? `Conflicts ${counts.conflicts}` : "Conflicts",
+      label:
+        counts.conflicts > 0
+          ? t("settingsShortcuts.conflictsCount", { count: counts.conflicts })
+          : t("settingsShortcuts.conflicts"),
     },
-    { value: "shared", label: counts.shared > 0 ? `Shared ${counts.shared}` : "Shared" },
-    { value: "unbound", label: counts.unbound > 0 ? `Unbound ${counts.unbound}` : "Unbound" },
+    {
+      value: "shared",
+      label:
+        counts.shared > 0
+          ? t("settingsShortcuts.sharedCount", { count: counts.shared })
+          : t("settingsShortcuts.shared"),
+    },
+    {
+      value: "unbound",
+      label:
+        counts.unbound > 0
+          ? t("settingsShortcuts.unboundCount", { count: counts.unbound })
+          : t("settingsShortcuts.unbound"),
+    },
   ];
 
   return (
-    <section aria-label="Keyboard shortcuts" className={settingsSection}>
+    <section aria-label={t("settingsShortcuts.keyboardShortcuts")} className={settingsSection}>
       <SettingsGroup
         id="all"
-        title="All shortcuts"
-        hint={settingsCopy.shortcuts.clickAShortcutThenPressA}
-        keywords="keys hotkeys remap commands bindings filter find conflicts when conditions"
+        title={t("settingsShortcuts.allShortcuts")}
+        hint={t("settingsShortcuts.clickAShortcutThenPressA")}
+        keywords={t("settingsShortcuts.shortcutKeywords")}
       >
         <SettingsRow
-          label="Filter shortcuts"
-          detail={`${formatShortcut("mod+f")} jumps here from anywhere on this page.`}
+          label={t("settingsShortcuts.filterShortcuts")}
+          detail={t("settingsShortcuts.filterJumps", { keys: formatShortcut("mod+f") })}
           notes={
             <span role="status" className={settingsRowDescription}>
-              {trimmedQuery.length > 0
-                ? `${matchCount} shortcut${matchCount === 1 ? "" : "s"} match. Press Enter to rebind the first`
-                : ""}
+              {trimmedQuery.length > 0 ? t("settingsShortcuts.matches", { count: matchCount }) : ""}
             </span>
           }
           className="items-start"
@@ -399,8 +419,10 @@ export function ShortcutsSection({
                 "h-[30px] w-full rounded-[7px] border border-border bg-background py-[5px] pr-2.5 pl-7 text-[12.5px] text-foreground placeholder:text-theme-dim [&::-webkit-search-cancel-button]:hidden",
                 settingsFieldFocus,
               )}
-              placeholder={`Filter shortcuts (${formatShortcut("mod+f")})`}
-              aria-label="Filter shortcuts"
+              placeholder={t("settingsShortcuts.filterPlaceholder", {
+                keys: formatShortcut("mod+f"),
+              })}
+              aria-label={t("settingsShortcuts.filterShortcuts")}
               aria-keyshortcuts="Control+F"
               aria-expanded={expanded}
               aria-controls={LISTBOX_ID}
@@ -419,7 +441,7 @@ export function ShortcutsSection({
             <ul
               id={LISTBOX_ID}
               role="listbox"
-              aria-label="Matching shortcuts"
+              aria-label={t("settingsShortcuts.matchingShortcuts")}
               className={cn(
                 "absolute inset-x-0 top-full z-[3] mt-1 m-0 list-none overflow-hidden rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md",
                 !expanded && "hidden",
@@ -446,14 +468,14 @@ export function ShortcutsSection({
           </div>
         </SettingsRow>
         <SettingsRow
-          label="Find by keys"
-          detail="Press a combination to see every shortcut that uses it, including sequences that start with it."
+          label={t("settingsShortcuts.findByKeys")}
+          detail={t("settingsShortcuts.findByKeysDetail")}
         >
           <ShortcutRecorder
             value={keyFilter ?? ""}
-            emptyLabel="Press keys"
+            emptyLabel={t("settingsShortcuts.pressKeys")}
             isDefault={keyFilter === null}
-            aria-label="Find shortcuts by pressing keys"
+            aria-label={t("settingsShortcuts.findByKeysLabel")}
             onRecordingChange={trackRecording}
             onRecord={(combo) => {
               setKeyFilter(combo);
@@ -462,9 +484,9 @@ export function ShortcutsSection({
             onReset={() => setKeyFilter(null)}
           />
         </SettingsRow>
-        <SettingsRow label="Show" stack>
+        <SettingsRow label={t("settingsShortcuts.show")} stack>
           <SegmentedControl
-            label="Show shortcuts"
+            label={t("settingsShortcuts.showShortcuts")}
             value={view}
             options={viewOptions}
             onChange={setView}
@@ -472,32 +494,33 @@ export function ShortcutsSection({
         </SettingsRow>
         {hasOverrides && (
           <SettingsRow
-            label={settingsCopy.shortcuts.resetAllShortcutsToDefaults}
-            detail={`${overrideCount} ${overrideCount === 1 ? "change" : "changes"} to keys or when they fire. Other preferences are not affected.`}
+            label={t("settingsShortcuts.resetAllShortcutsToDefaults")}
+            detail={t("settingsShortcuts.resetDetail", { count: overrideCount })}
             changed
           >
             <button
               type="button"
               className={cn(settingsButton, settingsButtonDanger)}
-              aria-label={settingsCopy.shortcuts.resetAllShortcutsToDefaults}
+              aria-label={t("settingsShortcuts.resetAllShortcutsToDefaults")}
               onClick={() => clearAllShortcutOverrides(store)}
             >
-              Reset all
+              {t("settingsShortcuts.resetAll")}
             </button>
           </SettingsRow>
         )}
         {!searching && (trimmedQuery.length > 0 || narrowed) && matchCount === 0 && (
           <p className="m-0 py-3 text-xs text-theme-secondary">
             {trimmedQuery.length > 0
-              ? `${settingsCopy.shortcuts.noShortcutsMatch}${trimmedQuery}”.`
-              : "No shortcuts here."}
+              ? `${t("settingsShortcuts.noShortcutsMatch")}${trimmedQuery}”.`
+              : t("settingsShortcuts.noShortcutsHere")}
           </p>
         )}
       </SettingsGroup>
       {previous !== null && (
         <div className="sticky top-2 z-[2] mb-4 flex items-center justify-between gap-3 rounded-lg border border-border bg-popover px-3 py-1.5 text-xs shadow-sm">
           <span className="text-theme-secondary">
-            Came from “{shortcutDefinition(previous).label}”
+            {t("settingsShortcuts.cameFrom")}
+            {shortcutDefinition(previous).label}”
           </span>
           <span className="flex items-center gap-1">
             <button
@@ -505,14 +528,14 @@ export function ShortcutsSection({
               className="cursor-pointer rounded-[5px] px-1.5 py-0.5 font-medium text-foreground hover:bg-theme-hover"
               onClick={jumpBack}
             >
-              Back
+              {t("settingsShortcuts.back")}
             </button>
             <button
               type="button"
               className="cursor-pointer rounded-[5px] px-1.5 py-0.5 text-theme-secondary hover:bg-theme-hover hover:text-foreground"
               onClick={() => setHistory([])}
             >
-              Done
+              {t("settingsShortcuts.done")}
             </button>
           </span>
         </div>
@@ -526,7 +549,7 @@ export function ShortcutsSection({
         />
       )}
       {groups.map(({ group, definitions }) => (
-        <SettingsGroup key={group} id={shortcutGroupId(group)} title={group}>
+        <SettingsGroup key={group} id={shortcutGroupId(group)} title={shortcutGroupTitle(group)}>
           {definitions.map((definition) => (
             <ShortcutRow
               key={definition.id}

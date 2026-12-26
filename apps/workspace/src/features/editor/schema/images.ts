@@ -1,4 +1,5 @@
 import type { NodeSpec } from "prosemirror-model";
+import { t } from "@/shared/i18n/translate";
 
 export const imageRefSpec: NodeSpec = {
   inline: true,
@@ -56,9 +57,11 @@ export const blockedImageSpec: NodeSpec = {
       "data-image-src": String(node.attrs.src ?? ""),
       "data-image-alt": String(node.attrs.alt ?? ""),
       role: "img",
-      "aria-label": `Remote image blocked: ${String(node.attrs.alt ?? node.attrs.src ?? "image")}`,
+      "aria-label": t("editor.remoteImageBlockedNamed", {
+        name: String(node.attrs.alt ?? node.attrs.src ?? t("editor.imageName")),
+      }),
     },
-    String(node.attrs.alt ?? "Remote image blocked"),
+    String(node.attrs.alt ?? t("editor.remoteImageBlocked")),
   ],
   parseDOM: [
     {

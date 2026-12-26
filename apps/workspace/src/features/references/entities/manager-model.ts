@@ -5,6 +5,7 @@ import type {
   ReferenceOperation,
   TagRecord,
 } from "@skriuw/renderer-core/references/types";
+import { t } from "@/shared/i18n/translate";
 
 export type EntityKind = "tag" | "person";
 
@@ -28,25 +29,57 @@ export type EntityColorOption = {
 
 /** Mid-tone, lightly desaturated hues that stay legible on both light and dark themes. */
 export const ENTITY_COLOR_OPTIONS: readonly EntityColorOption[] = [
-  { name: "Red", value: "#d2555a" },
-  { name: "Orange", value: "#d3803f" },
-  { name: "Amber", value: "#c9a13c" },
-  { name: "Green", value: "#4d9d6e" },
-  { name: "Teal", value: "#3f9d99" },
-  { name: "Blue", value: "#5589cf" },
-  { name: "Violet", value: "#8a79ce" },
-  { name: "Pink", value: "#c66c98" },
+  {
+    get name() {
+      return t("references.colorRed");
+    },
+    value: "#d2555a",
+  },
+  {
+    get name() {
+      return t("references.colorOrange");
+    },
+    value: "#d3803f",
+  },
+  {
+    get name() {
+      return t("references.colorAmber");
+    },
+    value: "#c9a13c",
+  },
+  {
+    get name() {
+      return t("references.colorGreen");
+    },
+    value: "#4d9d6e",
+  },
+  {
+    get name() {
+      return t("references.colorTeal");
+    },
+    value: "#3f9d99",
+  },
+  {
+    get name() {
+      return t("references.colorBlue");
+    },
+    value: "#5589cf",
+  },
+  {
+    get name() {
+      return t("references.colorViolet");
+    },
+    value: "#8a79ce",
+  },
+  {
+    get name() {
+      return t("references.colorPink");
+    },
+    value: "#c66c98",
+  },
 ];
 
 export const ENTITY_COLORS: readonly string[] = ENTITY_COLOR_OPTIONS.map((option) => option.value);
-
-export function entityNoun(kind: EntityKind): string {
-  return kind === "tag" ? "tag" : "person";
-}
-
-export function entityNounPlural(kind: EntityKind): string {
-  return kind === "tag" ? "tags" : "people";
-}
 
 function resolveCreatedInTitle(state: RendererState, createdIn: string | null): string | null {
   if (createdIn === null) {

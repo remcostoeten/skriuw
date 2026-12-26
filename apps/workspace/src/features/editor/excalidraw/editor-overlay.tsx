@@ -16,6 +16,7 @@ import { showToast } from "@/shared/ui/toast";
 import { trackExcalidrawEditor } from "./editor-session";
 import { pickExcalidrawFile, saveExcalidrawFile } from "./files";
 import { loadExcalidraw } from "./library";
+import { useT } from "@/shared/i18n/use-t";
 
 type ExcalidrawModule = Awaited<ReturnType<typeof loadExcalidraw>>;
 
@@ -66,6 +67,7 @@ function isIdle(appState: AppState): boolean {
 }
 
 export function ExcalidrawEditorOverlay({ source, title, dark, onCommit, onClose, host }: Props) {
+  const t = useT();
   const [module, setModule] = useState<ExcalidrawModule | null>(null);
   const [failed, setFailed] = useState(false);
   const [initialSource, setInitialSource] = useState(source);
@@ -116,8 +118,8 @@ export function ExcalidrawEditorOverlay({ source, title, dark, onCommit, onClose
       if (!oversizeWarnedRef.current) {
         oversizeWarnedRef.current = true;
         showToast({
-          message: "This drawing is over 8 MB and is not being saved",
-          description: "Remove or shrink an image to save it again.",
+          message: t("editor.drawingTooBigToSave"),
+          description: t("editor.shrinkImage"),
         });
       }
       return;
@@ -221,30 +223,30 @@ export function ExcalidrawEditorOverlay({ source, title, dark, onCommit, onClose
       ref={overlayRef}
       role="dialog"
       aria-modal="true"
-      aria-label="Drawing editor"
+      aria-label={t("editor.drawingEditor")}
       className="excalidraw-overlay fixed inset-0 z-[900] flex flex-col bg-background font-sans text-foreground"
     >
       <header className="flex h-11 shrink-0 items-center gap-2 border-b border-theme-divider px-3">
         <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
-          {title || "Drawing"}
+          {title || t("editor.drawing")}
         </span>
         <Button onClick={importFile} disabled={!module}>
           <UploadIcon size={13} />
-          Import file
+          {t("editor.importFile")}
         </Button>
         <Button onClick={saveFile} disabled={!module}>
           <DownloadIcon size={13} />
-          Save .excalidraw
+          {t("editor.saveExcalidraw")}
         </Button>
-        <Button variant="primary" onClick={close} title="Done (Esc)">
+        <Button variant="primary" onClick={close} title={t("editor.doneEsc")}>
           <CheckIcon size={13} />
-          Done
+          {t("editor.done")}
         </Button>
       </header>
       <div className="relative min-h-0 flex-1">
         {failed ? (
           <p role="alert" className="m-0 p-6 text-sm text-destructive">
-            The drawing editor could not load. Close this and try again.
+            {t("editor.drawingEditorFailed")}
           </p>
         ) : Excalidraw && initialData ? (
           <Excalidraw
@@ -255,12 +257,12 @@ export function ExcalidrawEditorOverlay({ source, title, dark, onCommit, onClose
             }}
             onChange={handleChange}
             theme={dark ? "dark" : "light"}
-            name={title || "Drawing"}
+            name={title || t("editor.drawing")}
             UIOptions={UI_OPTIONS}
             autoFocus
           />
         ) : (
-          <p className="m-0 p-6 text-sm text-theme-secondary">Loading the drawing editor…</p>
+          <p className="m-0 p-6 text-sm text-theme-secondary">{t("editor.loadingDrawingEditor")}</p>
         )}
       </div>
     </div>,

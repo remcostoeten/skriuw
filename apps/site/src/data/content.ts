@@ -54,6 +54,7 @@ export const importSources = [
     keeps: "Exported files only, not Apple's database",
   },
   { name: "Evernote", format: ".enex", keeps: "Checkboxes, code, tables" },
+  { name: "OneNote", format: "exported .mht", keeps: "Lists, tables, pictures" },
   {
     name: "Joplin",
     format: "RAW folder",
@@ -250,6 +251,7 @@ export const footerColumns = [
       { label: "Contributing", href: `${repoUrl}/blob/daddy/.github/CONTRIBUTING.md` },
       { label: "Security", href: `${repoUrl}/blob/daddy/.github/SECURITY.md` },
       { label: "Privacy", href: "/privacy/" },
+      { label: "Your data", href: "/docs/data-storage/" },
       { label: "Terms", href: "/terms/" },
       { label: "License", href: `${repoUrl}/blob/daddy/LICENSE` },
     ],

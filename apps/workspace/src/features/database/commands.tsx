@@ -3,6 +3,7 @@ import { databaseHash } from "@skriuw/renderer-core/route/app-route";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import type { AppCommand } from "@/commands/registry";
 import { focusedFolderId } from "@/features/notes/focus";
+import { t } from "@/shared/i18n/translate";
 import { DatabaseIcon, TableIcon } from "@/shared/icons/static";
 
 /**
@@ -21,7 +22,7 @@ export function databaseCommands(store: RendererStore): AppCommand[] {
   return [
     {
       id: "open-folder-database",
-      label: "Open folder as database",
+      label: t("database.openFolderCommand"),
       group: "Navigation",
       keywords: ["database", "table", "board", "kanban", "properties", "folder"],
       icon: <TableIcon size={15} />,
@@ -33,7 +34,7 @@ export function databaseCommands(store: RendererStore): AppCommand[] {
     },
     {
       id: "open-workspace-database",
-      label: "Open all notes as database",
+      label: t("database.openAllCommand"),
       group: "Navigation",
       keywords: ["database", "table", "board", "kanban", "properties", "all notes"],
       icon: <DatabaseIcon size={15} />,

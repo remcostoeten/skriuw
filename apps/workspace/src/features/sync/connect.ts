@@ -6,6 +6,7 @@ import {
 import { authConfiguration } from "@/features/auth/config";
 import { currentSessionToken } from "@/features/auth/session";
 import { showToast } from "@/shared/ui/toast";
+import { t } from "@/shared/i18n/translate";
 import { clearConnectFailure, connectFailureText, reportConnectFailure } from "./connect-failure";
 
 type CloudWorkspaceState = {
@@ -31,14 +32,14 @@ async function cloudWorkspaceState(token: string): Promise<CloudWorkspaceState> 
     return { content: "unknown", workspaceId: null };
   }
   if (!response.ok) {
-    throw new Error(`the cloud workspace state request failed: ${response.status}`);
+    throw new Error(t("sync.stateRequestFailed", { status: response.status }));
   }
   const body = (await response.json()) as {
     latestServerSequence?: unknown;
     workspaceId?: unknown;
   };
   if (typeof body.latestServerSequence !== "number") {
-    throw new Error("the cloud workspace state response was invalid");
+    throw new Error(t("sync.stateResponseInvalid"));
   }
   return {
     content: body.latestServerSequence > 0 ? "has-content" : "empty",
@@ -96,7 +97,7 @@ export function startSyncAfterSignIn(): void {
   void connectSyncForCurrentSession().then(clearConnectFailure, (error: unknown) => {
     reportConnectFailure(error);
     showToast({
-      message: `Sync could not start: ${connectFailureText(error)}`,
+      message: t("sync.couldNotStart", { reason: connectFailureText(error) }),
       durationMs: 10_000,
     });
   });

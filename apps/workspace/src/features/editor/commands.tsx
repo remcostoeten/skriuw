@@ -22,6 +22,7 @@ import {
   SearchIcon,
 } from "@/shared/icons/static";
 import { openEditorSearch, openEditorSearchAndReplace } from "./search-controller";
+import { t } from "@/shared/i18n/translate";
 
 const onNotesRoute = onRoute("notes");
 
@@ -29,7 +30,9 @@ export function editorCommands(store: RendererStore): AppCommand[] {
   return [
     {
       id: "toggle-editor-mode",
-      label: "Toggle raw Markdown mode",
+      get label() {
+        return t("editor.toggleRawCommand");
+      },
       group: "Actions",
       keywords: ["raw", "markdown", "source", "editor"],
       icon: <FileTextIcon size={15} />,
@@ -47,7 +50,9 @@ export function editorCommands(store: RendererStore): AppCommand[] {
     },
     {
       id: "toggle-vim-mode",
-      label: "Toggle Vim mode",
+      get label() {
+        return t("editor.toggleVimCommand");
+      },
       group: "Actions",
       keywords: ["vim", "modal", "keybindings", "normal", "insert", "motions"],
       icon: <KeyboardIcon size={15} />,
@@ -59,7 +64,9 @@ export function editorCommands(store: RendererStore): AppCommand[] {
     },
     {
       id: "toggle-line-numbers",
-      label: "Toggle line numbers",
+      get label() {
+        return t("editor.toggleLineNumbersCommand");
+      },
       group: "Actions",
       keywords: ["line", "numbers", "gutter", "rows", "editor"],
       icon: <ListOrderedIcon size={15} />,
@@ -73,7 +80,9 @@ export function editorCommands(store: RendererStore): AppCommand[] {
     },
     {
       id: "toggle-typewriter-scrolling",
-      label: "Toggle typewriter scrolling",
+      get label() {
+        return t("editor.toggleTypewriterCommand");
+      },
       group: "Actions",
       keywords: ["typewriter", "centre", "center", "caret", "scroll", "writing"],
       icon: <AlignCenterIcon size={15} />,
@@ -88,7 +97,9 @@ export function editorCommands(store: RendererStore): AppCommand[] {
     },
     {
       id: "toggle-focus-dim",
-      label: "Toggle dimming other paragraphs in focus mode",
+      get label() {
+        return t("editor.toggleFocusDimCommand");
+      },
       group: "Actions",
       keywords: ["focus", "dim", "fade", "paragraph", "sentence", "writing"],
       icon: <PilcrowIcon size={15} />,
@@ -98,7 +109,9 @@ export function editorCommands(store: RendererStore): AppCommand[] {
     },
     {
       id: "annotate-note",
-      label: "Annotate note",
+      get label() {
+        return t("editor.annotateNoteCommand");
+      },
       group: "Actions",
       keywords: ["draw", "annotate", "ink", "pen", "highlight", "sketch"],
       icon: <PencilIcon size={15} />,
@@ -108,7 +121,9 @@ export function editorCommands(store: RendererStore): AppCommand[] {
     },
     {
       id: "find-in-note",
-      label: "Find in note",
+      get label() {
+        return t("editor.findInNoteCommand");
+      },
       group: "Editor",
       keywords: ["search", "replace", "find"],
       icon: <SearchIcon size={15} />,
@@ -118,7 +133,9 @@ export function editorCommands(store: RendererStore): AppCommand[] {
     },
     {
       id: "find-and-replace-in-note",
-      label: "Find and replace in note",
+      get label() {
+        return t("editor.findReplaceCommand");
+      },
       group: "Editor",
       keywords: ["search", "replace", "substitute", "find"],
       icon: <ReplaceIcon size={15} />,

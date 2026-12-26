@@ -4,6 +4,7 @@ import {
   type DrawingShapeKind,
   type DrawingTool,
 } from "@/features/drawing/layer";
+import { t } from "@/shared/i18n/translate";
 
 /** Every tool the annotate toolbar offers, including the non-inking ones. */
 export type DrawingToolId = DrawingTool | DrawingShapeKind | "eraser" | "select";
@@ -23,14 +24,78 @@ export type DrawingInk = {
  * with — see ADR-0035.
  */
 export const DRAWING_INKS: readonly DrawingInk[] = [
-  { id: "ink", label: "Ink", key: "1", light: "#1e1e1e", dark: "#e9ecef" },
-  { id: "red", label: "Red", key: "2", light: "#e03131", dark: "#ff8787" },
-  { id: "orange", label: "Orange", key: "3", light: "#e8590c", dark: "#ffa94d" },
-  { id: "yellow", label: "Yellow", key: "4", light: "#f08c00", dark: "#ffd43b" },
-  { id: "green", label: "Green", key: "5", light: "#2f9e44", dark: "#69db7c" },
-  { id: "teal", label: "Teal", key: "6", light: "#0c8599", dark: "#38d9a9" },
-  { id: "blue", label: "Blue", key: "7", light: "#1971c2", dark: "#74c0fc" },
-  { id: "violet", label: "Violet", key: "8", light: "#9c36b5", dark: "#da77f2" },
+  {
+    id: "ink",
+    get label() {
+      return t("drawing.inkInk");
+    },
+    key: "1",
+    light: "#1e1e1e",
+    dark: "#e9ecef",
+  },
+  {
+    id: "red",
+    get label() {
+      return t("drawing.inkRed");
+    },
+    key: "2",
+    light: "#e03131",
+    dark: "#ff8787",
+  },
+  {
+    id: "orange",
+    get label() {
+      return t("drawing.inkOrange");
+    },
+    key: "3",
+    light: "#e8590c",
+    dark: "#ffa94d",
+  },
+  {
+    id: "yellow",
+    get label() {
+      return t("drawing.inkYellow");
+    },
+    key: "4",
+    light: "#f08c00",
+    dark: "#ffd43b",
+  },
+  {
+    id: "green",
+    get label() {
+      return t("drawing.inkGreen");
+    },
+    key: "5",
+    light: "#2f9e44",
+    dark: "#69db7c",
+  },
+  {
+    id: "teal",
+    get label() {
+      return t("drawing.inkTeal");
+    },
+    key: "6",
+    light: "#0c8599",
+    dark: "#38d9a9",
+  },
+  {
+    id: "blue",
+    get label() {
+      return t("drawing.inkBlue");
+    },
+    key: "7",
+    light: "#1971c2",
+    dark: "#74c0fc",
+  },
+  {
+    id: "violet",
+    get label() {
+      return t("drawing.inkViolet");
+    },
+    key: "8",
+    light: "#9c36b5",
+    dark: "#da77f2",
+  },
 ];
 
 /** Stops the bracket keys step through; the wheel moves continuously. */

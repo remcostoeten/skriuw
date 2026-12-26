@@ -135,7 +135,7 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
-const CALENDAR_HASH_PREFIX = "#/calendar/";
+const REMINDER_HASH_PREFIXES = ["#/calendar/", "#/tasks/"];
 
 function readReminder(data) {
   if (!data) {
@@ -175,7 +175,9 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url = event.notification.data?.url;
-  const hash = typeof url === "string" && url.startsWith(CALENDAR_HASH_PREFIX) ? url : "";
+  const openable =
+    typeof url === "string" && REMINDER_HASH_PREFIXES.some((prefix) => url.startsWith(prefix));
+  const hash = openable ? url : "";
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
       const open = windows.find((client) => {

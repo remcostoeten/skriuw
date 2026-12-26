@@ -19,7 +19,11 @@ let pickedFile: PickedTextFile | null = null;
  */
 export function saveTextFile(fileName: string, text: string): void {
   lastSaved = { fileName, text };
-  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  download(fileName, new Blob([text], { type: "application/json" }));
+}
+
+function download(fileName: string, blob: Blob): void {
+  const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = fileName;
@@ -28,6 +32,11 @@ export function saveTextFile(fileName: string, text: string): void {
   anchor.click();
   anchor.remove();
   setTimeout(() => URL.revokeObjectURL(url), OBJECT_URL_LIFETIME_MS);
+}
+
+/** Saves raw bytes as a browser download. */
+export function downloadBytes(fileName: string, contents: Uint8Array): void {
+  download(fileName, new Blob([contents.slice()], { type: "application/octet-stream" }));
 }
 
 /** Returns the most recent file handed to `saveTextFile`, if any. */

@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { MarkdownTree } from "@/features/transfer/import/parsing/tree";
 import { sanitizeFileName } from "@/features/transfer/export/entries";
 import type {
@@ -198,12 +199,12 @@ function parse(tree: MarkdownTree): ImportBundle {
   }
   if (deleted > 0) {
     warnings.push({
-      message: `Skipped ${deleted} deleted Joplin note${deleted === 1 ? "" : "s"}`,
+      message: t("transfer.joplinDeleted", { count: deleted }),
     });
   }
   if (missing.count > 0) {
     warnings.push({
-      message: `${missing.count} Joplin attachment${missing.count === 1 ? "" : "s"} had no readable file under resources/ and became text`,
+      message: t("transfer.joplinMissing", { count: missing.count }),
     });
   }
   return {

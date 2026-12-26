@@ -172,6 +172,12 @@ export type TaskSource = {
   blockId: string;
 };
 
+/** When a task with a due date notifies on that day, in local time (`HH:MM`). */
+export type TaskReminder = {
+  enabled: boolean;
+  time: string;
+};
+
 export type WorkspaceTask = {
   id: string;
   title: string;
@@ -183,6 +189,8 @@ export type WorkspaceTask = {
   assigneeIds: string[];
   source: TaskSource | null;
   detachedAt: number | null;
+  /** Absent on an update leaves the stored reminder unchanged. */
+  reminder?: TaskReminder | null;
   createdAt: number;
   updatedAt: number;
 };

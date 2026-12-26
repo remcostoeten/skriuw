@@ -68,6 +68,7 @@ test("default settings project every editable field", () => {
     paletteSize: "default",
     remoteImportImages: "ask",
     facehashAvatar: true,
+    language: "system",
   });
 });
 

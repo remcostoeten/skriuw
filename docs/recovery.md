@@ -2,6 +2,8 @@
 
 Scheduled native backups are verified single-file SQLite artifacts. They are separate from portable workspace archives and asynchronous Git history.
 
+A portable workspace archive is limited to 2 GiB, both when it is written and when it is imported. A larger workspace is preserved with a database backup.
+
 ## Create or check a scheduled backup
 
 ```bash

@@ -18,15 +18,24 @@ import {
 import type { KeyboardSize } from "./preferences";
 import { INITIAL_LATCHES, pressKey } from "./press";
 import type { Latches, Stroke } from "./press";
+import { formatLocale } from "@/shared/i18n/format";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 
 type Props = {
   onClose: () => void;
 };
 
 const SIZE_LABELS: Record<KeyboardSize, string> = {
-  auto: "Fit to window",
-  large: "Large",
-  xlarge: "Extra large",
+  get auto() {
+    return t("onScreenKeyboard.sizeAuto");
+  },
+  get large() {
+    return t("onScreenKeyboard.sizeLarge");
+  },
+  get xlarge() {
+    return t("onScreenKeyboard.sizeExtraLarge");
+  },
 };
 
 const KEY_BY_CODE = new Map(FULL_SIZE_KEYS.map((key) => [key.code, key]));
@@ -65,9 +74,10 @@ function unit(multiplier: number): string {
 }
 
 export function OnScreenKeyboard({ onClose }: Props) {
+  const translate = useT();
   const [latches, setLatches] = useState<Latches>(INITIAL_LATCHES);
   const [options, setOptions] = useState(readKeyboardOptions);
-  const [announcement, setAnnouncement] = useState("On-screen keyboard open");
+  const [announcement, setAnnouncement] = useState(() => t("onScreenKeyboard.opened"));
   const dockRef = useRef<HTMLElement>(null);
   const bayRef = useRef<HTMLDivElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
@@ -330,17 +340,19 @@ export function OnScreenKeyboard({ onClose }: Props) {
     <section
       ref={dockRef}
       className="osk"
-      aria-label="On-screen keyboard"
+      aria-label={translate("onScreenKeyboard.keyboard")}
       data-shifted={latches.shift !== latches.caps ? "true" : "false"}
       data-numoff={latches.numlock ? "false" : "true"}
     >
       <div className="osk-bar">
         <span className="osk-title">
           <KeyboardIcon size={15} />
-          On-screen keyboard
+          {translate("onScreenKeyboard.keyboard")}
         </span>
         <span className="osk-status" aria-hidden="true">
-          {latched.length > 0 ? `Latched: ${latched.join(", ")}` : ""}
+          {latched.length > 0
+            ? translate("onScreenKeyboard.latched", { keys: latched.join(", ") })
+            : ""}
         </span>
         <div className="osk-options">
           <button
@@ -350,11 +362,11 @@ export function OnScreenKeyboard({ onClose }: Props) {
             aria-checked={options.dwell}
             onClick={() => setOptions((current) => ({ ...current, dwell: !current.dwell }))}
           >
-            Dwell click
+            {translate("onScreenKeyboard.dwellClick")}
           </button>
           <select
             className="osk-select"
-            aria-label="Dwell time"
+            aria-label={translate("onScreenKeyboard.dwellTime")}
             value={options.dwellMs}
             onChange={(event) =>
               setOptions((current) => ({ ...current, dwellMs: Number(event.target.value) }))
@@ -362,7 +374,7 @@ export function OnScreenKeyboard({ onClose }: Props) {
           >
             {DWELL_CHOICES.map((choice) => (
               <option key={choice} value={choice}>
-                {choice / 1000} s
+                {(choice / 1000).toLocaleString(formatLocale("en"))} s
               </option>
             ))}
           </select>
@@ -373,11 +385,11 @@ export function OnScreenKeyboard({ onClose }: Props) {
             aria-checked={options.release}
             onClick={() => setOptions((current) => ({ ...current, release: !current.release }))}
           >
-            Activate on release
+            {translate("onScreenKeyboard.activateOnRelease")}
           </button>
           <select
             className="osk-select"
-            aria-label="Key size"
+            aria-label={translate("onScreenKeyboard.keySize")}
             value={options.size}
             onChange={(event) => {
               const size = KEYBOARD_SIZES.find((choice) => choice === event.target.value);
@@ -395,7 +407,7 @@ export function OnScreenKeyboard({ onClose }: Props) {
           <button
             type="button"
             className="osk-close"
-            aria-label="Close on-screen keyboard"
+            aria-label={translate("onScreenKeyboard.close")}
             onClick={closeKeyboard}
           >
             <CloseIcon size={14} />
@@ -408,7 +420,7 @@ export function OnScreenKeyboard({ onClose }: Props) {
             ref={boardRef}
             className="osk-board"
             role="group"
-            aria-label="Keys"
+            aria-label={translate("onScreenKeyboard.keys")}
             style={{ width: unit(EXTENT.width), height: unit(EXTENT.height) }}
             onMouseDown={(event) => event.preventDefault()}
             onPointerDown={onPointerDown}

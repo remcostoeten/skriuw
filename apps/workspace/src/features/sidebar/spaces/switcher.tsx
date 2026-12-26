@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { activeSpaceId, spaceIds } from "@skriuw/renderer-core/store/tree-view";
@@ -47,6 +48,7 @@ const triggerClass =
   "flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-[13px] font-semibold tracking-[-0.01em] text-foreground outline-none hover:bg-muted focus-visible:bg-foreground/[0.16] data-[state=open]:bg-muted pointer-coarse:h-11";
 
 export function SpaceSwitcher({ store, panel, onPanelChange, onOpened }: Props) {
+  const t = useT();
   const spaces = useRendererSelector(store, spaceIds);
   const spaceId = useRendererSelector(store, activeSpaceId);
   const total = useRendererSelector(store, selectNoteTotal);
@@ -56,7 +58,7 @@ export function SpaceSwitcher({ store, panel, onPanelChange, onOpened }: Props) 
   const [renaming, setRenaming] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const keepsFocusRef = useRef(false);
-  const title = spaceId === null ? "All notes" : (nodes.get(spaceId)?.title ?? "");
+  const title = spaceId === null ? t("sidebar.allNotes") : (nodes.get(spaceId)?.title ?? "");
   const count = spaceId === null ? total : (counts.get(spaceId) ?? 0);
 
   function choose(id: string | null): void {
@@ -85,11 +87,15 @@ export function SpaceSwitcher({ store, panel, onPanelChange, onOpened }: Props) 
           open={panel === "switch"}
           onOpenChange={(open) => onPanelChange(open ? "switch" : null)}
         >
-          <Tooltip label="Switch space" side="bottom" shortcut={hints.openSpaceSwitcher}>
+          <Tooltip
+            label={t("sidebar.switchSpace")}
+            side="bottom"
+            shortcut={hints.openSpaceSwitcher}
+          >
             <DropdownMenuTrigger
               ref={triggerRef}
               className={cn(triggerClass, panel === "create" && "bg-muted")}
-              aria-label={`Space: ${title}`}
+              aria-label={t("sidebar.spaceNamed", { title })}
             >
               {spaceId === null ? (
                 <AllNotesIcon />
@@ -118,7 +124,7 @@ export function SpaceSwitcher({ store, panel, onPanelChange, onOpened }: Props) 
               className="aria-[current=true]:text-foreground"
             >
               <AllNotesIcon />
-              <SpaceLabel title="All notes" count={total} />
+              <SpaceLabel title={t("sidebar.allNotes")} count={total} />
               {hints.openSpace0 && <DropdownMenuShortcut keys={hints.openSpace0} />}
             </DropdownMenuItem>
             {spaces.map((id, index) => {
@@ -147,7 +153,7 @@ export function SpaceSwitcher({ store, panel, onPanelChange, onOpened }: Props) 
               <span className="grid size-[18px] shrink-0 place-items-center">
                 <PlusIcon size={14} />
               </span>
-              New space
+              {t("sidebar.newSpace")}
               {hints.createSpace && <DropdownMenuShortcut keys={hints.createSpace} />}
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -202,6 +208,7 @@ function SpaceLabel({ title, count }: SpaceLabelProps) {
 type SpaceActionsProps = { onRename: () => void; onTurnIntoFolder: () => void };
 
 function SpaceActions({ onRename, onTurnIntoFolder }: SpaceActionsProps) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const actionRef = useRef<(() => void) | null>(null);
   const actions = useMemo(
@@ -225,9 +232,9 @@ function SpaceActions({ onRename, onTurnIntoFolder }: SpaceActionsProps) {
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
-      <Tooltip label="Space actions" side="bottom">
+      <Tooltip label={t("sidebar.spaceActions")} side="bottom">
         <DropdownMenuTrigger
-          aria-label="Space actions"
+          aria-label={t("sidebar.spaceActions")}
           className="grid size-7 shrink-0 place-items-center rounded-md text-sidebar-foreground/55 outline-none hover:bg-muted hover:text-foreground focus-visible:bg-foreground/[0.16] focus-visible:text-foreground data-[state=open]:bg-muted data-[state=open]:text-foreground pointer-coarse:size-11"
         >
           <MoreHorizontalIcon size={14} />
@@ -249,12 +256,12 @@ function SpaceActions({ onRename, onTurnIntoFolder }: SpaceActionsProps) {
       >
         <DropdownMenuItem onSelect={() => (actionRef.current = onRename)}>
           <PencilIcon size={16} />
-          Rename
+          {t("sidebar.rename")}
           <DropdownMenuShortcut keys="R" />
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => (actionRef.current = onTurnIntoFolder)}>
           <FolderIcon size={16} />
-          Turn into folder
+          {t("sidebar.turnIntoFolder")}
           <DropdownMenuShortcut keys="S" />
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -270,6 +277,7 @@ type SpaceTitleInputProps = {
 };
 
 function SpaceTitleInput({ title, onSubmit, onCancel, onDone }: SpaceTitleInputProps) {
+  const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
   const settledRef = useRef(false);
 
@@ -290,7 +298,7 @@ function SpaceTitleInput({ title, onSubmit, onCancel, onDone }: SpaceTitleInputP
     <input
       ref={inputRef}
       type="text"
-      aria-label={`Rename ${title}`}
+      aria-label={t("sidebar.renameNamed", { title })}
       defaultValue={title}
       autoComplete="off"
       spellCheck={false}

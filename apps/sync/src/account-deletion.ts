@@ -1,4 +1,5 @@
 import { type SyncAccessConfiguration, authenticateSyncRequest } from "./access";
+import { logFailure } from "./log";
 import { pruneSharedImages } from "./note-share-images";
 import { provisionInternals } from "./provision";
 
@@ -41,7 +42,7 @@ export async function handleAccountDeletionRequest(
       return Response.json({ error: "recent_sign_in_required" }, { status: 403 });
     }
   } catch (error) {
-    console.error("account deletion session check failed", error);
+    logFailure("account_deletion_session_check_failed", error);
     return Response.json({ error: "account_deletion_failed" }, { status: 503 });
   }
   const workspaceId = await provisionInternals.workspaceIdFor(userId);
@@ -79,7 +80,7 @@ export async function handleAccountDeletionRequest(
   try {
     await dependencies.deleteAuthUser(headers);
   } catch (error) {
-    console.error("account auth record deletion failed", error);
+    logFailure("account_deletion_auth_record_failed", error);
     return Response.json({ error: "account_deletion_failed" }, { status: 503 });
   }
   return Response.json({ deleted: true }, { headers: { "Cache-Control": "no-store" } });

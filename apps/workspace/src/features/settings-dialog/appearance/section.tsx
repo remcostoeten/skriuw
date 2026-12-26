@@ -1,7 +1,9 @@
-import { settingsCopy } from "@/shared/ui/settings-copy";
+import { useT } from "@/shared/i18n/use-t";
 import { useState } from "react";
 import { isBrowserRuntime } from "@/platform/runtime/runtime";
 import { ThemePicker } from "@/features/settings-dialog/appearance/theme-picker";
+import { QuickAddShortcut } from "./quick-add-shortcut";
+import { SemanticSearchSettings } from "./semantic-search";
 import { resetAllSettings } from "../reset-settings";
 import { Button } from "@/shared/ui/button";
 import { InlineConfirm } from "@/shared/ui/inline-confirm";
@@ -22,6 +24,7 @@ import type { SectionProps } from "@/features/settings-dialog/sections";
 const BROWSER_RUNTIME = isBrowserRuntime();
 
 export function AppearanceSection({ store }: SectionProps) {
+  const t = useT();
   const { settings, change, changed } = useEditableSettings(store);
   const [confirmDisableAi, setConfirmDisableAi] = useState(false);
   const changedCount = changedPreferenceCount(settings);
@@ -40,34 +43,34 @@ export function AppearanceSection({ store }: SectionProps) {
   }
 
   return (
-    <section aria-label="General preferences" className={settingsSection}>
+    <section aria-label={t("settingsAppearance.generalPreferences")} className={settingsSection}>
       <SettingsGroup
         id="theme"
-        title="Theme"
-        hint={settingsCopy.appearance.appliedAcrossTheWorkspace}
-        keywords="appearance color midnight paper embers mocha latte catppuccin rose pine dusk dawn gruvbox tokyo night day dark light"
+        title={t("settingsAppearance.theme")}
+        hint={t("settingsAppearance.appliedAcrossTheWorkspace")}
+        keywords={t("settingsAppearance.themeKeywords")}
       >
-        <SettingsRow label="Color theme" stack hideLabel>
+        <SettingsRow label={t("settingsAppearance.colorTheme")} stack hideLabel>
           <ThemePicker value={settings.theme} onSelect={(themeId) => change("theme", themeId)} />
         </SettingsRow>
       </SettingsGroup>
       <SettingsGroup
         id="sidebar"
-        title="Sidebar"
+        title={t("settingsAppearance.sidebar")}
         preview={
           <SidebarTreePreview compact={settings.compactSidebar} guides={settings.showTreeGuides} />
         }
       >
         <SettingToggle
-          label="Compact sidebar"
-          detail={settingsCopy.appearance.useTighterSpacingInTheNotes}
+          label={t("settingsAppearance.compactSidebar")}
+          detail={t("settingsAppearance.useTighterSpacingInTheNotes")}
           checked={settings.compactSidebar}
           changed={changed("compactSidebar")}
           onChange={(checked) => change("compactSidebar", checked)}
         />
         <SettingToggle
-          label={settingsCopy.appearance.showTreeGuides}
-          detail={settingsCopy.appearance.drawIndentGuidesForNestedNotes}
+          label={t("settingsAppearance.showTreeGuides")}
+          detail={t("settingsAppearance.drawIndentGuidesForNestedNotes")}
           checked={settings.showTreeGuides}
           changed={changed("showTreeGuides")}
           onChange={(checked) => change("showTreeGuides", checked)}
@@ -75,21 +78,21 @@ export function AppearanceSection({ store }: SectionProps) {
       </SettingsGroup>
       <SettingsGroup
         id="palette"
-        title="Command palette"
+        title={t("settingsAppearance.commandPalette")}
         preview={<PalettePreview density={settings.paletteDensity} size={settings.paletteSize} />}
-        keywords="size roomy large spacious density"
+        keywords={t("settingsAppearance.paletteKeywords")}
       >
         <SettingSegmented
-          label="Row density"
-          detail={settingsCopy.appearance.howMuchSpaceEachResultIn}
+          label={t("settingsAppearance.rowDensity")}
+          detail={t("settingsAppearance.howMuchSpaceEachResultIn")}
           value={settings.paletteDensity}
           options={PALETTE_DENSITY_OPTIONS}
           changed={changed("paletteDensity")}
           onChange={(value) => change("paletteDensity", value)}
         />
         <SettingSegmented
-          label={settingsCopy.appearance.commandPaletteSize}
-          detail={settingsCopy.appearance.howTallAndWideTheCommand}
+          label={t("settingsAppearance.commandPaletteSize")}
+          detail={t("settingsAppearance.howTallAndWideTheCommand")}
           value={settings.paletteSize}
           options={PALETTE_SIZE_OPTIONS}
           changed={changed("paletteSize")}
@@ -98,63 +101,77 @@ export function AppearanceSection({ store }: SectionProps) {
       </SettingsGroup>
       <SettingsGroup
         id="workspace"
-        title="Workspace"
-        keywords="startup notifications toasts accessibility animation hover"
+        title={t("settingsAppearance.workspace")}
+        keywords={t("settingsAppearance.workspaceKeywords")}
       >
+        <SettingSegmented
+          label={t("settingsAppearance.language")}
+          detail={t("settingsAppearance.languageDetail")}
+          value={settings.language}
+          options={[
+            { value: "system", label: t("settingsAppearance.languageSystem") },
+            { value: "en", label: "English" },
+            { value: "nl", label: "Nederlands" },
+          ]}
+          changed={changed("language")}
+          onChange={(value) => change("language", value)}
+        />
         <SettingToggle
-          label={settingsCopy.appearance.rememberLastNote}
-          detail={settingsCopy.appearance.returnToTheLastOpenNote}
+          label={t("settingsAppearance.rememberLastNote")}
+          detail={t("settingsAppearance.returnToTheLastOpenNote")}
           checked={settings.rememberLastNote}
           changed={changed("rememberLastNote")}
           onChange={(checked) => change("rememberLastNote", checked)}
         />
         <SettingToggle
-          label={settingsCopy.appearance.showToastNotifications}
-          detail={settingsCopy.appearance.showBriefNoticesLikeMovedTo}
+          label={t("settingsAppearance.showToastNotifications")}
+          detail={t("settingsAppearance.showBriefNoticesLikeMovedTo")}
           checked={settings.showToasts}
           changed={changed("showToasts")}
           onChange={(checked) => change("showToasts", checked)}
         />
         <SettingToggle
-          label="Animated icons"
-          detail={settingsCopy.appearance.playABriefAnimationWhenThe}
+          label={t("settingsAppearance.animatedIcons")}
+          detail={t("settingsAppearance.playABriefAnimationWhenThe")}
           checked={settings.animatedIcons}
           changed={changed("animatedIcons")}
           onChange={(checked) => change("animatedIcons", checked)}
         />
       </SettingsGroup>
       {!BROWSER_RUNTIME && (
-        <SettingsGroup id="optional" title="Optional features">
+        <SettingsGroup id="optional" title={t("settingsAppearance.optionalFeatures")}>
           <SettingToggle
-            label="AI features"
-            detail={settingsCopy.appearance.addAiProviderSettingsAndWriting}
+            label={t("settingsAppearance.aiFeatures")}
+            detail={t("settingsAppearance.addAiProviderSettingsAndWriting")}
             checked={settings.aiEnabled}
             changed={changed("aiEnabled")}
             onChange={changeAiEnabled}
           />
         </SettingsGroup>
       )}
+      {!BROWSER_RUNTIME && <QuickAddShortcut />}
+      {!BROWSER_RUNTIME && <SemanticSearchSettings />}
       <SettingsGroup
         id="preferences"
-        title="Preferences"
+        title={t("settingsAppearance.preferences")}
         hint={
           changedCount === 0
-            ? "Every preference uses its default."
-            : `${changedCount} ${changedCount === 1 ? "preference differs" : "preferences differ"} from the defaults.`
+            ? t("settingsAppearance.allDefault")
+            : t("settingsAppearance.preferencesDiffer", { count: changedCount })
         }
-        keywords="reset defaults advanced"
+        keywords={t("settingsAppearance.resetKeywords")}
       >
         <SettingsRow
-          label="Reset preferences"
-          detail={settingsCopy.appearance.restoresAppearanceEditorAndKeyboardShortcuts}
+          label={t("settingsAppearance.resetPreferences")}
+          detail={t("settingsAppearance.restoresAppearanceEditorAndKeyboardShortcuts")}
         >
           <InlineConfirm
             className="shrink-0"
-            confirmLabel="Reset preferences"
+            confirmLabel={t("settingsAppearance.resetPreferences")}
             onConfirm={() => resetAllSettings(store)}
             renderIdle={(arm) => (
               <Button variant="danger" onClick={arm}>
-                Reset preferences
+                {t("settingsAppearance.resetPreferences")}
               </Button>
             )}
           />
@@ -163,16 +180,18 @@ export function AppearanceSection({ store }: SectionProps) {
       <Dialog
         open={confirmDisableAi}
         onOpenChange={setConfirmDisableAi}
-        title={settingsCopy.appearance.turnOffAiFeatures}
+        title={t("settingsAppearance.turnOffAiFeatures")}
         className="w-[min(440px,calc(100vw-24px))]"
       >
         <div className="space-y-4 px-4 py-4 text-sm leading-6 text-muted-foreground">
-          <p className="m-0">{settingsCopy.appearance.aiToolsAndSettingsWillDisappear}</p>
-          <p className="m-0">{settingsCopy.appearance.savedProviderKeysHistoryAndPrompts}</p>
+          <p className="m-0">{t("settingsAppearance.aiToolsAndSettingsWillDisappear")}</p>
+          <p className="m-0">{t("settingsAppearance.savedProviderKeysHistoryAndPrompts")}</p>
           <div className="flex justify-end gap-2 pt-1">
-            <Button onClick={() => setConfirmDisableAi(false)}>Keep enabled</Button>
+            <Button onClick={() => setConfirmDisableAi(false)}>
+              {t("settingsAppearance.keepEnabled")}
+            </Button>
             <Button variant="dangerFilled" onClick={disableAi}>
-              {settingsCopy.appearance.turnOffAi}
+              {t("settingsAppearance.turnOffAi")}
             </Button>
           </div>
         </div>

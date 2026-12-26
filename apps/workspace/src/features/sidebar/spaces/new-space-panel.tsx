@@ -1,3 +1,5 @@
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useRef, useState } from "react";
 import type { FocusEvent, KeyboardEvent } from "react";
 import { nearestSpaceId } from "@skriuw/renderer-core/store/tree-view";
@@ -25,13 +27,14 @@ function panelOptions(store: RendererStore, query: string): Option[] {
   if (name === "") {
     return folders;
   }
-  const blank = { key: "blank", title: `New space “${name}”`, folderId: null };
+  const blank = { key: "blank", title: t("sidebar.newSpaceNamed", { name }), folderId: null };
   const exact = folders[0]?.title.toLowerCase() === name.toLowerCase();
   return exact ? [...folders, blank] : [blank, ...folders];
 }
 
 /** Names a new space, or picks the folder that becomes one, in place. */
 export function NewSpacePanel({ store, onClose }: Props) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const options = panelOptions(store, query);
@@ -80,11 +83,11 @@ export function NewSpacePanel({ store, onClose }: Props) {
         ref={inputRef}
         type="text"
         role="combobox"
-        aria-label="Space name or folder"
+        aria-label={t("sidebar.spaceNameOrFolder")}
         aria-expanded={options.length > 0}
         aria-controls="new-space-options"
         aria-activedescendant={options.length > 0 ? `new-space-option-${activeIndex}` : undefined}
-        placeholder="Name or folder"
+        placeholder={t("sidebar.nameOrFolder")}
         autoComplete="off"
         spellCheck={false}
         value={query}
@@ -100,7 +103,7 @@ export function NewSpacePanel({ store, onClose }: Props) {
           ref={listRef}
           id="new-space-options"
           role="listbox"
-          aria-label="Folders"
+          aria-label={t("sidebar.folders")}
           className="-mx-1 mt-1 border-t border-border px-1 pt-1"
         >
           {options.map((option, index) => {

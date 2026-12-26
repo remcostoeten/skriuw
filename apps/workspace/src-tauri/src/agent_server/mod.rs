@@ -118,6 +118,22 @@ impl RendererBridge {
     }
 }
 
+/// The tokens the listener admits; a route without one is not served.
+#[derive(Clone, Default)]
+struct Access {
+    agents: Option<String>,
+    clipper: Option<String>,
+}
+
+impl Access {
+    fn of(config: &AgentServerConfig) -> Self {
+        Self {
+            agents: config.enabled.then(|| config.token.clone()),
+            clipper: config.clipper_enabled.then(|| config.clip_token.clone()),
+        }
+    }
+}
+
 struct RunningListener {
     port: u16,
     stop: Arc<AtomicBool>,
@@ -125,7 +141,7 @@ struct RunningListener {
 }
 
 impl RunningListener {
-    fn spawn(port: u16, token: String, bridge: Arc<RendererBridge>) -> Result<Self, String> {
+    fn spawn(port: u16, access: Access, bridge: Arc<RendererBridge>) -> Result<Self, String> {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))
             .map_err(|error| format!("Port {port} is not available: {error}"))?;
         let port = listener
@@ -137,7 +153,7 @@ impl RunningListener {
             .name("skriuw-agent-server".into())
             .spawn({
                 let stop = Arc::clone(&stop);
-                move || accept_loop(&listener, port, &token, &bridge, &stop)
+                move || accept_loop(&listener, port, &access, &bridge, &stop)
             })
             .map_err(|error| format!("could not start agent access: {error}"))?;
         Ok(Self {
@@ -165,7 +181,7 @@ impl RunningListener {
 fn accept_loop(
     listener: &TcpListener,
     port: u16,
-    token: &str,
+    access: &Access,
     bridge: &Arc<RendererBridge>,
     stop: &AtomicBool,
 ) {
@@ -182,13 +198,13 @@ fn accept_loop(
             let _ = http::write_response(&stream, &Response::empty(503));
             continue;
         }
-        let token = token.to_owned();
+        let access = access.clone();
         let bridge = Arc::clone(bridge);
         let finished = Arc::clone(&active);
         let spawned = std::thread::Builder::new()
             .name("skriuw-agent-request".into())
             .spawn(move || {
-                serve(&stream, port, &token, &bridge);
+                serve(&stream, port, &access, &bridge);
                 finished.fetch_sub(1, Ordering::SeqCst);
             });
         if spawned.is_err() {
@@ -197,13 +213,18 @@ fn accept_loop(
     }
 }
 
-fn serve(stream: &TcpStream, port: u16, token: &str, bridge: &RendererBridge) {
+fn serve(stream: &TcpStream, port: u16, access: &Access, bridge: &RendererBridge) {
     let _ = stream.set_read_timeout(Some(SOCKET_TIMEOUT));
     let _ = stream.set_write_timeout(Some(SOCKET_TIMEOUT));
     let response = match http::read_request(stream) {
-        Ok(request) => http::route(&request, &Admission { port, token }, |message| {
-            bridge.forward(message)
-        }),
+        Ok(request) => {
+            let admission = Admission {
+                port,
+                token: access.agents.as_deref(),
+                clip_token: access.clipper.as_deref(),
+            };
+            http::route(&request, &admission, |message| bridge.forward(message))
+        }
         Err(error) => error.response(),
     };
     if let Err(error) = http::write_response(stream, &response) {
@@ -219,6 +240,8 @@ pub(crate) struct AgentServerStatus {
     port: u16,
     url: String,
     token: String,
+    clipper_enabled: bool,
+    clip_token: String,
     error: Option<String>,
 }
 
@@ -263,6 +286,8 @@ impl AgentServer {
                 http::ENDPOINT_PATH
             ),
             token: state.config.token.clone(),
+            clipper_enabled: state.config.clipper_enabled,
+            clip_token: state.config.clip_token.clone(),
             error: state.error.clone(),
         }
     }
@@ -271,30 +296,48 @@ impl AgentServer {
         if port < 1024 {
             return Err("Choose a port from 1024 to 65535.".into());
         }
-        {
-            let mut state = self.lock();
-            let mut next = state.config.clone();
+        self.update(|next| {
             next.enabled = enabled;
             next.port = port;
-            config::save(&self.config_path, &next)?;
-            let restart = next.port != state.config.port;
-            state.config = next;
-            if restart && let Some(listener) = state.listener.take() {
-                listener.shutdown();
-            }
-            self.reconcile(&mut state);
-        }
-        Ok(self.status())
+            Ok(())
+        })
+    }
+
+    pub(crate) fn configure_clipper(&self, enabled: bool) -> Result<AgentServerStatus, String> {
+        self.update(|next| {
+            next.clipper_enabled = enabled;
+            Ok(())
+        })
     }
 
     pub(crate) fn rotate_token(&self) -> Result<AgentServerStatus, String> {
+        self.update(|next| {
+            next.token = config::generate_token()?;
+            Ok(())
+        })
+    }
+
+    pub(crate) fn rotate_clip_token(&self) -> Result<AgentServerStatus, String> {
+        self.update(|next| {
+            next.clip_token = config::generate_token()?;
+            Ok(())
+        })
+    }
+
+    /// Saves a changed config and restarts the listener, which holds its own
+    /// copy of the port and tokens.
+    fn update(
+        &self,
+        change: impl FnOnce(&mut AgentServerConfig) -> Result<(), String>,
+    ) -> Result<AgentServerStatus, String> {
         {
             let mut state = self.lock();
             let mut next = state.config.clone();
-            next.token = config::generate_token()?;
+            change(&mut next)?;
             config::save(&self.config_path, &next)?;
+            let restart = next != state.config;
             state.config = next;
-            if let Some(listener) = state.listener.take() {
+            if restart && let Some(listener) = state.listener.take() {
                 listener.shutdown();
             }
             self.reconcile(&mut state);
@@ -309,7 +352,7 @@ impl AgentServer {
     }
 
     fn reconcile(&self, state: &mut ServerState) {
-        if !state.config.enabled {
+        if !state.config.enabled && !state.config.clipper_enabled {
             if let Some(listener) = state.listener.take() {
                 listener.shutdown();
             }
@@ -321,7 +364,7 @@ impl AgentServer {
         }
         match RunningListener::spawn(
             state.config.port,
-            state.config.token.clone(),
+            Access::of(&state.config),
             Arc::clone(&self.bridge),
         ) {
             Ok(listener) => {
@@ -362,6 +405,27 @@ pub(crate) async fn rotate_agent_server_token(
 ) -> Result<AgentServerStatus, String> {
     let server = Arc::clone(&server);
     tauri::async_runtime::spawn_blocking(move || server.rotate_token())
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub(crate) async fn configure_web_clipper(
+    enabled: bool,
+    server: State<'_, Arc<AgentServer>>,
+) -> Result<AgentServerStatus, String> {
+    let server = Arc::clone(&server);
+    tauri::async_runtime::spawn_blocking(move || server.configure_clipper(enabled))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub(crate) async fn rotate_web_clip_token(
+    server: State<'_, Arc<AgentServer>>,
+) -> Result<AgentServerStatus, String> {
+    let server = Arc::clone(&server);
+    tauri::async_runtime::spawn_blocking(move || server.rotate_clip_token())
         .await
         .map_err(|error| error.to_string())?
 }
@@ -448,7 +512,11 @@ mod tests {
     fn the_listener_serves_a_real_request_and_stops() {
         let bridge = echo_bridge(ANSWER_TIMEOUT);
         bridge.set_attached(true);
-        let listener = RunningListener::spawn(0, "token".into(), Arc::clone(&bridge)).unwrap();
+        let access = Access {
+            agents: Some("token".into()),
+            clipper: None,
+        };
+        let listener = RunningListener::spawn(0, access, Arc::clone(&bridge)).unwrap();
         let port = listener.port;
         let body = r#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#;
         let mut stream = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).unwrap();

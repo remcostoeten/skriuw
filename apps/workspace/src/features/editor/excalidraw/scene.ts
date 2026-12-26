@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 export const EXCALIDRAW_FENCE_LANGUAGE = "excalidraw";
 export const EXCALIDRAW_FILE_EXTENSION = "excalidraw";
 export const EXCALIDRAW_MIME_TYPE = "application/vnd.excalidraw+json";
@@ -124,17 +125,17 @@ export function readExcalidrawScene(value: unknown): ExcalidrawScene | null {
  */
 export function parseExcalidrawFile(text: string): ExcalidrawParseResult {
   if (new TextEncoder().encode(text).byteLength > MAX_EXCALIDRAW_SCENE_BYTES) {
-    return { ok: false, reason: "The drawing is larger than 8 MB." };
+    return { ok: false, reason: t("editor.drawingTooLarge") };
   }
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
-    return { ok: false, reason: "The file is not valid Excalidraw JSON." };
+    return { ok: false, reason: t("editor.invalidExcalidrawJson") };
   }
   const scene = readExcalidrawScene(parsed);
   return scene === null
-    ? { ok: false, reason: "The file is not an Excalidraw drawing." }
+    ? { ok: false, reason: t("editor.notExcalidrawDrawing") }
     : { ok: true, scene };
 }
 
@@ -259,7 +260,7 @@ export function excalidrawSceneLabel(scene: ExcalidrawScene): string {
     .filter((entry) => entry !== "")
     .join(", ")
     .replace(/\s+/g, " ");
-  const summary = `Drawing with ${live.length} ${live.length === 1 ? "element" : "elements"}`;
+  const summary = t("editor.drawingSummary", { count: live.length });
   if (text === "") return summary;
   return `${summary}: ${text.length > 200 ? `${text.slice(0, 199)}…` : text}`;
 }

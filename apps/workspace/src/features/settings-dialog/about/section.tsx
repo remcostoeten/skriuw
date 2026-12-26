@@ -1,4 +1,5 @@
-import { settingsCopy } from "@/shared/ui/settings-copy";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useRef, useState } from "react";
 import { openExternalUrl } from "@/platform/runtime/commands";
 import { ABOUT_LINKS, readAppVersion } from "@/features/settings-dialog/about/model";
@@ -32,11 +33,14 @@ function updateStatusText(state: UpdateState): string | null {
   if (state.phase === "installing") {
     const percentage = downloadPercentage(state.progress);
     return percentage === null
-      ? `Downloading version ${state.version}…`
-      : `Downloading version ${state.version}… ${percentage}%`;
+      ? t("settingsAbout.downloadingVersion", { version: state.version })
+      : t("settingsAbout.downloadingVersionPercent", { version: state.version, percentage });
   }
   if (state.phase === "installFailed") {
-    return `Version ${state.version} could not be installed: ${state.message}`;
+    return t("settingsAbout.versionNotInstalled", {
+      version: state.version,
+      message: state.message,
+    });
   }
   return null;
 }
@@ -53,15 +57,16 @@ function availableVersion(state: UpdateState): string | null {
 
 function checkButtonLabel(state: UpdateState): string {
   if (state.phase === "checking") {
-    return "Checking…";
+    return t("settingsAbout.checking");
   }
   if (state.phase === "installing") {
-    return "Installing…";
+    return t("settingsAbout.installing");
   }
-  return settingsCopy.about.checkForUpdates;
+  return t("settingsAbout.checkForUpdates");
 }
 
 export function AboutSection() {
+  const t = useT();
   const [version, setVersion] = useState<string | null>(null);
   const [update, setUpdate] = useState<UpdateState>({ phase: "idle" });
   const mountedRef = useRef(true);
@@ -116,13 +121,19 @@ export function AboutSection() {
       : [];
 
   return (
-    <section aria-label="About" className={settingsSection}>
-      <SettingsGroup id="version" title="Version" keywords="build update release changelog">
+    <section aria-label={t("settingsAbout.about")} className={settingsSection}>
+      <SettingsGroup
+        id="version"
+        title={t("settingsAbout.version")}
+        keywords={t("settingsAbout.versionKeywords")}
+      >
         <SettingsRow
           label="Skriuw"
           detail={
             <span className={settingsRowDetail}>
-              {version === null ? "Reading…" : `Version ${version}`}
+              {version === null
+                ? t("settingsAbout.reading")
+                : t("settingsAbout.versionNumber", { version })}
             </span>
           }
           notes={
@@ -155,15 +166,15 @@ export function AboutSection() {
               className={settingsButton}
               onClick={() => runInstall(installable)}
             >
-              {settingsCopy.about.installAndRestart}
+              {t("settingsAbout.installAndRestart")}
             </button>
           )}
         </SettingsRow>
       </SettingsGroup>
       <SettingsGroup
         id="links"
-        title="Links"
-        keywords="repository source github report issue bug feedback license help"
+        title={t("settingsAbout.links")}
+        keywords={t("settingsAbout.linksKeywords")}
       >
         <ul className="m-0 list-none p-0">
           {ABOUT_LINKS.map((link) => (
@@ -173,11 +184,11 @@ export function AboutSection() {
                 className={settingsButton}
                 onClick={() => {
                   openExternalUrl(link.url).catch((error) => {
-                    console.error(settingsCopy.about.openExternalUrlRejected, error);
+                    console.error(t("settingsAbout.openExternalUrlRejected"), error);
                   });
                 }}
               >
-                Open
+                {t("settingsAbout.open")}
               </button>
             </SettingsRow>
           ))}

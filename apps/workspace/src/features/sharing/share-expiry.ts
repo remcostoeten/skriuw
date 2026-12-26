@@ -1,8 +1,33 @@
+import { t } from "@/shared/i18n/translate";
 export const SHARE_EXPIRY_OPTIONS = [
-  { value: "never", label: "Never", days: null },
-  { value: "1", label: "1 day", days: 1 },
-  { value: "7", label: "7 days", days: 7 },
-  { value: "30", label: "30 days", days: 30 },
+  {
+    value: "never",
+    get label() {
+      return t("sharing.never");
+    },
+    days: null,
+  },
+  {
+    value: "1",
+    get label() {
+      return t("sharing.oneDay");
+    },
+    days: 1,
+  },
+  {
+    value: "7",
+    get label() {
+      return t("sharing.sevenDays");
+    },
+    days: 7,
+  },
+  {
+    value: "30",
+    get label() {
+      return t("sharing.thirtyDays");
+    },
+    days: 30,
+  },
 ] as const;
 
 export type ShareExpiryChoice = (typeof SHARE_EXPIRY_OPTIONS)[number]["value"];

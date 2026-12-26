@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 type OllamaModelUseCase = "general" | "coding" | "reasoning" | "vision";
 
 export type OllamaCatalogModel = {
@@ -9,10 +10,18 @@ export type OllamaCatalogModel = {
 };
 
 const USE_CASE_LABELS: Record<OllamaModelUseCase, string> = {
-  general: "General",
-  coding: "Coding",
-  reasoning: "Reasoning",
-  vision: "Vision",
+  get general() {
+    return t("ai.useCaseGeneral");
+  },
+  get coding() {
+    return t("ai.useCaseCoding");
+  },
+  get reasoning() {
+    return t("ai.useCaseReasoning");
+  },
+  get vision() {
+    return t("ai.useCaseVision");
+  },
 };
 
 export function ollamaUseCaseLabel(useCase: OllamaModelUseCase): string {
@@ -27,78 +36,99 @@ export const OLLAMA_MODEL_CATALOG = [
   {
     id: "llama3.2:1b",
     label: "Llama 3.2 1B",
-    description: "Meta's smallest model. Fast on modest hardware and suited to short, light tasks.",
+    get description() {
+      return t("ai.llama1bDescription");
+    },
     approxSize: "~1.3 GB",
     useCase: "general",
   },
   {
     id: "llama3.2:3b",
     label: "Llama 3.2 3B",
-    description: "Meta's 3B model. Balances size and quality for everyday writing help.",
+    get description() {
+      return t("ai.llama3bDescription");
+    },
     approxSize: "~2.0 GB",
     useCase: "general",
   },
   {
     id: "llama3.1:8b",
     label: "Llama 3.1 8B",
-    description: "Meta's general-purpose model. Stronger reasoning, needs more RAM.",
+    get description() {
+      return t("ai.llama8bDescription");
+    },
     approxSize: "~4.7 GB",
     useCase: "general",
   },
   {
     id: "gemma3:4b",
     label: "Gemma 3 4B",
-    description: "Google's multilingual model with image understanding built in.",
+    get description() {
+      return t("ai.gemma4bDescription");
+    },
     approxSize: "~3.3 GB",
     useCase: "vision",
   },
   {
     id: "gemma3:12b",
     label: "Gemma 3 12B",
-    description: "Larger Gemma 3 with stronger reasoning and writing than the 4B.",
+    get description() {
+      return t("ai.gemma12bDescription");
+    },
     approxSize: "~8.1 GB",
     useCase: "reasoning",
   },
   {
     id: "qwen2.5:7b",
     label: "Qwen 2.5 7B",
-    description: "Alibaba's general-purpose model with multilingual and coding ability.",
+    get description() {
+      return t("ai.qwenDescription");
+    },
     approxSize: "~4.7 GB",
     useCase: "general",
   },
   {
     id: "qwen2.5-coder:7b",
     label: "Qwen 2.5 Coder 7B",
-    description: "Tuned for code generation, review, and explanation.",
+    get description() {
+      return t("ai.qwenCoderDescription");
+    },
     approxSize: "~4.7 GB",
     useCase: "coding",
   },
   {
     id: "mistral:7b",
     label: "Mistral 7B",
-    description: "Fast general-purpose model with a permissive license.",
+    get description() {
+      return t("ai.mistralDescription");
+    },
     approxSize: "~4.1 GB",
     useCase: "general",
   },
   {
     id: "phi4:14b",
     label: "Phi-4 14B",
-    description: "Microsoft's compact model, strong at reasoning for its size.",
+    get description() {
+      return t("ai.phiDescription");
+    },
     approxSize: "~9.1 GB",
     useCase: "reasoning",
   },
   {
     id: "deepseek-r1:7b",
     label: "DeepSeek R1 7B",
-    description: "Writes out its reasoning before answering. Suited to step-by-step problems.",
+    get description() {
+      return t("ai.deepseekDescription");
+    },
     approxSize: "~4.7 GB",
     useCase: "reasoning",
   },
   {
     id: "llava:7b",
     label: "LLaVA 7B",
-    description:
-      "Understands images alongside text. Describe or compare images, or ask questions about them.",
+    get description() {
+      return t("ai.llavaDescription");
+    },
     approxSize: "~4.7 GB",
     useCase: "vision",
   },

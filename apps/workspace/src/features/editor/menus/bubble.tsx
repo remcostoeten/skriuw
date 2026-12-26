@@ -24,6 +24,8 @@ import { rangeMenuAnchor } from "./anchor";
 import { COMPACT_VIEWPORT_QUERY } from "@/shared/viewport/queries";
 import { useMediaQuery } from "@/shared/viewport/use-media-query";
 import { highlightColors, productSchema, type HighlightColor, type TextAlignment } from "../schema";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 
 const BUBBLE_MENU_WIDTH = 340;
 
@@ -294,10 +296,19 @@ const ALIGNMENT_ICONS = {
 const HEADING_ICONS = [Heading1Icon, Heading2Icon, Heading3Icon] as const;
 
 const ALIGNMENT_LABELS = {
-  left: "Align left",
-  center: "Align center",
-  right: "Align right",
+  left: "editor.alignLeft",
+  center: "editor.alignCenter",
+  right: "editor.alignRight",
 } as const;
+
+const HIGHLIGHT_LABELS = {
+  yellow: "editor.highlightYellow",
+  green: "editor.highlightGreen",
+  blue: "editor.highlightBlue",
+  pink: "editor.highlightPink",
+  orange: "editor.highlightOrange",
+  purple: "editor.highlightPurple",
+} as const satisfies Record<HighlightColor, string>;
 
 function blockTriggerContent(headingLevel: number | null, blockquote: boolean): ReactNode {
   if (headingLevel !== null) {
@@ -323,26 +334,29 @@ function highlightTriggerContent(color: HighlightColor | null): ReactNode {
 }
 
 function highlightActions(active: HighlightColor | null): BubbleAction[] {
-  const colors = Object.entries(highlightColors).map(([color, backgroundColor]) => ({
-    id: `highlight-${color}`,
-    label: `Highlight ${color}`,
-    active: active === color,
-    content: (
-      <span
-        className="bubble-menu-dot"
-        style={{ background: backgroundColor }}
-        aria-hidden="true"
-      />
-    ),
-    command: setHighlightColor(color as HighlightColor),
-  }));
+  const colors = Object.entries(highlightColors).map(([color, backgroundColor]) => {
+    const highlight = color as HighlightColor;
+    return {
+      id: `highlight-${color}`,
+      label: t(HIGHLIGHT_LABELS[highlight]),
+      active: active === color,
+      content: (
+        <span
+          className="bubble-menu-dot"
+          style={{ background: backgroundColor }}
+          aria-hidden="true"
+        />
+      ),
+      command: setHighlightColor(highlight),
+    };
+  });
   return [
     ...colors,
     {
       id: "highlight-none",
-      label: "No highlight",
+      label: t("editor.noHighlight"),
       active: active === null,
-      content: <span className="bubble-menu-choice-label">None</span>,
+      content: <span className="bubble-menu-choice-label">{t("editor.none")}</span>,
       command: clearHighlight(),
       detached: true,
     },
@@ -354,7 +368,7 @@ function alignmentActions(active: TextAlignment): BubbleAction[] {
     const Icon = ALIGNMENT_ICONS[textAlign];
     return {
       id: `align-${textAlign}`,
-      label: ALIGNMENT_LABELS[textAlign],
+      label: t(ALIGNMENT_LABELS[textAlign]),
       active: active === textAlign,
       content: <Icon size={14} />,
       command: setTextAlignment(textAlign),
@@ -366,7 +380,7 @@ function blockActions(headingLevel: number | null, blockquote: boolean): BubbleA
   return [
     {
       id: "paragraph",
-      label: "Text",
+      label: t("editor.text"),
       active: headingLevel === null && !blockquote,
       content: <PilcrowIcon size={14} />,
       command: setBlockType(requiredNode("paragraph")),
@@ -375,7 +389,7 @@ function blockActions(headingLevel: number | null, blockquote: boolean): BubbleA
       const Icon = HEADING_ICONS[level - 1] ?? Heading1Icon;
       return {
         id: `heading-${level}`,
-        label: `Heading ${level}`,
+        label: t("editor.headingLevel", { level }),
         active: headingLevel === level,
         content: <Icon size={14} />,
         command: toggleHeading(level, headingLevel === level),
@@ -383,7 +397,7 @@ function blockActions(headingLevel: number | null, blockquote: boolean): BubbleA
     }),
     {
       id: "blockquote",
-      label: "Quote",
+      label: t("editor.quote"),
       active: blockquote,
       content: <AppIcon name="quote" size={14} />,
       command: toggleBlockquote(blockquote),
@@ -401,7 +415,7 @@ function bubbleEntries(state: BubbleMenuState, handlers: EntryHandlers): BubbleE
   const entries: BubbleEntry[] = [
     {
       id: "bold",
-      label: "Bold",
+      label: t("editor.bold"),
       active: state.bold,
       group: "marks",
       content: <AppIcon name="bold" size={14} />,
@@ -409,7 +423,7 @@ function bubbleEntries(state: BubbleMenuState, handlers: EntryHandlers): BubbleE
     },
     {
       id: "italic",
-      label: "Italic",
+      label: t("editor.italic"),
       active: state.italic,
       group: "marks",
       content: <AppIcon name="italic" size={14} />,
@@ -417,7 +431,7 @@ function bubbleEntries(state: BubbleMenuState, handlers: EntryHandlers): BubbleE
     },
     {
       id: "strikethrough",
-      label: "Strikethrough",
+      label: t("editor.strikethrough"),
       active: state.strikethrough,
       group: "marks",
       content: <StrikethroughIcon size={14} />,
@@ -425,7 +439,7 @@ function bubbleEntries(state: BubbleMenuState, handlers: EntryHandlers): BubbleE
     },
     {
       id: "underline",
-      label: "Underline",
+      label: t("editor.underline"),
       active: state.underline,
       group: "marks",
       content: "U",
@@ -433,7 +447,7 @@ function bubbleEntries(state: BubbleMenuState, handlers: EntryHandlers): BubbleE
     },
     {
       id: "code",
-      label: "Inline code",
+      label: t("editor.inlineCode"),
       active: state.code,
       group: "marks",
       content: <AppIcon name="code" size={14} />,
@@ -441,7 +455,7 @@ function bubbleEntries(state: BubbleMenuState, handlers: EntryHandlers): BubbleE
     },
     {
       id: "link",
-      label: "Link",
+      label: t("editor.link"),
       active: state.link,
       group: "marks",
       content: <AppIcon name="link" size={14} />,
@@ -450,7 +464,7 @@ function bubbleEntries(state: BubbleMenuState, handlers: EntryHandlers): BubbleE
     },
     {
       id: "comment",
-      label: "Comment",
+      label: t("editor.comment"),
       active: state.annotated,
       group: "marks",
       content: <MessageSquareIcon size={14} />,
@@ -459,7 +473,7 @@ function bubbleEntries(state: BubbleMenuState, handlers: EntryHandlers): BubbleE
     },
     {
       id: "highlight",
-      label: "Highlight",
+      label: t("editor.highlight"),
       active: false,
       group: "blocks",
       content: highlightTriggerContent(state.highlightColor),
@@ -468,7 +482,7 @@ function bubbleEntries(state: BubbleMenuState, handlers: EntryHandlers): BubbleE
     },
     {
       id: "alignment",
-      label: "Alignment",
+      label: t("editor.alignment"),
       active: false,
       group: "blocks",
       content: <AlignmentTriggerIcon textAlign={state.textAlign} />,
@@ -477,7 +491,7 @@ function bubbleEntries(state: BubbleMenuState, handlers: EntryHandlers): BubbleE
     },
     {
       id: "block-type",
-      label: "Block type",
+      label: t("editor.blockType"),
       active: false,
       group: "blocks",
       content: blockTriggerContent(state.headingLevel, state.blockquote),
@@ -491,13 +505,13 @@ function bubbleEntries(state: BubbleMenuState, handlers: EntryHandlers): BubbleE
   if (handlers.onAskAi !== null) {
     entries.unshift({
       id: "ask-ai",
-      label: "Ask AI",
+      label: t("editor.askAi"),
       active: false,
       group: "ai",
       content: (
         <>
           <SparklesIcon size={13} />
-          <span>Ask AI</span>
+          <span>{t("editor.askAi")}</span>
         </>
       ),
       command: () => true,
@@ -540,6 +554,7 @@ export function BubbleMenu({
   onCancel,
   containerRef,
 }: Props) {
+  const t = useT();
   const [focusIndex, setFocusIndex] = useState(0);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const buttonsRef = useRef<(HTMLButtonElement | null)[]>([]);
@@ -603,7 +618,7 @@ export function BubbleMenu({
       ref={containerRef}
       className="bubble-menu"
       role="toolbar"
-      aria-label="Text formatting"
+      aria-label={t("editor.textFormatting")}
       aria-orientation="horizontal"
       data-below={state.below ? "true" : undefined}
       data-docked={docked ? "true" : undefined}

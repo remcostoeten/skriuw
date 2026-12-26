@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { memo, useEffect, useMemo, useRef } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
@@ -69,6 +70,7 @@ export const SidebarRow = memo(function SidebarRow({
   tabIndex,
   moving = false,
 }: RowProps) {
+  const t = useT();
   const selectNode = useMemo(() => (state: RendererState) => state.nodes.get(id), [id]);
   const selectStatus = useMemo(
     () => (state: RendererState) =>
@@ -198,7 +200,7 @@ export const SidebarRow = memo(function SidebarRow({
           {isLocked && (
             <LockIcon
               size={12}
-              aria-label="Locked"
+              aria-label={t("sidebar.locked")}
               className="ml-1.5 shrink-0 text-muted-foreground/60"
             />
           )}
@@ -220,6 +222,7 @@ type RenameProps = {
 };
 
 function RenameInput({ store, id, initialTitle }: RenameProps) {
+  const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
   const submittedRef = useRef(false);
 
@@ -243,7 +246,7 @@ function RenameInput({ store, id, initialTitle }: RenameProps) {
   return (
     <input
       ref={inputRef}
-      aria-label={`Rename ${initialTitle}`}
+      aria-label={t("sidebar.renameNamed", { title: initialTitle })}
       className="m-0 h-[18px] w-full border-none bg-transparent p-0 text-[12.5px] font-medium text-foreground caret-foreground outline-none selection:bg-primary/30"
       defaultValue={initialTitle}
       onBlur={(event) => submitRename(event.currentTarget.value)}

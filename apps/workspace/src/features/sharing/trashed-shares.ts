@@ -3,6 +3,7 @@ import { noop } from "@skriuw/shared/helpers/noop";
 import { showToast } from "@/shared/ui/toast";
 import { revokeNoteShare } from "./share-api";
 import { forgetNoteShare, noteSharesState, subscribeNoteShares } from "./share-registry";
+import { t } from "@/shared/i18n/translate";
 
 export const REVOKE_RETRY_MS = 30_000;
 const MAX_RETRY_MS = 10 * 60_000;
@@ -142,12 +143,13 @@ export function startTrashedShareRevoker(store: RendererStore, options: Options)
       if (!warned && !stopped) {
         warned = true;
         notify({
-          message: `"${entry.title || "Untitled"}" is still public`,
-          description: `It moved to the trash but its link couldn't be removed${
-            error instanceof Error ? `: ${error.message}` : "."
-          } Skriuw keeps retrying.`,
+          message: t("sharing.stillPublic", { title: entry.title || t("sharing.untitled") }),
+          description:
+            error instanceof Error
+              ? t("sharing.revokeFailedReason", { error: error.message })
+              : t("sharing.revokeFailed"),
           durationMs: 15_000,
-          action: { label: "Retry", run: retryAll },
+          action: { label: t("common.retry"), run: retryAll },
         });
       }
       scheduleRetry();

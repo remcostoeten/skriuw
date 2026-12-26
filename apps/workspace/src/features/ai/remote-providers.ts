@@ -7,8 +7,10 @@ export {
   saveRemoteAiKey,
   verifyRemoteAiKey,
 } from "./providers/remote/bridge";
+export { useRemoteSourceStatus } from "./remote-sources";
 export {
   availableRemoteModel,
+  remoteAiAccountLinks,
   catalogPricingNote,
   remoteAiCanComplete,
   remoteAiConsentIsCurrent,

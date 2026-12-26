@@ -1,4 +1,4 @@
-import { settingsCopy } from "@/shared/ui/settings-copy";
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useMemo, useState } from "react";
 import type {
   AiHistorySettings,
@@ -61,6 +61,7 @@ function errorMessage(reason: unknown): string {
 }
 
 export function AiUsagePanel({ signal }: Props) {
+  const t = useT();
   const [period, setPeriod] = useState<UsagePeriod>("30d");
   const [providerFilter, setProviderFilter] = useState(ALL);
   const [modelFilter, setModelFilter] = useState(ALL);
@@ -154,13 +155,13 @@ export function AiUsagePanel({ signal }: Props) {
   }
 
   return (
-    <section aria-label="AI usage" className="py-2">
-      <p className={settingsGroupHint}>{settingsCopy.ai.everyAiRunThisDeviceMade}</p>
+    <section aria-label={t("settingsAi.aiUsage")} className="py-2">
+      <p className={settingsGroupHint}>{t("settingsAi.everyAiRunThisDeviceMade")}</p>
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Select
-          label="Usage period"
-          prefix="Period"
+          label={t("settingsAi.usagePeriod")}
+          prefix={t("settingsAi.period")}
           value={period}
           options={USAGE_PERIODS}
           onChange={setPeriod}
@@ -170,28 +171,28 @@ export function AiUsagePanel({ signal }: Props) {
 
       <div className="mb-2 grid grid-cols-4 gap-2 max-[560px]:grid-cols-2">
         <div className={statTileClass}>
-          <span className={statLabelClass}>Runs</span>
+          <span className={statLabelClass}>{t("settingsAi.runs")}</span>
           <span className={statValueClass}>{formatTokens(totals.runs)}</span>
         </div>
         <div className={statTileClass}>
-          <span className={statLabelClass}>Input tokens</span>
+          <span className={statLabelClass}>{t("settingsAi.inputTokens")}</span>
           <span className={statValueClass}>{formatTokens(totals.inputTokens)}</span>
         </div>
         <div className={statTileClass}>
-          <span className={statLabelClass}>Output tokens</span>
+          <span className={statLabelClass}>{t("settingsAi.outputTokens")}</span>
           <span className={statValueClass}>{formatTokens(totals.outputTokens)}</span>
         </div>
         <div className={statTileClass}>
-          <span className={statLabelClass}>Remote cost</span>
+          <span className={statLabelClass}>{t("settingsAi.remoteCost")}</span>
           <span className={statValueClass}>{formatCostMicros(totals.costMicros)}</span>
         </div>
       </div>
       {totalsNote ? <p className="mb-2 text-[11px] text-theme-secondary">{totalsNote}</p> : null}
       {view?.pricingAsOf ? (
         <p className="mb-3 text-[11px] text-theme-secondary">
-          {settingsCopy.ai.costIsCalculatedFromTheCatalogue}
+          {t("settingsAi.costIsCalculatedFromTheCatalogue")}
           {view.pricingAsOf}
-          {settingsCopy.ai.NotFromAProviderInvoice}
+          {t("settingsAi.NotFromAProviderInvoice")}
         </p>
       ) : null}
 
@@ -200,10 +201,10 @@ export function AiUsagePanel({ signal }: Props) {
           <table className="w-full min-w-[420px] border-collapse text-[12px]">
             <thead>
               <tr className="text-left text-[10.5px] text-theme-dim">
-                <th className="py-1 pr-2 font-medium">Model</th>
-                <th className="py-1 pr-2 text-right font-medium">Runs</th>
-                <th className="py-1 pr-2 text-right font-medium">Tokens</th>
-                <th className="py-1 text-right font-medium">Cost</th>
+                <th className="py-1 pr-2 font-medium">{t("settingsAi.model")}</th>
+                <th className="py-1 pr-2 text-right font-medium">{t("settingsAi.runs")}</th>
+                <th className="py-1 pr-2 text-right font-medium">{t("settingsAi.tokens")}</th>
+                <th className="py-1 text-right font-medium">{t("settingsAi.cost")}</th>
               </tr>
             </thead>
             <tbody>
@@ -230,10 +231,10 @@ export function AiUsagePanel({ signal }: Props) {
 
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <Select
-          label={settingsCopy.ai.filterByProvider}
-          prefix="Provider"
+          label={t("settingsAi.filterByProvider")}
+          prefix={t("settingsAi.provider")}
           value={providerFilter}
-          options={[{ value: ALL, label: "All providers" }, ...options.providers]}
+          options={[{ value: ALL, label: t("settingsAi.allProviders") }, ...options.providers]}
           onChange={(value) => {
             setProviderFilter(value);
             setModelFilter(ALL);
@@ -241,19 +242,19 @@ export function AiUsagePanel({ signal }: Props) {
           align="start"
         />
         <Select
-          label={settingsCopy.ai.filterByModel}
-          prefix="Model"
+          label={t("settingsAi.filterByModel")}
+          prefix={t("settingsAi.model")}
           value={modelFilter}
-          options={[{ value: ALL, label: "All models" }, ...options.models]}
+          options={[{ value: ALL, label: t("settingsAi.allModels") }, ...options.models]}
           onChange={setModelFilter}
           align="start"
         />
         <Select
-          label={settingsCopy.ai.filterByState}
-          prefix="State"
+          label={t("settingsAi.filterByState")}
+          prefix={t("settingsAi.state")}
           value={stateFilter}
           options={[
-            { value: ALL, label: "All states" },
+            { value: ALL, label: t("settingsAi.allStates") },
             ...RUN_STATES.map((state) => ({ value: state, label: runStateLabel(state) })),
           ]}
           onChange={(value) => setStateFilter(value as AiRunState | typeof ALL)}
@@ -262,10 +263,10 @@ export function AiUsagePanel({ signal }: Props) {
       </div>
 
       {view === null ? (
-        <p className="text-[12px] text-theme-secondary">Loading usage…</p>
+        <p className="text-[12px] text-theme-secondary">{t("settingsAi.loadingUsage")}</p>
       ) : view.runs.length === 0 ? (
         <p className="text-[12px] text-theme-secondary">
-          {settingsCopy.ai.noRunsRecordedForThisPeriod}
+          {t("settingsAi.noRunsRecordedForThisPeriod")}
         </p>
       ) : (
         <ul className="m-0 list-none p-0">
@@ -279,7 +280,7 @@ export function AiUsagePanel({ signal }: Props) {
                   {formatRunTimestamp(run.startedAtMs)} · {runStateLabel(run.state)} ·{" "}
                   {formatDuration(run.durationMs)} · {runTokenSummary(run)}
                   {run.costMicros ? ` · ${formatCostMicros(run.costMicros)}` : ""}
-                  {run.prompts ? "" : settingsCopy.ai.PromptNotRetained}
+                  {run.prompts ? "" : t("settingsAi.PromptNotRetained")}
                 </span>
               </span>
               <button
@@ -288,7 +289,7 @@ export function AiUsagePanel({ signal }: Props) {
                 aria-expanded={openRun?.runId === run.runId}
                 onClick={() => setOpenRun((current) => (current?.runId === run.runId ? null : run))}
               >
-                {openRun?.runId === run.runId ? "Close" : "Open"}
+                {openRun?.runId === run.runId ? t("settingsAi.close") : t("settingsAi.open")}
               </button>
             </li>
           ))}
@@ -297,17 +298,22 @@ export function AiUsagePanel({ signal }: Props) {
 
       {openRun ? (
         <div className="mt-3 rounded-lg border border-border/60 bg-card/30 p-3">
-          <h3 className="m-0 text-[12.5px] font-[620]">Run {openRun.runId}</h3>
+          <h3 className="m-0 text-[12.5px] font-[620]">
+            {t("settingsAi.runPrefix")}
+            {openRun.runId}
+          </h3>
           <p className="mt-1 text-[11px] text-theme-secondary">
-            {formatRunTimestamp(openRun.startedAtMs)} · origin {openRun.origin} ·{" "}
-            {runStateLabel(openRun.state)}
+            {formatRunTimestamp(openRun.startedAtMs)}
+            {t("settingsAi.originPrefix")}
+            {openRun.origin} · {runStateLabel(openRun.state)}
             {openRun.errorCategory ? ` (${openRun.errorCategory})` : ""} ·{" "}
             {formatDuration(openRun.durationMs)}
           </p>
           <p className="mt-1 text-[11px] text-theme-secondary">
-            {runTokenSummary(openRun)} tokens ·{" "}
+            {runTokenSummary(openRun)}
+            {t("settingsAi.tokensSuffix")}{" "}
             {openRun.costMicros === null || openRun.costMicros === undefined
-              ? settingsCopy.ai.noCataloguePriceForThisModel
+              ? t("settingsAi.noCataloguePriceForThisModel")
               : formatCostMicros(openRun.costMicros)}
           </p>
           {openRun.tokens.source === "estimated" ? (
@@ -316,7 +322,7 @@ export function AiUsagePanel({ signal }: Props) {
           {openRun.prompts ? (
             <>
               <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap rounded-md bg-theme-deep p-2 font-mono text-[11.5px]">
-                {openRun.prompts.systemPrompt || settingsCopy.ai.noSystemPrompt}
+                {openRun.prompts.systemPrompt || t("settingsAi.noSystemPrompt")}
               </pre>
               <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap rounded-md bg-theme-deep p-2 font-mono text-[11.5px]">
                 {openRun.prompts.userPrompt}
@@ -326,12 +332,12 @@ export function AiUsagePanel({ signal }: Props) {
                 className={cn(settingsButton, "mt-2")}
                 onClick={() => rerunInPlayground(openRun)}
               >
-                {settingsCopy.ai.rerunInPlayground}
+                {t("settingsAi.rerunInPlayground")}
               </button>
             </>
           ) : (
             <p className="mt-2 text-[11px] text-theme-secondary">
-              {settingsCopy.ai.promptTextWasNotRetainedFor}
+              {t("settingsAi.promptTextWasNotRetainedFor")}
             </p>
           )}
         </div>
@@ -341,9 +347,9 @@ export function AiUsagePanel({ signal }: Props) {
         <>
           <label className={cn(settingsRow, "mt-3 cursor-pointer")}>
             <span className={settingsRowLabel}>
-              {settingsCopy.ai.keepPromptText}
+              {t("settingsAi.keepPromptText")}
               <span className={settingsRowDescription}>
-                {settingsCopy.ai.offRecordsOnlyMetadataProviderModel}
+                {t("settingsAi.offRecordsOnlyMetadataProviderModel")}
               </span>
             </span>
             <input
@@ -362,16 +368,16 @@ export function AiUsagePanel({ signal }: Props) {
           </label>
           <div className={settingsRow}>
             <span className={settingsRowLabel}>
-              Retention
+              {t("settingsAi.retention")}
               <span className={settingsRowDescription}>
-                {settingsCopy.ai.olderRunsAndRunsBeyondThe}
+                {t("settingsAi.olderRunsAndRunsBeyondThe")}
               </span>
             </span>
             <span className="flex items-center gap-2">
               <label className="flex items-center gap-1.5 text-[11px] text-theme-secondary">
-                Runs
+                {t("settingsAi.runs")}
                 <input
-                  aria-label={settingsCopy.ai.maximumStoredRuns}
+                  aria-label={t("settingsAi.maximumStoredRuns")}
                   className={selectClass}
                   inputMode="numeric"
                   size={5}
@@ -390,9 +396,9 @@ export function AiUsagePanel({ signal }: Props) {
                 />
               </label>
               <label className="flex items-center gap-1.5 text-[11px] text-theme-secondary">
-                Days
+                {t("settingsAi.days")}
                 <input
-                  aria-label={settingsCopy.ai.maximumRunAgeInDays}
+                  aria-label={t("settingsAi.maximumRunAgeInDays")}
                   className={selectClass}
                   inputMode="numeric"
                   size={5}
@@ -420,9 +426,9 @@ export function AiUsagePanel({ signal }: Props) {
           </div>
           <div className={settingsRow}>
             <span className={settingsRowLabel}>
-              Clear history
+              {t("settingsAi.clearHistory")}
               <span className={settingsRowDescription}>
-                {settingsCopy.ai.deletesEveryRecordedRunAndIts}
+                {t("settingsAi.deletesEveryRecordedRunAndIts")}
               </span>
             </span>
             <button
@@ -432,7 +438,7 @@ export function AiUsagePanel({ signal }: Props) {
               onClick={() => void clearHistory()}
               onBlur={() => setClearArmed(false)}
             >
-              {clearArmed ? settingsCopy.ai.deleteEveryRun : "Clear history"}
+              {clearArmed ? t("settingsAi.deleteEveryRun") : t("settingsAi.clearHistory")}
             </button>
           </div>
         </>

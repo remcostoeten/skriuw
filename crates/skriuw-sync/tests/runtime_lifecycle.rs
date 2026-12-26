@@ -25,8 +25,11 @@ use skriuw_sync::{
 };
 
 fn cloud() -> TrustedCloudOrigin {
-    trusted_cloud_base_url("https://sync.skriuw.app", CloudOriginPolicy::RELEASE)
-        .expect("trusted origin")
+    trusted_cloud_base_url(
+        "https://skriuw-v2-cloud.remcostoeten.workers.dev",
+        CloudOriginPolicy::RELEASE,
+    )
+    .expect("trusted origin")
 }
 
 #[derive(Default)]
@@ -342,7 +345,9 @@ fn a_session_runs_the_platform_wake_channel_until_it_stops() {
 
     runtime.connect("token".into(), cloud()).expect("connect");
     let url = runtime.wake_channel_url().expect("wake url");
-    assert!(url.starts_with("https://sync.skriuw.app/v1/workspaces/workspace-1/events"));
+    assert!(url.starts_with(
+        "https://skriuw-v2-cloud.remcostoeten.workers.dev/v1/workspaces/workspace-1/events"
+    ));
     let deadline = Instant::now() + Duration::from_secs(10);
     while state.wake_connects.load(Ordering::SeqCst) < 2 {
         assert!(Instant::now() < deadline, "listener never retried");

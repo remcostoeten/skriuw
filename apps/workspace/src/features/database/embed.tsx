@@ -8,6 +8,7 @@ import { databaseHash } from "@skriuw/renderer-core/route/app-route";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { activateReference } from "@/features/references/shell";
+import { useT } from "@/shared/i18n/use-t";
 import { ArrowRightIcon, DatabaseIcon } from "@/shared/icons/static";
 import { DatabaseBoard } from "./view/board";
 import { panelInputClass, quietActionClass } from "./view/styles";
@@ -29,6 +30,7 @@ const frameClass =
   "database-embed my-3 overflow-hidden rounded-xl border border-theme-divider font-sans transition-[border-color] duration-150";
 
 function EmbeddedBoard({ store, folderId }: EmbeddedBoardProps) {
+  const t = useT();
   const model = useDatabase(store, folderId, "board");
   const openNote = useCallback(
     (noteId: string) => activateReference(store, "note", noteId),
@@ -43,10 +45,10 @@ function EmbeddedBoard({ store, folderId }: EmbeddedBoardProps) {
           {model.title}
         </span>
         <span className="shrink-0 text-[11.5px] tabular-nums text-theme-dim">
-          {total} {total === 1 ? "note" : "notes"}
+          {t("database.noteCount", { count: total })}
         </span>
         <a href={databaseHash(folderId)} className={`${quietActionClass} ml-auto no-underline`}>
-          Open full view
+          {t("database.openFullView")}
           <ArrowRightIcon size={12} />
         </a>
       </header>
@@ -57,7 +59,7 @@ function EmbeddedBoard({ store, folderId }: EmbeddedBoardProps) {
       )}
       {total === 0 ? (
         <p className="m-0 border-t border-theme-divider/85 px-3.5 py-4 text-xs leading-[1.45] text-theme-secondary">
-          No notes in this folder yet. Notes added to it show up here as cards.
+          {t("database.noNotesInFolder")}
         </p>
       ) : (
         <DatabaseBoard model={model} onOpenNote={openNote} embedded />
@@ -67,22 +69,21 @@ function EmbeddedBoard({ store, folderId }: EmbeddedBoardProps) {
 }
 
 function FolderPicker({ store, folder, editable, onChooseFolder }: BlockProps) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const folders = open ? embeddableFolders(store.getState()) : [];
   return (
     <div className="flex flex-col items-start gap-1.5 px-3.5 py-3 text-xs leading-[1.45] text-theme-secondary">
       <span className="flex items-center gap-2 text-[13px] font-medium tracking-[-0.005em] text-foreground">
         <DatabaseIcon size={14} className="text-theme-dim" />
-        Database board
+        {t("database.databaseBoard")}
       </span>
       <span>
-        {folder === ""
-          ? "Choose a folder to show its notes as a board."
-          : `No folder at "${folder}". Choose another one.`}
+        {folder === "" ? t("database.chooseFolderHint") : t("database.noFolderAt", { folder })}
       </span>
       {editable && (
         <select
-          aria-label="Folder to show"
+          aria-label={t("database.folderToShow")}
           className={`${panelInputClass} mt-1 w-auto max-w-full cursor-pointer`}
           value=""
           onFocus={() => setOpen(true)}
@@ -91,7 +92,7 @@ function FolderPicker({ store, folder, editable, onChooseFolder }: BlockProps) {
             if (event.target.value !== "") onChooseFolder(event.target.value);
           }}
         >
-          <option value="">Choose a folder</option>
+          <option value="">{t("database.chooseFolder")}</option>
           {folders.map((entry) => (
             <option key={entry.id} value={entry.path}>
               {entry.path}

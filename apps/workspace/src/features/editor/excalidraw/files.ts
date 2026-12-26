@@ -12,6 +12,7 @@ import {
   type ExcalidrawScene,
 } from "./scene";
 import { loadExcalidraw } from "./library";
+import { t } from "@/shared/i18n/translate";
 
 const EXCALIDRAW_ACCEPT = [
   `.${EXCALIDRAW_FILE_EXTENSION}`,
@@ -45,7 +46,7 @@ function isImageExport(file: File): boolean {
  */
 export async function readExcalidrawImport(file: File): Promise<ExcalidrawParseResult> {
   if (file.size > MAX_EXCALIDRAW_SCENE_BYTES) {
-    return { ok: false, reason: "The drawing is larger than 8 MB." };
+    return { ok: false, reason: t("editor.drawingTooLarge") };
   }
   if (!isImageExport(file)) return parseExcalidrawFile(await file.text());
   try {
@@ -58,13 +59,13 @@ export async function readExcalidrawImport(file: File): Promise<ExcalidrawParseR
       files: loaded.files,
     });
     return scene === null
-      ? { ok: false, reason: "The image does not contain an Excalidraw drawing." }
+      ? { ok: false, reason: t("editor.noDrawingInImage") }
       : { ok: true, scene };
   } catch (error) {
     console.warn("excalidraw image import failed", error);
     return {
       ok: false,
-      reason: "The image does not contain an Excalidraw drawing. Export it with “Embed scene” on.",
+      reason: t("editor.noEmbeddedScene"),
     };
   }
 }
@@ -98,12 +99,12 @@ export function pickExcalidrawFile(): Promise<ExcalidrawScene | null> {
             resolve(parsed.scene);
             return;
           }
-          showToast({ message: "Could not import the drawing", description: parsed.reason });
+          showToast({ message: t("editor.importDrawingFailed"), description: parsed.reason });
           resolve(null);
         })
         .catch((error: unknown) => {
           console.error("excalidraw import failed", error);
-          showToast({ message: "Could not import the drawing" });
+          showToast({ message: t("editor.importDrawingFailed") });
           resolve(null);
         });
     });
@@ -126,16 +127,16 @@ export function pickExcalidrawFile(): Promise<ExcalidrawScene | null> {
 export async function saveExcalidrawFile(scene: ExcalidrawScene, title: string): Promise<void> {
   try {
     const saved = await saveTextFile(
-      "Save drawing",
+      t("editor.saveDrawingTitle"),
       excalidrawFileName(title),
       EXCALIDRAW_FILE_EXTENSION,
       excalidrawFileText(scene),
     );
-    if (saved !== null) showToast({ message: "Drawing saved", description: saved });
+    if (saved !== null) showToast({ message: t("editor.drawingSaved"), description: saved });
   } catch (error) {
     console.error("excalidraw save failed", error);
     showToast({
-      message: "Could not save the drawing",
+      message: t("editor.saveDrawingFailed"),
       description: error instanceof Error ? error.message : String(error),
     });
   }

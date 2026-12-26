@@ -1849,6 +1849,7 @@ fn shared_task(title: &str, at: i64) -> WorkspaceTask {
         assignee_ids: Vec::new(),
         source: None,
         detached_at: None,
+        reminder: None,
         created_at: 1,
         updated_at: at,
     }

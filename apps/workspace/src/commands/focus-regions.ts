@@ -1,6 +1,6 @@
 export type FocusRegion = "sidebar" | "editor" | "metadata";
 
-export const SIDEBAR_TREE_SELECTOR = '[role="tree"][aria-label="Workspace"]';
+export const SIDEBAR_TREE_SELECTOR = '[role="tree"][aria-multiselectable="true"]';
 
 const EDITOR_PANE_SELECTOR = ".editor-pane";
 
@@ -9,7 +9,7 @@ const EDITOR_CONTENT_SELECTOR = ".prosemirror-host .ProseMirror";
 const REGION_SELECTORS: Record<FocusRegion, string> = {
   sidebar: SIDEBAR_TREE_SELECTOR,
   editor: EDITOR_CONTENT_SELECTOR,
-  metadata: 'aside[aria-label="Note metadata"]',
+  metadata: 'aside[data-region="metadata"]',
 };
 
 function focusElement(element: HTMLElement | null): boolean {

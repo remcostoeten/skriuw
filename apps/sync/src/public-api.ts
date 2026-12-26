@@ -10,6 +10,7 @@ import {
 } from "./access";
 import { readBoundedBytes } from "./bounded-body";
 import { type WorkspaceContentStore, isContentDigest } from "./content-store";
+import { type ErrorDescription, describeError } from "./log";
 import { RATE_LIMIT_RETRY_SECONDS, type RateLimiter, withinRateLimit } from "./rate-limit";
 import {
   type AcknowledgementResult,
@@ -102,7 +103,7 @@ export type SyncSecurityLogEvent = {
   route: SyncRouteName;
   method: string;
   reason?: string;
-};
+} & Partial<ErrorDescription>;
 
 export type PublicSyncDependencies = {
   accessConfiguration: SyncAccessConfiguration;
@@ -270,14 +271,16 @@ export async function handlePublicSyncRequest(
     return jsonResponse(parseSyncPullResponse(page));
   } catch (error) {
     const publicError = normalizePublicError(error);
-    dependencies.log({
+    const line: SyncSecurityLogEvent = {
       event: publicError.status >= 500 ? "sync_request_failed" : "sync_request_rejected",
       code: publicError.code,
       status: publicError.status,
       route: route.name,
       method: request.method,
       ...(publicError.reason === undefined ? {} : { reason: publicError.reason }),
-    });
+    };
+    const unexpected = publicError.status >= 500 && !(error instanceof PublicApiError);
+    dependencies.log(unexpected ? { ...line, ...describeError(error) } : line);
     return jsonError(
       publicError.status,
       publicError.code,
@@ -289,11 +292,10 @@ export async function handlePublicSyncRequest(
 }
 
 export function logSyncSecurityEvent(event: SyncSecurityLogEvent): void {
-  const serialized = JSON.stringify(event);
   if (event.status >= 500) {
-    console.error(serialized);
+    console.error(event);
   } else {
-    console.warn(serialized);
+    console.warn(event);
   }
 }
 

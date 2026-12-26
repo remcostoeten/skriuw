@@ -728,6 +728,22 @@
         "low"
       ]
     },
+    "TaskReminder": {
+      "description": "When a task with a due date notifies on that day, in the device's local\ntime. Kept beside `enabled` so switching a reminder off remembers its time.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "time": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "enabled",
+        "time"
+      ]
+    },
     "TaskSource": {
       "description": "The checklist item a task was promoted from. Both halves move together so\na task is either fully linked or fully standalone; there is no state where\nonly one half survives.",
       "type": "object",
@@ -1426,6 +1442,17 @@
         },
         "priority": {
           "$ref": "#/$defs/TaskPriority"
+        },
+        "reminder": {
+          "description": "Absent means \"leave the stored reminder alone\": a writer that predates\nreminders cannot clear one by updating the rest of the record. Turning\na reminder off writes `enabled: false`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TaskReminder"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "source": {
           "anyOf": [

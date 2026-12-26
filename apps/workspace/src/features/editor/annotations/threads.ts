@@ -2,6 +2,7 @@ import type { WorkspaceAnnotation } from "@skriuw/renderer-core/contracts/worksp
 import { showToast } from "@/shared/ui/toast";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { commitOperations } from "@/store/commit";
+import { t } from "@/shared/i18n/translate";
 
 function reportRejection(action: string) {
   return (error: unknown) => {
@@ -87,9 +88,9 @@ export function deleteAnnotation(store: RendererStore, annotation: WorkspaceAnno
     reportRejection("delete annotation"),
   );
   showToast({
-    message: "Deleted comment thread",
+    message: t("editor.threadDeleted"),
     action: {
-      label: "Undo",
+      label: t("editor.undo"),
       run: () => {
         /* A thread is always created open, so a resolved one is restored by
            the create its resolve rode in on. */

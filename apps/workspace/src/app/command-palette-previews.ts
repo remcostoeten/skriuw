@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { referenceKey, type ReferenceKind } from "@skriuw/renderer-core/references/types";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
 import { ancestorIds } from "@skriuw/renderer-core/store/tree";
@@ -7,18 +8,14 @@ import { compactAge } from "@/commands/recent-notes";
 
 const ENTITY_NOTE_LIMIT = 12;
 
-function countLabel(count: number, noun: string): string {
-  return `${count} ${count === 1 ? noun : `${noun}s`}`;
-}
-
 function noteTitle(state: RendererState, noteId: string): string {
-  return state.metadata.get(noteId)?.title || state.nodes.get(noteId)?.title || "Untitled";
+  return state.metadata.get(noteId)?.title || state.nodes.get(noteId)?.title || t("shell.untitled");
 }
 
 function folderTrail(state: RendererState, noteId: string): string | null {
   const titles = ancestorIds(state.nodes, noteId)
     .filter((id) => id !== JOURNAL_ROOT_ID)
-    .map((id) => state.nodes.get(id)?.title || "Untitled");
+    .map((id) => state.nodes.get(id)?.title || t("shell.untitled"));
   return titles.length > 0 ? titles.join(" / ") : null;
 }
 
@@ -49,14 +46,16 @@ function notePreview(state: RendererState, noteId: string, now: number): Palette
   const lines = repeatsTitle ? excerpt.slice(1) : excerpt;
   const meta = [
     folderTrail(state, noteId),
-    locked ? null : countLabel(metadata?.wordCount ?? document?.wordCount ?? 0, "word"),
-    metadata ? `edited ${compactAge(metadata.updatedAt, now)}` : null,
+    locked
+      ? null
+      : t("shell.wordCount", { count: metadata?.wordCount ?? document?.wordCount ?? 0 }),
+    metadata ? t("shell.editedAgo", { age: compactAge(metadata.updatedAt, now) }) : null,
   ].filter((entry) => entry !== null);
   return {
     title,
     meta,
     lines,
-    placeholder: locked ? "Locked. Open the note to unlock it." : "Nothing written yet.",
+    placeholder: locked ? t("shell.previewLocked") : t("shell.previewEmpty"),
     chips: referenceChips(state, noteId),
   };
 }
@@ -73,11 +72,11 @@ function entityPreview(
   const noteIds = state.incomingReferences.get(referenceKey(kind, id)) ?? [];
   return {
     title: `${kind === "tag" ? "#" : "$"}${name}`,
-    meta: [countLabel(noteIds.length, "note")],
+    meta: [t("shell.noteCount", { count: noteIds.length })],
     lines: noteIds
       .slice(0, ENTITY_NOTE_LIMIT)
       .map((noteId) => ({ text: noteTitle(state, noteId), tone: "item" })),
-    placeholder: kind === "tag" ? "No note carries this tag yet." : "No note mentions them yet.",
+    placeholder: kind === "tag" ? t("shell.previewNoTag") : t("shell.previewNoPerson"),
     chips: [],
   };
 }

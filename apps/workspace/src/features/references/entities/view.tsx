@@ -23,8 +23,6 @@ import {
   buildRecolor,
   buildRename,
   deriveInitials,
-  entityNoun,
-  entityNounPlural,
   entityRowsEqual,
   projectEntities,
   summarizeEntities,
@@ -87,7 +85,12 @@ import { Tooltip } from "@skriuw/shared/ui/tooltip";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { cn } from "@skriuw/shared/helpers/cn";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
+import { showToast } from "@/shared/ui/toast";
+import type { WorkspaceOperation } from "@skriuw/renderer-core/contracts/workspace";
 import type { ReferenceOperation } from "@skriuw/renderer-core/references/types";
+import { localDateFormat } from "@/shared/i18n/format";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 
 const swatchBaseClass =
   "inline-flex shrink-0 items-center justify-center rounded-full font-bold tracking-[0.02em] text-background transition-[background-color,border-color] duration-[240ms] ease-[cubic-bezier(0.16,1,0.3,1)] data-empty:border data-empty:border-dashed data-empty:border-border data-empty:bg-transparent data-empty:text-theme-dim";
@@ -108,15 +111,36 @@ type Props = {
 type SortMode = "name" | "recent" | "used";
 
 const SORT_OPTIONS: readonly SelectOption<SortMode>[] = [
-  { value: "used", label: "Most used" },
-  { value: "name", label: "Name" },
-  { value: "recent", label: "Recently created" },
+  {
+    value: "used",
+    get label() {
+      return t("references.sortMostUsed");
+    },
+  },
+  {
+    value: "name",
+    get label() {
+      return t("references.sortName");
+    },
+  },
+  {
+    value: "recent",
+    get label() {
+      return t("references.sortRecent");
+    },
+  },
 ];
 
 const SORT_GROUP_LABEL: Record<SortMode, string> = {
-  used: "Most used",
-  name: "All",
-  recent: "Recently created",
+  get used() {
+    return t("references.sortMostUsed");
+  },
+  get name() {
+    return t("references.groupAll");
+  },
+  get recent() {
+    return t("references.sortRecent");
+  },
 };
 
 function sortRows(rows: readonly EntityRow[], sort: SortMode): EntityRow[] {
@@ -167,12 +191,12 @@ function groupRows(rows: readonly EntityRow[], sort: SortMode): RowGroup[] {
   }
   return [
     { label: SORT_GROUP_LABEL[sort], rows: used, offset: 0 },
-    { label: "Unused", rows: unused, offset: used.length },
+    { label: t("references.unused"), rows: unused, offset: used.length },
   ];
 }
 
 function titleFor(kind: EntityKind): string {
-  return kind === "tag" ? "Tags" : "People";
+  return kind === "tag" ? t("references.tags") : t("references.people");
 }
 
 function entityGlyph(kind: EntityKind, size: number) {
@@ -195,6 +219,7 @@ function swatchInitials(
 }
 
 export function EntityView({ store, kind }: Props) {
+  const t = useT();
   const selector = useCallback(
     (state: Parameters<typeof projectEntities>[0]) => projectEntities(state, kind),
     [kind],
@@ -210,7 +235,7 @@ export function EntityView({ store, kind }: Props) {
   const [sort, setSort] = useState<SortMode>("used");
 
   const viewRows = useMemo(() => sortRows(filterRows(rows, filter), sort), [rows, filter, sort]);
-  const groups = useMemo(() => groupRows(viewRows, sort), [viewRows, sort]);
+  const groups = useMemo(() => groupRows(viewRows, sort), [viewRows, sort, t]);
   const orderedRows = useMemo(() => groups.flatMap((group) => group.rows), [groups]);
   const summary = useMemo(() => summarizeEntities(rows), [rows]);
   const selected = useMemo(
@@ -223,7 +248,16 @@ export function EntityView({ store, kind }: Props) {
   }
 
   function mergeInto(source: EntityRow, targetId: string): void {
-    const saves = buildMergeSaveDocuments(store.getState(), kind, source.id, targetId);
+    let saves: WorkspaceOperation[];
+    try {
+      saves = buildMergeSaveDocuments(store.getState(), kind, source.id, targetId);
+    } catch (error) {
+      console.error("entity merge rejected", error);
+      showToast({
+        message: t("references.mergeNewerVersion"),
+      });
+      return;
+    }
     function finalizeDelete() {
       commit([buildDelete(kind, source.id)]);
     }
@@ -301,7 +335,11 @@ export function EntityView({ store, kind }: Props) {
   useShortcutBinding(
     createCombo,
     openCreateForm,
-    { description: `New ${entityNoun(kind)}`, preventDefault: true, scopes: "entity-create" },
+    {
+      description: kind === "tag" ? t("references.newTag") : t("references.newPerson"),
+      preventDefault: true,
+      scopes: "entity-create",
+    },
     { activeScopes: ["entity-create"] },
   );
 
@@ -322,7 +360,7 @@ export function EntityView({ store, kind }: Props) {
     "slash",
     focusFilter,
     {
-      description: `Filter ${entityNounPlural(kind)}`,
+      description: kind === "tag" ? t("references.filterTags") : t("references.filterPeople"),
       preventDefault: true,
       scopes: "entity-filter",
     },
@@ -338,7 +376,7 @@ export function EntityView({ store, kind }: Props) {
     "mod+f",
     focusFilter,
     {
-      description: `Filter ${entityNounPlural(kind)}`,
+      description: kind === "tag" ? t("references.filterTags") : t("references.filterPeople"),
       preventDefault: true,
       scopes: "entity-filter",
     },
@@ -379,14 +417,13 @@ export function EntityView({ store, kind }: Props) {
             {entityGlyph(kind, 22)}
           </span>
           <h2 className="text-[15px] font-[620] text-foreground">
-            No {entityNounPlural(kind)} yet
+            {kind === "tag" ? t("references.noTagsYet") : t("references.noPeopleYet")}
           </h2>
           <p className="mt-1.5 text-xs leading-[1.45]">
-            Create {entityNounPlural(kind)} here or by typing {kind === "tag" ? "#" : "$"} while
-            writing a note.
+            {kind === "tag" ? t("references.createTagsHint") : t("references.createPeopleHint")}
           </p>
           <Button variant="primary" className="mt-[18px]" onClick={openCreateForm}>
-            New {entityNoun(kind)}
+            {kind === "tag" ? t("references.newTag") : t("references.newPerson")}
           </Button>
         </div>
       </main>
@@ -428,10 +465,12 @@ export function EntityView({ store, kind }: Props) {
                 ref={filterRef}
                 type="search"
                 className="min-w-0 flex-1 self-stretch bg-transparent text-xs text-foreground outline-none [&::-webkit-search-cancel-button]:hidden"
-                placeholder="Filter"
+                placeholder={t("references.filter")}
                 value={filter}
                 onChange={(event) => setFilter(event.target.value)}
-                aria-label={`Filter ${entityNounPlural(kind)}`}
+                aria-label={
+                  kind === "tag" ? t("references.filterTags") : t("references.filterPeople")
+                }
               />
               {filter.length === 0 && (
                 <kbd
@@ -446,7 +485,7 @@ export function EntityView({ store, kind }: Props) {
               )}
             </div>
             <Select
-              label={`Sort ${entityNounPlural(kind)}`}
+              label={kind === "tag" ? t("references.sortTags") : t("references.sortPeople")}
               value={sort}
               options={SORT_OPTIONS}
               onChange={setSort}
@@ -456,8 +495,14 @@ export function EntityView({ store, kind }: Props) {
           {viewRows.length === 0 ? (
             <p className="px-4 py-6 text-center text-[12px] leading-[1.5] text-theme-dim">
               {filter.trim().length > 0
-                ? `No ${entityNounPlural(kind)} match “${filter}”.`
-                : `No ${entityNounPlural(kind)} yet.`}
+                ? t(kind === "tag" ? "references.noTagsMatch" : "references.noPeopleMatch", {
+                    query: filter,
+                  })
+                : t(
+                    kind === "tag"
+                      ? "references.noTagsYetSentence"
+                      : "references.noPeopleYetSentence",
+                  )}
             </p>
           ) : (
             <EntityList
@@ -489,20 +534,26 @@ export function EntityView({ store, kind }: Props) {
             "min-h-0 min-w-0 overflow-y-auto md:block",
             detailOpen ? "block" : "hidden",
           )}
-          aria-label={creating ? `New ${entityNoun(kind)}` : `${entityNoun(kind)} detail`}
+          aria-label={
+            creating
+              ? t(kind === "tag" ? "references.newTag" : "references.newPerson")
+              : t(kind === "tag" ? "references.tagDetail" : "references.personDetail")
+          }
         >
           {creating ? (
             <div className={cn(detailColumnClass, "py-6")}>
               <BackToList
-                label={`Back to ${entityNounPlural(kind)}`}
+                label={kind === "tag" ? t("references.backToTags") : t("references.backToPeople")}
                 onClick={() => setCreating(false)}
               />
               <h2 className="mb-3.5 mt-3 text-[15px] font-[620] tracking-[-0.01em] text-foreground">
-                New {entityNoun(kind)}
+                {kind === "tag" ? t("references.newTag") : t("references.newPerson")}
               </h2>
               <EntityForm
                 kind={kind}
-                submitLabel={`Create ${entityNoun(kind)}`}
+                submitLabel={
+                  kind === "tag" ? t("references.createTag") : t("references.createPerson")
+                }
                 onCancel={() => setCreating(false)}
                 onSubmit={submitCreate}
               />
@@ -544,12 +595,12 @@ export function EntityView({ store, kind }: Props) {
                   {entityGlyph(kind, 17)}
                 </span>
                 <p className="text-[13px] font-[600] text-foreground">
-                  Select {kind === "tag" ? "a tag" : "someone"}
+                  {kind === "tag" ? t("references.selectTag") : t("references.selectSomeone")}
                 </p>
                 <p className="mt-1 text-xs leading-[1.5]">
                   {kind === "tag"
-                    ? "The notes with this tag, the tags that appear with it, and the sentence each use sits in."
-                    : "The notes that mention them, who else appears in those notes, and the sentence each mention sits in."}
+                    ? t("references.selectTagDescription")
+                    : t("references.selectPersonDescription")}
                 </p>
               </div>
             </div>
@@ -577,6 +628,7 @@ function EntityTopBar({
   onCreate,
   onCancelCreate,
 }: EntityTopBarProps) {
+  const t = useT();
   return (
     <header
       data-tauri-drag-region
@@ -594,14 +646,17 @@ function EntityTopBar({
       {summary !== null && summary.total > 0 && (
         <p className="hidden min-w-0 truncate text-[11px] text-theme-secondary sm:block">
           <span className="tabular-nums text-foreground/70">{summary.total}</span>{" "}
-          {summary.total === 1 ? entityNoun(kind) : entityNounPlural(kind)}
+          {t(kind === "tag" ? "references.tagNoun" : "references.personNoun", {
+            count: summary.total,
+          })}
           <Dot />
-          <span className="tabular-nums text-foreground/70">{summary.references}</span> reference
-          {summary.references === 1 ? "" : "s"}
+          <span className="tabular-nums text-foreground/70">{summary.references}</span>{" "}
+          {t("references.referenceNoun", { count: summary.references })}
           {summary.unused > 0 && (
             <>
               <Dot />
-              <span className="tabular-nums text-foreground/70">{summary.unused}</span> unused
+              <span className="tabular-nums text-foreground/70">{summary.unused}</span>{" "}
+              {t("references.unusedNoun")}
             </>
           )}
         </p>
@@ -612,7 +667,7 @@ function EntityTopBar({
           aria-expanded={creating}
           onClick={() => (creating ? onCancelCreate() : onCreate())}
         >
-          New {entityNoun(kind)}
+          {kind === "tag" ? t("references.newTag") : t("references.newPerson")}
           <kbd
             className="inline-flex items-center gap-px rounded-md border border-border bg-background/60 px-[5px] py-0.5 font-mono text-[10px] leading-none tracking-[0.02em] text-foreground/70"
             aria-hidden="true"
@@ -751,6 +806,7 @@ function EntityListRow({
   onDelete,
   onMerge,
 }: EntityListRowProps) {
+  const t = useT();
   const share = busiest > 0 ? row.noteCount / busiest : 0;
 
   const actedRef = useRef(false);
@@ -809,6 +865,7 @@ function EntityListRow({
               }}
             >
               <span
+                data-color-sample
                 className={cn(rowSwatchClass, "mt-px")}
                 style={{ background: row.color ?? "transparent" }}
                 data-empty={row.color === null ? "" : undefined}
@@ -844,13 +901,13 @@ function EntityListRow({
               </span>
             </button>
             <DropdownMenu>
-              <Tooltip label="Actions" side="top">
+              <Tooltip label={t("references.actions")} side="top">
                 <DropdownMenuTrigger
                   className={cn(
                     "inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border border-transparent text-muted-foreground opacity-0 transition-opacity hover:border-border hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:size-11 pointer-coarse:opacity-100 data-[state=open]:border-border data-[state=open]:bg-muted data-[state=open]:text-foreground data-[state=open]:opacity-100",
                     focusRingClass,
                   )}
-                  aria-label={`Actions for ${row.name}`}
+                  aria-label={t("references.actionsFor", { name: row.name })}
                 >
                   <MoreHorizontalIcon size={15} />
                 </DropdownMenuTrigger>
@@ -901,6 +958,7 @@ function UsageBar({ share, color }: UsageBarProps) {
     >
       <span
         className="block h-full rounded-full transition-[width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+        data-color-sample
         style={{
           width: `${Math.round(Math.max(share, share > 0 ? 0.12 : 0) * 100)}%`,
           background: color ?? "hsl(var(--foreground) / 0.3)",
@@ -951,16 +1009,17 @@ function EntityMenuItems({
   onMerge,
   onDelete,
 }: EntityMenuItemsProps) {
+  const t = useT();
   return (
     <>
       <Item className="gap-2" onSelect={() => onRename(row)}>
         <PencilIcon size={14} />
-        Rename
+        {t("references.rename")}
       </Item>
       {canMerge && (
         <Item className="gap-2" onSelect={() => onMerge(row)}>
           <WaypointsIcon size={14} />
-          Merge into…
+          {t("references.mergeInto")}
         </Item>
       )}
       <Separator />
@@ -969,13 +1028,13 @@ function EntityMenuItems({
         onSelect={() => onDelete(row)}
       >
         <Trash2Icon size={14} />
-        Delete
+        {t("references.delete")}
       </Item>
     </>
   );
 }
 
-const absoluteFormatter = new Intl.DateTimeFormat(undefined, {
+const absoluteFormatter = localDateFormat({
   dateStyle: "medium",
   timeStyle: "short",
 });
@@ -1023,10 +1082,14 @@ function EntityDetailPane({
   onOpenNote,
   onOpenRelated,
 }: EntityDetailPaneProps) {
+  const t = useT();
   const mergeButtonRef = useRef<HTMLButtonElement>(null);
   const canMerge = mergeTargets.length > 1;
   const coarsePointer = useMediaQuery(COARSE_POINTER_QUERY);
-  const deleteLabel = `Delete ${entityNoun(kind)} ${row.name}`;
+  const deleteLabel = t(
+    kind === "tag" ? "references.deleteTagNamed" : "references.deletePersonNamed",
+    { name: row.name },
+  );
   const selector = useCallback(
     (state: Parameters<typeof projectEntityDetail>[0]) => projectEntityDetail(state, kind, row.id),
     [kind, row.id],
@@ -1040,6 +1103,7 @@ function EntityDetailPane({
 
       <div className="mt-3 flex items-start gap-3.5">
         <span
+          data-color-sample
           className={heroSwatchClass}
           style={{ background: row.color ?? "transparent" }}
           data-empty={row.color === null ? "" : undefined}
@@ -1053,7 +1117,10 @@ function EntityDetailPane({
               className="-ml-1.5 px-0"
               inputClassName="text-[19px] font-[650] tracking-[-0.02em]"
               defaultValue={row.name}
-              ariaLabel={`Rename ${entityNoun(kind)} ${row.name}`}
+              ariaLabel={t(
+                kind === "tag" ? "references.renameTagNamed" : "references.renamePersonNamed",
+                { name: row.name },
+              )}
               onSubmit={onSubmitRename}
               onCancel={onCancelRename}
             />
@@ -1062,7 +1129,10 @@ function EntityDetailPane({
               type="button"
               className="group -ml-1 flex min-w-0 max-w-full cursor-text items-center gap-1.5 rounded-md px-1 text-left"
               onClick={onStartRename}
-              aria-label={`Rename ${entityNoun(kind)} ${row.name}`}
+              aria-label={t(
+                kind === "tag" ? "references.renameTagNamed" : "references.renamePersonNamed",
+                { name: row.name },
+              )}
             >
               <span className="min-w-0 truncate text-[19px] font-[650] leading-[1.25] tracking-[-0.02em] text-foreground">
                 {kind === "tag" && (
@@ -1081,21 +1151,25 @@ function EntityDetailPane({
           )}
           <p className="mt-1 flex flex-wrap items-center text-[11px] leading-[1.5] text-theme-secondary">
             <span className="tabular-nums text-foreground/70">{row.noteCount}</span>
-            <span className="pl-1">{row.noteCount === 1 ? "note" : "notes"}</span>
+            <span className="pl-1">{t("references.noteNoun", { count: row.noteCount })}</span>
             {row.createdAt > 0 && (
               <>
                 <Dot />
-                <span title={absoluteFormatter.format(new Date(row.createdAt))}>
-                  created {formatRelativeTime(row.createdAt)}
-                  {row.createdInTitle ? ` in ${row.createdInTitle}` : null}
+                <span title={absoluteFormatter().format(new Date(row.createdAt))}>
+                  {row.createdInTitle
+                    ? t("references.createdWhenIn", {
+                        when: formatRelativeTime(row.createdAt),
+                        title: row.createdInTitle,
+                      })
+                    : t("references.createdWhen", { when: formatRelativeTime(row.createdAt) })}
                 </span>
               </>
             )}
             {row.updatedAt > row.createdAt && (
               <>
                 <Dot />
-                <span title={absoluteFormatter.format(new Date(row.updatedAt))}>
-                  edited {formatRelativeTime(row.updatedAt)}
+                <span title={absoluteFormatter().format(new Date(row.updatedAt))}>
+                  {t("references.editedWhen", { when: formatRelativeTime(row.updatedAt) })}
                 </span>
               </>
             )}
@@ -1114,17 +1188,17 @@ function EntityDetailPane({
               aria-expanded={merging}
             >
               <WaypointsIcon size={13} />
-              Merge
+              {t("references.merge")}
             </Button>
           )}
           <InlineConfirm
             armed={deleteArmed}
             onArmedChange={onDeleteArmedChange}
-            confirmLabel={`Delete ${entityNoun(kind)}`}
+            confirmLabel={t(kind === "tag" ? "references.deleteTag" : "references.deletePerson")}
             message={
               row.noteCount === 0
                 ? undefined
-                : `Used in ${row.noteCount === 1 ? "1 note" : `${row.noteCount} notes`}`
+                : t("references.usedInNotes", { count: row.noteCount })
             }
             onConfirm={onDelete}
             renderIdle={(arm) =>
@@ -1173,16 +1247,21 @@ function EntityDetailPane({
         </p>
       )}
 
-      <DetailSection title="Color">
+      <DetailSection title={t("references.color")}>
         <ColorSwatchRow
-          label={`Recolor ${entityNoun(kind)} ${row.name}`}
+          label={t(
+            kind === "tag" ? "references.recolorTagNamed" : "references.recolorPersonNamed",
+            { name: row.name },
+          )}
           value={row.color}
           onChange={onRecolor}
         />
       </DetailSection>
 
       {detail.related.length > 0 && (
-        <DetailSection title={kind === "tag" ? "Appears with" : "Mentioned with"}>
+        <DetailSection
+          title={kind === "tag" ? t("references.appearsWith") : t("references.mentionedWith")}
+        >
           <ul className="flex flex-wrap gap-1.5">
             {detail.related.map((entry) => (
               <li key={`${entry.kind}:${entry.id}`}>
@@ -1195,6 +1274,7 @@ function EntityDetailPane({
                   onClick={() => onOpenRelated(entry)}
                 >
                   <span
+                    data-color-sample
                     className={chipSwatchClass}
                     style={{ background: entry.color ?? "transparent" }}
                     data-empty={entry.color === null ? "" : undefined}
@@ -1216,11 +1296,12 @@ function EntityDetailPane({
         </DetailSection>
       )}
 
-      <DetailSection title="Notes" count={detail.notes.length}>
+      <DetailSection title={t("references.notes")} count={detail.notes.length}>
         {detail.notes.length === 0 ? (
           <p className="text-[12px] leading-[1.5] text-theme-dim">
-            No notes reference this {entityNoun(kind)} yet. Type {kind === "tag" ? "#" : "$"}
-            {row.name} while writing to link one.
+            {t(kind === "tag" ? "references.noNotesForTag" : "references.noNotesForPerson", {
+              name: row.name,
+            })}
           </p>
         ) : (
           <ul className="grid gap-px">
@@ -1260,7 +1341,7 @@ function EntityDetailPane({
       </DetailSection>
 
       {events !== null && events.length > 0 && (
-        <DetailSection title="Events" count={events.length}>
+        <DetailSection title={t("references.events")} count={events.length}>
           <EntityEventList
             store={store}
             events={events}
@@ -1289,6 +1370,7 @@ type MergePanelProps = {
  * the source is deleted afterwards.
  */
 function MergePanel({ kind, source, targets, onMerge, onCancel }: MergePanelProps) {
+  const t = useT();
   const listId = useId();
   const [query, setQuery] = useState("");
   const [chosenId, setChosenId] = useState<string | null>(null);
@@ -1308,15 +1390,15 @@ function MergePanel({ kind, source, targets, onMerge, onCancel }: MergePanelProp
     count: candidates.length,
     onSelect: (index) => setChosenId(candidates[index]?.id ?? null),
   });
-  const noun = entityNoun(kind);
-
   function label(row: EntityRow): string {
     return kind === "tag" ? `#${row.name}` : row.name;
   }
 
   return (
     <motion.section
-      aria-label={`Merge ${label(source)} into another ${noun}`}
+      aria-label={t(kind === "tag" ? "references.mergeTagAria" : "references.mergePersonAria", {
+        name: label(source),
+      })}
       className="overflow-hidden"
       initial={{ opacity: 0, height: 0 }}
       animate={{ opacity: 1, height: "auto" }}
@@ -1332,9 +1414,9 @@ function MergePanel({ kind, source, targets, onMerge, onCancel }: MergePanelProp
     >
       <div className="mt-4 rounded-xl border border-border bg-foreground/[0.02] p-2">
         <div className="flex items-baseline justify-between gap-3 px-1.5 pb-2 pt-1">
-          <h3 className={sectionLabelClass}>Merge into</h3>
+          <h3 className={sectionLabelClass}>{t("references.mergeIntoHeading")}</h3>
           <span className="truncate text-[11px] text-theme-dim">
-            {label(source)} is removed afterwards
+            {t("references.removedAfterwards", { name: label(source) })}
           </span>
         </div>
 
@@ -1355,7 +1437,7 @@ function MergePanel({ kind, source, targets, onMerge, onCancel }: MergePanelProp
               candidates.length > 0 ? `${listId}-${navigation.activeIndex}` : undefined
             }
             className="min-w-0 flex-1 self-stretch bg-transparent text-xs text-foreground outline-none [&::-webkit-search-cancel-button]:hidden"
-            placeholder={`Find a ${noun}`}
+            placeholder={t(kind === "tag" ? "references.findTag" : "references.findPerson")}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
@@ -1363,7 +1445,9 @@ function MergePanel({ kind, source, targets, onMerge, onCancel }: MergePanelProp
                 navigation.onKeyDown(event);
               }
             }}
-            aria-label={`Find a ${noun} to merge into`}
+            aria-label={t(
+              kind === "tag" ? "references.findTagToMerge" : "references.findPersonToMerge",
+            )}
           />
         </div>
 
@@ -1371,12 +1455,14 @@ function MergePanel({ kind, source, targets, onMerge, onCancel }: MergePanelProp
           ref={navigation.listRef}
           id={listId}
           role="listbox"
-          aria-label={`${entityNounPlural(kind)} to merge into`}
+          aria-label={t(
+            kind === "tag" ? "references.tagsToMergeInto" : "references.peopleToMergeInto",
+          )}
           className="mt-1.5 flex max-h-[216px] flex-col gap-px overflow-y-auto"
         >
           {candidates.length === 0 ? (
             <p className="px-2 py-3 text-[12px] text-theme-dim">
-              No {entityNounPlural(kind)} match “{query}”.
+              {t(kind === "tag" ? "references.noTagsMatch" : "references.noPeopleMatch", { query })}
             </p>
           ) : (
             candidates.map((target, index) => {
@@ -1398,6 +1484,7 @@ function MergePanel({ kind, source, targets, onMerge, onCancel }: MergePanelProp
                   onClick={() => setChosenId(target.id)}
                 >
                   <span
+                    data-color-sample
                     className={rowSwatchClass}
                     style={{ background: target.color ?? "transparent" }}
                     data-empty={target.color === null ? "" : undefined}
@@ -1430,12 +1517,12 @@ function MergePanel({ kind, source, targets, onMerge, onCancel }: MergePanelProp
         <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-theme-divider px-1.5 pt-2">
           <p className="min-w-0 text-[12px] leading-[1.4] text-theme-secondary" aria-live="polite">
             {chosen === null
-              ? `Pick where references to ${label(source)} should go.`
-              : `${source.noteCount === 1 ? "1 note" : `${source.noteCount} notes`} will reference ${label(chosen)}.`}
+              ? t("references.pickTarget", { name: label(source) })
+              : t("references.willReference", { count: source.noteCount, name: label(chosen) })}
           </p>
           <div className="ml-auto flex items-center gap-1.5">
             <Button className={cn(inlinePressClass, "h-[26px] min-h-0")} onClick={onCancel}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               variant="primary"
@@ -1443,7 +1530,7 @@ function MergePanel({ kind, source, targets, onMerge, onCancel }: MergePanelProp
               disabled={chosen === null}
               onClick={() => chosen && onMerge(chosen.id)}
             >
-              Merge
+              {t("references.merge")}
             </Button>
           </div>
         </div>
@@ -1515,6 +1602,7 @@ const formRow: Variants = {
 };
 
 function EntityForm({ kind, submitLabel, onCancel, onSubmit }: EntityFormProps) {
+  const t = useT();
   const [name, setName] = useState("");
   const [color, setColor] = useState<string | null>(null);
   const [initials, setInitials] = useState("");
@@ -1530,7 +1618,7 @@ function EntityForm({ kind, submitLabel, onCancel, onSubmit }: EntityFormProps) 
   return (
     <motion.form
       className="grid gap-3 rounded-lg border border-border bg-theme-hover p-3"
-      aria-label={`New ${entityNoun(kind)}`}
+      aria-label={t(kind === "tag" ? "references.newTag" : "references.newPerson")}
       variants={formShell}
       initial="hidden"
       animate="shown"
@@ -1576,7 +1664,7 @@ function EntityForm({ kind, submitLabel, onCancel, onSubmit }: EntityFormProps) 
         variants={formRow}
       >
         <Button className={inlinePressClass} onClick={onCancel}>
-          Cancel
+          {t("common.cancel")}
         </Button>
         <Button type="submit" variant="primary" className={inlinePressClass} disabled={!canSubmit}>
           {submitLabel}
@@ -1603,10 +1691,12 @@ function TagFormFields({
   onNameChange,
   onColorChange,
 }: TagFormFieldsProps) {
+  const t = useT();
   return (
     <>
       <motion.div className="flex items-center gap-2.5" variants={rowVariants}>
         <span
+          data-color-sample
           className={rowSwatchClass}
           style={{ background: color ?? "transparent" }}
           data-empty={color === null ? "" : undefined}
@@ -1617,15 +1707,15 @@ function TagFormFields({
           type="text"
           data-entity-create-name=""
           className={cn(fieldInputClass, "flex-1")}
-          placeholder="Tag name"
-          aria-label="Name"
+          placeholder={t("references.tagName")}
+          aria-label={t("references.name")}
           value={name}
           onChange={(event) => onNameChange(event.target.value)}
         />
       </motion.div>
       <motion.div className="flex items-center gap-2 pl-[32px]" variants={rowVariants}>
-        <span className={fieldLabelClass}>Color</span>
-        <ColorSwatchRow label="Color" value={color} onChange={onColorChange} />
+        <span className={fieldLabelClass}>{t("references.color")}</span>
+        <ColorSwatchRow label={t("references.color")} value={color} onChange={onColorChange} />
       </motion.div>
     </>
   );
@@ -1663,10 +1753,12 @@ function PersonFormFields({
   onColorChange,
   onNoteChange,
 }: PersonFormFieldsProps) {
+  const t = useT();
   return (
     <>
       <motion.div className="flex items-start gap-3" variants={rowVariants}>
         <span
+          data-color-sample
           className={cn(swatchBaseClass, "h-9 w-9 text-[12px]")}
           style={{ background: color ?? "transparent" }}
           data-empty={color === null ? "" : undefined}
@@ -1680,15 +1772,15 @@ function PersonFormFields({
             type="text"
             data-entity-create-name=""
             className={fieldInputClass}
-            placeholder="Person name"
-            aria-label="Name"
+            placeholder={t("references.personName")}
+            aria-label={t("references.name")}
             value={name}
             onChange={(event) => onNameChange(event.target.value)}
           />
           <textarea
             className={cn(fieldInputClass, "resize-y leading-[1.45]")}
-            placeholder="Note (optional)"
-            aria-label="Note"
+            placeholder={t("references.noteOptional")}
+            aria-label={t("references.note")}
             rows={2}
             value={note}
             onChange={(event) => onNoteChange(event.target.value)}
@@ -1700,7 +1792,7 @@ function PersonFormFields({
         variants={rowVariants}
       >
         <label className="flex items-center gap-2">
-          <span className={fieldLabelClass}>Initials</span>
+          <span className={fieldLabelClass}>{t("references.initials")}</span>
           <input
             type="text"
             className={cn(fieldInputClass, "w-[58px] text-center uppercase")}
@@ -1711,8 +1803,8 @@ function PersonFormFields({
           />
         </label>
         <div className="flex items-center gap-2">
-          <span className={fieldLabelClass}>Color</span>
-          <ColorSwatchRow label="Color" value={color} onChange={onColorChange} />
+          <span className={fieldLabelClass}>{t("references.color")}</span>
+          <ColorSwatchRow label={t("references.color")} value={color} onChange={onColorChange} />
         </div>
       </motion.div>
     </>

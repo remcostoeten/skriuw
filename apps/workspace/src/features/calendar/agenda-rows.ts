@@ -87,3 +87,24 @@ export function agendaTasksByDay(
   }
   return result;
 }
+
+/**
+ * @name tasksDueByDay
+ * @description Buckets tasks due from `from` up to `to` (exclusive), each on
+ * its own due date, for views that show every day of the range.
+ * @example tasksDueByDay(rows, "2026-11-30", "2027-01-04")
+ */
+export function tasksDueByDay(
+  rows: readonly TaskRow[],
+  from: DateKey,
+  to: DateKey,
+): Map<DateKey, TaskRow[]> {
+  const result = new Map<DateKey, TaskRow[]>();
+  for (const row of rows) {
+    if (row.dueDate === null || row.dueDate < from || row.dueDate >= to) continue;
+    const bucket = result.get(row.dueDate);
+    if (bucket) bucket.push(row);
+    else result.set(row.dueDate, [row]);
+  }
+  return result;
+}

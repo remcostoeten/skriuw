@@ -1,13 +1,16 @@
+import { useT } from "@/shared/i18n/use-t";
+import { t } from "@/shared/i18n/translate";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { activateNote } from "@/features/notes/navigation";
 import { appRouteHash, journalDayHash } from "@skriuw/renderer-core/route/app-route";
 import { JOURNAL_ROOT_ID } from "@skriuw/renderer-core/journal/constants";
 import { journalEntryDateKey } from "@skriuw/renderer-core/journal/days";
 import { searchWorkspace } from "@/platform/runtime/commands";
+import { useSemanticHits } from "@/features/search/semantic-hits";
 import type { CommandRegistry, CommandUiState } from "@/commands/registry";
 import type { SearchHit } from "@skriuw/renderer-core/contracts/workspace";
 import { projectEntities, type EntityKind, type EntityRow } from "@/features/references/shell";
-import { describeSearchFilterProblem } from "@skriuw/renderer-core/search/filter-resolution";
+import { describeSearchFilterProblem } from "@/features/search/filter-problem";
 import { applySearchPlan, planWorkspaceSearch } from "@skriuw/renderer-core/search/search-plan";
 import { snippetPlainText, snippetSegments } from "@skriuw/renderer-core/search/snippet";
 import { CircleIcon, FileTextIcon, SearchIcon, WaypointsIcon } from "@/shared/icons/static";
@@ -85,14 +88,17 @@ function contentItems(
   hits: readonly SearchHit[],
   query: string,
   dedupeAgainstTitles: boolean,
+  similar = false,
 ): CommandPaletteItem[] {
   return hits
     .filter((hit) => !dedupeAgainstTitles || fuzzyMatchScore(query, hit.title) === null)
     .map((hit) => ({
       id: `note:${hit.noteId}`,
       label: hit.title,
-      hint: snippetPlainText(hit.snippet),
-      hintSegments: snippetSegments(hit.snippet),
+      hint: similar
+        ? t("shell.similarSnippet", { snippet: hit.snippet })
+        : snippetPlainText(hit.snippet),
+      hintSegments: similar ? undefined : snippetSegments(hit.snippet),
       group: "Content",
       searchOnly: true,
       alwaysShow: true,
@@ -120,7 +126,7 @@ function entityItems(rows: readonly EntityRow[], kind: EntityKind): CommandPalet
   return rows.map((row) => ({
     id: `${kind}:${row.id}`,
     label: row.name,
-    hint: `${row.noteCount} ${row.noteCount === 1 ? "note" : "notes"}`,
+    hint: t("shell.noteCount", { count: row.noteCount }),
     group,
     searchOnly: true,
     icon: kind === "tag" ? <WaypointsIcon size={15} /> : <CircleIcon size={15} />,
@@ -139,7 +145,7 @@ function recentNoteItems(store: RendererStore, state: RendererState): CommandPal
   const now = Date.now();
   return recentNotes(state.noteIds, state.metadata).map((note) => ({
     id: `recent:${note.id}`,
-    label: note.title || "Untitled",
+    label: note.title || t("shell.untitled"),
     hint: compactAge(note.updatedAt, now),
     group: RECENT_NOTES_GROUP,
     searchOnly: true,
@@ -165,6 +171,7 @@ function selectPaletteSize(state: RendererState) {
 }
 
 export function CommandPaletteHost({ store, registry, ui, open, onOpenChange }: Props) {
+  const t = useT();
   const { route, sidebarOpen, metadataOpen, settingsOpen, compact } = ui;
   const [searchQuery, setSearchQuery] = useState("");
   const [hits, setHits] = useState<readonly SearchHit[]>([]);
@@ -210,6 +217,8 @@ export function CommandPaletteHost({ store, registry, ui, open, onOpenChange }: 
     return () => window.clearTimeout(timer);
   }, [plan]);
 
+  const similarHits = useSemanticHits(plan);
+
   const commandItems = useMemo<CommandPaletteItem[]>(() => {
     if (!open) {
       return [];
@@ -228,7 +237,7 @@ export function CommandPaletteHost({ store, registry, ui, open, onOpenChange }: 
         return shortcutShadowedByQuit(definition, keys, overrides) ? "" : keys;
       },
     );
-  }, [open, registry, store, route, sidebarOpen, metadataOpen, settingsOpen, compact]);
+  }, [open, registry, store, route, sidebarOpen, metadataOpen, settingsOpen, compact, t]);
 
   const noteItems = useMemo<CommandPaletteItem[]>(() => {
     if (!open) {
@@ -254,15 +263,26 @@ export function CommandPaletteHost({ store, registry, ui, open, onOpenChange }: 
       ...entityItems(projectEntities(state, "tag"), "tag"),
       ...entityItems(projectEntities(state, "person"), "person"),
     ];
-  }, [open, store]);
+  }, [open, store, t]);
 
   const contentItemsForQuery = useMemo<CommandPaletteItem[]>(() => {
     if (!open) {
       return [];
     }
     const results = applySearchPlan(store.getState(), plan, hits, SEARCH_LIMIT);
-    return contentItems(store, results, plan.text, plan.allowedNoteIds === null);
-  }, [open, store, plan, hits]);
+    const matched = new Set(results.map((hit) => hit.noteId));
+    const similar =
+      similarHits.length === 0
+        ? []
+        : applySearchPlan(store.getState(), plan, similarHits, SEARCH_LIMIT).filter(
+            (hit) => !matched.has(hit.noteId),
+          );
+    const dedupe = plan.allowedNoteIds === null;
+    return [
+      ...contentItems(store, results, plan.text, dedupe),
+      ...contentItems(store, similar, plan.text, dedupe, true),
+    ];
+  }, [open, store, plan, hits, similarHits, t]);
 
   const items = useMemo(
     () => [...commandItems, ...noteItems, ...browseItems, ...contentItemsForQuery],
@@ -271,7 +291,7 @@ export function CommandPaletteHost({ store, registry, ui, open, onOpenChange }: 
 
   const previewFor = useCallback(
     (item: CommandPaletteItem) => palettePreviewFor(store.getState(), item.id, Date.now()),
-    [store],
+    [store, t],
   );
 
   const paletteHints = useShortcutHints(store, PALETTE_SHORTCUT_IDS);

@@ -1,4 +1,4 @@
-import { settingsCopy } from "@/shared/ui/settings-copy";
+import { useT } from "@/shared/i18n/use-t";
 import { useState } from "react";
 import { Select } from "@/shared/ui/select";
 import { InlineConfirm } from "@/shared/ui/inline-confirm";
@@ -12,10 +12,10 @@ import {
   removeLock,
   requestLockDialog,
   requestSessionUnlock,
-  secretNoun,
   withUnlockedSession,
 } from "@/features/lock/lock";
 import type { AutoLockChoice } from "@/features/lock/lock";
+import { t, type MessageKey } from "@/shared/i18n/translate";
 import {
   SettingToggle,
   SettingsGroup,
@@ -28,52 +28,69 @@ import {
 import { useEditableSettings } from "@/features/settings/use-editable-settings";
 import type { SectionProps } from "@/features/settings-dialog/sections";
 
+const AUTO_LOCK_LABELS = {
+  "0": "settingsLock.autoLockNever",
+  "1": "settingsLock.autoLockOne",
+  "5": "settingsLock.autoLockFive",
+  "15": "settingsLock.autoLockFifteen",
+  "30": "settingsLock.autoLockThirty",
+} as const satisfies Record<AutoLockChoice, MessageKey>;
+
 function selectNoteLock(state: RendererState) {
   return state.noteLock;
 }
 
 function lockStatusText(configured: boolean, unlocked: boolean, count: number): string {
   if (!configured) {
-    return settingsCopy.lock.noLockSetUpLockA;
+    return t("settingsLock.noLockSetUpLockA");
   }
-  const notes = count === 1 ? settingsCopy.lock.text1LockedNote : `${count} locked notes`;
+  const notes =
+    count === 1 ? t("settingsLock.text1LockedNote") : t("settingsLock.lockedNotes", { count });
   return unlocked
-    ? `${notes}. Unlocked for this session.`
-    : `${notes}. Locked until you enter your secret.`;
+    ? t("settingsLock.unlockedForSession", { notes })
+    : t("settingsLock.lockedUntilSecret", { notes });
 }
 
 export function LockSection({ store }: SectionProps) {
+  const t = useT();
   const { settings, change, changed } = useEditableSettings(store);
   const lock = useRendererSelector(store, selectNoteLock);
   const [busy, setBusy] = useState(false);
-  const noun = secretNoun(lock.kind);
+  const noun = lock.kind === "passphrase" ? t("settingsLock.passphrase") : t("settingsLock.pin");
 
   function run(action: string, work: () => Promise<unknown>): void {
     setBusy(true);
     void work()
       .catch((error: unknown) => {
-        showToast({ message: `${action} failed. ${String(error)}` });
+        showToast({ message: t("settingsLock.actionFailed", { action, error: String(error) }) });
       })
       .finally(() => setBusy(false));
   }
 
   return (
-    <section aria-label={settingsCopy.lock.privacyAndLockPreferences} className={settingsSection}>
+    <section aria-label={t("settingsLock.privacyAndLockPreferences")} className={settingsSection}>
       <SettingsGroup
         id="note-lock"
-        title="Note lock"
-        keywords="pin passcode passphrase set up change unlock lock now"
+        title={t("settingsLock.noteLock")}
+        keywords={t("settingsLock.noteLockKeywords")}
       >
         <SettingsRow
           label={
             lock.configured
-              ? `${noun.charAt(0).toUpperCase()}${noun.slice(1)} lock`
-              : settingsCopy.lock.notSetUp
+              ? t(
+                  lock.kind === "passphrase"
+                    ? "settingsLock.passphraseLock"
+                    : "settingsLock.pinLock",
+                )
+              : t("settingsLock.notSetUp")
           }
           detail={lockStatusText(lock.configured, lock.unlocked, lock.lockedNoteCount)}
           notes={
             lock.configured && lock.hint ? (
-              <span className={settingsRowDescription}>Hint: {lock.hint}</span>
+              <span className={settingsRowDescription}>
+                {t("settingsLock.hintPrefix")}
+                {lock.hint}
+              </span>
             ) : null
           }
         >
@@ -84,12 +101,12 @@ export function LockSection({ store }: SectionProps) {
                 className={settingsButton}
                 onClick={() => requestLockDialog({ kind: "setup" })}
               >
-                {settingsCopy.lock.setUpLock}
+                {t("settingsLock.setUpLock")}
               </button>
             )}
             {lock.configured && !lock.unlocked && (
               <button type="button" className={settingsButton} onClick={requestSessionUnlock}>
-                Unlock…
+                {t("settingsLock.unlockEllipsis")}
               </button>
             )}
             {lock.configured && lock.unlocked && (
@@ -97,9 +114,9 @@ export function LockSection({ store }: SectionProps) {
                 type="button"
                 className={settingsButton}
                 disabled={busy}
-                onClick={() => run("Locking", () => relockNotes(store))}
+                onClick={() => run(t("settingsLock.locking"), () => relockNotes(store))}
               >
-                Lock now
+                {t("settingsLock.lockNow")}
               </button>
             )}
             {lock.configured && (
@@ -110,49 +127,57 @@ export function LockSection({ store }: SectionProps) {
                   withUnlockedSession(store, () => requestLockDialog({ kind: "change" }))
                 }
               >
-                Change {noun}…
+                {t("settingsLock.changePrefix")}
+                {noun}…
               </button>
             )}
           </span>
         </SettingsRow>
       </SettingsGroup>
-      <SettingsGroup id="relocking" title="Relocking" keywords="auto-lock relock">
+      <SettingsGroup
+        id="relocking"
+        title={t("settingsLock.relocking")}
+        keywords={t("settingsLock.relockKeywords")}
+      >
         <SettingsRow
-          label={settingsCopy.lock.lockAgainAutomatically}
-          detail={settingsCopy.lock.afterThisLongWithoutTypingClicking}
+          label={t("settingsLock.lockAgainAutomatically")}
+          detail={t("settingsLock.afterThisLongWithoutTypingClicking")}
           changed={changed("autoLockMinutes")}
         >
           <Select
-            label="Auto-lock delay"
+            label={t("settingsLock.autoLockDelay")}
             value={String(settings.autoLockMinutes) as AutoLockChoice}
-            options={AUTO_LOCK_OPTIONS}
+            options={AUTO_LOCK_OPTIONS.map(({ value }) => ({
+              value,
+              label: t(AUTO_LOCK_LABELS[value]),
+            }))}
             onChange={(value) => change("autoLockMinutes", Number(value))}
             align="end"
           />
         </SettingsRow>
         <SettingToggle
-          label={settingsCopy.lock.lockWhenTheWindowLosesFocus}
-          detail={settingsCopy.lock.closesLockedNotesTheMomentYou}
+          label={t("settingsLock.lockWhenTheWindowLosesFocus")}
+          detail={t("settingsLock.closesLockedNotesTheMomentYou")}
           checked={settings.lockOnBlur}
           changed={changed("lockOnBlur")}
           onChange={(checked) => change("lockOnBlur", checked)}
         />
       </SettingsGroup>
       {lock.configured && (
-        <SettingsGroup id="remove" title="Remove" tone="danger">
+        <SettingsGroup id="remove" title={t("settingsLock.remove")} tone="danger">
           <SettingsRow
-            label={settingsCopy.lock.removeTheLock}
+            label={t("settingsLock.removeTheLock")}
             detail={
               <>
-                {settingsCopy.lock.unlocksEveryLockedNoteForGood}
+                {t("settingsLock.unlocksEveryLockedNoteForGood")}
                 {noun}
-                {settingsCopy.lock.andRecoveryCode}
+                {t("settingsLock.andRecoveryCode")}
               </>
             }
           >
             <InlineConfirm
-              confirmLabel={busy ? "Removing…" : "Remove lock"}
-              message={settingsCopy.lock.everyLockedNoteBecomesReadableAgain}
+              confirmLabel={busy ? t("settingsLock.removing") : t("settingsLock.removeLock")}
+              message={t("settingsLock.everyLockedNoteBecomesReadableAgain")}
               messagePlacement="stacked"
               renderIdle={(arm) => (
                 <button
@@ -161,13 +186,13 @@ export function LockSection({ store }: SectionProps) {
                   disabled={busy}
                   onClick={() => withUnlockedSession(store, arm)}
                 >
-                  Remove lock…
+                  {t("settingsLock.removeLockEllipsis")}
                 </button>
               )}
               onConfirm={() =>
-                run(settingsCopy.lock.removingTheLock, async () => {
+                run(t("settingsLock.removingTheLock"), async () => {
                   await removeLock(store);
-                  showToast({ message: "Lock removed" });
+                  showToast({ message: t("settingsLock.lockRemoved") });
                 })
               }
             />

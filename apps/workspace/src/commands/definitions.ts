@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { RAIL_ITEMS, railModShiftKeys, railSequenceKeys } from "./rail-items";
 
 /**
@@ -225,12 +226,6 @@ export type ShortcutDefinition = {
   sharesComboWith?: ShortcutActionId;
 };
 
-const JOURNAL_BRACKET_DESCRIPTION =
-  "The bracket keys move through the journal: a bracket alone moves one day, shift one week, alt one month, and alt+shift one year. Months and years keep the day of the month, or use the last day of a shorter month. Every key is on the main block of a 60% keyboard. None fires while the caret is in the entry.";
-
-const TAB_INDEX_DESCRIPTION =
-  "Activate the tab at this position in the focused pane. Alt avoids the mod+digit focus and zoom bindings. Browsers reserve ctrl+digits for their own tabs, so this works on desktop and may not work on the web.";
-
 /**
  * `alt+1`…`alt+9` plus `alt+0` for the last tab, VS Code style. Nothing fires
  * unless the `tabs` scope is active, so with the tabbed workspace off the
@@ -240,8 +235,12 @@ const TAB_INDEX_DEFINITIONS: readonly ShortcutDefinition[] = [
   ...TAB_INDEX_ACTION_IDS.map((id, index) => ({
     id,
     keys: `alt+${index + 1}`,
-    label: `Go to tab ${index + 1}`,
-    description: TAB_INDEX_DESCRIPTION,
+    get label() {
+      return t("shortcutActions.goToTab", { position: index + 1 });
+    },
+    get description() {
+      return t("shortcutActions.tabIndexDescription");
+    },
     group: "Tabs",
     worksWhileTyping: true,
     guards: ["modal"] as const,
@@ -250,8 +249,12 @@ const TAB_INDEX_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "openLastTab",
     keys: "alt+0",
-    label: "Go to last tab",
-    description: TAB_INDEX_DESCRIPTION,
+    get label() {
+      return t("shortcutActions.openLastTab");
+    },
+    get description() {
+      return t("shortcutActions.tabIndexDescription");
+    },
     group: "Tabs",
     worksWhileTyping: true,
     guards: ["modal"] as const,
@@ -263,11 +266,16 @@ const SPACE_INDEX_DEFINITIONS: readonly ShortcutDefinition[] = SPACE_INDEX_ACTIO
   (id, index) => ({
     id,
     keys: `alt+shift+${index}`,
-    label: index === 0 ? "Show all notes" : `Go to space ${index}`,
-    description:
-      index === 0
-        ? "Show every note in the sidebar instead of one space."
-        : "Show the space at this position of the switcher in the sidebar.",
+    get label() {
+      return index === 0
+        ? t("shortcutActions.showAllNotes")
+        : t("shortcutActions.goToSpace", { position: index });
+    },
+    get description() {
+      return index === 0
+        ? t("shortcutActions.showAllNotesDescription")
+        : t("shortcutActions.goToSpaceDescription");
+    },
     group: "Spaces",
     worksWhileTyping: true,
     guards: ["modal"] as const,
@@ -283,16 +291,19 @@ const SPACE_INDEX_DEFINITIONS: readonly ShortcutDefinition[] = SPACE_INDEX_ACTIO
  */
 const RAIL_NAVIGATION_DEFINITIONS: readonly ShortcutDefinition[] = RAIL_ITEMS.map((item, index) => {
   const position = index + 1;
-  const destination = item.label.toLowerCase();
   return {
     id: item.actionId,
     keys: railModShiftKeys(position),
     secondaryKeys: item.section === "utility" ? railSequenceKeys(position) : undefined,
-    label: `Go to ${destination}`,
-    description:
-      item.section === "utility"
-        ? `Go to ${destination}. Also fires as g then t then ${position}.`
-        : `Go to ${destination}.`,
+    get label() {
+      return t("shortcutActions.goToDestination", { destination: item.label.toLowerCase() });
+    },
+    get description() {
+      const destination = item.label.toLowerCase();
+      return item.section === "utility"
+        ? t("shortcutActions.goToDestinationSequenceDescription", { destination, position })
+        : t("shortcutActions.goToDestinationDescription", { destination });
+    },
     group: "Navigation",
     worksWhileTyping: true,
     guards: ["modal"],
@@ -305,16 +316,21 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
     keys: "mod+k",
     secondaryKeys: "mod+shift+p",
     secondaryWorksWhileTyping: true,
-    label: "Open command palette",
+    get label() {
+      return t("shortcutActions.toggleCommandPalette");
+    },
     group: "General",
     worksWhileTyping: true,
   },
   {
     id: "showShortcutHelp",
     keys: "mod+slash",
-    label: "Show keyboard shortcuts",
-    description:
-      "Open the cheat sheet that lists every shortcut by area, with the keys currently bound. It also works from inside a note. Escape or a second press closes it.",
+    get label() {
+      return t("shortcutActions.showShortcutHelp");
+    },
+    get description() {
+      return t("shortcutActions.showShortcutHelpDescription");
+    },
     group: "General",
     worksWhileTyping: true,
     guards: ["modal"],
@@ -322,7 +338,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "createNote",
     keys: "mod+n",
-    label: "New note",
+    get label() {
+      return t("shortcutActions.createNote");
+    },
     group: "Workspace",
     worksWhileTyping: true,
     scopes: "notes-route",
@@ -330,9 +348,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "createNoteFromTemplate",
     keys: "mod+alt+n",
-    label: "New note from template",
-    description:
-      "Open the template picker and create a note from the chosen template. mod+n creates a blank note.",
+    get label() {
+      return t("shortcutActions.createNoteFromTemplate");
+    },
+    get description() {
+      return t("shortcutActions.createNoteFromTemplateDescription");
+    },
     group: "Workspace",
     worksWhileTyping: true,
     scopes: "note-create",
@@ -340,7 +361,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "createFolder",
     keys: "mod+shift+n",
-    label: "New folder",
+    get label() {
+      return t("shortcutActions.createFolder");
+    },
     group: "Workspace",
     worksWhileTyping: true,
     scopes: "notes-route",
@@ -348,7 +371,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "createTag",
     keys: "mod+shift+t",
-    label: "New tag",
+    get label() {
+      return t("shortcutActions.createTag");
+    },
     group: "Workspace",
     worksWhileTyping: true,
     scopes: "tags-route",
@@ -356,40 +381,54 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "createPerson",
     keys: "mod+shift+u",
-    label: "New person",
+    get label() {
+      return t("shortcutActions.createPerson");
+    },
     group: "Workspace",
     worksWhileTyping: true,
   },
   {
     id: "togglePinNote",
     keys: "mod+p",
-    label: "Pin or unpin current note",
-    description:
-      "Pin or unpin the current note. While the sidebar tree has focus it targets the focused row instead of the note the editor shows.",
+    get label() {
+      return t("shortcutActions.togglePinNote");
+    },
+    get description() {
+      return t("shortcutActions.togglePinNoteDescription");
+    },
     group: "Workspace",
     worksWhileTyping: true,
   },
   {
     id: "toggleLockNote",
     keys: "mod+shift+l",
-    label: "Lock or unlock current note",
-    description:
-      "Lock the current note behind your PIN, or unlock it permanently. While the sidebar tree has focus it targets the focused row instead of the note the editor shows.",
+    get label() {
+      return t("shortcutActions.toggleLockNote");
+    },
+    get description() {
+      return t("shortcutActions.toggleLockNoteDescription");
+    },
     group: "Workspace",
     worksWhileTyping: true,
   },
   {
     id: "lockNotesNow",
     keys: "mod+alt+l",
-    label: "Lock notes now",
-    description: "Discard the lock key for this session and close every locked note.",
+    get label() {
+      return t("shortcutActions.lockNotesNow");
+    },
+    get description() {
+      return t("shortcutActions.lockNotesNowDescription");
+    },
     group: "Workspace",
     worksWhileTyping: true,
   },
   {
     id: "renameCurrentNote",
     keys: "f2",
-    label: "Rename current note",
+    get label() {
+      return t("shortcutActions.renameCurrentNote");
+    },
     group: "Workspace",
     worksWhileTyping: true,
     guards: ["textField", "sidebarTree", "modal"],
@@ -399,9 +438,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
     id: "trashCurrentNote",
     keys: "mod+backspace",
     secondaryKeys: "mod+delete",
-    label: "Move current note to trash",
-    description:
-      "Move the current note to trash. Does nothing while the caret is in a note or text field, so mod+backspace still deletes a word there.",
+    get label() {
+      return t("shortcutActions.trashCurrentNote");
+    },
+    get description() {
+      return t("shortcutActions.trashCurrentNoteDescription");
+    },
     group: "Workspace",
     guards: ["sidebarTree", "modal"],
     scopes: "notes-route",
@@ -409,9 +451,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "duplicateCurrentNote",
     keys: "mod+shift+d",
-    label: "Duplicate current note",
-    description:
-      "Duplicate the sidebar's focused note, or the open one, and rename the copy. Overrides the browser's bookmark-all-tabs default on web.",
+    get label() {
+      return t("shortcutActions.duplicateCurrentNote");
+    },
+    get description() {
+      return t("shortcutActions.duplicateCurrentNoteDescription");
+    },
     group: "Workspace",
     worksWhileTyping: true,
     guards: ["textField", "modal"],
@@ -420,9 +465,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "importMarkdownFile",
     keys: "ctrl+shift+o",
-    label: "Import markdown file",
-    description:
-      "Import a single .md, .markdown, or .txt file as a new note, through the same pipeline as Import notes from folder. Flushes pending edits first and ignores a second press while an import is already running.",
+    get label() {
+      return t("shortcutActions.importMarkdownFile");
+    },
+    get description() {
+      return t("shortcutActions.importMarkdownFileDescription");
+    },
     group: "Workspace",
     worksWhileTyping: true,
     guards: ["modal"],
@@ -430,9 +478,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "toggleAnnotateMode",
     keys: "mod+shift+a",
-    label: "Annotate note",
-    description:
-      "Draw over the whole note. Escape leaves annotate mode and returns focus to the text.",
+    get label() {
+      return t("shortcutActions.toggleAnnotateMode");
+    },
+    get description() {
+      return t("shortcutActions.toggleAnnotateModeDescription");
+    },
     group: "Workspace",
     worksWhileTyping: true,
     scopes: "notes-route",
@@ -440,9 +491,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "repeatAiAction",
     keys: "mod+shift+r",
-    label: "AI: Repeat last action",
-    description:
-      "Run the last AI action again with the same instruction: selection actions against the current selection, note actions against the current note. Disabled until an action has run this session, and while AI is off.",
+    get label() {
+      return t("shortcutActions.repeatAiAction");
+    },
+    get description() {
+      return t("shortcutActions.repeatAiActionDescription");
+    },
     group: "Editor",
     worksWhileTyping: true,
     guards: ["modal"],
@@ -451,9 +505,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "dictate",
     keys: "mod+shift+space",
-    label: "Dictate",
-    description:
-      "Start dictating at the caret. Space pauses, Enter inserts the text, 1 to 5 pick a style, and Escape cancels.",
+    get label() {
+      return t("shortcutActions.dictate");
+    },
+    get description() {
+      return t("shortcutActions.dictateDescription");
+    },
     group: "Editor",
     worksWhileTyping: true,
     guards: ["modal"],
@@ -462,25 +519,33 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "toggleEditorMode",
     keys: "mod+m",
-    label: "Toggle raw Markdown mode",
+    get label() {
+      return t("shortcutActions.toggleEditorMode");
+    },
     group: "Workspace",
     worksWhileTyping: true,
   },
   {
     id: "toggleVimMode",
     keys: "mod+alt+i",
-    label: "Toggle Vim mode",
-    description:
-      "Modal Vim editing in the rendered editor and in raw Markdown mode. Escape returns to normal mode. i, a, o and similar keys enter insert mode.",
+    get label() {
+      return t("shortcutActions.toggleVimMode");
+    },
+    get description() {
+      return t("shortcutActions.toggleVimModeDescription");
+    },
     group: "Workspace",
     worksWhileTyping: true,
   },
   {
     id: "toggleFocusMode",
     keys: "mod+shift+f",
-    label: "Toggle focus mode",
-    description:
-      "Hide the rail, sidebar, inspector, tab strip, and toolbar so only the note remains. The same keys or Escape restore the workspace. With Vim on, Escape goes to Vim.",
+    get label() {
+      return t("shortcutActions.toggleFocusMode");
+    },
+    get description() {
+      return t("shortcutActions.toggleFocusModeDescription");
+    },
     group: "Workspace",
     worksWhileTyping: true,
     scopes: "notes-route",
@@ -488,25 +553,33 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "toggleOnScreenKeyboard",
     keys: "mod+alt+k",
-    label: "Toggle on-screen keyboard",
-    description:
-      "Show or hide the on-screen keyboard dock under the workspace. It types into the editor you last focused. Not available on the phone-width layout; some Linux desktops claim mod+alt+k, so rebind if the OS wins.",
+    get label() {
+      return t("shortcutActions.toggleOnScreenKeyboard");
+    },
+    get description() {
+      return t("shortcutActions.toggleOnScreenKeyboardDescription");
+    },
     group: "Workspace",
     worksWhileTyping: true,
   },
   {
     id: "toggleTypewriterScrolling",
     keys: "mod+shift+y",
-    label: "Toggle typewriter scrolling",
-    description:
-      "Keep the caret line vertically centred while typing, in the rendered editor and in raw Markdown mode.",
+    get label() {
+      return t("shortcutActions.toggleTypewriterScrolling");
+    },
+    get description() {
+      return t("shortcutActions.toggleTypewriterScrollingDescription");
+    },
     group: "Workspace",
     worksWhileTyping: true,
   },
   {
     id: "closeTab",
     keys: "mod+w",
-    label: "Close tab",
+    get label() {
+      return t("shortcutActions.closeTab");
+    },
     group: "Tabs",
     worksWhileTyping: true,
     scopes: "notes-route",
@@ -514,9 +587,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "reopenClosedTab",
     keys: "mod+shift+w",
-    label: "Reopen closed tab",
-    description:
-      "Reopen the last tab closed in this pane at its old position, up to the ten most recent. It undoes Close tab. Browsers use ctrl+shift+t for this, but here that key is New tag.",
+    get label() {
+      return t("shortcutActions.reopenClosedTab");
+    },
+    get description() {
+      return t("shortcutActions.reopenClosedTabDescription");
+    },
     group: "Tabs",
     worksWhileTyping: true,
     guards: ["modal"],
@@ -525,9 +601,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "moveTabLeft",
     keys: "ctrl+shift+pageup",
-    label: "Move tab left",
-    description:
-      "Move the active tab one position left, wrapping at the ends. Browsers reserve this combo for their own tabs, so it works on desktop and may not work on the web.",
+    get label() {
+      return t("shortcutActions.moveTabLeft");
+    },
+    get description() {
+      return t("shortcutActions.moveTabLeftDescription");
+    },
     group: "Tabs",
     worksWhileTyping: true,
     guards: ["modal"],
@@ -536,9 +615,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "moveTabRight",
     keys: "ctrl+shift+pagedown",
-    label: "Move tab right",
-    description:
-      "Move the active tab one position right, wrapping at the ends. Browsers reserve this combo for their own tabs, so it works on desktop and may not work on the web.",
+    get label() {
+      return t("shortcutActions.moveTabRight");
+    },
+    get description() {
+      return t("shortcutActions.moveTabRightDescription");
+    },
     group: "Tabs",
     worksWhileTyping: true,
     guards: ["modal"],
@@ -547,7 +629,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "nextTab",
     keys: "ctrl+tab",
-    label: "Next tab",
+    get label() {
+      return t("shortcutActions.nextTab");
+    },
     group: "Tabs",
     worksWhileTyping: true,
     scopes: "notes-route",
@@ -555,7 +639,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "previousTab",
     keys: "ctrl+shift+tab",
-    label: "Previous tab",
+    get label() {
+      return t("shortcutActions.previousTab");
+    },
     group: "Tabs",
     worksWhileTyping: true,
     scopes: "notes-route",
@@ -564,9 +650,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "openBeside",
     keys: "mod+alt+v",
-    label: "Split vertically",
-    description:
-      "Open the current note in a second pane beside this one. With a split already open, it only arranges the panes side by side and keeps what each one shows.",
+    get label() {
+      return t("shortcutActions.openBeside");
+    },
+    get description() {
+      return t("shortcutActions.openBesideDescription");
+    },
     group: "Tabs",
     worksWhileTyping: true,
     scopes: "notes-route",
@@ -574,9 +663,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "openBelow",
     keys: "mod+alt+h",
-    label: "Split horizontally",
-    description:
-      "Open the current note in a second pane below this one. With a split already open, it only stacks the panes and keeps what each one shows.",
+    get label() {
+      return t("shortcutActions.openBelow");
+    },
+    get description() {
+      return t("shortcutActions.openBelowDescription");
+    },
     group: "Tabs",
     worksWhileTyping: true,
     scopes: "notes-route",
@@ -584,7 +676,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "closeSplit",
     keys: "mod+alt+w",
-    label: "Close split view",
+    get label() {
+      return t("shortcutActions.closeSplit");
+    },
     group: "Tabs",
     worksWhileTyping: true,
     scopes: "notes-route",
@@ -592,9 +686,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "cyclePaneNext",
     keys: "mod+alt+tab",
-    label: "Cycle to next pane",
-    description:
-      "Move keyboard focus to the next pane, wrapping at the end. Some Linux desktops claim ctrl+alt+tab for their own window switching, so rebind if the OS wins.",
+    get label() {
+      return t("shortcutActions.cyclePaneNext");
+    },
+    get description() {
+      return t("shortcutActions.cyclePaneNextDescription");
+    },
     group: "Tabs",
     worksWhileTyping: true,
     scopes: "split",
@@ -602,9 +699,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "cyclePanePrevious",
     keys: "mod+alt+shift+tab",
-    label: "Cycle to previous pane",
-    description:
-      "Move keyboard focus to the previous pane, wrapping at the start. Some Linux desktops claim ctrl+alt+tab for their own window switching, so rebind if the OS wins.",
+    get label() {
+      return t("shortcutActions.cyclePanePrevious");
+    },
+    get description() {
+      return t("shortcutActions.cyclePanePreviousDescription");
+    },
     group: "Tabs",
     worksWhileTyping: true,
     scopes: "split",
@@ -612,14 +712,18 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "openSettings",
     keys: "mod+,",
-    label: "Open settings",
+    get label() {
+      return t("shortcutActions.openSettings");
+    },
     group: "General",
     worksWhileTyping: true,
   },
   {
     id: "toggleSidebar",
     keys: "mod+b",
-    label: "Toggle sidebar",
+    get label() {
+      return t("shortcutActions.toggleSidebar");
+    },
     group: "Navigation",
     worksWhileTyping: true,
     scopes: "sidebar-route",
@@ -627,16 +731,21 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "toggleRailLabels",
     keys: "mod+alt+b",
-    label: "Toggle rail labels",
-    description:
-      "Widen the navigation rail to show each destination's name and shortcut, or narrow it back to icons.",
+    get label() {
+      return t("shortcutActions.toggleRailLabels");
+    },
+    get description() {
+      return t("shortcutActions.toggleRailLabelsDescription");
+    },
     group: "Navigation",
     worksWhileTyping: true,
   },
   {
     id: "toggleMetadata",
     keys: "ctrl+shift+b",
-    label: "Toggle metadata panel",
+    get label() {
+      return t("shortcutActions.toggleMetadata");
+    },
     group: "Navigation",
     worksWhileTyping: true,
     scopes: "notes-route",
@@ -644,7 +753,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "focusSidebar",
     keys: "mod+e",
-    label: "Focus sidebar",
+    get label() {
+      return t("shortcutActions.focusSidebar");
+    },
     group: "Navigation",
     worksWhileTyping: true,
     scopes: "notes-route",
@@ -652,9 +763,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "searchNotes",
     keys: "mod+shift+s",
-    label: "Search notes",
-    description:
-      "Open the search field in the notes sidebar and put the caret in it. The sidebar opens first when it is hidden.",
+    get label() {
+      return t("shortcutActions.searchNotes");
+    },
+    get description() {
+      return t("shortcutActions.searchNotesDescription");
+    },
     group: "Navigation",
     worksWhileTyping: true,
     scopes: "notes-route",
@@ -662,8 +776,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "openSpaceSwitcher",
     keys: "alt+shift+o",
-    label: "Switch space",
-    description: "Open the space switcher at the top of the notes sidebar.",
+    get label() {
+      return t("shortcutActions.openSpaceSwitcher");
+    },
+    get description() {
+      return t("shortcutActions.openSpaceSwitcherDescription");
+    },
     group: "Spaces",
     worksWhileTyping: true,
     guards: ["modal"],
@@ -672,8 +790,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "createSpace",
     keys: "alt+shift+s",
-    label: "New space",
-    description: "Name a new space in the notes sidebar, or pick the folder that becomes one.",
+    get label() {
+      return t("shortcutActions.createSpace");
+    },
+    get description() {
+      return t("shortcutActions.createSpaceDescription");
+    },
     group: "Spaces",
     worksWhileTyping: true,
     guards: ["modal"],
@@ -683,9 +805,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "collapseAllFolders",
     keys: "mod+shift+e",
-    label: "Collapse all folders",
-    description:
-      "Collapse every folder in the sidebar tree. This is the shifted version of mod+e, which focuses the sidebar.",
+    get label() {
+      return t("shortcutActions.collapseAllFolders");
+    },
+    get description() {
+      return t("shortcutActions.collapseAllFoldersDescription");
+    },
     group: "Navigation",
     worksWhileTyping: true,
     guards: ["modal"],
@@ -695,9 +820,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
     id: "focusEditor",
     keys: "mod+2",
     secondaryKeys: "slash",
-    label: "Focus editor",
-    description:
-      "Focus the editor content. With a split open, it returns to the pane that had focus last. It works on notes only, so the plain-key alternate stays off the journal, where / opens the entry search.",
+    get label() {
+      return t("shortcutActions.focusEditor");
+    },
+    get description() {
+      return t("shortcutActions.focusEditorDescription");
+    },
     group: "Navigation",
     worksWhileTyping: true,
     scopes: "notes-route",
@@ -705,18 +833,24 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "focusMainContent",
     keys: "g then m",
-    label: "Focus main content",
-    description:
-      "Move keyboard focus into the main content area of the current view: the open note's editor on the notes route, the view itself everywhere else. Plain keys, so it never fires while typing.",
+    get label() {
+      return t("shortcutActions.focusMainContent");
+    },
+    get description() {
+      return t("shortcutActions.focusMainContentDescription");
+    },
     group: "Navigation",
     guards: ["modal"],
   },
   {
     id: "focusPaneLeft",
     keys: "mod+alt+arrowleft",
-    label: "Focus pane to the left",
-    description:
-      "Move keyboard focus to the split pane on the left. Three modifiers keep it clear of native word and line motion. Some Linux desktops and macOS apps claim mod+alt+arrows, so rebind it if the OS wins.",
+    get label() {
+      return t("shortcutActions.focusPaneLeft");
+    },
+    get description() {
+      return t("shortcutActions.focusPaneLeftDescription");
+    },
     group: "Navigation",
     worksWhileTyping: true,
     guards: ["modal"],
@@ -725,9 +859,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "focusPaneRight",
     keys: "mod+alt+arrowright",
-    label: "Focus pane to the right",
-    description:
-      "Move keyboard focus to the split pane on the right. Three modifiers keep it clear of native word and line motion. Some Linux desktops and macOS apps claim mod+alt+arrows, so rebind it if the OS wins.",
+    get label() {
+      return t("shortcutActions.focusPaneRight");
+    },
+    get description() {
+      return t("shortcutActions.focusPaneRightDescription");
+    },
     group: "Navigation",
     worksWhileTyping: true,
     guards: ["modal"],
@@ -736,7 +873,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "focusMetadata",
     keys: "mod+3",
-    label: "Focus metadata panel",
+    get label() {
+      return t("shortcutActions.focusMetadata");
+    },
     group: "Navigation",
     worksWhileTyping: true,
     scopes: "notes-route",
@@ -744,7 +883,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "previousNote",
     keys: "ctrl+shift+bracketleft",
-    label: "Previous note",
+    get label() {
+      return t("shortcutActions.previousNote");
+    },
     group: "Navigation",
     worksWhileTyping: true,
     guards: ["modal"],
@@ -753,7 +894,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "nextNote",
     keys: "ctrl+shift+bracketright",
-    label: "Next note",
+    get label() {
+      return t("shortcutActions.nextNote");
+    },
     group: "Navigation",
     worksWhileTyping: true,
     guards: ["modal"],
@@ -763,9 +906,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "journalFocusSearch",
     keys: "slash",
-    label: "Search journal entries",
-    description:
-      "Put the caret in the journal search field. In the page view this opens Look back. A plain key, so it only fires while the caret is outside the entry. Typing a slash in today's entry is not affected.",
+    get label() {
+      return t("shortcutActions.journalFocusSearch");
+    },
+    get description() {
+      return t("shortcutActions.journalFocusSearchDescription");
+    },
     group: "Journal",
     guards: ["modal"],
     scopes: "journal",
@@ -773,7 +919,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "journalToday",
     keys: "t",
-    label: "Go to today's entry",
+    get label() {
+      return t("shortcutActions.journalToday");
+    },
     group: "Journal",
     guards: ["modal"],
     scopes: "journal",
@@ -781,7 +929,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "journalPreviousDay",
     keys: "bracketleft",
-    label: "Previous day",
+    get label() {
+      return t("shortcutActions.journalPreviousDay");
+    },
     group: "Journal",
     guards: ["modal"],
     scopes: "journal",
@@ -789,7 +939,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "journalNextDay",
     keys: "bracketright",
-    label: "Next day",
+    get label() {
+      return t("shortcutActions.journalNextDay");
+    },
     group: "Journal",
     guards: ["modal"],
     scopes: "journal",
@@ -797,8 +949,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "journalPreviousWeek",
     keys: "shift+bracketleft",
-    label: "Previous week",
-    description: JOURNAL_BRACKET_DESCRIPTION,
+    get label() {
+      return t("shortcutActions.journalPreviousWeek");
+    },
+    get description() {
+      return t("shortcutActions.journalBracketDescription");
+    },
     group: "Journal",
     guards: ["modal"],
     scopes: "journal",
@@ -806,8 +962,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "journalNextWeek",
     keys: "shift+bracketright",
-    label: "Next week",
-    description: JOURNAL_BRACKET_DESCRIPTION,
+    get label() {
+      return t("shortcutActions.journalNextWeek");
+    },
+    get description() {
+      return t("shortcutActions.journalBracketDescription");
+    },
     group: "Journal",
     guards: ["modal"],
     scopes: "journal",
@@ -815,8 +975,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "journalPreviousMonth",
     keys: "alt+bracketleft",
-    label: "Previous month",
-    description: JOURNAL_BRACKET_DESCRIPTION,
+    get label() {
+      return t("shortcutActions.journalPreviousMonth");
+    },
+    get description() {
+      return t("shortcutActions.journalBracketDescription");
+    },
     group: "Journal",
     guards: ["modal"],
     scopes: "journal",
@@ -824,8 +988,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "journalNextMonth",
     keys: "alt+bracketright",
-    label: "Next month",
-    description: JOURNAL_BRACKET_DESCRIPTION,
+    get label() {
+      return t("shortcutActions.journalNextMonth");
+    },
+    get description() {
+      return t("shortcutActions.journalBracketDescription");
+    },
     group: "Journal",
     guards: ["modal"],
     scopes: "journal",
@@ -833,8 +1001,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "journalPreviousYear",
     keys: "alt+shift+bracketleft",
-    label: "Previous year",
-    description: JOURNAL_BRACKET_DESCRIPTION,
+    get label() {
+      return t("shortcutActions.journalPreviousYear");
+    },
+    get description() {
+      return t("shortcutActions.journalBracketDescription");
+    },
     group: "Journal",
     guards: ["modal"],
     scopes: "journal",
@@ -842,8 +1014,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "journalNextYear",
     keys: "alt+shift+bracketright",
-    label: "Next year",
-    description: JOURNAL_BRACKET_DESCRIPTION,
+    get label() {
+      return t("shortcutActions.journalNextYear");
+    },
+    get description() {
+      return t("shortcutActions.journalBracketDescription");
+    },
     group: "Journal",
     guards: ["modal"],
     scopes: "journal",
@@ -851,9 +1027,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "journalGoToDate",
     keys: "shift+d",
-    label: "Go to date…",
-    description:
-      "Open a field that jumps to a day, month, or year from a typed expression like “next week thursday”, “312”, or “dec 2025”. A plain key, so it only fires while the caret is outside the entry.",
+    get label() {
+      return t("shortcutActions.journalGoToDate");
+    },
+    get description() {
+      return t("shortcutActions.journalGoToDateDescription");
+    },
     group: "Journal",
     guards: ["modal"],
     scopes: "journal",
@@ -861,8 +1040,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "journalNextView",
     keys: "shift+w",
-    label: "Next journal view",
-    description: "Switch between the Page, Stream and Month views of the journal.",
+    get label() {
+      return t("shortcutActions.journalNextView");
+    },
+    get description() {
+      return t("shortcutActions.journalNextViewDescription");
+    },
     group: "Journal",
     guards: ["modal"],
     scopes: "journal",
@@ -870,7 +1053,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "calendarDayView",
     keys: "d",
-    label: "Day view",
+    get label() {
+      return t("shortcutActions.calendarDayView");
+    },
     group: "Calendar",
     guards: ["modal"],
     scopes: "calendar",
@@ -878,7 +1063,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "calendarWeekView",
     keys: "w",
-    label: "Week view",
+    get label() {
+      return t("shortcutActions.calendarWeekView");
+    },
     group: "Calendar",
     guards: ["modal"],
     scopes: "calendar",
@@ -886,7 +1073,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "calendarMonthView",
     keys: "m",
-    label: "Month view",
+    get label() {
+      return t("shortcutActions.calendarMonthView");
+    },
     group: "Calendar",
     guards: ["modal"],
     scopes: "calendar",
@@ -894,7 +1083,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "calendarAgendaView",
     keys: "s",
-    label: "Agenda view",
+    get label() {
+      return t("shortcutActions.calendarAgendaView");
+    },
     group: "Calendar",
     guards: ["modal"],
     scopes: "calendar",
@@ -902,7 +1093,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "mediaViewWall",
     keys: "1",
-    label: "Wall view",
+    get label() {
+      return t("shortcutActions.mediaViewWall");
+    },
     group: "Media",
     guards: ["modal"],
     scopes: "media",
@@ -910,7 +1103,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "mediaViewDesk",
     keys: "2",
-    label: "Desk view",
+    get label() {
+      return t("shortcutActions.mediaViewDesk");
+    },
     group: "Media",
     guards: ["modal"],
     scopes: "media",
@@ -918,7 +1113,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "mediaViewContext",
     keys: "3",
-    label: "Context view",
+    get label() {
+      return t("shortcutActions.mediaViewContext");
+    },
     group: "Media",
     guards: ["modal"],
     scopes: "media",
@@ -926,7 +1123,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "mediaAdd",
     keys: "a",
-    label: "Add media",
+    get label() {
+      return t("shortcutActions.mediaAdd");
+    },
     group: "Media",
     guards: ["modal"],
     scopes: "media",
@@ -934,35 +1133,45 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "toggleMaximize",
     keys: "mod+enter",
-    label: "Toggle maximize",
+    get label() {
+      return t("shortcutActions.toggleMaximize");
+    },
     group: "View",
     worksWhileTyping: true,
   },
   {
     id: "quitApp",
     keys: "mod+shift+q",
-    label: "Quit",
+    get label() {
+      return t("shortcutActions.quitApp");
+    },
     group: "General",
     worksWhileTyping: true,
   },
   {
     id: "zoomIn",
     keys: "mod+equal",
-    label: "Zoom in",
+    get label() {
+      return t("shortcutActions.zoomIn");
+    },
     group: "View",
     worksWhileTyping: true,
   },
   {
     id: "zoomOut",
     keys: "mod+minus",
-    label: "Zoom out",
+    get label() {
+      return t("shortcutActions.zoomOut");
+    },
     group: "View",
     worksWhileTyping: true,
   },
   {
     id: "zoomReset",
     keys: "mod+0",
-    label: "Reset zoom",
+    get label() {
+      return t("shortcutActions.zoomReset");
+    },
     group: "View",
     worksWhileTyping: true,
   },
@@ -971,9 +1180,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
     keys: "mod+k",
     secondaryKeys: "mod+shift+k",
     secondaryWorksWhileTyping: true,
-    label: "Insert or edit link",
-    description:
-      "Wrap the selected text in a link, or edit the link under the caret. Shares mod+k with the command palette: with text selected the key inserts a link, and with none it opens the palette.",
+    get label() {
+      return t("shortcutActions.insertLink");
+    },
+    get description() {
+      return t("shortcutActions.insertLinkDescription");
+    },
     group: "Editor",
     worksWhileTyping: true,
     boundInEditor: true,
@@ -982,9 +1194,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "openLink",
     keys: "mod+shift+enter",
-    label: "Open link",
-    description:
-      "Open the link under the caret or inside the selection, in Skriuw or the system browser depending on the editor setting. mod+click does the same with the mouse.",
+    get label() {
+      return t("shortcutActions.openLink");
+    },
+    get description() {
+      return t("shortcutActions.openLinkDescription");
+    },
     group: "Editor",
     worksWhileTyping: true,
     boundInEditor: true,
@@ -992,9 +1207,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "commentOnSelection",
     keys: "mod+shift+m",
-    label: "Comment on selection",
-    description:
-      "Attach a comment thread to the selected text, or open the thread the caret sits inside. The default key matches Notion. Google Docs' alt combos conflict with Linux window managers.",
+    get label() {
+      return t("shortcutActions.commentOnSelection");
+    },
+    get description() {
+      return t("shortcutActions.commentOnSelectionDescription");
+    },
     group: "Editor",
     worksWhileTyping: true,
     boundInEditor: true,
@@ -1002,9 +1220,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "nextAnnotation",
     keys: "mod+alt+arrowdown",
-    label: "Next comment thread",
-    description:
-      "Move the caret to the next anchored comment thread in the note and open it. Wraps at the end.",
+    get label() {
+      return t("shortcutActions.nextAnnotation");
+    },
+    get description() {
+      return t("shortcutActions.nextAnnotationDescription");
+    },
     group: "Editor",
     worksWhileTyping: true,
     boundInEditor: true,
@@ -1012,9 +1233,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "previousAnnotation",
     keys: "mod+alt+arrowup",
-    label: "Previous comment thread",
-    description:
-      "Move the caret to the previous anchored comment thread in the note and open it. Wraps at the start.",
+    get label() {
+      return t("shortcutActions.previousAnnotation");
+    },
+    get description() {
+      return t("shortcutActions.previousAnnotationDescription");
+    },
     group: "Editor",
     worksWhileTyping: true,
     boundInEditor: true,
@@ -1022,8 +1246,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "toggleChecklistItem",
     keys: "alt+shift+enter",
-    label: "Toggle checklist item",
-    description: "Toggle the checkbox containing the editor caret.",
+    get label() {
+      return t("shortcutActions.toggleChecklistItem");
+    },
+    get description() {
+      return t("shortcutActions.toggleChecklistItemDescription");
+    },
     group: "Editor",
     worksWhileTyping: true,
     boundInEditor: true,
@@ -1031,9 +1259,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "jumpToLine",
     keys: "mod+g",
-    label: "Jump to line",
-    description:
-      "Toggle the jump-to-line field. Both editors count the screen rows the note wraps into, so long paragraphs take several. A very long rendered note that is only partly laid out counts Markdown lines instead. Overrides Firefox's find-again default on web.",
+    get label() {
+      return t("shortcutActions.jumpToLine");
+    },
+    get description() {
+      return t("shortcutActions.jumpToLineDescription");
+    },
     group: "Editor",
     worksWhileTyping: true,
     boundInEditor: true,
@@ -1041,9 +1272,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "toggleDiagramSource",
     keys: "mod+alt+p",
-    label: "Toggle diagram source",
-    description:
-      "Flip the Mermaid code block under the caret between its rendered preview and its source. Enter on a selected preview opens the source. Escape in the source returns to the preview.",
+    get label() {
+      return t("shortcutActions.toggleDiagramSource");
+    },
+    get description() {
+      return t("shortcutActions.toggleDiagramSourceDescription");
+    },
     group: "Editor",
     worksWhileTyping: true,
     boundInEditor: true,
@@ -1051,9 +1285,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "changeCodeBlockLanguage",
     keys: "mod+alt+c",
-    label: "Change code block language",
-    description:
-      "Open the language picker of the code block under the caret. Arrow keys or typing a name move through the list, Enter picks a language and Escape returns to the code.",
+    get label() {
+      return t("shortcutActions.changeCodeBlockLanguage");
+    },
+    get description() {
+      return t("shortcutActions.changeCodeBlockLanguageDescription");
+    },
     group: "Editor",
     worksWhileTyping: true,
     boundInEditor: true,
@@ -1061,9 +1298,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "formatCodeBlock",
     keys: "shift+tab",
-    label: "Format code block",
-    description:
-      "Format the code block under the caret in its language. Works for JavaScript, TypeScript, JSON, CSS, HTML, Markdown, YAML and PHP. The caret stays in the block.",
+    get label() {
+      return t("shortcutActions.formatCodeBlock");
+    },
+    get description() {
+      return t("shortcutActions.formatCodeBlockDescription");
+    },
     group: "Editor",
     worksWhileTyping: true,
     boundInEditor: true,
@@ -1071,9 +1311,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "insertInlineMath",
     keys: "mod+alt+e",
-    label: "Insert inline math",
-    description:
-      "Turn the selected text into inline math, or insert an empty formula and open its TeX field. On a selected formula it opens the field. Enter, Escape, or Tab return to the text.",
+    get label() {
+      return t("shortcutActions.insertInlineMath");
+    },
+    get description() {
+      return t("shortcutActions.insertInlineMathDescription");
+    },
     group: "Editor",
     worksWhileTyping: true,
     boundInEditor: true,
@@ -1081,9 +1324,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "insertMathBlock",
     keys: "mod+alt+shift+e",
-    label: "Insert math block",
-    description:
-      "Insert a display math block with a live KaTeX preview, using the selected text as its TeX. Typing $$ on its own line and pressing Enter does the same. Escape returns to the text.",
+    get label() {
+      return t("shortcutActions.insertMathBlock");
+    },
+    get description() {
+      return t("shortcutActions.insertMathBlockDescription");
+    },
     group: "Editor",
     worksWhileTyping: true,
     boundInEditor: true,
@@ -1091,9 +1337,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "goToDocumentStart",
     keys: "ctrl+arrowup",
-    label: "Jump to start of note",
-    description:
-      "Move the caret and scroll to the start of the note. VS Code scrolls the viewport with this combo instead. On macOS cmd+arrowup does this natively, so the default stays unregistered there.",
+    get label() {
+      return t("shortcutActions.goToDocumentStart");
+    },
+    get description() {
+      return t("shortcutActions.goToDocumentStartDescription");
+    },
     group: "Editor",
     worksWhileTyping: true,
     platforms: ["windows", "linux"],
@@ -1102,9 +1351,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "goToDocumentEnd",
     keys: "ctrl+arrowdown",
-    label: "Jump to end of note",
-    description:
-      "Move the caret and scroll to the end of the note. VS Code scrolls the viewport with this combo instead. On macOS cmd+arrowdown does this natively, so the default stays unregistered there.",
+    get label() {
+      return t("shortcutActions.goToDocumentEnd");
+    },
+    get description() {
+      return t("shortcutActions.goToDocumentEndDescription");
+    },
     group: "Editor",
     worksWhileTyping: true,
     platforms: ["windows", "linux"],
@@ -1113,8 +1365,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "findInNote",
     keys: "mod+f",
-    label: "Find in note",
-    description: "Toggle the find panel. A second press closes it and returns focus to the note.",
+    get label() {
+      return t("shortcutActions.findInNote");
+    },
+    get description() {
+      return t("shortcutActions.findInNoteDescription");
+    },
     group: "Editor search",
     worksWhileTyping: true,
     allScopes: ["notes-route", "note-focus"],
@@ -1124,9 +1380,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
     keys: "mod+h",
     secondaryKeys: "mod+alt+f",
     secondaryWorksWhileTyping: true,
-    label: "Find and replace in note",
-    description:
-      "Open the find panel with the replace row expanded. Overrides the browser's history shortcut on web. mod+alt+f is VS Code's macOS default, because cmd+h hides the app on macOS.",
+    get label() {
+      return t("shortcutActions.findAndReplaceInNote");
+    },
+    get description() {
+      return t("shortcutActions.findAndReplaceInNoteDescription");
+    },
     group: "Editor search",
     worksWhileTyping: true,
     allScopes: ["notes-route", "note-focus"],
@@ -1134,7 +1393,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "searchMatchCase",
     keys: "alt+c",
-    label: "Toggle match case",
+    get label() {
+      return t("shortcutActions.searchMatchCase");
+    },
     group: "Editor search",
     worksWhileTyping: true,
     boundInEditor: true,
@@ -1142,7 +1403,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "searchWholeWord",
     keys: "alt+w",
-    label: "Toggle whole word",
+    get label() {
+      return t("shortcutActions.searchWholeWord");
+    },
     group: "Editor search",
     worksWhileTyping: true,
     boundInEditor: true,
@@ -1150,7 +1413,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "searchRegex",
     keys: "alt+r",
-    label: "Toggle regular expression",
+    get label() {
+      return t("shortcutActions.searchRegex");
+    },
     group: "Editor search",
     worksWhileTyping: true,
     boundInEditor: true,
@@ -1158,8 +1423,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "drawPen",
     keys: "p",
-    label: "Pen",
-    description: "Freehand ink at the current width.",
+    get label() {
+      return t("shortcutActions.drawPen");
+    },
+    get description() {
+      return t("shortcutActions.drawPenDescription");
+    },
     group: "Drawing",
     guards: ["modal"],
     scopes: "drawing",
@@ -1168,8 +1437,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "drawHighlighter",
     keys: "h",
-    label: "Highlighter",
-    description: "Freehand ink with a wide, translucent stroke.",
+    get label() {
+      return t("shortcutActions.drawHighlighter");
+    },
+    get description() {
+      return t("shortcutActions.drawHighlighterDescription");
+    },
     group: "Drawing",
     guards: ["modal"],
     scopes: "drawing",
@@ -1178,8 +1451,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "drawLine",
     keys: "l",
-    label: "Line",
-    description: "Drag a straight line. Shift snaps to 0, 45, and 90 degrees.",
+    get label() {
+      return t("shortcutActions.drawLine");
+    },
+    get description() {
+      return t("shortcutActions.drawLineDescription");
+    },
     group: "Drawing",
     guards: ["modal"],
     scopes: "drawing",
@@ -1188,8 +1465,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "drawRectangle",
     keys: "r",
-    label: "Rectangle",
-    description: "Drag a rectangle. Shift constrains it to a square.",
+    get label() {
+      return t("shortcutActions.drawRectangle");
+    },
+    get description() {
+      return t("shortcutActions.drawRectangleDescription");
+    },
     group: "Drawing",
     guards: ["modal"],
     scopes: "drawing",
@@ -1198,8 +1479,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "drawEllipse",
     keys: "o",
-    label: "Ellipse",
-    description: "Drag an ellipse. Shift constrains it to a circle.",
+    get label() {
+      return t("shortcutActions.drawEllipse");
+    },
+    get description() {
+      return t("shortcutActions.drawEllipseDescription");
+    },
     group: "Drawing",
     guards: ["modal"],
     scopes: "drawing",
@@ -1208,8 +1493,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "drawToggleFill",
     keys: "f",
-    label: "Toggle shape fill",
-    description: "Switch rectangles and ellipses between filled and border-only.",
+    get label() {
+      return t("shortcutActions.drawToggleFill");
+    },
+    get description() {
+      return t("shortcutActions.drawToggleFillDescription");
+    },
     group: "Drawing",
     guards: ["modal"],
     scopes: "drawing",
@@ -1218,8 +1507,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "drawEraser",
     keys: "e",
-    label: "Eraser",
-    description: "Drag over ink to remove whole elements.",
+    get label() {
+      return t("shortcutActions.drawEraser");
+    },
+    get description() {
+      return t("shortcutActions.drawEraserDescription");
+    },
     group: "Drawing",
     guards: ["modal"],
     scopes: "drawing",
@@ -1228,8 +1521,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "drawSelect",
     keys: "v",
-    label: "Select and move",
-    description: "Click to select an element, drag to move it.",
+    get label() {
+      return t("shortcutActions.drawSelect");
+    },
+    get description() {
+      return t("shortcutActions.drawSelectDescription");
+    },
     group: "Drawing",
     guards: ["modal"],
     scopes: "drawing",
@@ -1238,8 +1535,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "drawWidthDecrease",
     keys: "minus",
-    label: "Thinner stroke",
-    description: "Step the brush down to the previous width.",
+    get label() {
+      return t("shortcutActions.drawWidthDecrease");
+    },
+    get description() {
+      return t("shortcutActions.drawWidthDecreaseDescription");
+    },
     group: "Drawing",
     guards: ["modal"],
     scopes: "drawing",
@@ -1248,8 +1549,12 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "drawWidthIncrease",
     keys: "equal",
-    label: "Thicker stroke",
-    description: "Step the brush up to the next width.",
+    get label() {
+      return t("shortcutActions.drawWidthIncrease");
+    },
+    get description() {
+      return t("shortcutActions.drawWidthIncreaseDescription");
+    },
     group: "Drawing",
     guards: ["modal"],
     scopes: "drawing",
@@ -1258,7 +1563,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "drawInkDefault",
     keys: "1",
-    label: "Default ink",
+    get label() {
+      return t("shortcutActions.drawInkDefault");
+    },
     group: "Drawing",
     guards: ["modal"],
     scopes: "drawing",
@@ -1268,7 +1575,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "drawInkRed",
     keys: "2",
-    label: "Red ink",
+    get label() {
+      return t("shortcutActions.drawInkRed");
+    },
     group: "Drawing",
     guards: ["modal"],
     scopes: "drawing",
@@ -1278,7 +1587,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "drawInkOrange",
     keys: "3",
-    label: "Orange ink",
+    get label() {
+      return t("shortcutActions.drawInkOrange");
+    },
     group: "Drawing",
     guards: ["modal"],
     scopes: "drawing",
@@ -1288,7 +1599,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "drawInkYellow",
     keys: "4",
-    label: "Yellow ink",
+    get label() {
+      return t("shortcutActions.drawInkYellow");
+    },
     group: "Drawing",
     guards: ["modal"],
     scopes: "drawing",
@@ -1297,7 +1610,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "drawInkGreen",
     keys: "5",
-    label: "Green ink",
+    get label() {
+      return t("shortcutActions.drawInkGreen");
+    },
     group: "Drawing",
     guards: ["modal"],
     scopes: "drawing",
@@ -1306,7 +1621,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "drawInkTeal",
     keys: "6",
-    label: "Teal ink",
+    get label() {
+      return t("shortcutActions.drawInkTeal");
+    },
     group: "Drawing",
     guards: ["modal"],
     scopes: "drawing",
@@ -1315,7 +1632,9 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "drawInkBlue",
     keys: "7",
-    label: "Blue ink",
+    get label() {
+      return t("shortcutActions.drawInkBlue");
+    },
     group: "Drawing",
     guards: ["modal"],
     scopes: "drawing",
@@ -1324,10 +1643,54 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "drawInkViolet",
     keys: "8",
-    label: "Violet ink",
+    get label() {
+      return t("shortcutActions.drawInkViolet");
+    },
     group: "Drawing",
     guards: ["modal"],
     scopes: "drawing",
     boundInEditor: true,
   },
 ];
+
+type GroupTitleKey =
+  | "shortcutActions.groupGeneral"
+  | "shortcutActions.groupWorkspace"
+  | "shortcutActions.groupTabs"
+  | "shortcutActions.groupNavigation"
+  | "shortcutActions.groupJournal"
+  | "shortcutActions.groupCalendar"
+  | "shortcutActions.groupMedia"
+  | "shortcutActions.groupEditor"
+  | "shortcutActions.groupEditorSearch"
+  | "shortcutActions.groupDrawing"
+  | "shortcutActions.groupSpaces"
+  | "shortcutActions.groupView";
+
+const GROUP_TITLES: ReadonlyMap<string, GroupTitleKey> = new Map([
+  ["General", "shortcutActions.groupGeneral"],
+  ["Workspace", "shortcutActions.groupWorkspace"],
+  ["Tabs", "shortcutActions.groupTabs"],
+  ["Navigation", "shortcutActions.groupNavigation"],
+  ["Journal", "shortcutActions.groupJournal"],
+  ["Calendar", "shortcutActions.groupCalendar"],
+  ["Media", "shortcutActions.groupMedia"],
+  ["Editor", "shortcutActions.groupEditor"],
+  ["Editor search", "shortcutActions.groupEditorSearch"],
+  ["Drawing", "shortcutActions.groupDrawing"],
+  ["Spaces", "shortcutActions.groupSpaces"],
+  ["View", "shortcutActions.groupView"],
+]);
+
+/**
+ * @name shortcutGroupTitle
+ * @description The shown name of a shortcut group. `group` itself stays English,
+ * because ids and filters are built from it.
+ *
+ * @example
+ * shortcutGroupTitle("Drawing"); // "Tekenen" in Dutch
+ */
+export function shortcutGroupTitle(group: string): string {
+  const key = GROUP_TITLES.get(group);
+  return key ? t(key) : group;
+}

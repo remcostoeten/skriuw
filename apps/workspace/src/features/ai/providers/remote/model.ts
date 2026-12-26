@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type {
   AiProviderError,
   AiRecoveryAction,
@@ -9,31 +10,233 @@ import type {
 } from "@/contracts/ai";
 
 const KEY_TIER_LABELS = {
-  vault: "Key stored in the system keyring",
-  "session-only": "Key held for this session only",
+  get vault() {
+    return t("ai.keyInKeyring");
+  },
+  get "session-only"() {
+    return t("ai.keyForSession");
+  },
 } as const;
 
 const VAULT_MESSAGES: Record<CredentialVaultState, string | null> = {
   "vault-ok": null,
   "vault-no-collection": null,
-  "vault-locked": "Unlock your system keyring to store keys beyond this session.",
-  "vault-absent":
-    "No system keyring is available on this device. Keys can only be kept for this session.",
-  "vault-blocked": "This build cannot reach your keyring. Keys can only be kept for this session.",
+  get "vault-locked"() {
+    return t("ai.vaultLocked");
+  },
+  get "vault-absent"() {
+    return t("ai.vaultAbsent");
+  },
+  get "vault-blocked"() {
+    return t("ai.vaultBlocked");
+  },
 };
 
 const RECOVERY_HINTS: Record<AiRecoveryAction, string | null> = {
-  configure_credential: "Check the key and try again.",
-  retry: "Try again.",
-  choose_different_model: "Choose a different model.",
-  check_provider_status: "Check the provider's status page.",
-  reduce_request: "Send a smaller request.",
-  contact_provider: "Add credit with the provider.",
+  get configure_credential() {
+    return t("ai.providerCheckKey");
+  },
+  get retry() {
+    return t("ai.providerTryAgain");
+  },
+  get choose_different_model() {
+    return t("ai.providerChooseModel");
+  },
+  get check_provider_status() {
+    return t("ai.providerCheckStatus");
+  },
+  get reduce_request() {
+    return t("ai.providerReduce");
+  },
+  get contact_provider() {
+    return t("ai.providerAddCredit");
+  },
   none: null,
 };
 
+export type ProviderAccountLink = { label: string; url: string };
+
+const PROVIDER_ACCOUNT_LINKS: ReadonlyMap<string, readonly ProviderAccountLink[]> = new Map([
+  [
+    "gemini",
+    [
+      {
+        get label() {
+          return t("ai.getApiKey");
+        },
+        url: "https://aistudio.google.com/apikey",
+      },
+    ],
+  ],
+  [
+    "groq",
+    [
+      {
+        get label() {
+          return t("ai.getApiKey");
+        },
+        url: "https://console.groq.com/keys",
+      },
+      {
+        get label() {
+          return t("ai.billing");
+        },
+        url: "https://console.groq.com/settings/billing",
+      },
+    ],
+  ],
+  [
+    "deepseek",
+    [
+      {
+        get label() {
+          return t("ai.getApiKey");
+        },
+        url: "https://platform.deepseek.com/api_keys",
+      },
+      {
+        get label() {
+          return t("ai.topUp");
+        },
+        url: "https://platform.deepseek.com/top_up",
+      },
+    ],
+  ],
+  [
+    "moonshot",
+    [
+      {
+        get label() {
+          return t("ai.getApiKey");
+        },
+        url: "https://platform.kimi.ai/console/api-keys",
+      },
+      {
+        get label() {
+          return t("ai.topUp");
+        },
+        url: "https://platform.kimi.ai/console/pay",
+      },
+    ],
+  ],
+  [
+    "zai",
+    [
+      {
+        get label() {
+          return t("ai.getApiKey");
+        },
+        url: "https://z.ai/manage-apikey/apikey-list",
+      },
+      {
+        get label() {
+          return t("ai.billing");
+        },
+        url: "https://z.ai/manage-apikey/billing",
+      },
+    ],
+  ],
+  [
+    "dashscope",
+    [
+      {
+        get label() {
+          return t("ai.getApiKey");
+        },
+        url: "https://modelstudio.console.alibabacloud.com/?tab=playground#/api-key",
+      },
+      {
+        get label() {
+          return t("ai.billing");
+        },
+        url: "https://usercenter2-intl.aliyun.com/billing",
+      },
+    ],
+  ],
+  [
+    "aimlapi",
+    [
+      {
+        get label() {
+          return t("ai.getApiKey");
+        },
+        url: "https://aimlapi.com/app/keys",
+      },
+      {
+        get label() {
+          return t("ai.topUp");
+        },
+        url: "https://aimlapi.com/app/billing",
+      },
+    ],
+  ],
+  [
+    "anthropic",
+    [
+      {
+        get label() {
+          return t("ai.getApiKey");
+        },
+        url: "https://console.anthropic.com/settings/keys",
+      },
+      {
+        get label() {
+          return t("ai.billing");
+        },
+        url: "https://console.anthropic.com/settings/billing",
+      },
+    ],
+  ],
+  [
+    "openai",
+    [
+      {
+        get label() {
+          return t("ai.getApiKey");
+        },
+        url: "https://platform.openai.com/api-keys",
+      },
+      {
+        get label() {
+          return t("ai.billing");
+        },
+        url: "https://platform.openai.com/settings/organization/billing",
+      },
+    ],
+  ],
+  [
+    "openrouter",
+    [
+      {
+        get label() {
+          return t("ai.getApiKey");
+        },
+        url: "https://openrouter.ai/settings/keys",
+      },
+      {
+        get label() {
+          return t("ai.topUp");
+        },
+        url: "https://openrouter.ai/settings/credits",
+      },
+    ],
+  ],
+]);
+
+/**
+ * @name remoteAiAccountLinks
+ * @description Where to create a key and add credit for a provider; empty for
+ * an unknown provider.
+ *
+ * @example
+ * remoteAiAccountLinks("groq");
+ */
+export function remoteAiAccountLinks(providerId: string): readonly ProviderAccountLink[] {
+  return PROVIDER_ACCOUNT_LINKS.get(providerId) ?? [];
+}
+
 export function remoteAiKeyLabel(provider: RemoteAiProviderState): string {
-  return provider.keyTier ? KEY_TIER_LABELS[provider.keyTier] : "No key configured";
+  return provider.keyTier ? KEY_TIER_LABELS[provider.keyTier] : t("ai.noKey");
 }
 
 export function remoteAiConsentIsCurrent(provider: RemoteAiProviderState): boolean {
@@ -50,16 +253,16 @@ export function remoteAiCanComplete(provider: RemoteAiProviderState): boolean {
  * host the renderer would have to keep in step by hand.
  */
 export function remoteAiDisclosure(provider: RemoteAiProviderState): string {
-  return `Your prompt and the note content you include leave this device for ${provider.destination}, authenticated with the key you store here. ${provider.label} decides how long it retains that text. Skriuw sends nothing to this provider until you accept.`;
+  return t("ai.disclosure", { destination: provider.destination, provider: provider.label });
 }
 
 export function remoteAiConsentStatus(provider: RemoteAiProviderState): string {
   if (provider.acceptedDisclosureVersion == null) {
-    return "Disclosure not accepted";
+    return t("ai.disclosureNotAccepted");
   }
   return remoteAiConsentIsCurrent(provider)
-    ? "Disclosure accepted"
-    : "Disclosure changed since you accepted it";
+    ? t("ai.disclosureAccepted")
+    : t("ai.disclosureChanged");
 }
 
 export function vaultMessage(detection: CredentialVaultDetection | null): string | null {
@@ -98,12 +301,12 @@ export function formatPricePerMtok(micros: number): string {
 
 export function formatContextWindow(tokens: number): string {
   if (tokens >= 1_000_000) {
-    return `${Math.round(tokens / 1_000_000)}M context`;
+    return t("ai.contextWindow", { size: `${Math.round(tokens / 1_000_000)}M` });
   }
   if (tokens >= 1_000) {
-    return `${Math.round(tokens / 1_000)}K context`;
+    return t("ai.contextWindow", { size: `${Math.round(tokens / 1_000)}K` });
   }
-  return `${tokens} context`;
+  return t("ai.contextWindow", { size: tokens });
 }
 
 export function remoteAiModelSummary(model: RemoteAiModelListing): string {
@@ -112,23 +315,21 @@ export function remoteAiModelSummary(model: RemoteAiModelListing): string {
     parts.push(formatContextWindow(model.contextWindowTokens));
   }
   if (model.inputPriceMicrosPerMtok != null && model.outputPriceMicrosPerMtok != null) {
-    parts.push(`in ${formatPricePerMtok(model.inputPriceMicrosPerMtok)}`);
-    parts.push(`out ${formatPricePerMtok(model.outputPriceMicrosPerMtok)}`);
+    parts.push(t("ai.priceIn", { price: formatPricePerMtok(model.inputPriceMicrosPerMtok) }));
+    parts.push(t("ai.priceOut", { price: formatPricePerMtok(model.outputPriceMicrosPerMtok) }));
   } else {
-    parts.push("pricing unknown");
+    parts.push(t("ai.pricingUnknown"));
   }
   return parts.join(" · ");
 }
 
 export function catalogPricingNote(models: RemoteAiModelDirectory | null): string {
   if (!models) {
-    return "Catalog unavailable.";
+    return t("ai.catalogUnavailable");
   }
   const fetched = models.models.filter((model) => model.source === "fetched").length;
-  const pricing = `Prices recorded ${models.pricingAsOf}, not read live from the provider.`;
-  return fetched > 0
-    ? `${pricing} ${fetched} model${fetched === 1 ? "" : "s"} fetched from providers run unpriced.`
-    : pricing;
+  const pricing = t("ai.pricesRecorded", { date: models.pricingAsOf });
+  return fetched > 0 ? `${pricing} ${t("ai.unpricedModels", { count: fetched })}` : pricing;
 }
 
 /** Turns a rejected provider command into one actionable sentence. */

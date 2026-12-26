@@ -1,4 +1,4 @@
-import { settingsCopy } from "@/shared/ui/settings-copy";
+import { useT } from "@/shared/i18n/use-t";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import {
@@ -19,6 +19,7 @@ function selectEmptyNoteCount(state: RendererState): number {
 }
 
 export function EmptyNotesRow({ store }: Props) {
+  const t = useT();
   const count = useRendererSelector(store, selectEmptyNoteCount);
 
   function cleanUp(): void {
@@ -27,23 +28,25 @@ export function EmptyNotesRow({ store }: Props) {
         return;
       }
       showToast({
-        message: `Moved ${describeEmptyNoteCount(cleanup.noteIds.length)} to trash`,
-        action: { label: "Undo", run: () => restoreEmptyNotes(store, cleanup) },
+        message: t("settingsData.movedDescribedToTrash", {
+          description: describeEmptyNoteCount(cleanup.noteIds.length),
+        }),
+        action: { label: t("sidebar.undo"), run: () => restoreEmptyNotes(store, cleanup) },
       });
     });
   }
 
   return (
     <SettingsRow
-      label="Empty notes"
+      label={t("settingsData.emptyNotes")}
       detail={
         count === 0
-          ? settingsCopy.data.noNotesWithoutContentPinnedLocked
-          : `Moves ${describeEmptyNoteCount(count)} to the trash. Pinned, locked and journal notes are left alone.`
+          ? t("settingsData.noNotesWithoutContentPinnedLocked")
+          : t("settingsData.movesToTrash", { description: describeEmptyNoteCount(count) })
       }
     >
       <button type="button" className={settingsButton} disabled={count === 0} onClick={cleanUp}>
-        Clean up
+        {t("settingsData.cleanUp")}
       </button>
     </SettingsRow>
   );

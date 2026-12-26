@@ -4,6 +4,7 @@ import type { AiCompletionEvent, AiCompletionRequest } from "@/contracts/ai";
 import type { AiCompletionHandle } from "@/features/ai/completion/bridge";
 import {
   createRunSession,
+  followUpRequest,
   type FlushScheduler,
   type RunRepair,
   type StartCompletion,
@@ -380,4 +381,16 @@ test("a manual retry re-sends the original request and may be repaired again", a
 
   assert.equal(calls, 2);
   assert.equal((seam.starts[3] as Started).request.userPrompt, "repair");
+});
+
+test("replies keep the original request and every earlier round", () => {
+  const first = followUpRequest(TEMPLATE, "Dear team", "less formal");
+  const second = followUpRequest(first, "Hi team", "shorter");
+  assert.equal(second.systemPrompt, TEMPLATE.systemPrompt);
+  assert.ok(second.userPrompt.startsWith(TEMPLATE.userPrompt));
+  assert.ok(
+    second.userPrompt.indexOf("Dear team") < second.userPrompt.indexOf("Reply: less formal") &&
+      second.userPrompt.indexOf("Reply: less formal") < second.userPrompt.indexOf("Hi team") &&
+      second.userPrompt.indexOf("Hi team") < second.userPrompt.indexOf("Reply: shorter"),
+  );
 });

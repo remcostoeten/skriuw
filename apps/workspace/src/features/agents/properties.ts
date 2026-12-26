@@ -1,4 +1,5 @@
 import type { NoteProperty, NotePropertyValue } from "@skriuw/renderer-core/contracts/workspace";
+import { declaredColumn } from "@skriuw/renderer-core/database/create";
 import {
   foldOptionLabel,
   propertyColumnKey,
@@ -7,7 +8,6 @@ import {
 } from "@skriuw/renderer-core/database/columns";
 import type { CellInput } from "@skriuw/renderer-core/database/writes";
 import {
-  NOTE_PROPERTY_COLORS,
   NOTE_PROPERTY_TYPES,
   type NotePropertyType,
   type PropertyIdFactory,
@@ -36,32 +36,6 @@ export const PROPERTY_VALUE_SCHEMA = {
  */
 export function propertyIdFactory(createId: () => string): PropertyIdFactory {
   return (kind) => `${kind}_${createId()}`;
-}
-
-/**
- * @name declaredColumn
- * @description A database column described by an agent: a name, a type and,
- * for select types, its options in lane order.
- *
- * @example
- * declaredColumn("Status", "select", ["Backlog", "Doing", "Done"]);
- */
-export function declaredColumn(
-  name: string,
-  type: NotePropertyType,
-  labels: readonly string[] = [],
-): PropertyColumn {
-  const options =
-    type === "select" || type === "multi-select"
-      ? [...new Map(labels.map((label) => [foldOptionLabel(label), label.trim()])).entries()]
-          .filter(([key]) => key.length > 0)
-          .map(([key, label], index) => ({
-            key,
-            label,
-            color: NOTE_PROPERTY_COLORS[index % NOTE_PROPERTY_COLORS.length]!,
-          }))
-      : [];
-  return { key: propertyColumnKey(name), name: name.trim(), kind: "property", type, options };
 }
 
 /**

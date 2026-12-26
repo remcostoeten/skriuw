@@ -5,6 +5,7 @@ import type {
   RendererStore,
 } from "@skriuw/renderer-core/store/types";
 import { productSchema } from "../schema";
+import { parseStoredDocument } from "../schema/stored-document";
 
 const FALLBACK_BATCH_BUDGET_MS = 4;
 const BUSY_BATCH_INTERVAL_MS = 50;
@@ -24,7 +25,7 @@ function emptyDocument(): ProseMirrorNode {
 
 function parseDocument(noteId: string, json: unknown): ProseMirrorNode {
   try {
-    return productSchema.nodeFromJSON(json);
+    return parseStoredDocument(json);
   } catch (error) {
     console.error(`prepared editor document parse failed for ${noteId}`, error);
     return emptyDocument();

@@ -6,6 +6,8 @@ export type DocPage = {
   metaTitle: string;
   description: string;
   source: string;
+  /** Canonical path when the page is not served under /docs/. */
+  href?: string;
   outlineLabels?: boolean;
   detail?: DocPage;
 };
@@ -60,6 +62,14 @@ export const docPages: DocPage[] = [
     source: "docs/cli.md",
   },
   {
+    slug: "data-storage",
+    title: "How your data is stored",
+    metaTitle: "Where Skriuw keeps your notes: database, archives and verified backups",
+    description:
+      "Where your Skriuw workspace lives, what an archive contains and how backups are checked, in plain language.",
+    source: "docs/data-storage.md",
+  },
+  {
     slug: "architecture",
     title: "Architecture",
     metaTitle: "Architecture: Rust core, SQLite storage and the operation pipeline",
@@ -82,7 +92,7 @@ export function findDocPage(slug: string) {
 }
 
 export function docHref(page: DocPage) {
-  return `/docs/${page.slug}/`;
+  return page.href ?? `/docs/${page.slug}/`;
 }
 
 export function docSourceUrl(page: DocPage) {

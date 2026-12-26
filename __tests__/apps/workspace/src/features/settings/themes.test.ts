@@ -61,7 +61,7 @@ test("switching variants flips between a family's variants and wraps", () => {
 });
 
 test("families keep one tile so the grid never grows when a variant changes", () => {
-  assert.equal(THEME_ENTRIES.length, 7);
+  assert.equal(THEME_ENTRIES.length, 8);
   for (const entry of THEME_ENTRIES) {
     for (const variant of entry.variants ?? []) {
       assert.equal(activeThemeIndex(variant.id), THEME_ENTRIES.indexOf(entry));

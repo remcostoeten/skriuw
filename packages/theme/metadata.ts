@@ -100,4 +100,11 @@ export const BUILTIN_THEMES = [
     swatchTo: "hsl(215 81% 45%)",
     family: { id: "tokyo-night", label: "Tokyo Night" },
   },
+  {
+    id: "high-contrast",
+    label: "High contrast",
+    colorScheme: "dark",
+    swatchFrom: "hsl(0 0% 0%)",
+    swatchTo: "hsl(52 100% 50%)",
+  },
 ] as const satisfies readonly BuiltinThemeMetadata[];

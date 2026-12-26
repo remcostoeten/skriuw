@@ -10,7 +10,6 @@ import {
   openLineBelow,
   operatorFeedback,
   operatorRange,
-  pluralized,
   put,
   recordChange,
   visualRange,
@@ -62,6 +61,8 @@ import {
   shared,
 } from "./state";
 import { firstNonBlank, numberAtOrAfter } from "./text";
+import { countFeedback } from "./feedback";
+import { t } from "@/shared/i18n/translate";
 
 function replayTokens(ctx: VimContext, view: EditorView, tokens: readonly ReplayToken[]): void {
   for (const token of tokens) {
@@ -243,7 +244,7 @@ function runNormalAction(
       const tr = state.tr;
       const joinPoint = joinLines(tr, cursor, n, command.action === "J");
       recordChange(ctx, keys);
-      announce(ctx, `${pluralized(n, "line")} joined`);
+      announce(ctx, countFeedback(n, "line", "joined"));
       view.dispatch(
         meta(tr.setSelection(TextSelection.create(tr.doc, joinPoint)), {
           mode: "normal",
@@ -292,7 +293,7 @@ function runNormalAction(
         command.character,
       );
       recordChange(ctx, keys);
-      announce(ctx, `${pluralized(n, "character")} replaced`);
+      announce(ctx, countFeedback(n, "character", "replaced"));
       view.dispatch(meta(tr.setSelection(TextSelection.create(tr.doc, end)), { mode: "normal" }));
       return;
     }
@@ -304,7 +305,7 @@ function runNormalAction(
       recordChange(ctx, keys);
       announce(
         ctx,
-        `${pluralized(Math.max(1, lineOffset(line, to) - column), "character")} changed`,
+        countFeedback(Math.max(1, lineOffset(line, to) - column), "character", "changed"),
       );
       const next = Math.min(lineOffset(line, to), lastCursorIndex(line));
       view.dispatch(
@@ -337,7 +338,12 @@ function runNormalAction(
       const tr = state.tr;
       const end = adjustNumber(tr, line, number, command.action === "<C-a>" ? n : -n);
       recordChange(ctx, keys);
-      announce(ctx, `Number ${command.action === "<C-a>" ? "increased" : "decreased"} by ${n}`);
+      announce(
+        ctx,
+        t(command.action === "<C-a>" ? "editor.numberIncreased" : "editor.numberDecreased", {
+          count: n,
+        }),
+      );
       view.dispatch(meta(tr.setSelection(TextSelection.create(tr.doc, end)), { mode: "normal" }));
       return;
     }
@@ -488,7 +494,7 @@ function runVisualAction(
       const tr = state.tr;
       const joinPoint = joinLines(tr, first.start, Math.max(2, lines), command.action === "J");
       recordChange(ctx, keys);
-      announce(ctx, `${pluralized(lines, "line")} joined`);
+      announce(ctx, countFeedback(lines, "line", "joined"));
       view.dispatch(
         meta(tr.setSelection(TextSelection.create(tr.doc, joinPoint)), { mode: "normal" }),
       );

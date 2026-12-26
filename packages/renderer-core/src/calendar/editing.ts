@@ -187,6 +187,7 @@ export function draftTime(draft: EventDraft): CalendarEventTime {
  */
 export function validateDraft(draft: EventDraft): string | null {
   if (draft.calendarId === "") return "Choose a calendar.";
+  if (draft.startDay === "" || draft.endDay === "") return "Choose a date.";
   if (draft.allDay) {
     return draft.endDay < draft.startDay ? "The end date is before the start date." : null;
   }

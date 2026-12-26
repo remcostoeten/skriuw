@@ -2,6 +2,7 @@ import type { WorkspaceOperation } from "@skriuw/renderer-core/contracts/workspa
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { noop } from "@skriuw/shared/helpers/noop";
 import type { TaskWriteResult } from "./operations";
+import { t } from "@/shared/i18n/translate";
 
 export type TaskWriteOutcome =
   | { status: "applied"; committed: Promise<void> }
@@ -19,9 +20,6 @@ type WriterDependencies = {
   flush: () => Promise<void>;
   commit: (store: RendererStore, operations: WorkspaceOperation[]) => Promise<void>;
 };
-
-const UNSAVED_MESSAGE =
-  "Changes to the source note are not saved yet, so this task was left alone.";
 
 /**
  * @name createTaskWriter
@@ -50,7 +48,7 @@ export function createTaskWriter(
         await dependencies.flush();
       } catch (error) {
         console.error("task write could not flush pending saves", error);
-        return { status: "refused", message: UNSAVED_MESSAGE };
+        return { status: "refused", message: t("tasks.unsavedSource") };
       }
     }
     const result = build();

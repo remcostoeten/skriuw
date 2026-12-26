@@ -24,6 +24,7 @@ import {
   TypeIcon,
 } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
+import { useT } from "@/shared/i18n/use-t";
 import { CellEditor, isPickerEditable, isTextEditable } from "./cell-editors";
 import { nextGridPosition, ratingKey, type GridPosition } from "./grid-keys";
 import { CheckGlyph, StarGlyph } from "./glyphs";
@@ -139,6 +140,7 @@ function parseCell(element: Element): GridPosition | null {
  * The active cell follows its note when sorting moves the row.
  */
 export function DatabaseTable({ model, onOpenNote, onRename }: Props) {
+  const t = useT();
   const { arranged, visible, view, people } = model;
   const rows = arranged.rows;
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -268,7 +270,7 @@ export function DatabaseTable({ model, onOpenNote, onRename }: Props) {
     const display = cellDisplay(row, column, people);
     if (display.kind === "mismatch") {
       model.setNotice(
-        `${column.name} is stored as ${display.storedType} in this note. Open the note to change it.`,
+        t("database.storedAsOtherType", { name: column.name, type: display.storedType }),
       );
       return;
     }
@@ -498,7 +500,9 @@ export function DatabaseTable({ model, onOpenNote, onRename }: Props) {
                     isActive || (!activeRendered && columnIndex === position.column) ? 0 : -1
                   }
                   title={
-                    isFiltered ? `Sort by ${column.name}. Filtered.` : `Sort by ${column.name}`
+                    isFiltered
+                      ? t("database.sortByFiltered", { name: column.name })
+                      : t("database.sortBy", { name: column.name })
                   }
                   className="database-head-cell"
                   style={{ width: widths[columnIndex] }}
@@ -587,6 +591,7 @@ const TableRow = memo(function TableRow({
   renaming,
   actions,
 }: RowProps) {
+  const t = useT();
   return (
     <div
       role="row"
@@ -629,7 +634,7 @@ const TableRow = memo(function TableRow({
                 type="button"
                 tabIndex={-1}
                 aria-hidden="true"
-                title="Open note"
+                title={t("database.openNote")}
                 className="database-row-open ml-auto size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-theme-secondary transition-colors duration-150 hover:bg-theme-active hover:text-foreground"
                 onClick={(event) => {
                   event.stopPropagation();
@@ -728,6 +733,7 @@ function Stars({ value, ghost = false }: { value: number; ghost?: boolean }) {
 }
 
 function RenameInput({ title, onDone }: { title: string; onDone: (title: string | null) => void }) {
+  const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
   const settled = useRef(false);
 
@@ -745,7 +751,7 @@ function RenameInput({ title, onDone }: { title: string; onDone: (title: string 
   return (
     <input
       ref={inputRef}
-      aria-label="Note name"
+      aria-label={t("database.noteName")}
       defaultValue={title}
       className="absolute left-[3px] top-[3px] z-10 h-[calc(100%-6px)] w-[calc(100%-6px)] min-w-0 rounded-[7px] border border-ring bg-background px-1.5 text-[13px] font-medium text-foreground outline-none"
       onBlur={(event) => finish(event.currentTarget.value)}
@@ -768,6 +774,7 @@ function RenameInput({ title, onDone }: { title: string; onDone: (title: string 
  * so several notes can be typed in a row; Escape or an empty blur closes it.
  */
 function NewRow({ model }: { model: DatabaseModel }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -796,8 +803,8 @@ function NewRow({ model }: { model: DatabaseModel }) {
         <PlusIcon size={12} className="shrink-0 text-theme-dim" aria-hidden="true" />
         <input
           autoComplete="off"
-          aria-label="New note name"
-          placeholder="Name the note, then press Enter"
+          aria-label={t("database.newNoteName")}
+          placeholder={t("database.nameTheNote")}
           value={draft}
           ref={inputRef}
           onChange={(event) => setDraft(event.target.value)}
@@ -825,7 +832,7 @@ function NewRow({ model }: { model: DatabaseModel }) {
       onClick={() => setOpen(true)}
     >
       <PlusIcon size={12} aria-hidden="true" />
-      New note
+      {t("database.newNote")}
     </button>
   );
 }

@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useState } from "react";
 import { useCloudSession } from "@/features/auth/cloud-session";
 import { isBrowserRuntime } from "@/platform/runtime/runtime";
@@ -23,6 +24,7 @@ const actionClass =
  * the desktop app on disk, or an account in the cloud.
  */
 export function BrowserStorageNotice({ onSignIn }: Props) {
+  const t = useT();
   const { user, isPending } = useCloudSession();
   const [dismissed, setDismissed] = useState(readBrowserStorageNoticeDismissed);
   if (
@@ -42,29 +44,26 @@ export function BrowserStorageNotice({ onSignIn }: Props) {
   return (
     <div
       role="note"
-      aria-label="Browser storage"
+      aria-label={t("shell.browserStorage")}
       className="flex min-h-9 shrink-0 items-center gap-2 border-t border-sidebar-border bg-sidebar ps-3 pe-1 text-[12px] text-muted-foreground keyboard-open:hidden"
     >
       <CloudOffIcon size={14} className="shrink-0" aria-hidden="true" />
-      <span className="min-w-0 flex-auto truncate">
-        Saved in this browser only, and the browser can clear it. Get the desktop app to keep notes
-        offline, or sign in to store them in the cloud.
-      </span>
+      <span className="min-w-0 flex-auto truncate">{t("shell.storageWarning")}</span>
       <a
         href={DESKTOP_DOWNLOAD_URL}
         target="_blank"
         rel="noopener noreferrer"
         className={actionClass}
       >
-        Get desktop
+        {t("shell.getDesktop")}
       </a>
       <button type="button" className={actionClass} onClick={onSignIn}>
-        Sign in
+        {t("navigation.signIn")}
       </button>
       <button
         type="button"
         className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/6 hover:text-foreground"
-        aria-label="Dismiss"
+        aria-label={t("shell.dismiss")}
         onClick={dismiss}
       >
         <CloseIcon size={14} aria-hidden="true" />

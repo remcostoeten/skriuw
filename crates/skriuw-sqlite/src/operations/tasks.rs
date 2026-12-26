@@ -45,7 +45,8 @@ pub(super) fn apply_task_operation(
                 .execute(
                     "UPDATE workspace_tasks SET title = ?2, status = ?3, priority = ?4, \
                      due_date = ?5, description = ?6, tag_ids_json = ?7, assignee_ids_json = ?8, \
-                     updated_at = ?9 WHERE id = ?1",
+                     updated_at = ?9, reminder_time = COALESCE(?10, reminder_time), \
+                     reminder_enabled = COALESCE(?11, reminder_enabled) WHERE id = ?1",
                     params![
                         task.id,
                         task.title,
@@ -55,7 +56,9 @@ pub(super) fn apply_task_operation(
                         task.description,
                         serde_json::to_string(&task.tag_ids).map_err(json_backend)?,
                         serde_json::to_string(&task.assignee_ids).map_err(json_backend)?,
-                        task.updated_at
+                        task.updated_at,
+                        task.reminder.as_ref().map(|reminder| &reminder.time),
+                        task.reminder.as_ref().map(|reminder| reminder.enabled)
                     ],
                 )
                 .map_err(backend)?;
@@ -106,8 +109,8 @@ fn insert_task(
             "INSERT INTO workspace_tasks \
              (id, title, status, priority, due_date, description, tag_ids_json, \
               assignee_ids_json, source_note_id, source_block_id, detached_at, \
-              created_at, updated_at) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+              created_at, updated_at, reminder_time, reminder_enabled) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
             params![
                 task.id,
                 task.title,
@@ -121,7 +124,11 @@ fn insert_task(
                 task.source.as_ref().map(|source| &source.block_id),
                 task.detached_at,
                 task.created_at,
-                task.updated_at
+                task.updated_at,
+                task.reminder.as_ref().map(|reminder| &reminder.time),
+                task.reminder
+                    .as_ref()
+                    .is_some_and(|reminder| reminder.enabled)
             ],
         )
         .map_err(|error| StorageError::AlreadyExists(error.to_string()))?;

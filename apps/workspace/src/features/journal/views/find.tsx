@@ -3,10 +3,12 @@ import type { KeyboardEvent } from "react";
 import { resolveJournalDateExpression } from "@skriuw/renderer-core/journal/date-expressions";
 import { todayKey, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
+import { useT } from "@/shared/i18n/use-t";
 import { SearchIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { onJournalSearchFocus } from "../navigation";
 import { tagIdsMatchingQuery } from "../tags/projection";
+
 import { useEntries } from "./hooks";
 
 export function useFind(store: RendererStore, context: DateKey) {
@@ -52,6 +54,7 @@ export function FindField({
   hint,
   className,
 }: Props) {
+  const t = useT();
   const ref = useRef<HTMLInputElement>(null);
   const hintId = useId();
   useEffect(
@@ -87,14 +90,14 @@ export function FindField({
       )}
     >
       <SearchIcon size={14} className="shrink-0" aria-hidden="true" />
-      <span className="sr-only">Find an entry or a date</span>
+      <span className="sr-only">{t("journal.findEntryOrDate")}</span>
       <input
         ref={ref}
         type="text"
         autoFocus={autoFocus}
         value={value}
         aria-describedby={hintId}
-        placeholder="Text, tag or date"
+        placeholder={t("journal.findPlaceholder")}
         onChange={(event) => onChange(event.currentTarget.value)}
         onKeyDown={handleKeyDown}
         className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-[13px] text-foreground outline-none placeholder:text-theme-dim"

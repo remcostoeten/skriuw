@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { t } from "@/shared/i18n/translate";
 import { parseSearchQuery } from "@skriuw/renderer-core/search/query-parser";
 import type { SnippetSegment } from "@skriuw/renderer-core/search/snippet";
 import { fuzzyMatchScore } from "@/shared/text/fuzzy-match";
@@ -78,31 +79,41 @@ export type CommandBang = {
 export const COMMAND_BANGS: readonly CommandBang[] = [
   {
     key: "a",
-    label: "Actions",
+    get label() {
+      return t("commands.scopeActions");
+    },
     groups: [DEFAULT_GROUP, "Navigation", "Editor"],
     aliases: ["a", "act", "action", "actions"],
   },
   {
     key: "n",
-    label: "Notes",
+    get label() {
+      return t("commands.scopeNotes");
+    },
     groups: ["Notes", CONTENT_GROUP, RECENT_GROUP],
     aliases: ["n", "note", "notes"],
   },
   {
     key: "t",
-    label: "Tags",
+    get label() {
+      return t("commands.scopeTags");
+    },
     groups: ["Tags"],
     aliases: ["t", "tag", "tags"],
   },
   {
     key: "p",
-    label: "People",
+    get label() {
+      return t("commands.scopePeople");
+    },
     groups: ["People"],
     aliases: ["p", "person", "people", "persons", "ppl"],
   },
   {
     key: "g",
-    label: "Go to",
+    get label() {
+      return t("commands.scopeGoTo");
+    },
     groups: ["Navigation"],
     aliases: ["g", "go", "goto", "nav", "navigation"],
   },

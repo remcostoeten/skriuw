@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { isMap, isScalar, isSeq, parseDocument } from "yaml";
 import type { MarkdownTree } from "@/features/transfer/import/parsing/tree";
 import type {
@@ -16,6 +17,8 @@ import {
 
 const FRONTMATTER_PATTERN = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 const EMBED_PATTERN = /!\[\[([^\][\n]+)\]\]/g;
+// A block embed target such as `Note#^id`, which the editor renders itself.
+const BLOCK_EMBED_TARGET = /[^#]#\^[A-Za-z0-9-]+$/;
 const EMBED_SIGNAL_PATTERN = /!\[\[[^\][\n]+\]\]/;
 const WIKILINK_PATTERN = /(^|[^!])\[\[[^\][\n]+\]\]/;
 const IMAGE_EXTENSION_PATTERN = /\.(png|jpe?g|gif|webp|svg)$/i;
@@ -211,6 +214,7 @@ function convertEmbeds(markdown: string, notePath: string, assets: AssetIndex): 
     const [rawTarget = "", ...labelParts] = inner.split("|");
     const target = rawTarget.trim();
     if (!IMAGE_EXTENSION_PATTERN.test(target)) {
+      if (BLOCK_EMBED_TARGET.test(target)) return `![[${target}]]`;
       noteEmbeds += 1;
       return `[[${target}]]`;
     }
@@ -229,10 +233,6 @@ function convertEmbeds(markdown: string, notePath: string, assets: AssetIndex): 
     return `![${alt}](${relativeLinkBetween(notePath, asset.path)})`;
   });
   return { markdown: converted, unresolvedImages, ambiguousImages, noteEmbeds };
-}
-
-function count(total: number, noun: string): string {
-  return `${total} ${noun}${total === 1 ? "" : "s"}`;
 }
 
 function parse(tree: MarkdownTree): ImportBundle {
@@ -290,22 +290,22 @@ function parse(tree: MarkdownTree): ImportBundle {
   );
   if (complexKeys > 0) {
     warnings.push({
-      message: `Skipped ${count(complexKeys, "frontmatter field")} too complex to import as properties`,
+      message: t("transfer.obsidianComplexFields", { count: complexKeys }),
     });
   }
   if (unresolvedImages > 0) {
     warnings.push({
-      message: `${count(unresolvedImages, "image embed")} matched no file in the vault and stayed as text`,
+      message: t("transfer.obsidianUnresolvedImages", { count: unresolvedImages }),
     });
   }
   if (ambiguousImages > 0) {
     warnings.push({
-      message: `${count(ambiguousImages, "image embed")} matched multiple vault files and stayed as text`,
+      message: t("transfer.obsidianAmbiguousImages", { count: ambiguousImages }),
     });
   }
   if (noteEmbeds > 0) {
     warnings.push({
-      message: `Converted ${count(noteEmbeds, "note embed")} to plain links`,
+      message: t("transfer.obsidianNoteEmbeds", { count: noteEmbeds }),
     });
   }
   return {

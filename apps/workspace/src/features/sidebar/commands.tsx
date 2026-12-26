@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { shortcutDefinition } from "@/commands/bindings";
 import { SPACE_INDEX_ACTION_IDS } from "@/commands/definitions";
@@ -57,7 +58,7 @@ export function sidebarCommands(store: RendererStore, openSidebar: () => void): 
     ...spaceIndexCommands(store),
     {
       id: "switch-space",
-      label: "Switch space",
+      label: t("sidebar.switchSpace"),
       group: "Navigation",
       keywords: ["space", "area", "workspace", "switch"],
       icon: <FolderOpenIcon size={15} />,
@@ -71,7 +72,7 @@ export function sidebarCommands(store: RendererStore, openSidebar: () => void): 
     },
     {
       id: "new-space",
-      label: "New space",
+      label: t("sidebar.newSpace"),
       group: "Actions",
       keywords: ["create", "space", "area", "folder"],
       icon: <PlusIcon size={15} />,
@@ -85,7 +86,7 @@ export function sidebarCommands(store: RendererStore, openSidebar: () => void): 
     },
     {
       id: "new-note",
-      label: "New note",
+      label: t("sidebar.newNote"),
       group: "Actions",
       keywords: ["create"],
       icon: <NewNoteIcon size={15} />,
@@ -95,7 +96,7 @@ export function sidebarCommands(store: RendererStore, openSidebar: () => void): 
     },
     {
       id: "new-folder",
-      label: "New folder",
+      label: t("sidebar.newFolder"),
       group: "Actions",
       keywords: ["create"],
       icon: <FolderPlusIcon size={15} />,
@@ -105,7 +106,7 @@ export function sidebarCommands(store: RendererStore, openSidebar: () => void): 
     },
     {
       id: "search-notes",
-      label: "Search notes",
+      label: t("sidebar.searchNotes"),
       group: "Navigation",
       keywords: ["search", "find", "notes", "sidebar", "filter"],
       icon: <SearchIcon size={15} />,
@@ -119,7 +120,7 @@ export function sidebarCommands(store: RendererStore, openSidebar: () => void): 
     },
     {
       id: "toggle-pin-note",
-      label: "Pin or unpin current note",
+      label: t("sidebar.pinCurrentNote"),
       group: "Actions",
       keywords: ["pin", "unpin", "favorite", "shelf"],
       icon: <PinIcon size={15} />,
@@ -137,7 +138,7 @@ export function sidebarCommands(store: RendererStore, openSidebar: () => void): 
     },
     {
       id: "rename-current-note",
-      label: "Rename current note",
+      label: t("sidebar.renameCurrentNote"),
       group: "Actions",
       keywords: ["rename", "title", "name"],
       icon: <PencilIcon size={15} />,
@@ -151,7 +152,7 @@ export function sidebarCommands(store: RendererStore, openSidebar: () => void): 
     },
     {
       id: "duplicate-current-note",
-      label: "Duplicate current note",
+      label: t("sidebar.duplicateCurrentNote"),
       group: "Actions",
       keywords: ["duplicate", "copy", "clone"],
       icon: <CopyIcon size={15} />,
@@ -171,7 +172,7 @@ export function sidebarCommands(store: RendererStore, openSidebar: () => void): 
     },
     {
       id: "trash-current-note",
-      label: "Move current note to trash",
+      label: t("sidebar.trashCurrentNote"),
       group: "Actions",
       keywords: ["trash", "delete", "remove"],
       icon: <Trash2Icon size={15} />,
@@ -184,9 +185,9 @@ export function sidebarCommands(store: RendererStore, openSidebar: () => void): 
             return;
           }
           showToast({
-            message: `Moved “${trashed.title}” to trash`,
+            message: t("sidebar.movedToTrash", { title: trashed.title }),
             action: {
-              label: "Undo",
+              label: t("sidebar.undo"),
               run: () => restoreTrashedNote(store, trashed.noteId),
             },
           });
@@ -195,20 +196,22 @@ export function sidebarCommands(store: RendererStore, openSidebar: () => void): 
     },
     {
       id: "trash-empty-notes",
-      label: "Clean up empty notes",
+      label: t("sidebar.cleanUpEmptyNotes"),
       group: "Actions",
       keywords: ["empty", "blank", "untitled", "cleanup", "trash", "delete", "remove", "bulk"],
       icon: <EraserIcon size={15} />,
-      hint: "Move every note with no body beyond its title to the trash. One undo restores them.",
+      hint: t("sidebar.cleanUpEmptyHint"),
       run: () => {
         void trashEmptyNotes(store).then((cleanup) => {
           if (cleanup.noteIds.length === 0) {
-            showToast({ message: "No empty notes to clean up" });
+            showToast({ message: t("sidebar.noEmptyNotes") });
             return;
           }
           showToast({
-            message: `Moved ${describeEmptyNoteCount(cleanup.noteIds.length)} to trash`,
-            action: { label: "Undo", run: () => restoreEmptyNotes(store, cleanup) },
+            message: t("sidebar.movedDescribedToTrash", {
+              description: describeEmptyNoteCount(cleanup.noteIds.length),
+            }),
+            action: { label: t("sidebar.undo"), run: () => restoreEmptyNotes(store, cleanup) },
           });
         });
       },

@@ -9,6 +9,7 @@ import {
   type StartTitleCompletion,
 } from "@/features/ai/title-completion";
 import { isBrowserRuntime } from "@/platform/runtime/runtime";
+import { t } from "@/shared/i18n/translate";
 import { showToast } from "@/shared/ui/toast";
 import { commitOperations } from "@/store/commit";
 import {
@@ -30,8 +31,8 @@ type Options = {
 
 function toastFailure(message: string): void {
   showToast({
-    message: "Journal titles paused",
-    description: `${message} Titles resume when you choose another AI model or switch the setting off and on.`,
+    message: t("journal.titlesPaused"),
+    description: t("journal.titlesResume", { message }),
   });
 }
 

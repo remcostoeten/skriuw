@@ -1,15 +1,19 @@
 mod agent_server;
 mod ai;
+mod ai_catalog;
 mod ai_credentials;
 mod ai_history;
 mod ai_models;
 mod auth;
 mod calendar_accounts;
 mod commands;
+mod image_text;
 mod maintenance;
 mod ollama;
 mod opened_files;
+mod quick_add;
 mod remote_media;
+mod semantic;
 #[cfg(test)]
 mod smoke_tests;
 mod speech_models;
@@ -72,6 +76,10 @@ pub fn run() {
     // database (e2e harnesses), so it may run beside the real app.
     let builder = if std::env::var_os("SKRIUW_DB").is_none() {
         builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            if let Some(request) = quick_add::request_from_args(&args) {
+                quick_add::handle(app, request);
+                return;
+            }
             opened_files::enqueue(
                 app,
                 opened_files::openable_paths_from_args(&args, std::path::Path::new(&cwd)),
@@ -83,6 +91,7 @@ pub fn run() {
     };
     builder
         .manage(opened_files::OpenedFiles::default())
+        .manage(quick_add::QuickAdds::default())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
@@ -92,6 +101,7 @@ pub fn run() {
         .plugin(
             tauri_plugin_window_state::Builder::new()
                 .with_state_flags(WINDOW_STATE_FLAGS)
+                .with_denylist(&[quick_add::QUICK_ADD_WINDOW])
                 .build(),
         )
         .setup(|app| {
@@ -229,7 +239,21 @@ pub fn run() {
                 &app_data_dir,
             )?));
             let calendars = Arc::new(calendar_accounts::CalendarAccounts::new());
+            app.manage(semantic::SemanticIndexer::start(
+                Arc::clone(&ollama_runtime),
+                Arc::clone(&maintenance),
+                &app_data_dir,
+            ));
+            let image_text = Arc::new(image_text::ImageTextIndexer::new(
+                app_data_dir.join("ocr-models"),
+            ));
+            image_text::spawn_image_text_worker(
+                Arc::clone(&image_text),
+                Arc::clone(&maintenance),
+                Arc::clone(&image_store),
+            );
             app.manage(AppState {
+                image_text,
                 ai: ai::LazyAiCompletion::new(
                     ollama_runtime,
                     Arc::clone(&ai_credentials),
@@ -253,6 +277,13 @@ pub fn run() {
                 workspace_events,
                 calendars: Arc::clone(&calendars),
             });
+            quick_add::setup(app.handle());
+            let launch_arguments: Vec<String> = std::env::args_os()
+                .filter_map(|argument| argument.into_string().ok())
+                .collect();
+            if let Some(request) = quick_add::request_from_args(&launch_arguments) {
+                quick_add::handle(app.handle(), request);
+            }
             {
                 let maintenance = Arc::clone(&app.state::<AppState>().maintenance);
                 let app_handle = app.handle().clone();
@@ -279,6 +310,8 @@ pub fn run() {
             agent_server::agent_server_status,
             agent_server::configure_agent_server,
             agent_server::rotate_agent_server_token,
+            agent_server::configure_web_clipper,
+            agent_server::rotate_web_clip_token,
             agent_server::attach_agent_bridge,
             agent_server::detach_agent_bridge,
             agent_server::answer_agent_request,
@@ -297,6 +330,7 @@ pub fn run() {
             commands::ai::remote_ai_catalogue,
             commands::ai::remote_ai_models,
             commands::ai::refresh_remote_ai_models,
+            commands::ai::refresh_remote_ai_sources,
             commands::ai::save_remote_ai_key,
             commands::ai::remove_remote_ai_key,
             commands::ai::accept_remote_ai_disclosure,
@@ -364,7 +398,10 @@ pub fn run() {
             commands::maintenance::reveal_workspace_images,
             commands::maintenance::relocate_workspace_storage,
             commands::maintenance::clear_all_data,
+            commands::image_text::image_text_status,
+            commands::image_text::set_image_text_search,
             commands::transfer::export_markdown_tree,
+            commands::transfer::export_static_site,
             commands::transfer::read_markdown_tree,
             commands::transfer::prepare_import_source,
             commands::transfer::prepare_import_sources,
@@ -373,6 +410,8 @@ pub fn run() {
             commands::pickers::pick_import_file,
             commands::pickers::pick_import_files,
             commands::pickers::save_text_file,
+            commands::pickers::save_media_copy,
+            commands::pickers::save_binary_file,
             commands::media::store_note_image,
             commands::media::note_media_path,
             commands::media::read_note_image_blob,
@@ -400,9 +439,27 @@ pub fn run() {
             commands::sync::adopt_workspace_slot,
             commands::sync::leave_account_workspace,
             commands::sync::active_workspace_slot,
-            opened_files::take_opened_files
+            opened_files::take_opened_files,
+            quick_add::quick_add_shortcut_status,
+            quick_add::configure_quick_add_shortcut,
+            quick_add::take_quick_add_tasks,
+            quick_add::submit_quick_add_task,
+            quick_add::close_quick_add_window,
+            semantic::semantic_search_status,
+            semantic::configure_semantic_search,
+            semantic::rebuild_semantic_index,
+            semantic::semantic_search
         ])
         .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Destroyed = event
+                && window.label() == "main"
+                && let Some(capture) = window
+                    .app_handle()
+                    .get_webview_window(quick_add::QUICK_ADD_WINDOW)
+                && let Err(error) = capture.close()
+            {
+                eprintln!("quick add window close failed: {error}");
+            }
             if let tauri::WindowEvent::Focused(true) = event
                 && let Some(state) = window.app_handle().try_state::<AppState>()
             {

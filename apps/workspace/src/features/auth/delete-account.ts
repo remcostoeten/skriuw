@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { authConfiguration } from "./config";
 import { currentSessionToken } from "./session";
 
@@ -12,7 +13,7 @@ import { currentSessionToken } from "./session";
 export async function deleteCloudAccount(): Promise<void> {
   if (!authConfiguration.available) throw new Error(authConfiguration.reason);
   const token = await currentSessionToken();
-  if (!token) throw new Error("Sign in again before deleting this account.");
+  if (!token) throw new Error(t("auth.signInBeforeDelete"));
   const response = await fetch(`${authConfiguration.baseUrl}/v1/account`, {
     method: "DELETE",
     headers: { Authorization: `Bearer ${token}` },
@@ -25,11 +26,11 @@ export async function deleteCloudAccount(): Promise<void> {
         : "account_deletion_failed";
     throw new Error(
       code === "account_deletion_failed"
-        ? "The cloud account could not be deleted. Try again."
+        ? t("auth.deleteFailed")
         : code === "workspace_purge_failed"
-          ? "Cloud data could not be fully removed. Try again to finish deletion."
+          ? t("auth.purgeFailed")
           : code === "recent_sign_in_required"
-            ? "Sign out and sign back in, then retry account deletion."
+            ? t("auth.recentSignInForDelete")
             : code,
     );
   }

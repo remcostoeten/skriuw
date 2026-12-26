@@ -27,6 +27,8 @@ import {
   inspectorQuietAction,
   inspectorTransition,
 } from "./inspector-classes";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 
 const VISIBLE_REVISIONS = 5;
 
@@ -48,10 +50,10 @@ async function copyRevisionMarkdown(noteId: string, versionId: string): Promise<
   try {
     const content = await readHistoryVersion(noteId, versionId);
     await navigator.clipboard.writeText(content.markdown);
-    showToast({ message: "Revision copied as Markdown" });
+    showToast({ message: t("noteChrome.revisionCopied") });
   } catch (error) {
     showToast({
-      message: failureMessage(error, "Could not copy this revision."),
+      message: failureMessage(error, t("noteChrome.revisionCopyFailed")),
     });
   }
 }
@@ -66,23 +68,25 @@ async function restoreRevision(
     const content = await readHistoryVersion(noteId, versionId);
     await restoreNoteVersion(store, noteId, content.markdown);
     showToast({
-      message: `Restored revision from ${formatVersionTimestamp(content.createdAt)}`,
+      message: t("noteChrome.revisionRestored", {
+        when: formatVersionTimestamp(content.createdAt),
+      }),
       action:
         previousMarkdown === undefined
           ? undefined
           : {
-              label: "Undo",
+              label: t("noteChrome.undo"),
               run: () => {
                 restoreNoteVersion(store, noteId, previousMarkdown).catch((error: unknown) => {
                   showToast({
-                    message: failureMessage(error, "Could not undo the restore."),
+                    message: failureMessage(error, t("noteChrome.undoRestoreFailed")),
                   });
                 });
               },
             },
     });
   } catch (error) {
-    showToast({ message: failureMessage(error, "Restore failed.") });
+    showToast({ message: failureMessage(error, t("noteChrome.restoreFailed")) });
   }
 }
 
@@ -106,6 +110,7 @@ function deltaClass(delta: number | null): string {
 }
 
 function RevisionRows({ rows, label, actions }: RowsProps) {
+  const t = useT();
   return (
     <ul aria-label={label} className="m-0 list-none p-0">
       {rows.map((row) => {
@@ -161,8 +166,10 @@ function RevisionRows({ rows, label, actions }: RowsProps) {
                       wordDelta === null
                         ? undefined
                         : wordDelta === 0
-                          ? "No change in length in this revision"
-                          : `${Math.abs(wordDelta)} ${Math.abs(wordDelta) === 1 ? "word" : "words"} ${wordDelta > 0 ? "added" : "removed"} in this revision`
+                          ? t("noteChrome.noLengthChange")
+                          : t(wordDelta > 0 ? "noteChrome.wordsAdded" : "noteChrome.wordsRemoved", {
+                              count: Math.abs(wordDelta),
+                            })
                     }
                   >
                     {signedWordDelta(wordDelta)}
@@ -172,16 +179,16 @@ function RevisionRows({ rows, label, actions }: RowsProps) {
               <ContextMenuContent className="w-48">
                 <ContextMenuItem className="gap-2" onSelect={() => actions.open(versionId)}>
                   <HistoryIcon size={14} />
-                  Open in history
+                  {t("noteChrome.openInHistory")}
                 </ContextMenuItem>
                 <ContextMenuItem className="gap-2" onSelect={() => actions.copy(versionId)}>
                   <CopyIcon size={14} />
-                  Copy as Markdown
+                  {t("noteChrome.copyAsMarkdown")}
                 </ContextMenuItem>
                 <ContextMenuSeparator />
                 <ContextMenuItem className="gap-2" onSelect={() => actions.restore(versionId)}>
                   <RotateCcwIcon size={14} />
-                  Restore this version
+                  {t("noteChrome.restoreVersion")}
                 </ContextMenuItem>
               </ContextMenuContent>
             </ContextMenu>
@@ -189,8 +196,10 @@ function RevisionRows({ rows, label, actions }: RowsProps) {
               <button
                 type="button"
                 data-inspector-skip=""
-                aria-label={`Copy revision from ${formatVersionClock(createdAt)} as Markdown`}
-                title="Copy as Markdown (C)"
+                aria-label={t("noteChrome.copyRevisionLabel", {
+                  time: formatVersionClock(createdAt),
+                })}
+                title={t("noteChrome.copyAsMarkdownKey")}
                 onClick={() => actions.copy(versionId)}
                 className={inspectorIconButton}
               >
@@ -199,8 +208,10 @@ function RevisionRows({ rows, label, actions }: RowsProps) {
               <button
                 type="button"
                 data-inspector-skip=""
-                aria-label={`Restore revision from ${formatVersionClock(createdAt)}`}
-                title="Restore this version (R)"
+                aria-label={t("noteChrome.restoreRevisionLabel", {
+                  time: formatVersionClock(createdAt),
+                })}
+                title={t("noteChrome.restoreVersionKey")}
                 onClick={() => actions.restore(versionId)}
                 className={inspectorIconButton}
               >
@@ -215,6 +226,7 @@ function RevisionRows({ rows, label, actions }: RowsProps) {
 }
 
 export function RevisionList({ store, noteId, versions, onOpen }: Props) {
+  const t = useT();
   const [expanded, setExpanded] = useState(false);
   const [listNoteId, setListNoteId] = useState(noteId);
   if (listNoteId !== noteId) {
@@ -228,7 +240,7 @@ export function RevisionList({ store, noteId, versions, onOpen }: Props) {
   if (versions.length === 0) {
     return (
       <p className="m-0 px-2 text-[12.5px] leading-relaxed text-muted-foreground/70">
-        No revisions yet. The first one is saved after a pause in typing.
+        {t("noteChrome.noRevisions")}
       </p>
     );
   }
@@ -243,11 +255,15 @@ export function RevisionList({ store, noteId, versions, onOpen }: Props) {
 
   return (
     <div>
-      <RevisionRows rows={rows.slice(0, splitIndex)} label="Revisions" actions={actions} />
+      <RevisionRows
+        rows={rows.slice(0, splitIndex)}
+        label={t("noteChrome.revisions")}
+        actions={actions}
+      />
       {tail.length > 0 && (
         <div id={tailId}>
           <Collapse open={expanded}>
-            <RevisionRows rows={tail} label="Older revisions" actions={actions} />
+            <RevisionRows rows={tail} label={t("noteChrome.olderRevisions")} actions={actions} />
           </Collapse>
         </div>
       )}
@@ -259,7 +275,9 @@ export function RevisionList({ store, noteId, versions, onOpen }: Props) {
           onClick={() => setExpanded((value) => !value)}
           className={cn(inspectorQuietAction, "mt-1")}
         >
-          {expanded ? "Show less" : `${hiddenCount} more`}
+          {expanded
+            ? t("noteChrome.showLess")
+            : t("noteChrome.showMoreCount", { count: hiddenCount })}
           <ChevronDownIcon
             size={10}
             className={cn(

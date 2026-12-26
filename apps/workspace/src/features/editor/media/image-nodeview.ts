@@ -9,6 +9,7 @@ import {
   prefersTouchActions,
   type TouchAction,
 } from "./touch-ui";
+import { t } from "@/shared/i18n/translate";
 
 export type ImageNodeViews = {
   nodeViews: Record<
@@ -88,20 +89,20 @@ export function createImageNodeViews(
     const actions: TouchAction[] = [];
     if (touchActions) {
       actions.push(
-        { label: "View", run: () => touchActions.view(imageId) },
-        { label: "Info", run: () => touchActions.info(imageId) },
-        { label: "Rename", run: () => touchActions.rename(imageId) },
+        { label: t("editor.view"), run: () => touchActions.view(imageId) },
+        { label: t("editor.info"), run: () => touchActions.info(imageId) },
+        { label: t("editor.rename"), run: () => touchActions.rename(imageId) },
       );
     } else if (onContextMenu) {
       actions.push({
-        label: "More",
+        label: t("editor.more"),
         run: (anchor) => {
           const point = anchorPoint(anchor);
           onContextMenu(imageId, point.x, point.y);
         },
       });
     }
-    actions.push({ label: "Delete", run: () => remove() });
+    actions.push({ label: t("editor.delete"), run: () => remove() });
     return actions;
   }
 

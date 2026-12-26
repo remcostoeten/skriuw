@@ -1,4 +1,6 @@
-import { invoke } from "./runtime";
+import { encodeBase64 } from "@/shared/text/base64";
+import { invoke, isBrowserRuntime } from "./runtime";
+import { downloadBytes } from "@/platform/browser/files";
 import type { ArchiveExportReport, ArchiveImportReport } from "@/platform/ports/archive";
 import type { MediaBlobPayload } from "@/platform/ports/media";
 import type {
@@ -373,8 +375,16 @@ export type DatabaseSwapReport = {
   failure: string | null;
 };
 
-export function exportWorkspaceArchive(): Promise<ArchiveExportReport> {
-  return invoke<ArchiveExportReport>("export_workspace_archive");
+/**
+ * @name exportWorkspaceArchive
+ * @description Writes the portable archive, into the app's own export folder
+ * unless the desktop is given another. The browser downloads it.
+ *
+ * @example
+ * await exportWorkspaceArchive("/home/ada/Documents");
+ */
+export function exportWorkspaceArchive(targetDir?: string): Promise<ArchiveExportReport> {
+  return invoke<ArchiveExportReport>("export_workspace_archive", { targetDir });
 }
 
 export function importWorkspaceArchive(archivePath: string): Promise<ArchiveImportReport> {
@@ -450,11 +460,46 @@ export function saveTextFile(
   return invoke<string | null>("save_text_file", { title, fileName, extension, contents });
 }
 
+/** Like `saveTextFile`, for bytes that are not text, such as a Word document. */
+export function saveBinaryFile(
+  title: string,
+  fileName: string,
+  extension: string,
+  contents: Uint8Array,
+): Promise<string | null> {
+  if (isBrowserRuntime()) {
+    downloadBytes(fileName, contents);
+    return Promise.resolve(fileName);
+  }
+  return invoke<string | null>("save_binary_file", {
+    title,
+    fileName,
+    extension,
+    contentsBase64: encodeBase64(contents),
+  });
+}
+
 export function exportMarkdownTree(
   entries: MarkdownExportEntryPayload[],
   targetDir: string,
 ): Promise<void> {
   return invoke<void>("export_markdown_tree", { entries, targetDir });
+}
+
+/**
+ * @name exportStaticSite
+ * @description Writes a published folder into a new directory under
+ * `targetDir`, never into an existing one. Resolves to the created path.
+ * Desktop only.
+ * @example
+ * const siteDir = await exportStaticSite(entries, "/home/me/sites", "trips-site");
+ */
+export function exportStaticSite(
+  entries: MarkdownExportEntryPayload[],
+  targetDir: string,
+  folderName: string,
+): Promise<string> {
+  return invoke<string>("export_static_site", { entries, targetDir, folderName });
 }
 
 export function readMarkdownTree(sourceDir: string): Promise<MarkdownTreePayload> {
@@ -482,6 +527,61 @@ export function prepareImportSources(sourcePaths: string[]): Promise<PreparedImp
 
 export function takeOpenedFiles(): Promise<string[]> {
   return invoke<string[]>("take_opened_files");
+}
+
+/** Task titles captured by the desktop quick add shortcut or command line. */
+export function takeQuickAddTasks(): Promise<string[]> {
+  return invoke<string[]>("take_quick_add_tasks");
+}
+
+export type QuickAddStatus = {
+  enabled: boolean;
+  accelerator: string;
+  /** False when this session cannot register a system wide shortcut at all. */
+  available: boolean;
+  problem: string | null;
+  /** The command a desktop's own shortcut settings can run instead. */
+  command: string;
+};
+
+export function quickAddShortcutStatus(): Promise<QuickAddStatus> {
+  return invoke<QuickAddStatus>("quick_add_shortcut_status");
+}
+
+export function configureQuickAddShortcut(
+  enabled: boolean,
+  accelerator: string,
+): Promise<QuickAddStatus> {
+  return invoke<QuickAddStatus>("configure_quick_add_shortcut", { enabled, accelerator });
+}
+
+export type SemanticSearchStatus = {
+  enabled: boolean;
+  model: string;
+  indexed: number;
+  total: number;
+  indexing: boolean;
+  problem: string | null;
+};
+
+export function semanticSearchStatus(): Promise<SemanticSearchStatus> {
+  return invoke<SemanticSearchStatus>("semantic_search_status");
+}
+
+export function configureSemanticSearch(
+  enabled: boolean,
+  model: string,
+): Promise<SemanticSearchStatus> {
+  return invoke<SemanticSearchStatus>("configure_semantic_search", { enabled, model });
+}
+
+export function rebuildSemanticIndex(): Promise<SemanticSearchStatus> {
+  return invoke<SemanticSearchStatus>("rebuild_semantic_index");
+}
+
+/** Notes close in meaning to `query`; empty while semantic search is off. */
+export function semanticSearch(query: string, limit: number): Promise<SearchHit[]> {
+  return invoke<SearchHit[]>("semantic_search", { query, limit });
 }
 
 export function cleanupImportSource(rootPath: string): Promise<void> {
@@ -526,6 +626,18 @@ export function revealMediaBlob(contentHash: string, mimeType: string): Promise<
  * database-side view of attachments; the desktop backend derives the live
  * set from its own images table and ignores the argument.
  */
+/**
+ * Copies one stored attachment to a path the user picks. Desktop only; the
+ * browser downloads the blob instead.
+ */
+export function saveMediaCopy(
+  contentHash: string,
+  mimeType: string,
+  fileName: string,
+): Promise<string | null> {
+  return invoke<string | null>("save_media_copy", { contentHash, mimeType, fileName });
+}
+
 export function sweepUnusedMediaBlobs(liveContentHashes: readonly string[]): Promise<number> {
   return invoke<number>("sweep_unused_media_blobs", { liveContentHashes });
 }
@@ -585,4 +697,25 @@ export type UpdateInstallMethod = "inApp" | "packageManager";
 
 export function updateInstallMethod(): Promise<UpdateInstallMethod> {
   return invoke<UpdateInstallMethod>("update_install_method");
+}
+
+export type ImageTextStatusPayload = {
+  enabled: boolean;
+  pending: number;
+};
+
+/** Whether text in images is searchable on this device. Desktop only. */
+export function imageTextStatus(): Promise<ImageTextStatusPayload> {
+  return invoke<ImageTextStatusPayload>("image_text_status");
+}
+
+/**
+ * @name setImageTextSearch
+ * @description Turns local image text recognition on, which downloads the
+ * models once, or off, which removes them and the recognized text.
+ * @example
+ * await setImageTextSearch(true);
+ */
+export function setImageTextSearch(enabled: boolean): Promise<void> {
+  return invoke<void>("set_image_text_search", { enabled });
 }

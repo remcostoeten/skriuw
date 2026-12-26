@@ -1,6 +1,7 @@
 import type { RendererState } from "@skriuw/renderer-core/store/types";
 import { referenceKey } from "@skriuw/renderer-core/references/types";
 import type { EntityKind } from "./manager-model";
+import { decodeStoredDocument } from "@skriuw/renderer-core/store/stored-document";
 
 export type EntityNoteReference = {
   noteId: string;
@@ -248,7 +249,7 @@ export function projectEntityDetail(
     if (document) {
       notes[index] = {
         ...entry,
-        snippet: findMentionSnippet(document.documentJson, kind, id),
+        snippet: findMentionSnippet(decodeStoredDocument(document.documentJson), kind, id),
       };
     }
   }

@@ -1,8 +1,18 @@
+import { t } from "@/shared/i18n/translate";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
 import { isNodeLocked, isNoteSealed } from "@/features/lock/lock";
 import { LOCAL_SPEECH_PROVIDER_ID } from "./voice/transcription-bridge";
 
-export const LOCKED_NOTE_AI_REFUSAL = "Locked notes stay out of AI. Remove the lock to use it.";
+/**
+ * @name lockedNoteAiRefusal
+ * @description Why a locked note cannot be used with AI.
+ *
+ * @example
+ * showToast({ message: lockedNoteAiRefusal() });
+ */
+export function lockedNoteAiRefusal(): string {
+  return t("ai.lockedNote");
+}
 
 /**
  * @name isWithheldFromAi
@@ -11,7 +21,7 @@ export const LOCKED_NOTE_AI_REFUSAL = "Locked notes stay out of AI. Remove the l
  *
  * @example
  * if (isWithheldFromAi(store.getState(), noteId)) {
- *   return LOCKED_NOTE_AI_REFUSAL;
+ *   return lockedNoteAiRefusal();
  * }
  */
 export function isWithheldFromAi(state: RendererState, noteId: string): boolean {
@@ -32,6 +42,6 @@ export function transcriptionRefusal(
   providerId: string,
 ): string | null {
   return providerId !== LOCAL_SPEECH_PROVIDER_ID && isWithheldFromAi(state, noteId)
-    ? "Locked notes can only be dictated with an on-device model."
+    ? t("ai.lockedTranscription")
     : null;
 }

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { cn } from "@skriuw/shared/helpers/cn";
+import { useT } from "@/shared/i18n/use-t";
 import {
   clampPosition,
   clampZoom,
@@ -66,6 +67,7 @@ function dayBoundaries(versions: readonly VersionListItem[]): boolean[] {
 }
 
 export function HistoryScrubber({ versions, selectedIndex, onScrub }: Props) {
+  const t = useT();
   const count = versions.length;
   const rootRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
@@ -375,7 +377,7 @@ export function HistoryScrubber({ versions, selectedIndex, onScrub }: Props) {
     <div
       ref={rootRef}
       role="group"
-      aria-label="Revision timeline"
+      aria-label={t("history.timeline")}
       className="pointer-events-auto w-full max-w-[520px] rounded-[calc(var(--radius)+4px)] border border-border bg-popover px-5 pb-1 pt-2 text-popover-foreground shadow-[0_12px_28px_-12px_hsl(var(--scrim)/0.32)]"
     >
       <div className="flex h-5 items-center gap-2 text-[11px]">
@@ -389,7 +391,7 @@ export function HistoryScrubber({ versions, selectedIndex, onScrub }: Props) {
           type="button"
           tabIndex={zoomed ? 0 : -1}
           aria-hidden={!zoomed}
-          aria-label="Reset timeline zoom"
+          aria-label={t("history.resetZoom")}
           onClick={() => applyZoom(1)}
           className={cn(
             "ml-auto h-5 shrink-0 cursor-pointer rounded-[var(--radius-sm)] border-none bg-theme-hover px-1.5 font-mono text-[10px] tabular-nums text-theme-secondary transition-opacity hover:text-foreground",
@@ -415,7 +417,7 @@ export function HistoryScrubber({ versions, selectedIndex, onScrub }: Props) {
           ref={handleRef}
           role="slider"
           tabIndex={0}
-          aria-label="Scrub revisions"
+          aria-label={t("history.scrub")}
           aria-orientation="horizontal"
           aria-valuemin={1}
           aria-valuemax={count}

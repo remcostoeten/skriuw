@@ -1,13 +1,16 @@
 import { memo, useMemo, useRef, useState } from "react";
 import { formatClock, occurrencesByDay } from "@skriuw/renderer-core/calendar/layout";
 import type { EventOccurrence } from "@skriuw/renderer-core/contracts/workspace";
-import { formatDayHeading, shiftDay, type DateKey } from "@skriuw/renderer-core/journal/dates";
+import { shiftDay, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import { taskFocusHash } from "@skriuw/renderer-core/route/app-route";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { projectTaskRows, taskRowsEqual, type TaskRow } from "@skriuw/renderer-core/tasks/rows";
+import { dayHeading } from "@/features/journal/text";
 import { buildTaskStatus } from "@/features/tasks/operations";
 import { createTaskWriter } from "@/features/tasks/writer";
+import { localDateFormat } from "@/shared/i18n/format";
+import { useT } from "@/shared/i18n/use-t";
 import { PlusIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { showToast } from "@/shared/ui/toast";
@@ -18,13 +21,9 @@ import { dotClass } from "./colors";
 import { deviceZone, useCalendarOccurrences, useRangeCalendars } from "./ranges";
 import type { CalendarActions } from "./week-grid";
 
-const PLAIN_DATE = new Intl.DateTimeFormat("en", {
-  month: "long",
-  day: "numeric",
-  year: "numeric",
-});
+const PLAIN_DATE = localDateFormat({ month: "long", day: "numeric", year: "numeric" }, "en");
 
-const SHORT_DATE = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" });
+const SHORT_DATE = localDateFormat({ month: "short", day: "numeric" }, "en");
 
 type EventRow = {
   key: string;
@@ -44,7 +43,7 @@ type AgendaProps = Pick<CalendarActions, "onOpen" | "onCreate"> & {
 };
 
 function shortDate(day: DateKey): string {
-  return SHORT_DATE.format(new Date(`${day}T12:00:00`));
+  return SHORT_DATE().format(new Date(`${day}T12:00:00`));
 }
 
 export const AgendaList = memo(function AgendaList({
@@ -56,6 +55,7 @@ export const AgendaList = memo(function AgendaList({
   onOpen,
   onCreate,
 }: AgendaProps) {
+  const t = useT();
   const dayList = useMemo(
     () => Array.from({ length: days }, (_, offset) => shiftDay(date, offset)),
     [date, days],
@@ -95,11 +95,11 @@ export const AgendaList = memo(function AgendaList({
       const row: EventRow = {
         key: span.occurrence.key,
         occurrence: span.occurrence,
-        label: `Until ${shortDate(span.last)}`,
+        label: t("calendar.untilDate", { date: shortDate(span.last) }),
         span:
           span.first < date
-            ? `day ${agendaDayCount(span.first, date)} of ${total}`
-            : `${total} days`,
+            ? t("calendar.dayOfTotal", { day: agendaDayCount(span.first, date), total })
+            : t("calendar.totalDays", { total }),
       };
       const bucket = spansByDay.get(shown);
       if (bucket) bucket.push(row);
@@ -139,7 +139,7 @@ export const AgendaList = memo(function AgendaList({
           ...allDay.map((occurrence) => ({
             key: occurrence.key,
             occurrence,
-            label: "All day",
+            label: t("calendar.allDay"),
             span: null,
           })),
           ...[...timed]
@@ -154,7 +154,7 @@ export const AgendaList = memo(function AgendaList({
       });
     }
     return found;
-  }, [date, dayList, days, occurrences, tasksByDay, zone]);
+  }, [date, dayList, days, occurrences, tasksByDay, zone, t]);
 
   function toggleTask(row: TaskRow, input: HTMLInputElement): void {
     const previous = pendingTasks.current.get(row.id);
@@ -197,7 +197,7 @@ export const AgendaList = memo(function AgendaList({
       })
       .catch((error: unknown) => {
         console.error("task write rejected", error);
-        showToast({ message: "That change could not be saved." });
+        showToast({ message: t("calendar.saveTaskFailed") });
       })
       .finally(() => {
         if (pendingTasks.current.get(row.id)?.version !== version) return;
@@ -226,8 +226,8 @@ export const AgendaList = memo(function AgendaList({
         <div className="flex flex-col items-start gap-2 py-6 text-[13px] text-theme-secondary">
           <span>
             {days === 1
-              ? "Nothing planned on this day."
-              : `Nothing planned in the next ${Math.round(days / 7)} weeks.`}
+              ? t("calendar.nothingThisDay")
+              : t("calendar.nothingNextWeeks", { count: Math.round(days / 7) })}
           </span>
           <button
             type="button"
@@ -236,7 +236,7 @@ export const AgendaList = memo(function AgendaList({
             }
             className="cursor-pointer rounded-md border border-border bg-transparent px-2.5 py-1 text-[12px] text-foreground transition-colors duration-75 hover:bg-theme-hover"
           >
-            New event
+            {t("calendar.newEvent")}
           </button>
         </div>
       ) : null}
@@ -250,16 +250,16 @@ export const AgendaList = memo(function AgendaList({
             <div className="mb-1 flex items-center justify-between gap-2">
               <h3 className="m-0 flex items-baseline gap-2 text-[12.5px] font-[560] text-foreground">
                 <span className={cn(group.day === today && "text-accent-ink")}>
-                  {formatDayHeading(group.day, today)}
+                  {dayHeading(group.day, today)}
                 </span>
                 <span className="font-normal text-theme-secondary">
-                  {PLAIN_DATE.format(new Date(`${group.day}T12:00:00`))}
+                  {PLAIN_DATE().format(new Date(`${group.day}T12:00:00`))}
                 </span>
               </h3>
               <button
                 type="button"
                 tabIndex={-1}
-                aria-label={`New event on ${group.day}`}
+                aria-label={t("calendar.newEventOn", { day: group.day })}
                 onClick={() =>
                   onCreate({ day: group.day, hour: 9, startMinute: 9 * 60, endMinute: 10 * 60 })
                 }
@@ -292,7 +292,7 @@ export const AgendaList = memo(function AgendaList({
                     {row.label}
                   </span>
                   <span className="truncate text-foreground">
-                    {row.occurrence.title || "Untitled event"}
+                    {row.occurrence.title || t("calendar.untitledEvent")}
                   </span>
                   {row.occurrence.location ? (
                     <span className="truncate text-theme-secondary">{row.occurrence.location}</span>
@@ -307,7 +307,7 @@ export const AgendaList = memo(function AgendaList({
             ))}
             {group.tasks.map(({ row: task, overdue }) => {
               const done = pending.get(task.id) ?? task.done;
-              const title = task.title || "Untitled task";
+              const title = task.title || t("calendar.untitledTask");
               return (
                 <li
                   key={`task-${task.id}`}
@@ -318,7 +318,9 @@ export const AgendaList = memo(function AgendaList({
                       type="checkbox"
                       data-agenda-task-id={task.id}
                       checked={done}
-                      aria-label={`Mark “${title}” as ${done ? "not done" : "done"}`}
+                      aria-label={t(done ? "calendar.markNotDone" : "calendar.markDone", {
+                        title,
+                      })}
                       onChange={(event) => toggleTask(task, event.currentTarget)}
                       className="m-0 size-3 cursor-pointer accent-current text-theme-secondary pointer-coarse:size-5"
                     />
@@ -329,7 +331,9 @@ export const AgendaList = memo(function AgendaList({
                       overdue ? "text-destructive" : "text-theme-secondary",
                     )}
                   >
-                    {overdue && task.dueDate ? `Due ${shortDate(task.dueDate)}` : "Task"}
+                    {overdue && task.dueDate
+                      ? t("calendar.dueShort", { date: shortDate(task.dueDate) })
+                      : t("calendar.task")}
                   </span>
                   <a
                     href={taskFocusHash(task.id)}

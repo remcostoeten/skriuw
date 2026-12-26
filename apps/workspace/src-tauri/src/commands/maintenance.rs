@@ -4,7 +4,12 @@ use crate::maintenance::{
 use crate::state::{AppState, now_millis, run_maintenance, storage_base, storage_pointer_file};
 use crate::workspace_slots;
 use serde::Serialize;
-use std::{env, fs, io::ErrorKind, path::Path, sync::Arc};
+use std::{
+    env, fs,
+    io::ErrorKind,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 use tauri::{Manager, State};
 
 #[derive(Serialize)]
@@ -19,13 +24,22 @@ pub struct ArchiveExportPayload {
 
 #[tauri::command]
 pub async fn export_workspace_archive(
+    target_dir: Option<String>,
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
 ) -> Result<ArchiveExportPayload, String> {
-    let exports_directory = state
-        .storage_path
-        .parent()
-        .unwrap_or(Path::new("."))
-        .join("exports");
+    let storage_directory = state.storage_path.parent().unwrap_or(Path::new("."));
+    let exports_directory = match target_dir {
+        Some(chosen) => {
+            let data_dir = app
+                .path()
+                .app_data_dir()
+                .map_err(|error| error.to_string())?;
+            let slots = workspace_slots::slots_directory(&storage_base(&data_dir)?);
+            kept_destination(Path::new(&chosen), storage_directory, &slots)?
+        }
+        None => storage_directory.join("exports"),
+    };
     fs::create_dir_all(&exports_directory)
         .map_err(|_| "export directory could not be created".to_string())?;
     let file_name = format!("skriuw-archive-{}.json", now_millis());
@@ -249,6 +263,25 @@ pub async fn clear_all_data(
     app.restart()
 }
 
+const OWNED_DIRECTORIES: [&str; 4] = ["blobs", "history", "recovery", "exports"];
+
+/// A chosen export folder must survive clearing all data, or the copy made
+/// before an account is deleted would be erased with it.
+fn kept_destination(chosen: &Path, storage: &Path, slots: &Path) -> Result<PathBuf, String> {
+    let destination =
+        fs::canonicalize(chosen).map_err(|_| "export directory could not be read".to_string())?;
+    let erased = OWNED_DIRECTORIES
+        .iter()
+        .map(|name| storage.join(name))
+        .chain([slots.to_path_buf()])
+        .filter_map(|path| fs::canonicalize(path).ok())
+        .any(|path| destination.starts_with(path));
+    if erased {
+        return Err("choose a folder outside Skriuw's data folder".to_string());
+    }
+    Ok(destination)
+}
+
 fn remove_workspace_data(database_path: &Path) -> Result<(), String> {
     let directory = database_path.parent().unwrap_or(Path::new("."));
     let database_name = database_path
@@ -258,7 +291,7 @@ fn remove_workspace_data(database_path: &Path) -> Result<(), String> {
     for suffix in ["", "-wal", "-shm", "-journal"] {
         remove_owned_path(&directory.join(format!("{database_name}{suffix}")))?;
     }
-    for name in ["blobs", "history", "recovery", "exports"] {
+    for name in OWNED_DIRECTORIES {
         remove_owned_path(&directory.join(name))?;
     }
     let owned_prefixes = [
@@ -298,9 +331,26 @@ fn remove_owned_path(path: &Path) -> Result<(), String> {
 
 #[cfg(test)]
 mod clear_data_tests {
-    use super::remove_workspace_data;
+    use super::{kept_destination, remove_workspace_data};
     use std::fs;
     use tempfile::tempdir;
+
+    #[test]
+    fn an_export_may_not_be_saved_where_clearing_data_would_erase_it() {
+        let directory = tempdir().expect("tempdir");
+        let storage = directory.path().join("storage");
+        let slots = directory.path().join("workspaces");
+        let outside = directory.path().join("documents");
+        for path in [&storage.join("exports"), &slots.join("account"), &outside] {
+            fs::create_dir_all(path).expect("create directory");
+        }
+
+        assert!(kept_destination(&outside, &storage, &slots).is_ok());
+        assert!(kept_destination(&storage, &storage, &slots).is_ok());
+        assert!(kept_destination(&storage.join("exports"), &storage, &slots).is_err());
+        assert!(kept_destination(&slots.join("account"), &storage, &slots).is_err());
+        assert!(kept_destination(&directory.path().join("missing"), &storage, &slots).is_err());
+    }
 
     #[test]
     fn removes_only_workspace_owned_files_from_shared_storage_directory() {

@@ -204,7 +204,7 @@ fn prepare_import_source_path(source: &Path) -> Result<PreparedImportSource, Str
                 .ok_or_else(|| "import file has no name".to_string())?;
             copy_import_file(source, &temporary.join(file_name))?;
         } else {
-            return Err("unsupported import source; choose a folder, ZIP, Bear backup, Markdown, MDX, text, JSON, CSV, or Evernote ENEX file".to_string());
+            return Err("unsupported import source; choose a folder, ZIP, Bear backup, Markdown, MDX, text, JSON, CSV, Evernote ENEX, or OneNote MHT file".to_string());
         }
         Ok(PreparedImportSource {
             root_path: temporary.display().to_string(),
@@ -292,7 +292,7 @@ fn prepare_import_source_paths(sources: &[PathBuf]) -> Result<PreparedImportSour
                         .ok_or_else(|| "import file has no name".to_string())?;
                     if !has_importable_extension(&file_name.to_lowercase()) {
                         return Err(format!(
-                            "unsupported import file; choose Markdown, MDX, text, JSON, CSV, or ENEX files: {}",
+                            "unsupported import file; choose Markdown, MDX, text, JSON, CSV, ENEX, or MHT files: {}",
                             source.display()
                         ));
                     }
@@ -378,9 +378,11 @@ fn write_markdown_entries(
 
 fn has_importable_extension(name: &str) -> bool {
     let lowered = name.to_lowercase();
-    ["md", "markdown", "mdx", "txt", "json", "csv", "enex"]
-        .iter()
-        .any(|extension| lowered.ends_with(&format!(".{extension}")))
+    [
+        "md", "markdown", "mdx", "txt", "json", "csv", "enex", "mht", "mhtml",
+    ]
+    .iter()
+    .any(|extension| lowered.ends_with(&format!(".{extension}")))
 }
 
 /// Must stay in sync with `sniff_mime` in `crates/skriuw-images/src/lib.rs`.
@@ -462,6 +464,46 @@ pub async fn export_markdown_tree(
     let image_store = Arc::clone(&state.image_store);
     tauri::async_runtime::spawn_blocking(move || {
         write_markdown_entries(Path::new(&target_dir), &entries, &image_store)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+/// Creates `name`, or `name (2)` and so on, under `parent`. A published site
+/// always lands in a directory of its own, so it never overwrites files and
+/// never keeps a page from an earlier export of a note that is locked now.
+fn create_site_dir(parent: &Path, name: &str) -> Result<PathBuf, String> {
+    if name.contains('/') {
+        return Err(format!("invalid site folder name: {name}"));
+    }
+    for attempt in 1..=999 {
+        let candidate = if attempt == 1 {
+            name.to_string()
+        } else {
+            format!("{name} ({attempt})")
+        };
+        let path = resolve_relative_path(parent, &candidate)?;
+        match fs::create_dir(&path) {
+            Ok(()) => return Ok(path),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(format!("create {}: {error}", path.display())),
+        }
+    }
+    Err(format!("too many folders named {name}"))
+}
+
+#[tauri::command]
+pub async fn export_static_site(
+    entries: Vec<MarkdownExportEntry>,
+    target_dir: String,
+    folder_name: String,
+    state: State<'_, AppState>,
+) -> Result<String, String> {
+    let image_store = Arc::clone(&state.image_store);
+    tauri::async_runtime::spawn_blocking(move || -> Result<String, String> {
+        let site_dir = create_site_dir(Path::new(&target_dir), &folder_name)?;
+        write_markdown_entries(&site_dir, &entries, &image_store)?;
+        Ok(site_dir.display().to_string())
     })
     .await
     .map_err(|error| error.to_string())?
@@ -627,6 +669,21 @@ mod markdown_tree_tests {
             .err()
             .expect("reject asset");
         assert!(error.contains("unsupported import file"), "{error}");
+    }
+
+    #[test]
+    fn a_published_site_never_reuses_a_directory() {
+        let dir = tempdir().expect("tempdir");
+        let first = create_site_dir(dir.path(), "notes-site").expect("first");
+        fs::write(first.join("secret.html"), "old").expect("write");
+        let second = create_site_dir(dir.path(), "notes-site").expect("second");
+
+        assert_eq!(first, dir.path().join("notes-site"));
+        assert_eq!(second, dir.path().join("notes-site (2)"));
+        assert!(!second.join("secret.html").exists());
+        for name in ["..", "a/b", ""] {
+            assert!(create_site_dir(dir.path(), name).is_err(), "{name}");
+        }
     }
 
     #[test]

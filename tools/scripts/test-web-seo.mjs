@@ -154,6 +154,12 @@ assert.doesNotMatch(sitemap, /<loc>https:\/\/skriuw\.com\/app\//u);
 assertHostRedirect(redirects, "skriuw.vercel.app");
 assertHostRedirect(redirects, "www.skriuw.com");
 assertHostRedirect(redirects, "docs.skriuw.com");
+assert.equal(
+  redirects.find((entry) => entry.source === "/" && entry.has?.[0]?.value === "docs.skriuw.com")
+    ?.destination,
+  "https://skriuw.com/docs/",
+  "the docs host must open the documentation",
+);
 assert.ok(
   redirects.some(
     (entry) =>

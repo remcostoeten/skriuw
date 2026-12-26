@@ -23,6 +23,7 @@
 @import "./features/auth/auth-drawer.css";
 @import "./features/drawing/drawing.css";
 @import "./features/on-screen-keyboard/on-screen-keyboard.css";
+@import "./forced-colors.css";
 
 @plugin "tailwindcss-animate";
 

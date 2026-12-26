@@ -6,9 +6,16 @@ import { registerPendingWork } from "@/store/pending-work";
 import { noop } from "@skriuw/shared/helpers/noop";
 import { showToast } from "@/shared/ui/toast";
 import { UnsupportedMediaError } from "@/platform/browser/media";
+import {
+  AUDIO_ACCEPT,
+  DOCUMENT_ACCEPT,
+  isDocumentFileName,
+  isDocumentMime,
+} from "@/platform/browser/media-types";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { productSchema } from "../schema";
 import { setMediaUploadState } from "./upload-state";
+import { t } from "@/shared/i18n/translate";
 
 type ImageDimensions = {
   width: number;
@@ -17,6 +24,8 @@ type ImageDimensions = {
 
 export const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 export const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+export const MAX_AUDIO_BYTES = 100 * 1024 * 1024;
+export const MAX_DOCUMENT_BYTES = 50 * 1024 * 1024;
 const PICKER_ABANDON_MS = 60_000;
 
 const inFlightPersists = new Set<Promise<void>>();
@@ -38,6 +47,17 @@ function collectFiles(transfer: DataTransfer | null, mimePrefix: string): File[]
     return itemFiles;
   }
   return [...transfer.files].filter((file) => file.type.startsWith(mimePrefix));
+}
+
+function isDocumentFile(file: File): boolean {
+  return isDocumentMime(file.type) || isDocumentFileName(file.name);
+}
+
+/** Dropped or pasted files kept as attachments: documents and audio. */
+export function collectAttachmentFiles(transfer: DataTransfer | null): File[] {
+  return [...(transfer?.files ?? [])].filter(
+    (file) => file.type.startsWith("audio/") || isDocumentFile(file),
+  );
 }
 
 export function collectImageFiles(transfer: DataTransfer | null): File[] {
@@ -62,6 +82,14 @@ export function pickVideoFiles(onPicked: (files: readonly File[]) => void): void
 }
 
 export const VIDEO_ACCEPT = "video/mp4,video/webm,video/quicktime,.mov";
+
+export type StoredMediaKind = "video" | "audio" | "file";
+
+export const MEDIA_ACCEPT: Record<StoredMediaKind, string> = {
+  video: VIDEO_ACCEPT,
+  audio: AUDIO_ACCEPT,
+  file: DOCUMENT_ACCEPT,
+};
 
 function pickMediaFiles(accept: string, onPicked: (files: readonly File[]) => void): void {
   const input = document.createElement("input");
@@ -131,16 +159,17 @@ export function insertImages(
 }
 
 /**
- * Inserts one stored-video `media` node per file synchronously, mirroring
- * `insertImages`: the node renders a loading shell until its attach
- * operation lands in the store.
+ * Inserts one stored `media` node per file synchronously, mirroring
+ * `insertImages`: the node renders a loading shell until its attach operation
+ * lands in the store.
  */
-export function insertVideos(
+function insertStoredMedia(
   store: RendererStore,
   view: EditorView,
   noteId: string,
   files: readonly File[],
   position: number | null,
+  kindOf: (file: File) => StoredMediaKind,
 ): boolean {
   const media = productSchema.nodes.media;
   if (!media || files.length === 0) {
@@ -151,7 +180,7 @@ export function insertVideos(
   const inserted: { id: string; file: File }[] = [];
   for (const file of files) {
     const id = crypto.randomUUID();
-    const node = media.create({ kind: "video", refId: id, title: file.name });
+    const node = media.create({ kind: kindOf(file), refId: id, title: file.name });
     if (insertAt === null) {
       transaction = transaction.replaceSelectionWith(node, false);
     } else {
@@ -165,6 +194,29 @@ export function insertVideos(
     persistMediaFile(store, noteId, id, file);
   }
   return true;
+}
+
+export function insertVideos(
+  store: RendererStore,
+  view: EditorView,
+  noteId: string,
+  files: readonly File[],
+  position: number | null,
+): boolean {
+  return insertStoredMedia(store, view, noteId, files, position, () => "video");
+}
+
+/** Attaches documents as file cards and audio as players. */
+export function insertAttachments(
+  store: RendererStore,
+  view: EditorView,
+  noteId: string,
+  files: readonly File[],
+  position: number | null,
+): boolean {
+  return insertStoredMedia(store, view, noteId, files, position, (file) =>
+    isDocumentFile(file) ? "file" : "audio",
+  );
 }
 
 /**
@@ -243,18 +295,30 @@ function formatMegabytes(bytes: number): string {
   return `${Math.round(bytes / (1024 * 1024))} MB`;
 }
 
+function mediaLimit(file: File) {
+  if (file.type.startsWith("video/") || /\.mov$/i.test(file.name)) {
+    return { tooLarge: "editor.videoTooLarge", limit: MAX_VIDEO_BYTES } as const;
+  }
+  if (file.type.startsWith("audio/")) {
+    return { tooLarge: "editor.recordingTooLarge", limit: MAX_AUDIO_BYTES } as const;
+  }
+  if (isDocumentFile(file)) {
+    return { tooLarge: "editor.fileTooLarge", limit: MAX_DOCUMENT_BYTES } as const;
+  }
+  return { tooLarge: "editor.imageTooLarge", limit: MAX_IMAGE_BYTES } as const;
+}
+
 /**
  * Why a picked or dropped file cannot be stored, checked before any bytes are
  * read so an oversized video never lands in memory. Null when it may proceed.
  */
 export function mediaFileProblem(file: File): string | null {
   if (isHeicFile(file)) {
-    return "HEIC photos aren’t supported yet. Convert to JPEG and retry.";
+    return t("editor.heicUnsupported");
   }
-  const isVideo = file.type.startsWith("video/") || /\.mov$/i.test(file.name);
-  const limit = isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
+  const { tooLarge, limit } = mediaLimit(file);
   if (file.size > limit) {
-    return `This ${isVideo ? "video" : "image"} is ${formatMegabytes(file.size)}; the limit is ${formatMegabytes(limit)}.`;
+    return t(tooLarge, { size: formatMegabytes(file.size), limit: formatMegabytes(limit) });
   }
   return null;
 }
@@ -270,17 +334,17 @@ function isQuotaError(error: unknown): boolean {
 export function describeMediaFailure(error: unknown): { title: string; message: string } {
   if (isQuotaError(error)) {
     return {
-      title: "Storage full",
-      message: "Free up space on this device, then retry.",
+      title: t("editor.storageFull"),
+      message: t("editor.freeSpace"),
     };
   }
   if (error instanceof UnsupportedMediaError) {
-    return { title: "Unsupported file", message: error.message };
+    return { title: t("editor.unsupportedFile"), message: error.message };
   }
   const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
   return {
-    title: "Couldn’t save media",
-    message: `This file could not be saved. (${detail})`,
+    title: t("editor.mediaSaveFailed"),
+    message: t("editor.fileSaveFailed", { detail }),
   };
 }
 
@@ -293,10 +357,13 @@ async function persistImage(
   const problem = mediaFileProblem(file);
   if (problem) {
     setMediaUploadState(id, { status: "failed", message: problem, retry: null });
-    showToast({ message: "Can’t add this file", description: problem });
+    showToast({ message: t("editor.cannotAddFile"), description: problem });
     return;
   }
-  setMediaUploadState(id, { status: "saving", label: `Saving ${formatMegabytes(file.size)}…` });
+  setMediaUploadState(id, {
+    status: "saving",
+    label: t("editor.savingSize", { size: formatMegabytes(file.size) }),
+  });
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const dimensions = file.type.startsWith("image/") ? await readDimensions(file) : null;

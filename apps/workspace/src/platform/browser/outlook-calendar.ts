@@ -1,4 +1,5 @@
 import type { CalendarConnection, MirrorCalendar } from "@skriuw/renderer-core/contracts/workspace";
+import { t } from "@/shared/i18n/translate";
 
 const AUTHORITY = "https://login.microsoftonline.com/common/oauth2/v2.0";
 const SCOPE = "openid email profile offline_access Calendars.ReadWrite";
@@ -32,7 +33,7 @@ export class OutlookStatus extends Error {
 
 function clientId(): string {
   const id = import.meta.env.VITE_MICROSOFT_CLIENT_ID as string | undefined;
-  if (!id) throw new Error("This build has no Microsoft client. Set VITE_MICROSOFT_CLIENT_ID.");
+  if (!id) throw new Error(t("shared.noMicrosoftClient"));
   return id;
 }
 
@@ -91,7 +92,7 @@ async function exchange(form: Record<string, string>): Promise<TokenResponse> {
   });
   const value = (await response.json()) as TokenResponse;
   if (!response.ok || !value.access_token) {
-    throw new Error(value.error_description?.split("\r\n")[0] ?? "Microsoft refused the sign-in.");
+    throw new Error(value.error_description?.split("\r\n")[0] ?? t("shared.microsoftRefused"));
   }
   return value;
 }
@@ -102,13 +103,13 @@ function waitForCode(popup: Window, state: string): Promise<string> {
     const timer = setInterval(() => {
       if (popup.closed) {
         clearInterval(timer);
-        reject(new Error("The Microsoft window was closed."));
+        reject(new Error(t("shared.microsoftWindowClosed")));
         return;
       }
       if (Date.now() - started > POPUP_WAIT_MS) {
         clearInterval(timer);
         popup.close();
-        reject(new Error("Microsoft sign-in took longer than five minutes."));
+        reject(new Error(t("shared.microsoftTimedOut")));
         return;
       }
       let href = "";
@@ -122,9 +123,9 @@ function waitForCode(popup: Window, state: string): Promise<string> {
       popup.close();
       const query = new URL(href).searchParams;
       const code = query.get("code");
-      if (query.get("state") !== state) reject(new Error("The sign-in answer did not match."));
+      if (query.get("state") !== state) reject(new Error(t("shared.signInAnswerMismatch")));
       else if (code) resolve(code);
-      else reject(new Error(query.get("error_description") ?? "Microsoft did not grant access."));
+      else reject(new Error(query.get("error_description") ?? t("shared.microsoftNoAccess")));
     }, 200);
   });
 }
@@ -167,7 +168,7 @@ export async function outlookSignIn(): Promise<{ account: string; tokens: TokenR
     "skriuw-microsoft",
     "popup,width=520,height=680",
   );
-  if (!popup) throw new Error("Microsoft sign-in was blocked. Allow pop-ups and try again.");
+  if (!popup) throw new Error(t("shared.microsoftBlocked"));
   const code = await waitForCode(popup, state);
   const tokens = await exchange({
     grant_type: "authorization_code",
@@ -181,8 +182,7 @@ export async function outlookSignIn(): Promise<{ account: string; tokens: TokenR
 async function accessToken(connection: CalendarConnection, fresh: boolean): Promise<string> {
   const stored = readTokens()[connection.id];
   if (!fresh && stored && stored.until > Date.now()) return stored.token;
-  if (!stored?.refresh)
-    throw new Error("Sign in to Microsoft again to keep this calendar in sync.");
+  if (!stored?.refresh) throw new Error(t("shared.microsoftSignInAgain"));
   const granted = await exchange({ grant_type: "refresh_token", refresh_token: stored.refresh });
   saveOutlookTokens(connection.id, granted);
   return granted.access_token ?? "";
@@ -223,12 +223,12 @@ export async function outlookCall(
       }
       throw new OutlookStatus(
         response.status,
-        `Outlook answered ${response.status}. ${reason}`.trim(),
+        t("shared.outlookAnswered", { status: response.status, reason }).trim(),
       );
     }
     return text.trim() === "" ? null : (JSON.parse(text) as Record<string, unknown>);
   }
-  throw new Error("Outlook refused the sign-in twice.");
+  throw new Error(t("shared.outlookRefusedTwice"));
 }
 
 /**

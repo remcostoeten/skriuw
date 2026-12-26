@@ -2,7 +2,6 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseSync } from "oxc-parser";
-import { settingsCopy } from "../../src/shared/ui/settings-copy";
 
 const SRC_DIR = join(dirname(fileURLToPath(import.meta.url)), "../../src");
 const DIALOG_DIR = join(SRC_DIR, "features/settings-dialog");
@@ -47,13 +46,15 @@ const SECTION_ROOTS: Record<string, string> = {
 
 const ROW_COMPONENTS = new Set(["SettingsRow", "SettingToggle", "SettingSegmented"]);
 
-type IndexRow = { label: string; detail: string };
+type Part = { kind: "text"; value: string } | { kind: "message"; key: string };
+
+type IndexRow = { label: Part[]; detail: Part[] };
 
 type IndexGroup = {
   id: string;
-  title: string;
-  hint: string;
-  keywords: string;
+  title: Part[];
+  hint: Part[];
+  keywords: Part[];
   rows: IndexRow[];
 };
 
@@ -98,19 +99,41 @@ function isCopy(text: string): boolean {
   return /[a-z]{2}/i.test(text) && !/^[a-z]+(-[a-z0-9]+)+$/.test(text);
 }
 
-function staticText(node: unknown): string[] {
+function textPart(value: string): Part {
+  return { kind: "text", value };
+}
+
+function messageKey(node: AstNode): string | undefined {
+  if (node.type !== "CallExpression" || identifierName(node.callee) !== "t") {
+    return undefined;
+  }
+  const [first] = Array.isArray(node.arguments) ? node.arguments : [];
+  return isNode(first) && first.type === "Literal" && typeof first.value === "string"
+    ? first.value
+    : undefined;
+}
+
+function takesValues(node: AstNode): boolean {
+  return Array.isArray(node.arguments) && node.arguments.length > 1;
+}
+
+function staticText(node: unknown): Part[] {
   if (!isNode(node)) {
     return [];
   }
   if (node.type === "Literal" && typeof node.value === "string") {
-    return [node.value];
+    return [textPart(node.value)];
   }
   if (node.type === "TemplateLiteral" && Array.isArray(node.quasis)) {
     return node.quasis.flatMap((quasi) =>
       isNode(quasi) && isNode(quasi.value) && typeof quasi.value.cooked === "string"
-        ? [quasi.value.cooked]
+        ? [textPart(quasi.value.cooked)]
         : [],
     );
+  }
+  if (node.type === "CallExpression") {
+    const key = messageKey(node);
+    return key ? [{ kind: "message", key }] : [];
   }
   if (node.type === "JSXExpressionContainer") {
     return staticText(node.expression);
@@ -122,6 +145,15 @@ function staticText(node: unknown): string[] {
     return staticText(node.right);
   }
   return [];
+}
+
+function returnedText(node: AstNode): Part[] {
+  if (!isNode(node.body) || !Array.isArray(node.body.body)) {
+    return [];
+  }
+  return node.body.body.flatMap((statement) =>
+    isNode(statement) && statement.type === "ReturnStatement" ? staticText(statement.argument) : [],
+  );
 }
 
 function attributeName(node: AstNode): string | undefined {
@@ -140,7 +172,7 @@ function propertyName(node: AstNode): string | undefined {
     : undefined;
 }
 
-function collectCopy(node: unknown, into: string[]): void {
+function collectCopy(node: unknown, into: Part[]): void {
   if (Array.isArray(node)) {
     for (const child of node) collectCopy(child, into);
     return;
@@ -149,7 +181,7 @@ function collectCopy(node: unknown, into: string[]): void {
     return;
   }
   if (node.type === "JSXText" && typeof node.value === "string") {
-    into.push(node.value);
+    into.push(textPart(node.value));
   } else if (node.type === "JSXAttribute") {
     const name = attributeName(node);
     if (name && COPY_ATTRIBUTES.has(name)) {
@@ -159,7 +191,10 @@ function collectCopy(node: unknown, into: string[]): void {
   } else if (node.type === "Property") {
     const name = propertyName(node);
     if (name && COPY_PROPERTIES.has(name)) {
-      into.push(...staticText(node.value));
+      const value = node.value;
+      into.push(
+        ...(node.kind === "get" && isNode(value) ? returnedText(value) : staticText(value)),
+      );
     }
   } else if (node.type === "JSXExpressionContainer") {
     into.push(...staticText(node.expression));
@@ -179,8 +214,8 @@ function parseFile(path: string): AstNode {
   return result.program;
 }
 
-function fileCopy(path: string): string[] {
-  const copy: string[] = [];
+function fileCopy(path: string): Part[] {
+  const copy: Part[] = [];
   collectCopy(parseFile(path), copy);
   return copy;
 }
@@ -191,55 +226,36 @@ function identifierName(node: unknown): string | undefined {
     : undefined;
 }
 
-function copyEntry(section: string, key: string): string | undefined {
-  const entries = Object.entries(settingsCopy).find(([name]) => name === section)?.[1];
-  const value = entries ? Object.entries(entries).find(([name]) => name === key)?.[1] : undefined;
-  return typeof value === "string" ? value : undefined;
-}
-
-function settingsCopyText(node: AstNode): string | undefined {
-  if (node.type !== "MemberExpression" || !isNode(node.object)) {
-    return undefined;
-  }
-  const inner = node.object;
-  if (inner.type !== "MemberExpression" || identifierName(inner.object) !== "settingsCopy") {
-    return undefined;
-  }
-  const section = identifierName(inner.property);
-  const key = identifierName(node.property);
-  return section && key ? copyEntry(section, key) : undefined;
-}
-
-function nodeText(node: unknown, strict: boolean): string | undefined {
+function nodeText(node: unknown, strict: boolean): Part[] | undefined {
   if (!isNode(node)) {
     return undefined;
   }
   switch (node.type) {
     case "Literal":
-      return typeof node.value === "string" ? node.value : undefined;
+      return typeof node.value === "string" ? [textPart(node.value)] : undefined;
     case "JSXText":
-      return typeof node.value === "string" ? node.value : undefined;
+      return typeof node.value === "string" ? [textPart(node.value)] : undefined;
     case "TemplateLiteral": {
       const expressions = Array.isArray(node.expressions) ? node.expressions : [];
       if (strict && expressions.length > 0) return undefined;
-      return staticText(node).join("");
+      return staticText(node);
+    }
+    case "CallExpression": {
+      const key = messageKey(node);
+      return key && !(strict && takesValues(node)) ? [{ kind: "message", key }] : undefined;
     }
     case "JSXExpressionContainer":
       return nodeText(node.expression, strict);
-    case "MemberExpression":
-      return settingsCopyText(node);
     case "ConditionalExpression":
       return strict
         ? undefined
-        : [nodeText(node.consequent, false), nodeText(node.alternate, false)]
-            .filter((text) => text !== undefined)
-            .join(" ");
+        : [...(nodeText(node.consequent, false) ?? []), ...(nodeText(node.alternate, false) ?? [])];
     case "LogicalExpression":
       return strict ? undefined : nodeText(node.right, false);
     case "JSXFragment":
     case "JSXElement": {
       if (strict || !Array.isArray(node.children)) return undefined;
-      return node.children.map((child) => nodeText(child, false) ?? "").join("");
+      return node.children.flatMap((child) => nodeText(child, false) ?? []);
     }
     default:
       return undefined;
@@ -267,7 +283,7 @@ function elementAttribute(node: AstNode, name: string): unknown {
   return isNode(attribute) ? attribute.value : undefined;
 }
 
-function titleText(value: unknown): string | undefined {
+function titleText(value: unknown): Part[] | undefined {
   if (isNode(value) && value.type === "JSXExpressionContainer" && isNode(value.expression)) {
     if (value.expression.type === "ConditionalExpression") {
       return nodeText(value.expression.alternate, false);
@@ -276,18 +292,26 @@ function titleText(value: unknown): string | undefined {
   return nodeText(value, false);
 }
 
-function indexText(value: unknown, strict: boolean): string {
-  return normalizeCopy(nodeText(value, strict) ?? "");
+function meaningful(parts: readonly Part[]): Part[] {
+  return parts.flatMap((part) => {
+    if (part.kind === "message") return [part];
+    const value = normalizeCopy(part.value);
+    return value ? [textPart(value)] : [];
+  });
+}
+
+function indexText(value: unknown, strict: boolean): Part[] {
+  return meaningful(nodeText(value, strict) ?? []);
 }
 
 function readGroup(node: AstNode): IndexGroup | null {
-  const id = nodeText(elementAttribute(node, "id"), true);
-  if (!id) {
+  const [id] = nodeText(elementAttribute(node, "id"), true) ?? [];
+  if (id?.kind !== "text" || !id.value) {
     return null;
   }
   return {
-    id,
-    title: normalizeCopy(titleText(elementAttribute(node, "title")) ?? ""),
+    id: id.value,
+    title: meaningful(titleText(elementAttribute(node, "title")) ?? []),
     hint: indexText(elementAttribute(node, "hint"), false),
     keywords: indexText(elementAttribute(node, "keywords"), true),
     rows: [],
@@ -296,10 +320,22 @@ function readGroup(node: AstNode): IndexGroup | null {
 
 function readRow(node: AstNode): IndexRow | null {
   const label = indexText(elementAttribute(node, "label"), true);
-  if (!label) {
+  if (label.length === 0) {
     return null;
   }
   return { label, detail: indexText(elementAttribute(node, "detail"), false) };
+}
+
+function renderPart(part: Part): string {
+  return part.kind === "message"
+    ? `searchText(${JSON.stringify(part.key)})`
+    : JSON.stringify(part.value);
+}
+
+function renderText(parts: readonly Part[]): string {
+  const [first] = parts;
+  if (!first) return '""';
+  return parts.length === 1 ? renderPart(first) : `[${parts.map(renderPart).join(", ")}].join(" ")`;
 }
 
 type ComponentMap = ReadonlyMap<string, AstNode>;
@@ -346,7 +382,11 @@ function walkGroups(node: unknown, walk: GroupWalk, current: IndexGroup | null):
     }
     if (name && ROW_COMPONENTS.has(name)) {
       const row = current ? readRow(node) : null;
-      if (current && row && !current.rows.some((existing) => existing.label === row.label)) {
+      if (
+        current &&
+        row &&
+        !current.rows.some((existing) => renderText(existing.label) === renderText(row.label))
+      ) {
         current.rows.push(row);
       }
       return;
@@ -378,30 +418,32 @@ function sectionGroups(section: string, files: readonly string[]): IndexGroup[] 
 
 function renderGroups(groups: readonly IndexGroup[]): string[] {
   return groups.flatMap((group) => [
-    "    {",
-    `      id: ${JSON.stringify(group.id)},`,
-    `      title: ${JSON.stringify(group.title)},`,
-    `      hint: ${JSON.stringify(group.hint)},`,
-    `      keywords: ${JSON.stringify(group.keywords)},`,
-    "      rows: [",
+    "      {",
+    `        id: ${JSON.stringify(group.id)},`,
+    `        title: ${renderText(group.title)},`,
+    `        hint: ${renderText(group.hint)},`,
+    `        keywords: ${renderText(group.keywords)},`,
+    "        rows: [",
     ...group.rows.map(
-      (row) =>
-        `        { label: ${JSON.stringify(row.label)}, detail: ${JSON.stringify(row.detail)} },`,
+      (row) => `          { label: ${renderText(row.label)}, detail: ${renderText(row.detail)} },`,
     ),
-    "      ],",
-    "    },",
+    "        ],",
+    "      },",
   ]);
 }
 
 function sectionCopy(files: readonly string[]): string[] {
   const phrases = new Set<string>();
   for (const file of files) {
-    for (const text of fileCopy(file)) {
-      const phrase = normalizeCopy(text);
-      if (isCopy(phrase)) phrases.add(phrase);
+    for (const part of meaningful(fileCopy(file))) {
+      if (part.kind === "message" || isCopy(part.value)) phrases.add(renderPart(part));
     }
   }
   return [...phrases];
+}
+
+function renderGetter(section: string, lines: readonly string[]): string {
+  return [`  get ${section}() {`, "    return [", ...lines, "    ];", "  },"].join("\n");
 }
 
 /**
@@ -419,17 +461,16 @@ export function renderSettingsSearchCopy(): [string, string] {
   const sources = sectionSources();
   const entries = sources
     .map(([section, files]) => {
-      const lines = sectionCopy(files).map((phrase) => `    ${JSON.stringify(phrase)},`);
-      return [`  ${section}: [`, ...lines, "  ],"].join("\n");
+      const lines = sectionCopy(files).map((phrase) => `      ${phrase},`);
+      return renderGetter(section, lines);
     })
     .join("\n");
   const groups = sources
-    .map(([section, files]) =>
-      [`  ${section}: [`, ...renderGroups(sectionGroups(section, files)), "  ],"].join("\n"),
-    )
+    .map(([section, files]) => renderGetter(section, renderGroups(sectionGroups(section, files))))
     .join("\n");
   const contents = [
     "// Generated by apps/workspace/scripts/settings-search/generate.ts. Do not edit.",
+    'import { searchText } from "@/shared/i18n/translate";',
     'import type { SettingsSearchGroup } from "./navigation";',
     'import type { SectionId } from "./sections";',
     "",

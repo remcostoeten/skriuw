@@ -5,6 +5,7 @@ import { onRoute, type AppCommand, type CommandPredicate } from "@/commands/regi
 import type { ShortcutActionId } from "@/commands/definitions";
 import { sequenceKeyPending } from "@/commands/sequence-pending";
 import { journalCommands } from "@/features/journal/commands";
+import { t } from "@/shared/i18n/translate";
 import { CalendarDaysIcon } from "@/shared/icons/static";
 import { openCalendarToday, openCalendarView, stepCalendar, type CalendarStep } from "./navigation";
 
@@ -17,10 +18,34 @@ const VIEW_COMMANDS: readonly {
   label: string;
   shortcut: ShortcutActionId;
 }[] = [
-  { view: "day", label: "Day view", shortcut: "calendarDayView" },
-  { view: "week", label: "Week view", shortcut: "calendarWeekView" },
-  { view: "month", label: "Month view", shortcut: "calendarMonthView" },
-  { view: "agenda", label: "Agenda view", shortcut: "calendarAgendaView" },
+  {
+    view: "day",
+    get label() {
+      return t("calendar.dayViewLabel");
+    },
+    shortcut: "calendarDayView",
+  },
+  {
+    view: "week",
+    get label() {
+      return t("calendar.weekViewLabel");
+    },
+    shortcut: "calendarWeekView",
+  },
+  {
+    view: "month",
+    get label() {
+      return t("calendar.monthViewLabel");
+    },
+    shortcut: "calendarMonthView",
+  },
+  {
+    view: "agenda",
+    get label() {
+      return t("calendar.agendaViewLabel");
+    },
+    shortcut: "calendarAgendaView",
+  },
 ];
 
 const STEPS: Record<string, { unit: CalendarStep; direction: 1 | -1 }> = {

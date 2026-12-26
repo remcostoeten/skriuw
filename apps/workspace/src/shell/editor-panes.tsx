@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   activateTab,
@@ -86,6 +87,7 @@ type ContextTarget = { kind: "tab"; id: string } | { kind: "strip" };
 type DragState = { id: string; before: string | null };
 
 export const EditorPanes = memo(function EditorPanes({ store }: Props) {
+  const t = useT();
   const hasSplit = useRendererSelector(store, selectHasSplit);
   const showStrip = useRendererSelector(store, selectShowStrip);
   const storedOrientation = useRendererSelector(store, selectSplitOrientation);
@@ -151,7 +153,7 @@ export const EditorPanes = memo(function EditorPanes({ store }: Props) {
               <EditorHost
                 store={store}
                 selectNoteId={selectSecondaryNoteId}
-                emptyMessage="This note is no longer available. It may have been moved to trash."
+                emptyMessage={t("shell.noteUnavailable")}
               />
             </div>
           </>
@@ -167,6 +169,7 @@ const TabStrip = memo(function TabStrip({
   orientation,
   onResetSplit,
 }: TabStripProps) {
+  const t = useT();
   const tabs = useRendererSelector(store, tabModels, sameTabModels);
   // A single shared context menu serves every tab; right-clicking the strip
   // resolves the tab under the cursor via `data-tab-id` instead of mounting a
@@ -276,12 +279,12 @@ const TabStrip = memo(function TabStrip({
         <div
           ref={stripRef}
           className="editor-tab-strip flex h-9 shrink-0 items-stretch border-b border-sidebar-border bg-sidebar pointer-coarse:h-11"
-          role="tablist"
-          aria-label="Open notes"
           onContextMenu={onStripContextMenu}
         >
           <div
             ref={listRef}
+            role="tablist"
+            aria-label={t("shell.openNotes")}
             className="scrollbar-none flex min-w-0 flex-1 items-stretch overflow-x-auto"
           >
             {visibleTabs.map((tab) => (
@@ -318,7 +321,7 @@ const TabStrip = memo(function TabStrip({
                   role="tab"
                   aria-selected={tab.isActive}
                   className={`min-w-0 flex-1 truncate px-3 text-left text-xs${tab.isAvailable ? "" : " line-through opacity-60"}`}
-                  title={tab.isAvailable ? tab.title : `${tab.title} (in trash)`}
+                  title={tab.isAvailable ? tab.title : t("shell.tabInTrash", { title: tab.title })}
                   onClick={() => activateTab(store, tab.id)}
                   onAuxClick={(event) => {
                     if (event.button === 1) {
@@ -330,7 +333,7 @@ const TabStrip = memo(function TabStrip({
                 </button>
                 <button
                   type="button"
-                  aria-label={`Close ${tab.title}`}
+                  aria-label={t("shell.closeNamed", { label: tab.title })}
                   className="mr-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-foreground/[0.15] hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:h-8 pointer-coarse:w-8 pointer-coarse:opacity-100"
                   onClick={() => closeTab(store, tab.id, PRIMARY_PANE_ID)}
                 >
@@ -362,11 +365,12 @@ const TabStrip = memo(function TabStrip({
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
-                    aria-label={`${overflowTabs.length} more open notes`}
-                    title={`${overflowTabs.length} more open notes`}
+                    aria-label={t("shell.moreOpenNotes", { count: overflowTabs.length })}
+                    title={t("shell.moreOpenNotes", { count: overflowTabs.length })}
                     className="flex shrink-0 items-center gap-1 px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
                   >
-                    {overflowTabs.length} more
+                    {overflowTabs.length}
+                    {t("shell.more")}
                     <ChevronDownIcon size={12} />
                   </button>
                 </DropdownMenuTrigger>
@@ -389,14 +393,10 @@ const TabStrip = memo(function TabStrip({
               <button
                 type="button"
                 aria-label={
-                  orientation === "vertical"
-                    ? "Stack split panes"
-                    : "Place split panes side by side"
+                  orientation === "vertical" ? t("shell.stackPanes") : t("shell.panesSideBySide")
                 }
                 title={
-                  orientation === "vertical"
-                    ? "Stack split panes"
-                    : "Place split panes side by side"
+                  orientation === "vertical" ? t("shell.stackPanes") : t("shell.panesSideBySide")
                 }
                 className="shrink-0 self-center px-2 text-muted-foreground hover:text-foreground"
                 onClick={() => toggleSplitOrientation(store)}
@@ -412,7 +412,7 @@ const TabStrip = memo(function TabStrip({
                 className="shrink-0 self-center px-3 text-xs text-muted-foreground hover:text-foreground"
                 onClick={() => closeSplit(store)}
               >
-                Close split
+                {t("shell.closeSplit")}
               </button>
             </>
           )}
@@ -427,43 +427,47 @@ const TabStrip = memo(function TabStrip({
               ) : (
                 <PinIcon size={14} className="h-3.5 w-3.5" />
               )}
-              {contextTab.isPinned ? "Unpin" : "Pin"}
+              {contextTab.isPinned ? t("shell.unpin") : t("shell.pin")}
             </ContextMenuItem>
             <ContextMenuSeparator />
             <ContextMenuItem onClick={() => closeTab(store, contextTab.id, PRIMARY_PANE_ID)}>
-              Close
+              {t("shell.close")}
             </ContextMenuItem>
             <ContextMenuItem onClick={() => closeOtherTabs(store, contextTab.id, PRIMARY_PANE_ID)}>
-              Close all but this
+              {t("shell.closeOthers")}
             </ContextMenuItem>
             <ContextMenuItem
               onClick={() => closeTabsToSide(store, contextTab.id, "right", PRIMARY_PANE_ID)}
             >
-              Close all to the right
+              {t("shell.closeRight")}
             </ContextMenuItem>
             <ContextMenuItem
               onClick={() => closeTabsToSide(store, contextTab.id, "left", PRIMARY_PANE_ID)}
             >
-              Close all to the left
+              {t("shell.closeLeft")}
             </ContextMenuItem>
             <ContextMenuSeparator />
             <ContextMenuItem onClick={() => closeAllTabs(store, PRIMARY_PANE_ID)}>
-              Close all
+              {t("shell.closeAll")}
             </ContextMenuItem>
           </>
         ) : (
           <>
             <ContextMenuItem onClick={() => closeAllTabs(store, PRIMARY_PANE_ID)}>
-              Close all
+              {t("shell.closeAll")}
             </ContextMenuItem>
             {hasSplit && (
               <>
                 <ContextMenuSeparator />
                 <ContextMenuItem onClick={() => toggleSplitOrientation(store)}>
-                  {orientation === "vertical" ? "Stack split panes" : "Split panes side by side"}
+                  {orientation === "vertical" ? t("shell.stackPanes") : t("shell.splitSideBySide")}
                 </ContextMenuItem>
-                <ContextMenuItem onClick={onResetSplit}>Reset split size</ContextMenuItem>
-                <ContextMenuItem onClick={() => closeSplit(store)}>Close split</ContextMenuItem>
+                <ContextMenuItem onClick={onResetSplit}>
+                  {t("shell.resetSplitSize")}
+                </ContextMenuItem>
+                <ContextMenuItem onClick={() => closeSplit(store)}>
+                  {t("shell.closeSplit")}
+                </ContextMenuItem>
               </>
             )}
           </>

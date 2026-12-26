@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { TouchEvent } from "react";
 import { createPortal } from "react-dom";
-import { formatDayHeading, parseDateKey, type DateKey } from "@skriuw/renderer-core/journal/dates";
+import { parseDateKey, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { useToday } from "@/shared/format/use-today";
+import { localDateFormat } from "@/shared/i18n/format";
+import { useT } from "@/shared/i18n/use-t";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
 import type { SwipeStart } from "@/shared/touch/swipe";
@@ -15,6 +17,7 @@ import {
   openJournalDayOffset,
   openJournalToday,
 } from "../navigation";
+import { dayHeading } from "../text";
 import { daySwipeStep } from "../navigation/day-swipe";
 import { useEntries, useRecalled, useScrollTopOn } from "./hooks";
 import { LookBack } from "./look-back";
@@ -30,14 +33,11 @@ import {
   type JournalViewProps,
 } from "./parts";
 
-const WEEKDAY = new Intl.DateTimeFormat("en", { weekday: "short" });
-const DAY_OF_YEAR = new Intl.DateTimeFormat("en", {
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-});
+const WEEKDAY = localDateFormat({ weekday: "short" }, "en");
+const DAY_OF_YEAR = localDateFormat({ day: "numeric", month: "long", year: "numeric" }, "en");
 
 export function PageView({ store, selected, headerSlot }: JournalViewProps) {
+  const t = useT();
   const today = useToday();
   const [looking, setLooking] = useState(false);
   const lookRef = useRef<HTMLButtonElement>(null);
@@ -67,7 +67,7 @@ export function PageView({ store, selected, headerSlot }: JournalViewProps) {
           <>
             {selected !== today && (
               <button type="button" className={quietButton} onClick={openJournalToday}>
-                Today
+                {t("journal.today")}
               </button>
             )}
             <button
@@ -77,7 +77,7 @@ export function PageView({ store, selected, headerSlot }: JournalViewProps) {
               className={quietButton}
               onClick={() => setLooking(!looking)}
             >
-              Look back
+              {t("journal.lookBack")}
             </button>
           </>,
           headerSlot,
@@ -96,6 +96,7 @@ type Props = {
 };
 
 function Day({ store, selected }: Props) {
+  const t = useT();
   const { entries, byDate } = useEntries(store);
   const recalled = useRecalled(entries, selected);
   const scroller = useScrollTopOn(selected);
@@ -126,12 +127,12 @@ function Day({ store, selected }: Props) {
           onTouchEnd={handleTouchEnd}
         >
           <nav
-            aria-label="Days"
+            aria-label={t("journal.days")}
             className="-mx-2.5 mt-6 flex items-center max-[899px]:mt-2 max-[480px]:-mx-2"
           >
             <button
               type="button"
-              aria-label="Previous day"
+              aria-label={t("journal.previousDay")}
               className={cn(iconButton, "max-[480px]:w-8 max-[480px]:min-w-8")}
               onClick={() => openJournalDayOffset(-1)}
             >
@@ -153,7 +154,7 @@ function Day({ store, selected }: Props) {
                       key === selected && "bg-theme-hover text-foreground hover:bg-theme-hover",
                     )}
                   >
-                    <span>{WEEKDAY.format(parseDateKey(key))}</span>
+                    <span>{WEEKDAY().format(parseDateKey(key))}</span>
                     <span
                       className={cn(
                         "text-[15px] tabular-nums max-[480px]:text-[14px]",
@@ -176,7 +177,7 @@ function Day({ store, selected }: Props) {
             </div>
             <button
               type="button"
-              aria-label="Next day"
+              aria-label={t("journal.nextDay")}
               className={cn(iconButton, "max-[480px]:w-8 max-[480px]:min-w-8")}
               onClick={() => openJournalDayOffset(1)}
             >
@@ -185,9 +186,9 @@ function Day({ store, selected }: Props) {
           </nav>
           <h1 className="mt-12 mb-0 text-[15px] font-normal text-theme-secondary max-[899px]:mt-6">
             <span className="text-foreground" aria-live="polite">
-              {formatDayHeading(selected, today)}
+              {dayHeading(selected, today)}
             </span>
-            <span className="ml-2.5">{DAY_OF_YEAR.format(parseDateKey(selected))}</span>
+            <span className="ml-2.5">{DAY_OF_YEAR().format(parseDateKey(selected))}</span>
           </h1>
         </header>
         <div className="mt-6 flex-1">
@@ -206,7 +207,7 @@ function Day({ store, selected }: Props) {
             className="mt-8 border-t border-theme-divider pt-6"
           >
             <h2 id="journal-on-this-day" className="sr-only">
-              On this day
+              {t("journal.onThisDay")}
             </h2>
             <ul className="-mx-2.5 m-0 list-none p-0">
               {recalled.map(({ entry, label }) => (

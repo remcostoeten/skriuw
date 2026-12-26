@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useContext, useLayoutEffect, useRef } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import { cn } from "@skriuw/shared/helpers/cn";
@@ -55,6 +56,7 @@ export const settingsToggleInput = cn(
   "after:transition-[transform,width,background-color] after:duration-200 after:ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:after:transition-[background-color]",
   "active:after:w-[17px] checked:after:translate-x-3.5 checked:after:bg-accent-ink-foreground checked:active:after:translate-x-[11px]",
   "disabled:cursor-default disabled:opacity-50 disabled:active:after:w-3.5 disabled:checked:active:after:translate-x-3.5",
+  "forced-colors:size-4 forced-colors:appearance-auto forced-colors:after:hidden",
 );
 
 export const settingsSegmentGroup =
@@ -132,10 +134,11 @@ export function SettingsGroup({ id, title, hint, preview, tone, children }: Grou
 }
 
 function ChangedDot({ changed }: { changed: boolean }) {
+  const t = useT();
   return (
     <span
       aria-hidden="true"
-      title="Changed from default"
+      title={t("settings.changedFromDefault")}
       className={cn(
         "size-[5px] flex-none rounded-full bg-accent-ink transition-opacity duration-150",
         changed ? "opacity-100" : "opacity-0",

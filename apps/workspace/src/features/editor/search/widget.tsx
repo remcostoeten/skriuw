@@ -16,6 +16,7 @@ import { cn } from "@skriuw/shared/helpers/cn";
 import { Tooltip } from "@skriuw/shared/ui/tooltip";
 import type { EditorSearchShortcutId } from "../shortcuts/bound-ids";
 import type { SearchOptions } from "./plugin";
+import { useT } from "@/shared/i18n/use-t";
 
 type Props = {
   ref?: Ref<HTMLInputElement>;
@@ -100,14 +101,15 @@ export function SearchWidget({
   onReplaceCurrent,
   onReplaceAll,
 }: Props) {
+  const t = useT();
   const statusId = useId();
   const countLabel = regexError
-    ? "Invalid regex"
+    ? t("editor.invalidRegex")
     : query.length === 0
       ? ""
       : total === 0
-        ? "No results"
-        : `${current + 1} of ${total}`;
+        ? t("editor.noResults")
+        : t("editor.matchPosition", { current: current + 1, total });
   const noMatches = total === 0;
 
   function handleFindKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -132,11 +134,14 @@ export function SearchWidget({
   }
 
   return (
-    <search aria-label="Find and replace" className="flex w-full items-stretch gap-1">
-      <Tooltip label={showReplace ? "Hide replace" : "Show replace"} side="bottom">
+    <search aria-label={t("editor.findAndReplace")} className="flex w-full items-stretch gap-1">
+      <Tooltip
+        label={showReplace ? t("editor.hideReplace") : t("editor.showReplace")}
+        side="bottom"
+      >
         <button
           type="button"
-          aria-label={showReplace ? "Hide replace" : "Show replace"}
+          aria-label={showReplace ? t("editor.hideReplace") : t("editor.showReplace")}
           aria-expanded={showReplace}
           onClick={onToggleReplace}
           className="flex w-5 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-foreground/8 hover:text-foreground"
@@ -158,8 +163,8 @@ export function SearchWidget({
               value={query}
               onChange={(event) => onQueryChange(event.target.value)}
               onKeyDown={handleFindKeyDown}
-              placeholder="Find"
-              aria-label="Find"
+              placeholder={t("editor.find")}
+              aria-label={t("editor.find")}
               aria-invalid={regexError}
               aria-describedby={statusId}
               spellCheck={false}
@@ -167,7 +172,7 @@ export function SearchWidget({
             />
             <div className="flex items-center gap-0.5 pl-1 pr-0.5">
               <IconButton
-                label="Match case"
+                label={t("editor.matchCase")}
                 shortcut={optionHints.searchMatchCase}
                 active={options.caseSensitive}
                 onClick={() => onToggleOption("caseSensitive")}
@@ -175,7 +180,7 @@ export function SearchWidget({
                 <CaseSensitiveIcon size={16} />
               </IconButton>
               <IconButton
-                label="Match whole word"
+                label={t("editor.matchWholeWord")}
                 shortcut={optionHints.searchWholeWord}
                 active={options.wholeWord}
                 onClick={() => onToggleOption("wholeWord")}
@@ -183,7 +188,7 @@ export function SearchWidget({
                 <WholeWordIcon size={16} />
               </IconButton>
               <IconButton
-                label="Use regular expression"
+                label={t("editor.useRegex")}
                 shortcut={optionHints.searchRegex}
                 active={options.regex}
                 onClick={() => onToggleOption("regex")}
@@ -205,17 +210,22 @@ export function SearchWidget({
 
           <div className="flex shrink-0 items-center gap-0.5 ml-auto">
             <IconButton
-              label="Previous match"
+              label={t("editor.previousMatch")}
               shortcut="Shift+Enter"
               onClick={onPrevious}
               disabled={total === 0}
             >
               <ArrowUpIcon size={16} />
             </IconButton>
-            <IconButton label="Next match" shortcut="Enter" onClick={onNext} disabled={total === 0}>
+            <IconButton
+              label={t("editor.nextMatch")}
+              shortcut="Enter"
+              onClick={onNext}
+              disabled={total === 0}
+            >
               <ArrowDownIcon size={16} />
             </IconButton>
-            <IconButton label="Close" shortcut="Esc" onClick={onClose}>
+            <IconButton label={t("editor.close")} shortcut="Esc" onClick={onClose}>
               <CloseIcon size={16} />
             </IconButton>
           </div>
@@ -228,8 +238,8 @@ export function SearchWidget({
                 value={replaceValue}
                 onChange={(event) => onReplaceChange(event.target.value)}
                 onKeyDown={handleReplaceKeyDown}
-                placeholder="Replace"
-                aria-label="Replace"
+                placeholder={t("editor.replace")}
+                aria-label={t("editor.replace")}
                 spellCheck={false}
                 className={inputClass}
               />
@@ -237,14 +247,18 @@ export function SearchWidget({
 
             <div className="flex shrink-0 items-center gap-0.5 ml-auto">
               <IconButton
-                label="Replace"
+                label={t("editor.replace")}
                 shortcut="Enter"
                 onClick={onReplaceCurrent}
                 disabled={total === 0}
               >
                 <ReplaceIcon size={16} />
               </IconButton>
-              <IconButton label="Replace all" onClick={onReplaceAll} disabled={total === 0}>
+              <IconButton
+                label={t("editor.replaceAll")}
+                onClick={onReplaceAll}
+                disabled={total === 0}
+              >
                 <ReplaceAllIcon size={16} />
               </IconButton>
               <span className="h-6 w-6" aria-hidden />

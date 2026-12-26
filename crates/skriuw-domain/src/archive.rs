@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// The largest portable archive Skriuw reads into memory, and so the largest it writes.
+pub const MAX_PORTABLE_ARCHIVE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkspaceArchive {

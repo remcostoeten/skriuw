@@ -52,6 +52,7 @@ fn promoted_task(id: &str, note_id: &str, block_id: &str, title: &str, at: i64) 
             block_id: block_id.into(),
         }),
         detached_at: None,
+        reminder: None,
         created_at: at,
         updated_at: at,
     }

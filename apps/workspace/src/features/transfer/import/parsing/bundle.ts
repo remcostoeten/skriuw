@@ -44,6 +44,8 @@ export type ImportBundle = {
   directories: string[];
   notes: ImportedNote[];
   warnings: ImportWarning[];
+  /** Files the export carries inside itself, keyed by the path notes link to. */
+  embeddedFiles?: ReadonlyMap<string, Uint8Array>;
 };
 
 export type ImportSourceAdapter = {

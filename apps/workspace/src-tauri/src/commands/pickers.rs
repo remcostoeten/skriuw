@@ -1,6 +1,7 @@
 #[cfg(debug_assertions)]
 use std::env;
 
+use base64::{Engine, engine::general_purpose::STANDARD as BASE64};
 use tauri_plugin_dialog::DialogExt;
 
 // Native GTK pickers cannot be driven by WebDriver automation, so debug
@@ -101,7 +102,7 @@ pub async fn pick_import_files(
     .map_err(|error| error.to_string())?
 }
 
-const MAX_SAVED_TEXT_FILE_BYTES: usize = 64 * 1024 * 1024;
+const MAX_SAVED_FILE_BYTES: usize = 64 * 1024 * 1024;
 
 #[tauri::command]
 pub async fn save_text_file(
@@ -111,7 +112,31 @@ pub async fn save_text_file(
     extension: String,
     contents: String,
 ) -> Result<Option<String>, String> {
-    if contents.len() > MAX_SAVED_TEXT_FILE_BYTES {
+    save_bytes(app, title, file_name, extension, contents.into_bytes()).await
+}
+
+#[tauri::command]
+pub async fn save_binary_file(
+    app: tauri::AppHandle,
+    title: String,
+    file_name: String,
+    extension: String,
+    contents_base64: String,
+) -> Result<Option<String>, String> {
+    let contents = BASE64
+        .decode(contents_base64)
+        .map_err(|error| error.to_string())?;
+    save_bytes(app, title, file_name, extension, contents).await
+}
+
+async fn save_bytes(
+    app: tauri::AppHandle,
+    title: String,
+    file_name: String,
+    extension: String,
+    contents: Vec<u8>,
+) -> Result<Option<String>, String> {
+    if contents.len() > MAX_SAVED_FILE_BYTES {
         return Err("The file is larger than 64 MB.".into());
     }
     if extension.is_empty() || !extension.chars().all(|c| c.is_ascii_alphanumeric()) {
@@ -129,6 +154,42 @@ pub async fn save_text_file(
             return Ok(None);
         };
         std::fs::write(&path, contents).map_err(|error| error.to_string())?;
+        Ok(Some(path.display().to_string()))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+/// Copies one stored attachment to a place the user picks, so editing it never
+/// touches the content-addressed blob.
+#[tauri::command]
+pub async fn save_media_copy(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, crate::state::AppState>,
+    content_hash: String,
+    mime_type: String,
+    file_name: String,
+) -> Result<Option<String>, String> {
+    let image_store = std::sync::Arc::clone(&state.image_store);
+    tauri::async_runtime::spawn_blocking(move || {
+        let source = image_store
+            .blob_path(&content_hash, &mime_type)
+            .map_err(|error| error.to_string())?;
+        if !source.exists() {
+            return Err("the file is no longer in the workspace store".into());
+        }
+        let extension = skriuw_images::extension_for(&mime_type);
+        #[cfg(debug_assertions)]
+        let picked = match picker_override() {
+            Some(paths) => paths.into_iter().next().map(std::path::PathBuf::from),
+            None => pick_save_path(&app, "Save a copy", &file_name, extension)?,
+        };
+        #[cfg(not(debug_assertions))]
+        let picked = pick_save_path(&app, "Save a copy", &file_name, extension)?;
+        let Some(path) = picked else {
+            return Ok(None);
+        };
+        std::fs::copy(&source, &path).map_err(|error| error.to_string())?;
         Ok(Some(path.display().to_string()))
     })
     .await

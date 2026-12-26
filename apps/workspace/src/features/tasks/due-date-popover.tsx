@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
-import { formatLongDate, type DateKey } from "@skriuw/renderer-core/journal/dates";
-import {
-  dueQuickPicks,
-  formatDueLabel,
-  resolveDueExpression,
-} from "@skriuw/renderer-core/tasks/due-dates";
+import type { DateKey } from "@skriuw/renderer-core/journal/dates";
+import { dueQuickPicks, resolveDueExpression } from "@skriuw/renderer-core/tasks/due-dates";
 import { cn } from "@skriuw/shared/helpers/cn";
+import { longDate } from "@/shared/i18n/dates";
+import { useT } from "@/shared/i18n/use-t";
 import { hasCoarsePointer } from "@/shared/viewport/queries";
+import { quickPickLabel } from "./text";
+import { dueLabel } from "@/shared/i18n/task-text";
 
 const WIDTH = 252;
 const HEIGHT = 286;
@@ -41,6 +41,7 @@ const pickClass =
   "flex w-full cursor-pointer justify-between gap-2.5 rounded-md border-0 bg-transparent px-2 py-1.5 text-left text-[12.5px] text-popover-foreground outline-none transition-colors duration-[120ms] hover:bg-theme-hover focus-visible:bg-theme-hover";
 
 export function DueDatePopover({ anchor, title, current, today, onCommit, onClose }: Props) {
+  const t = useT();
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [placement, setPlacement] = useState(() => place(anchor));
@@ -144,7 +145,7 @@ export function DueDatePopover({ anchor, title, current, today, onCommit, onClos
         ref={rootRef}
         role="dialog"
         tabIndex={-1}
-        aria-label={`Due date for ${title}`}
+        aria-label={t("tasks.dueFor", { title })}
         data-open={open}
         className="task-popover fixed z-40 w-[252px] rounded-[10px] border border-border bg-popover p-1.5 text-popover-foreground outline-none shadow-[0_16px_44px_-8px_hsl(var(--scrim)/0.45)]"
         style={{ top: placement.top, left: placement.left, transformOrigin: placement.origin }}
@@ -157,10 +158,10 @@ export function DueDatePopover({ anchor, title, current, today, onCommit, onClos
           ref={inputRef}
           type="text"
           value={text}
-          placeholder="Fri, next week, 20 Nov"
+          placeholder={t("tasks.dueExample")}
           autoComplete="off"
           spellCheck={false}
-          aria-label="Due date"
+          aria-label={t("tasks.dueDate")}
           aria-describedby="task-due-preview"
           className="h-[30px] w-full rounded-[7px] border border-border bg-background px-[9px] text-[12.5px] text-foreground outline-none transition-[border-color] duration-150 placeholder:text-theme-dim focus-visible:border-ring"
           onChange={(event) => setText(event.currentTarget.value)}
@@ -176,18 +177,19 @@ export function DueDatePopover({ anchor, title, current, today, onCommit, onClos
         >
           {typed.length === 0 ? (
             current === null ? (
-              "No date yet"
+              t("tasks.noDateYet")
             ) : (
               <>
-                Due <b className="font-medium text-foreground">{formatLongDate(current)}</b>
+                {t("tasks.dueWord")}{" "}
+                <b className="font-medium text-foreground">{longDate(current)}</b>
               </>
             )
           ) : parsed === null ? (
-            "Not a date I can read"
+            t("tasks.unreadableDate")
           ) : (
             <>
-              <b className="font-medium text-foreground">{formatLongDate(parsed)}</b> ·{" "}
-              {formatDueLabel(parsed, today)}
+              <b className="font-medium text-foreground">{longDate(parsed)}</b> ·{" "}
+              {dueLabel(parsed, today)}
             </>
           )}
         </div>
@@ -203,10 +205,8 @@ export function DueDatePopover({ anchor, title, current, today, onCommit, onClos
               className={pickClass}
               onClick={() => onCommit(pick.dueDate)}
             >
-              {pick.label}
-              <span className="tabular-nums text-theme-dim">
-                {formatDueLabel(pick.dueDate, today)}
-              </span>
+              {quickPickLabel(pick)}
+              <span className="tabular-nums text-theme-dim">{dueLabel(pick.dueDate, today)}</span>
             </button>
           ))}
           {current === null ? null : (
@@ -216,7 +216,7 @@ export function DueDatePopover({ anchor, title, current, today, onCommit, onClos
               className={cn(pickClass, "text-destructive")}
               onClick={() => onCommit(null)}
             >
-              Clear date
+              {t("tasks.clearDate")}
               <span>
                 <kbd>Del</kbd>
               </span>
@@ -229,13 +229,13 @@ export function DueDatePopover({ anchor, title, current, today, onCommit, onClos
           aria-hidden="true"
         >
           <span>
-            <kbd>Enter</kbd> Save
+            <kbd>Enter</kbd> {t("tasks.save")}
           </span>
           <span>
-            <kbd>Esc</kbd> Cancel
+            <kbd>Esc</kbd> {t("tasks.cancel")}
           </span>
           <span>
-            <kbd>↓</kbd> Picks
+            <kbd>↓</kbd> {t("tasks.picks")}
           </span>
         </div>
       </div>

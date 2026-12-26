@@ -1,4 +1,9 @@
-export { exportNoteAsMarkdown, exportWorkspaceAsMarkdown } from "./export/actions";
+export {
+  canPublishFolder,
+  exportNoteAsMarkdown,
+  exportWorkspaceAsMarkdown,
+  publishFolderAsSite,
+} from "./export/actions";
 export {
   importMarkdownFileIntoWorkspace,
   importMarkdownIntoWorkspace,

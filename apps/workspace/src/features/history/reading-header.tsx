@@ -8,6 +8,8 @@ import {
   SplitViewStackedIcon,
 } from "@/shared/icons/static";
 import { formatRelativeTime } from "@/shared/format/relative-time";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { InlineConfirm } from "@/shared/ui/inline-confirm";
 import {
@@ -26,14 +28,36 @@ import { formatVersionClock, formatVersionTimestamp, type VersionListItem } from
 export type PreviewMode = "diff" | "full";
 
 const MODE_OPTIONS: readonly { value: PreviewMode; label: string }[] = [
-  { value: "diff", label: "Changes" },
-  { value: "full", label: "Revision" },
+  {
+    value: "diff",
+    get label() {
+      return t("history.changes");
+    },
+  },
+  {
+    value: "full",
+    get label() {
+      return t("history.revision");
+    },
+  },
 ];
 
 const LAYOUT_OPTIONS: readonly { value: DiffLayout; label: string; Icon: typeof SplitViewIcon }[] =
   [
-    { value: "unified", label: "Unified", Icon: SplitViewStackedIcon },
-    { value: "split", label: "Side by side", Icon: SplitViewIcon },
+    {
+      value: "unified",
+      get label() {
+        return t("history.unified");
+      },
+      Icon: SplitViewStackedIcon,
+    },
+    {
+      value: "split",
+      get label() {
+        return t("history.sideBySide");
+      },
+      Icon: SplitViewIcon,
+    },
   ];
 
 const iconButton = cn(
@@ -83,6 +107,7 @@ export function ReadingHeader({
   onRestore,
   onClose,
 }: Props) {
+  const t = useT();
   const ready = versionMarkdown !== null;
   const wordDelta = formatSignedWords(item.wordDelta);
   return (
@@ -95,8 +120,12 @@ export function ReadingHeader({
           {dayLabel}, {formatVersionClock(item.createdAt)}
         </h2>
         <p className="m-0 flex min-w-0 items-baseline gap-2 truncate text-[12px] tabular-nums text-theme-secondary">
-          <span>{position === total ? "Latest" : `${position} of ${total}`}</span>
-          {dayLabel === "Today" && (
+          <span>
+            {position === total
+              ? t("history.latest")
+              : t("history.positionOfTotal", { position, total })}
+          </span>
+          {dayLabel === t("history.today") && (
             <>
               <Dot />
               <span className="truncate">{formatRelativeTime(item.createdAt)}</span>
@@ -105,7 +134,9 @@ export function ReadingHeader({
           {wordDelta !== "" && (
             <>
               <Dot />
-              <span title={describeWordDelta(item.wordDelta)}>{wordDelta} words</span>
+              <span title={describeWordDelta(item.wordDelta)}>
+                {t("history.wordsWithDelta", { delta: wordDelta })}
+              </span>
             </>
           )}
           {ready && currentMarkdown !== null && (
@@ -115,10 +146,10 @@ export function ReadingHeader({
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
         <div className="flex items-center max-[720px]:hidden">
-          <Tooltip label="Newer revision (↑)">
+          <Tooltip label={t("history.newerRevisionHint")}>
             <button
               type="button"
-              aria-label="Newer revision"
+              aria-label={t("history.newerRevision")}
               className={iconButton}
               disabled={!hasNewer}
               onClick={() => onStep(-1)}
@@ -126,10 +157,10 @@ export function ReadingHeader({
               <ChevronDownIcon size={14} className="rotate-180" />
             </button>
           </Tooltip>
-          <Tooltip label="Older revision (↓)">
+          <Tooltip label={t("history.olderRevisionHint")}>
             <button
               type="button"
-              aria-label="Older revision"
+              aria-label={t("history.olderRevision")}
               className={iconButton}
               disabled={!hasOlder}
               onClick={() => onStep(1)}
@@ -141,16 +172,16 @@ export function ReadingHeader({
         {showLayout && mode === "diff" && <LayoutToggle layout={layout} onChange={onLayout} />}
         {currentMarkdown !== null && (
           <SegmentedControl
-            label="Preview mode"
+            label={t("history.previewMode")}
             value={mode}
             options={MODE_OPTIONS}
             onChange={onMode}
           />
         )}
-        <Tooltip label="Copy as Markdown (C)">
+        <Tooltip label={t("history.copyMarkdownHint")}>
           <button
             type="button"
-            aria-label="Copy revision as Markdown"
+            aria-label={t("history.copyRevisionMarkdown")}
             aria-keyshortcuts="C"
             className={iconButton}
             disabled={!ready}
@@ -160,8 +191,8 @@ export function ReadingHeader({
           </button>
         </Tooltip>
         <InlineConfirm
-          confirmLabel="Restore"
-          message="Replace the note with this revision?"
+          confirmLabel={t("history.restore")}
+          message={t("history.replaceConfirm")}
           onConfirm={onRestore}
           renderIdle={(arm) => (
             <button
@@ -171,14 +202,14 @@ export function ReadingHeader({
               onClick={arm}
             >
               <RotateCcwIcon size={13} />
-              {restoring ? "Restoring…" : "Restore"}
+              {restoring ? t("history.restoring") : t("history.restore")}
             </button>
           )}
         />
-        <Tooltip label="Close (Esc)">
+        <Tooltip label={t("history.closeHint")}>
           <button
             type="button"
-            aria-label="Close revision"
+            aria-label={t("history.closeRevision")}
             className={iconButton}
             onClick={onClose}
           >
@@ -204,12 +235,13 @@ type LineStatsProps = {
 };
 
 function LineStats({ versionMarkdown, currentMarkdown }: LineStatsProps) {
+  const t = useT();
   const diff = useMarkdownDiff(versionMarkdown, currentMarkdown);
   if (diff.stats.added === 0 && diff.stats.removed === 0) {
     return (
       <>
         <Dot />
-        <span>Same as now</span>
+        <span>{t("history.sameAsNow")}</span>
       </>
     );
   }
@@ -218,11 +250,14 @@ function LineStats({ versionMarkdown, currentMarkdown }: LineStatsProps) {
       <Dot />
       <span
         className="font-mono text-[11px]"
-        title={`${diff.stats.added} lines added and ${diff.stats.removed} removed since this revision`}
+        title={t("history.lineStats", {
+          count: diff.stats.added,
+          removed: diff.stats.removed,
+        })}
       >
         <span className="diff-stat-added">+{diff.stats.added}</span>{" "}
         <span className="diff-stat-removed">−{diff.stats.removed}</span>
-        <span className="font-sans text-theme-dim"> lines to now</span>
+        <span className="font-sans text-theme-dim"> {t("history.linesToNow")}</span>
       </span>
     </>
   );
@@ -234,8 +269,9 @@ type LayoutToggleProps = {
 };
 
 function LayoutToggle({ layout, onChange }: LayoutToggleProps) {
+  const t = useT();
   return (
-    <div role="radiogroup" aria-label="Diff layout" className={settingsSegmentGroup}>
+    <div role="radiogroup" aria-label={t("history.diffLayout")} className={settingsSegmentGroup}>
       {LAYOUT_OPTIONS.map((option) => {
         const active = layout === option.value;
         return (

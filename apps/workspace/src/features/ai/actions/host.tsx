@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { useEffect, useMemo, useState } from "react";
 import type { EditorState } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
@@ -7,6 +8,7 @@ import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/t
 import { showToast } from "@/shared/ui/toast";
 import { showsToasts } from "@/features/settings/settings-model";
 import {
+  aiActionOffered,
   aiActionOrigin,
   aiActionRefusal,
   aiEditorAction,
@@ -14,9 +16,10 @@ import {
   type AiEditorAction,
 } from "./catalog";
 import { actionInputRange, actionInputText } from "./apply";
+import { linkCandidates, linkContext } from "./links";
 import { registerAiActionListener, rememberAiAction } from "./controller";
 import { aiModelLabel } from "@/features/ai/menu/model";
-import { LOCKED_NOTE_AI_REFUSAL, isWithheldFromAi } from "@/features/ai/locked-note";
+import { lockedNoteAiRefusal, isWithheldFromAi } from "@/features/ai/locked-note";
 import { AiLauncher } from "@/features/ai/menu/launcher";
 import { AiMenu } from "@/features/ai/menu/menu";
 import { AiRunCard } from "@/features/ai/run/card";
@@ -124,12 +127,18 @@ export function AiEditorActionHost({
     if (capture === null) {
       return;
     }
-    setBlocked(isWithheldFromAi(store.getState(), capture.noteId) ? LOCKED_NOTE_AI_REFUSAL : null);
+    setBlocked(isWithheldFromAi(store.getState(), capture.noteId) ? lockedNoteAiRefusal() : null);
     setStage({
       kind: "menu",
       capture,
       action: actionId === null ? null : aiEditorAction(actionId),
     });
+  }
+
+  function actionContext(noteId: string, action: AiEditorAction, input: string): string {
+    return action.outcome === "links"
+      ? linkContext(linkCandidates(store.getState(), noteId, input))
+      : "";
   }
 
   /**
@@ -185,7 +194,7 @@ export function AiEditorActionHost({
       (entry) => entry.builtInId === action.promptId,
     );
     if (prompt === undefined) {
-      setBlocked("That prompt is missing from the library.");
+      setBlocked(t("ai.promptMissing"));
       return false;
     }
     const range = actionInputRange(source, action.scope);
@@ -197,6 +206,7 @@ export function AiEditorActionHost({
       input,
       instruction,
       requestId: crypto.randomUUID(),
+      context: actionContext(capture.noteId, action, input),
     });
     const session = createRunSession({
       origin: aiActionOrigin(action),
@@ -215,7 +225,7 @@ export function AiEditorActionHost({
         signal,
         onStopped: (entry) => {
           if (selectToastsOn(store.getState())) {
-            showToast({ message: `${entry.action.label} stopped because you left the note.` });
+            showToast({ message: t("ai.stoppedOnLeave", { action: entry.action.label }) });
           }
         },
       },
@@ -249,6 +259,8 @@ export function AiEditorActionHost({
           from={stage.capture.state.selection.from}
           to={stage.capture.state.selection.to}
           hasSelection={menuInputs.hasSelection}
+          offered={(action) => aiActionOffered(action, store.getState().settings)}
+          contextFor={(action) => actionContext(stage.capture.noteId, action, menuInputs.note)}
           selectionInput={menuInputs.selection}
           noteInput={menuInputs.note}
           modelLabel={modelLabel}

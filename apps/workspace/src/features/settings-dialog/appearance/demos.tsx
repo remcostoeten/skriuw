@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { FileTextIcon, FolderIcon } from "@/shared/icons/static";
 import type { PaletteDensity, PaletteSize } from "@/commands/palette-options";
@@ -6,10 +7,34 @@ const previewFrame =
   "w-full max-w-[148px] rounded-md border border-sidebar-border bg-sidebar p-1.5 text-sidebar-foreground";
 
 const TREE_ROWS = [
-  { label: "Projects", depth: 0, folder: true },
-  { label: "Research", depth: 1, folder: true },
-  { label: "Meeting notes", depth: 2, folder: false },
-  { label: "Ideas", depth: 1, folder: false },
+  {
+    get label() {
+      return t("settingsAppearance.demoProjects");
+    },
+    depth: 0,
+    folder: true,
+  },
+  {
+    get label() {
+      return t("settingsAppearance.demoResearch");
+    },
+    depth: 1,
+    folder: true,
+  },
+  {
+    get label() {
+      return t("settingsAppearance.demoMeetingNotes");
+    },
+    depth: 2,
+    folder: false,
+  },
+  {
+    get label() {
+      return t("settingsAppearance.demoIdeas");
+    },
+    depth: 1,
+    folder: false,
+  },
 ] as const;
 
 type TreeProps = {

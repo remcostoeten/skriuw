@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { isDrawingColor } from "@/features/drawing/layer";
 import { DRAWING_INKS, resolveInk } from "./brush";
+import { useT } from "@/shared/i18n/use-t";
 
 type Props = {
   x: number;
@@ -21,6 +22,7 @@ const EDGE_GAP = 8;
  * coordinates and clamped to the window, since it opens at the pointer.
  */
 export function DrawingInkPicker({ x, y, dark, colorId, onSelect, onClose }: Props) {
+  const t = useT();
   const [custom, setCustom] = useState(() => (isPresetInk(colorId) ? "" : colorId));
   const firstRef = useRef<HTMLButtonElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
@@ -42,7 +44,7 @@ export function DrawingInkPicker({ x, y, dark, colorId, onSelect, onClose }: Pro
     <div
       ref={hostRef}
       role="dialog"
-      aria-label="Ink color"
+      aria-label={t("drawing.inkColor")}
       className="drawing-ink-picker fixed z-50 flex w-52 flex-col gap-2 rounded-lg border border-[hsl(var(--border)/0.6)] bg-popover p-2 shadow-[0_8px_24px_hsl(var(--scrim)/0.32)]"
       style={{ left, top }}
       onKeyDown={(event) => {
@@ -59,7 +61,7 @@ export function DrawingInkPicker({ x, y, dark, colorId, onSelect, onClose }: Pro
     >
       <div
         role="radiogroup"
-        aria-label="Preset ink"
+        aria-label={t("drawing.presetInk")}
         className="drawing-ink-presets grid grid-cols-8 gap-0.5"
       >
         {DRAWING_INKS.map((ink, index) => (
@@ -86,7 +88,7 @@ export function DrawingInkPicker({ x, y, dark, colorId, onSelect, onClose }: Pro
         <input
           type="text"
           className="drawing-ink-input min-w-0 flex-1 rounded-md border border-border bg-background px-1.5 py-1 font-[family-name:var(--font-mono)] text-[11px] text-foreground outline-none transition-colors focus-visible:border-foreground/45"
-          aria-label="Custom color"
+          aria-label={t("drawing.customColor")}
           placeholder="#7c3aed"
           spellCheck={false}
           value={custom}
@@ -103,7 +105,7 @@ export function DrawingInkPicker({ x, y, dark, colorId, onSelect, onClose }: Pro
           disabled={!customValid}
           onClick={submitCustom}
         >
-          Use
+          {t("drawing.use")}
         </button>
       </div>
     </div>

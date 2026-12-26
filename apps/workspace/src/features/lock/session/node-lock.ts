@@ -1,15 +1,28 @@
 import { commitOperations } from "@/store/commit";
 import { showToast } from "@/shared/ui/toast";
+import { JOURNAL_ROOT_ID } from "@skriuw/renderer-core/journal/constants";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { isNodeLocked } from "../state/model";
 import { relockNotes } from "./backend";
 import { requestLockDialog } from "./dialog-requests";
+import { t } from "@/shared/i18n/translate";
 
-function reportFailure(action: string) {
+function reportFailure(action: "Locking" | "Unlocking") {
   return (error: unknown) => {
     console.error(`${action} failed`, error);
-    showToast({ message: `${action} failed. ${String(error)}` });
+    const key = action === "Locking" ? "lock.lockingFailed" : "lock.unlockingFailed";
+    showToast({ message: t(key, { error: String(error) }) });
   };
+}
+
+function lockedMessage(node: { id: string; kind: string }): string {
+  if (node.id === JOURNAL_ROOT_ID) return t("lock.journalLocked");
+  return node.kind === "folder" ? t("lock.folderLocked") : t("lock.noteLocked");
+}
+
+function unlockedMessage(node: { id: string; kind: string }): string {
+  if (node.id === JOURNAL_ROOT_ID) return t("lock.journalUnlocked");
+  return node.kind === "folder" ? t("lock.folderUnlocked") : t("lock.noteUnlocked");
 }
 
 /**
@@ -38,7 +51,7 @@ export function lockNode(store: RendererStore, id: string): void {
     void commitOperations(store, [{ type: "set_node_locked", id, locked: true, at: Date.now() }])
       .then(() => relockNotes(store))
       .then(() => {
-        showToast({ message: node.kind === "folder" ? "Folder locked" : "Note locked" });
+        showToast({ message: lockedMessage(node) });
       })
       .catch(reportFailure("Locking"));
   });
@@ -52,7 +65,7 @@ export function unlockNodeForever(store: RendererStore, id: string): void {
     }
     void commitOperations(store, [{ type: "set_node_locked", id, locked: false, at: Date.now() }])
       .then(() => {
-        showToast({ message: node.kind === "folder" ? "Folder unlocked" : "Note unlocked" });
+        showToast({ message: unlockedMessage(node) });
       })
       .catch(reportFailure("Unlocking"));
   });

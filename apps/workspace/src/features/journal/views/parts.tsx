@@ -1,11 +1,9 @@
-import {
-  todayKey,
-  formatLongDate,
-  parseDateKey,
-  type DateKey,
-} from "@skriuw/renderer-core/journal/dates";
+import { todayKey, parseDateKey, type DateKey } from "@skriuw/renderer-core/journal/dates";
+import { localDateFormat } from "@/shared/i18n/format";
+import { t } from "@/shared/i18n/translate";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { MOOD_OPTIONS } from "../model";
+import { longDate } from "@/shared/i18n/dates";
 import { type JournalEntry } from "@skriuw/renderer-core/journal/entries";
 import { type MoodLevel } from "@skriuw/renderer-core/journal/moods";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
@@ -34,30 +32,22 @@ export const iconButton = cn(quietButton, "w-8 justify-center px-0 pointer-coars
 export const dayRow =
   "flex w-full cursor-pointer items-baseline gap-4 rounded-md border-0 bg-transparent px-2.5 py-2 text-left text-[13px] text-foreground transition-colors duration-150 hover:bg-theme-hover focus-visible:bg-theme-hover focus-visible:outline-none";
 
-const SHORT_DAY = new Intl.DateTimeFormat("en", { day: "numeric", month: "short" });
-const SHORT_DAY_YEAR = new Intl.DateTimeFormat("en", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
+const SHORT_DAY = localDateFormat({ day: "numeric", month: "short" }, "en");
+const SHORT_DAY_YEAR = localDateFormat({ day: "numeric", month: "short", year: "numeric" }, "en");
 
 export function shortDate(key: DateKey): string {
   const format = key.slice(0, 4) === todayKey().slice(0, 4) ? SHORT_DAY : SHORT_DAY_YEAR;
-  return format.format(parseDateKey(key));
-}
-
-export function count(total: number, one: string, many = `${one}s`): string {
-  return `${total.toLocaleString("en")} ${total === 1 ? one : many}`;
+  return format().format(parseDateKey(key));
 }
 
 export function entryTitle(entry: JournalEntry): string {
-  return entry.title === "Untitled" ? "No title" : entry.title;
+  return entry.title === "Untitled" ? t("journal.noTitle") : entry.title;
 }
 
 export function dayLabel(key: DateKey, entry: JournalEntry | undefined): string {
-  if (!entry) return `${formatLongDate(key)}, no entry`;
+  if (!entry) return t("journal.dayNoEntry", { date: longDate(key) });
   const mood = entry.mood === null ? "" : `, ${MOOD_OPTIONS[entry.mood].label.toLowerCase()}`;
-  return `${formatLongDate(key)}, ${entryTitle(entry)}${mood}`;
+  return `${longDate(key)}, ${entryTitle(entry)}${mood}`;
 }
 
 export function excerptOf(store: RendererStore, noteId: string): string {

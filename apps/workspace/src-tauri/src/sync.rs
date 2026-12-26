@@ -44,14 +44,11 @@ impl SyncAssetStore for ImageAssetStore {
             .map_err(|error| error.to_string())
     }
 
-    fn store_asset(
-        &self,
-        content_hash: &str,
-        _mime_type: &str,
-        bytes: &[u8],
-    ) -> Result<(), String> {
+    fn store_asset(&self, content_hash: &str, mime_type: &str, bytes: &[u8]) -> Result<(), String> {
         let store = ImageStore::open(&self.blob_directory).map_err(|error| error.to_string())?;
-        let stored = store.put(bytes).map_err(|error| error.to_string())?;
+        let stored = store
+            .put_recorded(bytes, mime_type)
+            .map_err(|error| error.to_string())?;
         if stored.content_hash != content_hash {
             return Err("stored asset bytes do not match their declared content hash".into());
         }
@@ -709,8 +706,8 @@ pub fn default_cloud_base_url() -> String {
 }
 
 /// Accepts only the cloud origins this build trusts with the bearer token:
-/// `https` under a Skriuw-controlled suffix, or `http://localhost` in debug
-/// builds. In debug builds `SKRIUW_CLOUD_URL` overrides the renderer's choice.
+/// `https` on a hosted Skriuw Worker or the one this build was compiled for,
+/// or `http://localhost` in debug builds. In debug builds `SKRIUW_CLOUD_URL` overrides the renderer's choice.
 fn trusted_cloud_base_url(base_url: &str) -> Result<TrustedCloudOrigin, String> {
     if cfg!(debug_assertions)
         && let Ok(override_url) = std::env::var("SKRIUW_CLOUD_URL")
@@ -881,10 +878,9 @@ mod tests {
             return;
         }
         assert!(trusted_cloud_base_url(PRODUCTION_CLOUD_URL).is_ok());
-        assert!(trusted_cloud_base_url("https://sync.skriuw.app").is_ok());
+        assert!(trusted_cloud_base_url("https://anyone.workers.dev").is_err());
+        assert!(trusted_cloud_base_url("https://sync.skriuw.app").is_err());
         assert!(trusted_cloud_base_url("https://evil.example").is_err());
-        assert!(trusted_cloud_base_url("https://skriuw.app.evil.example").is_err());
-        assert!(trusted_cloud_base_url("http://sync.skriuw.app").is_err());
         assert_eq!(
             trusted_cloud_base_url(LOCAL_CLOUD_URL).is_ok(),
             cfg!(debug_assertions)

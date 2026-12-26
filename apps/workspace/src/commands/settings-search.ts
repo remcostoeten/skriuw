@@ -1,6 +1,6 @@
 import { effectiveShortcutKeys } from "./bindings";
 import type { ShortcutOverrides } from "./bindings";
-import { SHORTCUT_DEFINITIONS } from "./definitions";
+import { SHORTCUT_DEFINITIONS, shortcutGroupTitle } from "./definitions";
 import type { ShortcutDefinition } from "./definitions";
 
 export type ShortcutSettingsGroup = {
@@ -15,7 +15,7 @@ function normalize(text: string): string {
 function definitionHaystack(definition: ShortcutDefinition, overrides: ShortcutOverrides): string {
   const keys = effectiveShortcutKeys(definition, overrides);
   const parts = [
-    definition.group,
+    shortcutGroupTitle(definition.group),
     definition.label,
     definition.description ?? "",
     keys,

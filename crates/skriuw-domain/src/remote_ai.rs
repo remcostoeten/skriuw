@@ -5,7 +5,10 @@ use thiserror::Error;
 use crate::{AiProviderError, AiProviderErrorCategory, AiRecoveryAction};
 
 pub const MAX_REMOTE_AI_LABEL_BYTES: usize = 128;
-pub const MAX_REMOTE_AI_CATALOG_MODELS: usize = 256;
+pub const MAX_REMOTE_AI_CATALOG_MODELS: usize = 1_024;
+/// The most models one provider listing carries. A listing this long may have
+/// been cut off, so it never removes a catalog model.
+pub const MAX_REMOTE_AI_LISTED_MODELS: usize = 256;
 pub const MAX_REMOTE_AI_CONTEXT_TOKENS: u32 = 16 * 1_024 * 1_024;
 pub const MAX_REMOTE_AI_PRICE_MICROS: u64 = 1_000_000_000;
 
@@ -69,6 +72,14 @@ pub struct RemoteAiModel {
     pub output_price_micros_per_mtok: u64,
 }
 
+/// A model named without its details, as the catalog's retired entries are.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RemoteAiModelRef {
+    pub provider_id: String,
+    pub model_id: String,
+}
+
 /// The repository-owned remote model catalog. Prices are integer micro-dollars
 /// per million tokens so the contract carries no floating-point money, and
 /// `pricing_as_of` lets the settings surface admit how old the figures are
@@ -79,6 +90,9 @@ pub struct RemoteAiCatalog {
     pub version: u32,
     pub pricing_as_of: String,
     pub models: Vec<RemoteAiModel>,
+    /// Models the upstream source marks as retired; the picker drops them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub deprecated: Vec<RemoteAiModelRef>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -143,7 +157,52 @@ impl RemoteAiCatalog {
             }
             seen.push(key);
         }
+        if self.deprecated.len() > MAX_REMOTE_AI_CATALOG_MODELS {
+            return Err(RemoteAiCatalogError::InvalidModelCount {
+                maximum: MAX_REMOTE_AI_CATALOG_MODELS,
+            });
+        }
+        for (index, model) in self.deprecated.iter().enumerate() {
+            if !valid_provider_identifier(&model.provider_id)
+                || !valid_provider_identifier(&model.model_id)
+            {
+                return Err(RemoteAiCatalogError::InvalidModel {
+                    index,
+                    field: "deprecated model id",
+                });
+            }
+        }
         Ok(())
+    }
+
+    #[must_use]
+    pub fn is_deprecated(&self, provider_id: &str, model_id: &str) -> bool {
+        self.deprecated
+            .iter()
+            .any(|model| model.provider_id == provider_id && model.model_id == model_id)
+    }
+
+    /// This shipped catalog updated by a served one. Served entries win, shipped
+    /// entries the served catalog does not know are kept because upstream
+    /// renames ids, and retired models are left out.
+    #[must_use]
+    pub fn overlaid(&self, served: &Self) -> Self {
+        let mut models = served.models.clone();
+        for model in &self.models {
+            let known = served.models.iter().any(|entry| {
+                entry.provider_id == model.provider_id && entry.model_id == model.model_id
+            });
+            if !known {
+                models.push(model.clone());
+            }
+        }
+        models.retain(|model| !served.is_deprecated(&model.provider_id, &model.model_id));
+        Self {
+            version: served.version,
+            pricing_as_of: served.pricing_as_of.clone(),
+            models,
+            deprecated: served.deprecated.clone(),
+        }
     }
 
     #[must_use]
@@ -237,21 +296,41 @@ pub struct RemoteAiModelDirectory {
 }
 
 impl RemoteAiModelDirectory {
+    /// A provider that listed its models decides which of them are offered,
+    /// with the catalog supplying labels and prices. A provider without a
+    /// listing offers its catalog entries. Retired models are never offered.
     #[must_use]
     pub fn merge(catalog: &RemoteAiCatalog, fetched: &[RemoteAiModelListing]) -> Self {
+        let listed: Vec<&RemoteAiModelListing> = fetched
+            .iter()
+            .filter(|listing| {
+                listing.validate().is_ok() && listing.source == RemoteAiModelSource::Fetched
+            })
+            .collect();
+        let dropped = |model: &RemoteAiModel| {
+            let mut reported = 0;
+            let mut includes_model = false;
+            for listing in &listed {
+                if listing.provider_id == model.provider_id {
+                    reported += 1;
+                    includes_model |= listing.model_id == model.model_id;
+                }
+            }
+            reported > 0 && reported < MAX_REMOTE_AI_LISTED_MODELS && !includes_model
+        };
         let mut models: Vec<RemoteAiModelListing> = catalog
             .models
             .iter()
+            .filter(|model| {
+                !catalog.is_deprecated(&model.provider_id, &model.model_id) && !dropped(model)
+            })
             .map(RemoteAiModelListing::from)
             .collect();
-        for listing in fetched {
-            if listing.validate().is_err() || listing.source != RemoteAiModelSource::Fetched {
-                continue;
-            }
+        for listing in listed {
             let known = models.iter().any(|model| {
                 model.provider_id == listing.provider_id && model.model_id == listing.model_id
             });
-            if !known {
+            if !known && !catalog.is_deprecated(&listing.provider_id, &listing.model_id) {
                 models.push(listing.clone());
             }
         }
@@ -410,6 +489,7 @@ mod tests {
             version: 1,
             pricing_as_of: "2026-08-01".into(),
             models,
+            deprecated: Vec::new(),
         }
     }
 
@@ -558,6 +638,49 @@ mod tests {
         );
 
         assert_eq!(directory.models.len(), 1);
+    }
+
+    fn reference(provider_id: &str, model_id: &str) -> super::RemoteAiModelRef {
+        super::RemoteAiModelRef {
+            provider_id: provider_id.into(),
+            model_id: model_id.into(),
+        }
+    }
+
+    #[test]
+    fn a_listing_removes_what_the_provider_stopped_listing() {
+        let directory = super::RemoteAiModelDirectory::merge(
+            &catalog(vec![
+                model("groq", "kept"),
+                model("groq", "gone"),
+                model("gemini", "unlisted-provider"),
+            ]),
+            &[fetched("groq", "kept")],
+        );
+
+        assert!(directory.contains("groq", "kept"));
+        assert!(!directory.contains("groq", "gone"));
+        assert!(directory.contains("gemini", "unlisted-provider"));
+    }
+
+    #[test]
+    fn a_served_catalog_updates_adds_and_retires_models() {
+        let shipped = catalog(vec![model("groq", "old"), model("groq", "renamed")]);
+        let mut served = catalog(vec![model("groq", "new")]);
+        served.version = 2;
+        served.deprecated = vec![reference("groq", "old")];
+
+        let effective = shipped.overlaid(&served);
+
+        assert_eq!(effective.version, 2);
+        let ids: Vec<&str> = effective
+            .models
+            .iter()
+            .map(|entry| entry.model_id.as_str())
+            .collect();
+        assert_eq!(ids, ["new", "renamed"]);
+        let listed = super::RemoteAiModelDirectory::merge(&effective, &[fetched("groq", "old")]);
+        assert!(!listed.contains("groq", "old"));
     }
 
     #[test]

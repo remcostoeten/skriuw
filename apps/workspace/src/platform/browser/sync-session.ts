@@ -1,8 +1,9 @@
 import type { SyncSessionPort } from "@/platform/ports/sync-session";
+import { t } from "@/shared/i18n/translate";
 
 const signedOut: SyncSessionPort = {
   baseUrl: () => {
-    throw new Error("Cloud sync is not configured in this build.");
+    throw new Error(t("sync.notConfigured"));
   },
   persistedToken: () => undefined,
   discardPersistedSession: () => {},

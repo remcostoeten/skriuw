@@ -2,7 +2,7 @@ use std::{
     env,
     error::Error,
     fs::{self, OpenOptions},
-    io::Write,
+    io::{Read, Write},
     path::{Path, PathBuf},
     process::ExitCode,
     time::{SystemTime, UNIX_EPOCH},
@@ -10,7 +10,8 @@ use std::{
 
 use serde_json::json;
 use skriuw_domain::{
-    NodePlacement, WorkspaceArchive, WorkspaceOperation, WorkspaceOperationEnvelope,
+    MAX_PORTABLE_ARCHIVE_BYTES, NodePlacement, WorkspaceArchive, WorkspaceOperation,
+    WorkspaceOperationEnvelope,
 };
 use skriuw_history::HistoryReader;
 use skriuw_history_git::GitHistoryReader;
@@ -214,19 +215,21 @@ fn run() -> Result<(), Box<dyn Error>> {
             let archive = storage.export_archive(now_ms()?)?;
             let mut bytes = serde_json::to_vec_pretty(&archive)?;
             bytes.push(b'\n');
+            if bytes.len() as u64 > MAX_PORTABLE_ARCHIVE_BYTES {
+                return Err(Diagnostic::new(
+                    DiagnosticContext::Recovery,
+                    DiagnosticCategory::InvalidInput,
+                    "workspace is larger than the 2 GiB portable archive limit; keep a database backup instead",
+                )
+                .into());
+            }
             write_new(&archive_path, &bytes)?;
             println!("exported {} to {}", path.display(), archive_path.display());
         }
         "import" => {
             let path = required_path(arguments.next())?;
             let archive_path = required_path(arguments.next())?;
-            let raw = fs::read(&archive_path).map_err(|_| {
-                Diagnostic::new(
-                    DiagnosticContext::Recovery,
-                    DiagnosticCategory::Backend,
-                    "workspace archive could not be read",
-                )
-            })?;
+            let raw = read_archive(&archive_path)?;
             let archive = serde_json::from_slice::<WorkspaceArchive>(&raw).map_err(|_| {
                 Diagnostic::new(
                     DiagnosticContext::Recovery,
@@ -521,6 +524,33 @@ Footnote source[^1].
 [^1]: Never silently transformed.
 ```
 "#;
+
+fn read_archive(path: &Path) -> Result<Vec<u8>, Diagnostic> {
+    let unreadable = || {
+        Diagnostic::new(
+            DiagnosticContext::Recovery,
+            DiagnosticCategory::Backend,
+            "workspace archive could not be read",
+        )
+    };
+    if !fs::metadata(path).map_err(|_| unreadable())?.is_file() {
+        return Err(unreadable());
+    }
+    let mut bytes = Vec::new();
+    fs::File::open(path)
+        .map_err(|_| unreadable())?
+        .take(MAX_PORTABLE_ARCHIVE_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| unreadable())?;
+    if bytes.len() as u64 > MAX_PORTABLE_ARCHIVE_BYTES {
+        return Err(Diagnostic::new(
+            DiagnosticContext::Recovery,
+            DiagnosticCategory::InvalidInput,
+            "workspace archive is larger than the 2 GiB limit",
+        ));
+    }
+    Ok(bytes)
+}
 
 fn write_new(path: &Path, bytes: &[u8]) -> Result<(), Box<dyn Error>> {
     ensure_parent(path)?;

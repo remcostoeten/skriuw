@@ -1,0 +1,39 @@
+MIME-Version: 1.0
+Content-Type: multipart/related;
+	boundary="----=_NextPart_01DA0000.SKRIUW00"
+
+This document is a Single File Web Page, also known as a Web Archive file.
+
+------=_NextPart_01DA0000.SKRIUW00
+Content-Location: file:///C:/Export/Sprint.htm
+Content-Transfer-Encoding: quoted-printable
+Content-Type: text/html; charset="us-ascii"
+
+<html xmlns=3D"http://www.w3.org/TR/REC-html40">
+<head>
+<meta name=3DProgId content=3DOneNote.File>
+<meta name=3DGenerator content=3D"Microsoft OneNote 15">
+</head>
+<body lang=3Den-US>
+<p style=3D'margin:0in;font-size:20.0pt'>Sprint review</p>
+<p style=3D'margin:0in'>Caf=C3=A9 notes with <span style=3D'font-weight:bold=
+'>bold</span> and <span style=3D'font-style:italic'>slanted</span> text.</p>
+<ul>
+ <li><span>Ship the importer</span></li>
+ <li><span>Write the guide</span></li>
+</ul>
+<!--[if gte vml 1]><v:shape><v:imagedata src=3D"Sprint_files/image001.png"/>=
+</v:shape><![endif]--><![if !vml]><img width=3D1 height=3D1
+src=3D"Sprint_files/image001.png" alt=3D"Burndown"><![endif]>
+</body>
+</html>
+
+------=_NextPart_01DA0000.SKRIUW00
+Content-Location: file:///C:/Export/Sprint_files/image001.png
+Content-Transfer-Encoding: base64
+Content-Type: image/png
+
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6
+kgAAAABJRU5ErkJggg==
+
+------=_NextPart_01DA0000.SKRIUW00--

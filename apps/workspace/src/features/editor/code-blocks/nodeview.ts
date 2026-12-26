@@ -11,7 +11,7 @@ import { canFormatCode, formatCode, mapOffsetAcrossFormat } from "./format";
 import { CODE_LANGUAGES, codeLanguageLabel } from "./highlight";
 import {
   MERMAID_FAMILY_LABELS,
-  MERMAID_UNSUPPORTED_NOTE,
+  mermaidUnsupportedNote,
   detectMermaidFamily,
   isMermaidFence,
   primaryFontFamily,
@@ -21,8 +21,8 @@ import {
   type MermaidRenderer,
   type MermaidRenderResult,
 } from "../diagrams/mermaid-render";
+import { t } from "@/shared/i18n/translate";
 
-const LANGUAGE_MENU_LABEL = "Code language";
 const TYPE_AHEAD_RESET_MS = 700;
 const MERMAID_RERENDER_DEBOUNCE_MS = 250;
 
@@ -100,7 +100,6 @@ export async function writeCodeBlockClipboard(
 
 const LANGUAGE_MENU_EVENT = "skriuw:code-block-language-menu";
 const FORMAT_EVENT = "skriuw:code-block-format";
-const FORMAT_LABEL = "Format";
 
 /**
  * @name codeBlockAtSelection
@@ -314,23 +313,23 @@ export function createCodeBlockNodeView(
   const copy = document.createElement("button");
   copy.type = "button";
   copy.className = "code-block-copy";
-  copy.textContent = "Copy";
-  copy.setAttribute("aria-label", "Copy code");
+  copy.textContent = t("editor.copy");
+  copy.setAttribute("aria-label", t("editor.copyCode"));
   const formatButton = document.createElement("button");
   formatButton.type = "button";
   formatButton.className = "code-block-format";
-  formatButton.textContent = FORMAT_LABEL;
-  formatButton.setAttribute("aria-label", "Format code");
+  formatButton.textContent = t("editor.format");
+  formatButton.setAttribute("aria-label", t("editor.formatCode"));
   formatButton.hidden = true;
   const menu = document.createElement("ul");
   menu.className = "code-block-language-menu";
   menu.id = `code-block-language-menu-${++menuSequence}`;
   menu.setAttribute("role", "listbox");
   menu.setAttribute("tabindex", "-1");
-  menu.setAttribute("aria-label", LANGUAGE_MENU_LABEL);
+  menu.setAttribute("aria-label", t("editor.codeLanguage"));
   trigger.setAttribute("aria-haspopup", "listbox");
   trigger.setAttribute("aria-controls", menu.id);
-  trigger.setAttribute("aria-label", LANGUAGE_MENU_LABEL);
+  trigger.setAttribute("aria-label", t("editor.codeLanguage"));
   const modeToggle = document.createElement("button");
   modeToggle.type = "button";
   modeToggle.className = "code-block-mode";
@@ -338,8 +337,8 @@ export function createCodeBlockNodeView(
   const expand = document.createElement("button");
   expand.type = "button";
   expand.className = "code-block-expand";
-  expand.textContent = "Expand";
-  expand.setAttribute("aria-label", "Expand diagram");
+  expand.textContent = t("editor.expand");
+  expand.setAttribute("aria-label", t("editor.expandDiagram"));
   expand.hidden = true;
   toolbar.append(trigger, formatButton, copy, menu, modeToggle, expand);
   const preview = document.createElement("div");
@@ -355,7 +354,7 @@ export function createCodeBlockNodeView(
   const note = document.createElement("div");
   note.className = "mermaid-note";
   note.contentEditable = "false";
-  note.textContent = MERMAID_UNSUPPORTED_NOTE;
+  note.textContent = mermaidUnsupportedNote();
   note.hidden = true;
   dom.append(toolbar, preview, contentDOM, error, note);
   let copyReset: number | null = null;
@@ -420,7 +419,10 @@ export function createCodeBlockNodeView(
       delete dom.dataset.mermaid;
     }
     preview.hidden = !showPreview;
-    preview.setAttribute("aria-label", `${MERMAID_FAMILY_LABELS[family]} preview`);
+    preview.setAttribute(
+      "aria-label",
+      t("editor.diagramPreviewLabel", { family: MERMAID_FAMILY_LABELS[family] }),
+    );
     if (showPreview) {
       contentDOM.dataset.collapsed = "true";
       dom.contentEditable = "false";
@@ -429,10 +431,10 @@ export function createCodeBlockNodeView(
       dom.contentEditable = "inherit";
     }
     modeToggle.hidden = !renderable;
-    modeToggle.textContent = mode === "preview" ? "Source" : "Preview";
+    modeToggle.textContent = mode === "preview" ? t("editor.source") : t("editor.preview");
     modeToggle.setAttribute(
       "aria-label",
-      mode === "preview" ? "Show diagram source" : "Show diagram preview",
+      mode === "preview" ? t("editor.showDiagramSource") : t("editor.showDiagramPreview"),
     );
     expand.hidden = !renderable || renderedSvg === null;
     note.hidden = !(isMermaid() && !renderable);
@@ -573,12 +575,15 @@ export function createCodeBlockNodeView(
     const dialog = document.createElement("dialog");
     if (typeof dialog.showModal !== "function") return;
     dialog.className = "mermaid-expand";
-    dialog.setAttribute("aria-label", `${MERMAID_FAMILY_LABELS[family]}, expanded`);
+    dialog.setAttribute(
+      "aria-label",
+      t("editor.diagramExpanded", { family: MERMAID_FAMILY_LABELS[family] }),
+    );
     const close = document.createElement("button");
     close.type = "button";
     close.className = "mermaid-expand-close";
-    close.textContent = "Close";
-    close.setAttribute("aria-label", "Close expanded diagram");
+    close.textContent = t("editor.close");
+    close.setAttribute("aria-label", t("editor.closeExpandedDiagram"));
     const canvas = document.createElement("div");
     canvas.className = "mermaid-expand-canvas";
     canvas.innerHTML = renderedSvg;
@@ -798,11 +803,11 @@ export function createCodeBlockNodeView(
 
   copy.addEventListener("click", () => {
     void writeCodeBlockClipboard(codeBlockClipboardText(node)).then((copied) => {
-      copy.textContent = copied ? "Copied" : "Copy unavailable";
+      copy.textContent = copied ? t("editor.copied") : t("editor.copyUnavailable");
       if (copyReset !== null) window.clearTimeout(copyReset);
       copyReset = window.setTimeout(() => {
         copyReset = null;
-        copy.textContent = "Copy";
+        copy.textContent = t("editor.copy");
       }, 1_500);
     });
   });
@@ -814,7 +819,7 @@ export function createCodeBlockNodeView(
     if (formatReset !== null) window.clearTimeout(formatReset);
     formatReset = window.setTimeout(() => {
       formatReset = null;
-      formatButton.textContent = FORMAT_LABEL;
+      formatButton.textContent = t("editor.format");
       formatButton.removeAttribute("title");
     }, 1_500);
   }
@@ -845,12 +850,15 @@ export function createCodeBlockNodeView(
           }
           view.dispatch(tr);
         }
-        showFormatResult("Formatted", null);
+        showFormatResult(t("editor.formatted"), null);
       },
       (error: unknown) => {
         formatting = false;
         if (destroyed) return;
-        showFormatResult("Can't format", error instanceof Error ? error.message : String(error));
+        showFormatResult(
+          t("editor.cannotFormat"),
+          error instanceof Error ? error.message : String(error),
+        );
       },
     );
   }

@@ -1,3 +1,5 @@
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { useCloudSession } from "@/features/auth/cloud-session";
 import { updateSetting } from "@/features/settings/update-settings";
@@ -53,16 +55,42 @@ import { accountDisplayName, accountInitials } from "@/features/auth/account-ide
 import { railActiveClass, railIconButtonClass, railInactiveClass } from "../rail";
 import { selectFacehashAvatar, selectTheme } from "@/features/settings/selectors";
 import type { SectionId } from "@/features/settings-dialog/sections";
-import { syncSummary, syncTone } from "@/features/sync/status";
+import { syncSummary } from "@/features/sync/status";
+import { syncTone } from "@skriuw/renderer-core/sync/status";
 import { SYNC_POLL_AMBIENT_MS, useWorkspaceSync } from "@/features/sync/use-workspace-sync";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 
 const TRANSFER_COMMANDS = [
-  { id: "import-markdown-file", label: "Import markdown file…" },
-  { id: "import-markdown", label: "Import notes from folder…" },
-  { id: "import-provider-export", label: "Import provider export…" },
-  { id: "export-note-markdown", label: "Export note as Markdown…" },
-  { id: "export-workspace-markdown", label: "Export workspace…" },
+  {
+    id: "import-markdown-file",
+    get label() {
+      return t("navigation.importMarkdownFile");
+    },
+  },
+  {
+    id: "import-markdown",
+    get label() {
+      return t("navigation.importFolder");
+    },
+  },
+  {
+    id: "import-provider-export",
+    get label() {
+      return t("navigation.importProvider");
+    },
+  },
+  {
+    id: "export-note-markdown",
+    get label() {
+      return t("navigation.exportNote");
+    },
+  },
+  {
+    id: "export-workspace-markdown",
+    get label() {
+      return t("navigation.exportWorkspace");
+    },
+  },
 ] as const;
 
 const MENU_SHORTCUT_IDS = ["openSettings", "showShortcutHelp"] as const;
@@ -192,6 +220,7 @@ export function AccountMenu({
   settingsOpen,
   signedOutSettings = true,
 }: Props) {
+  const t = useT();
   const { user } = useCloudSession();
   const sync = useWorkspaceSync(SYNC_POLL_AMBIENT_MS);
   const theme = useRendererSelector(store, selectTheme);
@@ -205,11 +234,11 @@ export function AccountMenu({
       return null;
     }
     return (
-      <Tooltip label="Settings" side="right" shortcut={hints.openSettings}>
+      <Tooltip label={t("navigation.settings")} side="right" shortcut={hints.openSettings}>
         <button
           type="button"
           className={cn(railIconButtonClass, settingsOpen ? railActiveClass : railInactiveClass)}
-          aria-label="Settings"
+          aria-label={t("navigation.settings")}
           aria-haspopup="dialog"
           aria-expanded={settingsOpen}
           onClick={() => onOpenSettings("appearance")}
@@ -230,7 +259,7 @@ export function AccountMenu({
     : sync.status.state === "blocked"
       ? sync.retry
       : null;
-  const syncActionLabel = sync.signInRequired ? "Sign in" : "Retry sync";
+  const syncActionLabel = sync.signInRequired ? t("navigation.signIn") : t("navigation.retrySync");
   const activePanel = compact ? panel : "root";
 
   return (
@@ -243,7 +272,7 @@ export function AccountMenu({
             "hover:border-foreground/35 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground",
             "data-[state=open]:border-foreground/35 data-[state=open]:bg-sidebar-accent/75 data-[state=open]:text-sidebar-accent-foreground",
           )}
-          aria-label={`Account: ${name}`}
+          aria-label={t("navigation.accountNamed", { name })}
         >
           <AccountAvatar seed={user.id} initials={initials} facehash={facehash} />
           <span
@@ -316,19 +345,19 @@ export function AccountMenu({
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => onOpenSettings("appearance")}>
               <SettingsIcon size={15} className="shrink-0" aria-hidden="true" />
-              Settings
+              {t("navigation.settings")}
               {hints.openSettings ? <DropdownMenuShortcut keys={hints.openSettings} /> : null}
             </DropdownMenuItem>
             {compact ? (
               <PanelLinkRow panel="appearance" detail={activeThemeLabel(theme)} onOpen={setPanel}>
                 <PaletteIcon size={15} className="shrink-0" aria-hidden="true" />
-                Appearance
+                {t("navigation.appearance")}
               </PanelLinkRow>
             ) : (
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>
                   <PaletteIcon size={15} className="shrink-0" aria-hidden="true" />
-                  Appearance
+                  {t("navigation.appearance")}
                   <span className="ml-auto truncate pl-2 text-[11px] text-foreground/45">
                     {activeThemeLabel(theme)}
                   </span>
@@ -341,7 +370,7 @@ export function AccountMenu({
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={onShowShortcutHelp}>
               <KeyboardIcon size={15} className="shrink-0" aria-hidden="true" />
-              Keyboard shortcuts
+              {t("navigation.keyboardShortcuts")}
               {hints.showShortcutHelp ? (
                 <DropdownMenuShortcut keys={hints.showShortcutHelp} />
               ) : null}
@@ -349,13 +378,13 @@ export function AccountMenu({
             {compact ? (
               <PanelLinkRow panel="transfer" onOpen={setPanel}>
                 <ArrowUpDownIcon size={15} className="shrink-0" aria-hidden="true" />
-                Import and export
+                {t("navigation.importAndExport")}
               </PanelLinkRow>
             ) : (
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>
                   <ArrowUpDownIcon size={15} className="shrink-0" aria-hidden="true" />
-                  Import and export
+                  {t("navigation.importAndExport")}
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent className="w-[236px]">
                   <TransferItems onRunCommand={onRunCommand} isCommandEnabled={isCommandEnabled} />
@@ -368,26 +397,26 @@ export function AccountMenu({
               }}
             >
               <ImageIcon size={15} className="shrink-0" aria-hidden="true" />
-              Media library
+              {t("navigation.mediaLibrary")}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => onOpenSettings("data")}>
               <DatabaseIcon size={15} className="shrink-0" aria-hidden="true" />
-              Data and recovery
+              {t("navigation.dataAndRecovery")}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => onOpenSettings("about")}>
               <InfoIcon size={15} className="shrink-0" aria-hidden="true" />
-              Help and feedback
+              {t("navigation.helpAndFeedback")}
             </DropdownMenuItem>
             {installable ? (
               <DropdownMenuItem onSelect={() => void promptInstall()}>
                 <DownloadIcon size={15} className="shrink-0" aria-hidden="true" />
-                Install Skriuw
+                {t("navigation.install")}
               </DropdownMenuItem>
             ) : null}
             <DropdownMenuSeparator />
             <DropdownMenuItem danger onSelect={sync.signOut}>
               <LogOutIcon size={15} className="shrink-0" aria-hidden="true" />
-              Sign out
+              {t("navigation.signOut")}
             </DropdownMenuItem>
           </>
         ) : null}

@@ -204,7 +204,9 @@ impl MaintenanceCoordinator {
                         "backup image data is incomplete",
                     )
                 })?;
-            let stored = destination.put(&bytes).map_err(image_store_error)?;
+            let stored = destination
+                .put_recorded(&bytes, &image.mime_type)
+                .map_err(image_store_error)?;
             if stored.content_hash != image.content_hash
                 || stored.mime_type != image.mime_type
                 || stored.byte_size as i64 != image.byte_size

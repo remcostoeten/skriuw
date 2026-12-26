@@ -8,13 +8,39 @@ import type { CalendarViewName } from "@skriuw/renderer-core/calendar/route";
 
 export type CalendarTitle = { main: string; detail: string };
 
-const DAY_MONTH = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
-const WEEKDAY_DAY_MONTH = new Intl.DateTimeFormat("en-GB", {
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-});
-const MONTH = new Intl.DateTimeFormat("en-GB", { month: "long" });
+export type CalendarTitleWording = {
+  locale: string;
+  week: (week: number) => string;
+  agenda: string;
+  from: (date: string) => string;
+};
+
+const ENGLISH_TITLE_WORDING: CalendarTitleWording = {
+  locale: "en-GB",
+  week: (week) => `Week ${week}`,
+  agenda: "Agenda",
+  from: (date) => `from ${date}`,
+};
+
+type TitleFormatters = Record<"dayMonth" | "weekdayDayMonth" | "month", Intl.DateTimeFormat>;
+
+const titleFormatters = new Map<string, TitleFormatters>();
+
+function formattersFor(locale: string): TitleFormatters {
+  const existing = titleFormatters.get(locale);
+  if (existing) return existing;
+  const created = {
+    dayMonth: new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }),
+    weekdayDayMonth: new Intl.DateTimeFormat(locale, {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+    }),
+    month: new Intl.DateTimeFormat(locale, { month: "long" }),
+  };
+  titleFormatters.set(locale, created);
+  return created;
+}
 
 /**
  * @name isoWeekNumber
@@ -35,18 +61,18 @@ export function isoWeekNumber(key: DateKey): number {
   return 1 + Math.round((days - 3 + ((firstThursday.getDay() + 6) % 7)) / 7);
 }
 
-function weekRange(start: DateKey): string {
+function weekRange(start: DateKey, { dayMonth }: TitleFormatters): string {
   const end = shiftDay(start, 6);
   const first = parseDateKey(start);
   const last = parseDateKey(end);
   if (first.getMonth() === last.getMonth()) {
-    return `${first.getDate()} – ${DAY_MONTH.format(last)}`;
+    return `${first.getDate()} – ${dayMonth.format(last)}`;
   }
-  return `${DAY_MONTH.format(first)} – ${DAY_MONTH.format(last)}`;
+  return `${dayMonth.format(first)} – ${dayMonth.format(last)}`;
 }
 
-function weekdayDayMonth(key: DateKey): string {
-  return WEEKDAY_DAY_MONTH.format(parseDateKey(key)).replace(",", "");
+function weekdayDayMonth(key: DateKey, formatters: TitleFormatters): string {
+  return formatters.weekdayDayMonth.format(parseDateKey(key)).replace(",", "");
 }
 
 /**
@@ -54,19 +80,24 @@ function weekdayDayMonth(key: DateKey): string {
  * @description The toolbar title of a calendar view, with its lighter second part.
  * @example calendarTitle("week", "2026-11-30") // { main: "30 Nov – 6 Dec", detail: "Week 49" }
  */
-export function calendarTitle(view: CalendarViewName, date: DateKey): CalendarTitle {
+export function calendarTitle(
+  view: CalendarViewName,
+  date: DateKey,
+  wording: CalendarTitleWording = ENGLISH_TITLE_WORDING,
+): CalendarTitle {
   const parsed = parseDateKey(date);
+  const formatters = formattersFor(wording.locale);
   switch (view) {
     case "week": {
       const start = weekStart(date);
-      return { main: weekRange(start), detail: `Week ${isoWeekNumber(start)}` };
+      return { main: weekRange(start, formatters), detail: wording.week(isoWeekNumber(start)) };
     }
     case "month":
-      return { main: MONTH.format(parsed), detail: `${parsed.getFullYear()}` };
+      return { main: formatters.month.format(parsed), detail: `${parsed.getFullYear()}` };
     case "day":
-      return { main: weekdayDayMonth(date), detail: `${parsed.getFullYear()}` };
+      return { main: weekdayDayMonth(date, formatters), detail: `${parsed.getFullYear()}` };
     case "agenda":
-      return { main: "Agenda", detail: `from ${weekdayDayMonth(date)}` };
+      return { main: wording.agenda, detail: wording.from(weekdayDayMonth(date, formatters)) };
   }
 }
 

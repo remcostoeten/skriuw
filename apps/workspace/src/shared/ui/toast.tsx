@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useState } from "react";
 import { MotionConfig } from "motion/react";
 import { Notifier, notify } from "@remcostoeten/notifier";
@@ -108,6 +109,7 @@ type HostProps = {
 };
 
 export function ToastHost({ visible = true }: HostProps) {
+  const t = useT();
   const [, rerender] = useState(0);
   function undoLatestAction(): void {
     const current = actionableToast;
@@ -122,7 +124,7 @@ export function ToastHost({ visible = true }: HostProps) {
     "mod+shift+z",
     undoLatestAction,
     {
-      description: "Undo latest notification action",
+      description: t("settings.undoLatest"),
       disabled: actionableToast === null,
       preventDefault: true,
     },

@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import {
   QUIT_ACTION_ID,
   normalizeRegistryCombo,
@@ -72,7 +73,7 @@ export function findShortcutConflict(
   conditions: ShortcutConditions = {},
 ): ShortcutConflict | null {
   if (holdKey !== null && sameCombo(holdKey, combo)) {
-    return { actionId: QUIT_ACTION_ID, label: "Hold to quit", slot: "hold" };
+    return { actionId: QUIT_ACTION_ID, label: t("settingsShortcuts.holdToQuit"), slot: "hold" };
   }
   const target = shortcutDefinition(actionId);
   return (

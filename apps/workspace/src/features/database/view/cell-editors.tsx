@@ -13,6 +13,7 @@ import type { CellInput } from "@skriuw/renderer-core/database/writes";
 import type { NotePropertyType } from "@skriuw/renderer-core/properties/types";
 import type { PersonRecord } from "@skriuw/renderer-core/references/types";
 import { parseOptionalNumber } from "@/features/note-chrome/property-editing";
+import { useT } from "@/shared/i18n/use-t";
 import { CheckIcon, PlusIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { OptionLabel } from "./option-pill";
@@ -107,6 +108,7 @@ function inputType(type: NotePropertyType): string {
  * discards, and an invalid number stays open with the field marked.
  */
 function TextCellEditor({ column, row, initialText, onCommit, onClose }: EditorProps) {
+  const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
   const settled = useRef(false);
   const [draft, setDraft] = useState(() => initialText ?? currentText(row, column));
@@ -140,7 +142,10 @@ function TextCellEditor({ column, row, initialText, onCommit, onClose }: EditorP
       ref={inputRef}
       type={inputType(column.type)}
       inputMode={column.type === "number" ? "decimal" : undefined}
-      aria-label={`${column.name} for ${row.title || "Untitled"}`}
+      aria-label={t("database.columnFor", {
+        column: column.name,
+        title: row.title || t("database.untitled"),
+      })}
       aria-invalid={invalid}
       value={draft}
       onChange={(event) => {
@@ -257,6 +262,7 @@ function Picker({
   onChoose,
   onClose,
 }: PickerProps) {
+  const t = useT();
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const { panelRef, position } = usePickerPosition(anchor);
@@ -348,7 +354,7 @@ function Picker({
                 <>
                   <PlusIcon size={12} className="shrink-0" aria-hidden="true" />
                   <span className="min-w-0 truncate">
-                    Create <span className="text-foreground">{item.label}</span>
+                    {t("database.create")} <span className="text-foreground">{item.label}</span>
                   </span>
                 </>
               ) : (
@@ -382,6 +388,7 @@ function Picker({
  * this note has never seen it.
  */
 function OptionPicker({ column, row, anchor, onCommit, onClose }: EditorProps) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const labels = selectedLabels(row, column);
   const selected = new Set(labels.map(foldOptionLabel));
@@ -416,14 +423,17 @@ function OptionPicker({ column, row, anchor, onCommit, onClose }: EditorProps) {
 
   return (
     <Picker
-      label={`${column.name} for ${row.title || "Untitled"}`}
+      label={t("database.columnFor", {
+        column: column.name,
+        title: row.title || t("database.untitled"),
+      })}
       anchor={anchor}
       items={items}
       selected={selected}
       multiple={multiple}
       query={query}
-      placeholder="Search or create an option"
-      emptyLabel="Type to create an option"
+      placeholder={t("database.searchOrCreate")}
+      emptyLabel={t("database.typeToCreate")}
       onQuery={setQuery}
       onChoose={choose}
       onClose={onClose}
@@ -432,6 +442,7 @@ function OptionPicker({ column, row, anchor, onCommit, onClose }: EditorProps) {
 }
 
 function PersonPicker({ column, row, people, anchor, onCommit, onClose }: EditorProps) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const ids = selectedPeople(row, column);
   const selected = new Set(ids);
@@ -449,14 +460,17 @@ function PersonPicker({ column, row, people, anchor, onCommit, onClose }: Editor
 
   return (
     <Picker
-      label={`${column.name} for ${row.title || "Untitled"}`}
+      label={t("database.columnFor", {
+        column: column.name,
+        title: row.title || t("database.untitled"),
+      })}
       anchor={anchor}
       items={items}
       selected={selected}
       multiple
       query={query}
-      placeholder="Search people"
-      emptyLabel={people.size === 0 ? "No people in this workspace" : "No matches"}
+      placeholder={t("database.searchPeople")}
+      emptyLabel={people.size === 0 ? t("database.noPeople") : t("database.noMatches")}
       onQuery={setQuery}
       onChoose={choose}
       onClose={onClose}

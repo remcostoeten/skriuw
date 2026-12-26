@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Skriuw Web Clipper",
+  "version": "0.1.0",
+  "description": "Clip a page or a selection into the Skriuw desktop app.",
+  "minimum_chrome_version": "116",
+  "permissions": ["activeTab", "contextMenus", "scripting", "storage"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "service_worker": "src/background.js", "type": "module" },
+  "action": { "default_title": "Clip to Skriuw", "default_popup": "src/popup.html" },
+  "options_ui": { "page": "src/options.html", "open_in_tab": true },
+  "commands": {
+    "clip-page": {
+      "suggested_key": { "default": "Alt+Shift+S" },
+      "description": "Clip the current page to Skriuw"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  }
+}

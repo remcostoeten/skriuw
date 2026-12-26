@@ -4,6 +4,7 @@ import { sentinelClient } from "@better-auth/infra/client";
 import { createAuthClient } from "better-auth/react";
 import { leaveAccountWorkspace } from "@/platform/runtime/commands";
 import { hasTauriRuntime } from "@/platform/runtime/runtime";
+import { t } from "@/shared/i18n/translate";
 import { showToast } from "@/shared/ui/toast";
 import { accountLifecycle } from "../account-lifecycle";
 import { authConfiguration } from "../config";
@@ -18,13 +19,6 @@ import {
   refreshSessionState,
   rememberSessionToken,
 } from "../session";
-
-export const KEYRING_UNAVAILABLE_MESSAGE =
-  "The system keyring is unavailable. Sync stops when you restart Skriuw.";
-export const SIGN_OUT_REVOKE_FAILED_MESSAGE =
-  "Signed out on this device, but the cloud session could not be ended.";
-export const SIGN_OUT_UNSAVED_MESSAGE =
-  "Signed out, but your latest edits could not be saved. This window stays open so you keep them.";
 
 /**
  * @name signInCallbackPath
@@ -57,7 +51,7 @@ function unavailableAdapter(): AuthAdapter {
         success: false,
         error: {
           code: "server_error",
-          message: "Cloud sign-in is not configured for this build.",
+          message: t("auth.notConfigured"),
           target: "form",
         },
       };
@@ -95,7 +89,7 @@ export async function leaveSignedOutWorkspace(leave: () => Promise<void>): Promi
     await accountLifecycle().flushPendingWork();
   } catch (error) {
     console.error("pending work failed before leaving the account workspace", error);
-    showToast({ message: SIGN_OUT_UNSAVED_MESSAGE, durationMs: 10_000 });
+    showToast({ message: t("auth.signOutUnsaved"), durationMs: 10_000 });
     return;
   }
   await leave();
@@ -120,7 +114,7 @@ function configuredAdapter(baseURL: string): AuthAdapter {
         issuedToken = received;
         const { persisted } = await rememberSessionToken(received);
         if (!persisted) {
-          showToast({ message: KEYRING_UNAVAILABLE_MESSAGE, durationMs: 10_000 });
+          showToast({ message: t("auth.keyringUnavailable"), durationMs: 10_000 });
         }
         refreshSessionState();
       },
@@ -140,12 +134,12 @@ function configuredAdapter(baseURL: string): AuthAdapter {
     const link = pendingLink;
     pendingLink = null;
     if (!link || !issuedToken) return;
-    const name = PROVIDER_NAMES[link.provider];
+    const name = PROVIDER_NAMES[link.provider] ?? link.provider;
     const linked = await linkProvider(baseURL, issuedToken, link.token);
     showToast({
       message: linked
-        ? `${name} is connected. You can use it to sign in from now on.`
-        : `You are signed in, but ${name} could not be connected.`,
+        ? t("auth.providerConnected", { provider: name })
+        : t("auth.providerNotConnected", { provider: name }),
     });
   }
 
@@ -159,7 +153,7 @@ function configuredAdapter(baseURL: string): AuthAdapter {
     async signInWithOAuth(provider) {
       if (!isSupportedProvider(provider)) {
         return oauthFailureResult(
-          oauthFailure("provider_unavailable", "That provider is not supported."),
+          oauthFailure("provider_unavailable", t("auth.providerUnsupported")),
         );
       }
       pendingLink = null;
@@ -173,7 +167,7 @@ function configuredAdapter(baseURL: string): AuthAdapter {
       issuedToken = outcome.token;
       const { persisted } = await rememberSessionToken(outcome.token);
       if (!persisted) {
-        showToast({ message: KEYRING_UNAVAILABLE_MESSAGE, durationMs: 10_000 });
+        showToast({ message: t("auth.keyringUnavailable"), durationMs: 10_000 });
       }
       refreshSessionState();
       return { success: true };
@@ -194,7 +188,7 @@ function configuredAdapter(baseURL: string): AuthAdapter {
         refreshSessionState();
       }
       if (!revoked) {
-        showToast({ message: SIGN_OUT_REVOKE_FAILED_MESSAGE, durationMs: 10_000 });
+        showToast({ message: t("auth.signOutRevokeFailed"), durationMs: 10_000 });
       }
       await leaveSignedOutWorkspace(leaveAccountWorkspace);
       return { success: true };

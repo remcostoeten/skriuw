@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   MAX_RECORDING_SECONDS,
@@ -31,12 +32,12 @@ function supportedRecorderMimeType(): string | null {
 
 function recorderError(reason: unknown): string {
   if (reason instanceof DOMException && reason.name === "NotAllowedError") {
-    return "Microphone access was denied. Allow it and try again.";
+    return t("ai.micDenied");
   }
   if (reason instanceof DOMException && reason.name === "NotFoundError") {
-    return "No microphone was found on this device.";
+    return t("ai.micMissing");
   }
-  return "The microphone could not be started.";
+  return t("ai.micFailed");
 }
 
 /**
@@ -119,7 +120,7 @@ export function useVoiceRecorder(onAutoStop: (recording: VoiceRecording) => void
         recording: false,
         paused: false,
         seconds: 0,
-        error: "Audio recording is not supported in this environment.",
+        error: t("ai.recordingUnsupported"),
       });
       return;
     }

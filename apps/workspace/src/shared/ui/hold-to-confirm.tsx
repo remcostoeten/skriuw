@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@skriuw/shared/helpers/cn";
+import { useT } from "@/shared/i18n/use-t";
 
 type Phase = "idle" | "holding" | "hint";
 
@@ -37,10 +38,11 @@ export function HoldToConfirm({
   onKeyboardActivate,
   children,
   className,
-  holdLabel = "Hold to delete",
-  holdingLabel = "Keep holding",
+  holdLabel,
+  holdingLabel,
   durationMs = 900,
 }: Props) {
+  const t = useT();
   const [phase, setPhase] = useState<Phase>("idle");
   const holdTimer = useRef<number | null>(null);
   const hintTimer = useRef<number | null>(null);
@@ -75,7 +77,11 @@ export function HoldToConfirm({
   }
 
   const holding = phase === "holding";
-  const label = holding ? holdingLabel : phase === "hint" ? holdLabel : null;
+  const label = holding
+    ? (holdingLabel ?? t("shared.keepHolding"))
+    : phase === "hint"
+      ? (holdLabel ?? t("shared.holdToDelete"))
+      : null;
 
   return (
     <span className="relative inline-flex">

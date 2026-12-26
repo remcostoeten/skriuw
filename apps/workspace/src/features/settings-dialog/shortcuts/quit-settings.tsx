@@ -1,3 +1,5 @@
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { useRef } from "react";
 import type { MutableRefObject } from "react";
 import { formatShortcut } from "@remcostoeten/use-shortcut/formatter";
@@ -36,7 +38,6 @@ import {
   SettingsRow,
   settingsToggleInput,
 } from "@/shared/ui/settings-controls";
-import { settingsCopy } from "@/shared/ui/settings-copy";
 import { ShortcutRecorder } from "@/shared/ui/shortcut-recorder";
 import type { ShortcutRecorderHandle } from "@/shared/ui/shortcut-recorder";
 
@@ -53,18 +54,22 @@ const QUIT_DEFINITION = shortcutDefinition(QUIT_ACTION_ID);
 
 function conflictMessage(conflict: ShortcutConflict): string {
   return conflict.slot === "secondary"
-    ? `Already an alternate for “${conflict.label}”`
-    : `Already used by “${conflict.label}”`;
+    ? t("settingsShortcuts.alreadyAlternate", { label: conflict.label })
+    : t("settingsShortcuts.alreadyUsed", { label: conflict.label });
 }
 
 function quitTakesOverNote(conflict: ShortcutConflict | null, combo: string): string {
   if (conflict === null) {
-    return settingsCopy.shortcuts.twoOrThreeKeysHoldingCtrl;
+    return t("settingsShortcuts.twoOrThreeKeysHoldingCtrl");
   }
-  return `“${conflict.label}” is unbound while Quit uses ${formatShortcut(combo)}.`;
+  return t("settingsShortcuts.unboundByQuit", {
+    label: conflict.label,
+    keys: formatShortcut(combo),
+  });
 }
 
 export function QuitSettings({ store, overrides, storedOverrides, recordingCountRef }: Props) {
+  const t = useT();
   const quitEnabled = useRendererSelector(store, selectQuitShortcutEnabled);
   const holdEnabled = useRendererSelector(store, selectQuitHoldEnabled);
   const holdKey = useRendererSelector(store, selectStoredQuitHoldKey);
@@ -81,7 +86,7 @@ export function QuitSettings({ store, overrides, storedOverrides, recordingCount
       return error;
     }
     if (liveHoldKey !== null && sameCombo(liveHoldKey, combo)) {
-      return settingsCopy.shortcuts.reservedForHoldToQuit;
+      return t("settingsShortcuts.reservedForHoldToQuit");
     }
     if (sameCombo(combo, quitKeys)) {
       return null;
@@ -122,15 +127,23 @@ export function QuitSettings({ store, overrides, storedOverrides, recordingCount
   const holdSeconds = QUIT_HOLD_MS / 1000;
   const holdDetail =
     holdConflict !== null
-      ? `${conflictMessage(holdConflict)}. Pick another key to turn this on.`
-      : `Hold ${formatShortcut(holdKey)} for ${holdSeconds} seconds to quit. ${
-          holdWorksWhileTyping(holdKey) ? "" : settingsCopy.shortcuts.holdIgnoredWhileTyping
-        }`.trim();
+      ? t("settingsShortcuts.pickAnotherKey", { conflict: conflictMessage(holdConflict) })
+      : t("settingsShortcuts.holdToQuitDetail", {
+          keys: formatShortcut(holdKey),
+          seconds: holdSeconds,
+          typing: holdWorksWhileTyping(holdKey)
+            ? ""
+            : t("settingsShortcuts.holdIgnoredWhileTyping"),
+        }).trim();
 
   return (
-    <SettingsGroup id="quit" title="Quit" keywords="quit exit close app hold long press">
+    <SettingsGroup
+      id="quit"
+      title={t("settingsShortcuts.quit")}
+      keywords={t("settingsShortcuts.quitKeywords")}
+    >
       <SettingsRow
-        label={settingsCopy.shortcuts.quitKeys}
+        label={t("settingsShortcuts.quitKeys")}
         detail={quitTakesOverNote(quitConflict, quitKeys)}
         changed={!isDefaultBinding(QUIT_DEFINITION, storedOverrides)}
         className="items-start"
@@ -141,22 +154,22 @@ export function QuitSettings({ store, overrides, storedOverrides, recordingCount
             data-directional-focus
             className={settingsToggleInput}
             checked={quitEnabled}
-            aria-label={settingsCopy.shortcuts.quitWithAKeyboardShortcut}
+            aria-label={t("settingsShortcuts.quitWithAKeyboardShortcut")}
             onChange={(event) => setQuitShortcutEnabled(store, event.currentTarget.checked)}
           />
           <SegmentedControl<QuitChoice>
-            label={settingsCopy.shortcuts.quitKeys}
+            label={t("settingsShortcuts.quitKeys")}
             value={preset ?? "custom"}
             options={[
               ...QUIT_PRESETS.map((value) => ({ value, label: formatShortcut(value) })),
-              { value: "custom", label: "Custom" },
+              { value: "custom", label: t("settingsShortcuts.custom") },
             ]}
             onChange={chooseQuit}
           />
           <ShortcutRecorder
             value={quitKeys}
             isDefault={isDefaultBinding(QUIT_DEFINITION, storedOverrides)}
-            aria-label="Change shortcut for Quit"
+            aria-label={t("settingsShortcuts.changeQuitShortcut")}
             handleRef={(handle) => {
               quitRecorder.current = handle;
             }}
@@ -167,7 +180,7 @@ export function QuitSettings({ store, overrides, storedOverrides, recordingCount
         </span>
       </SettingsRow>
       <SettingsRow
-        label={settingsCopy.shortcuts.holdToQuit}
+        label={t("settingsShortcuts.holdToQuit")}
         detail={holdDetail}
         changed={holdEnabled || !sameCombo(holdKey, DEFAULT_QUIT_HOLD_KEY)}
         className="items-start"
@@ -179,13 +192,13 @@ export function QuitSettings({ store, overrides, storedOverrides, recordingCount
             className={settingsToggleInput}
             checked={holdEnabled}
             disabled={!holdEnabled && holdConflict !== null}
-            aria-label={settingsCopy.shortcuts.holdToQuit}
+            aria-label={t("settingsShortcuts.holdToQuit")}
             onChange={(event) => setQuitHold(store, { enabled: event.currentTarget.checked })}
           />
           <ShortcutRecorder
             value={holdKey}
             isDefault={sameCombo(holdKey, DEFAULT_QUIT_HOLD_KEY)}
-            aria-label={settingsCopy.shortcuts.holdToQuitKey}
+            aria-label={t("settingsShortcuts.holdToQuitKey")}
             onRecordingChange={trackRecording}
             onRecord={recordHoldKey}
             onReset={() => setQuitHold(store, { key: DEFAULT_QUIT_HOLD_KEY })}

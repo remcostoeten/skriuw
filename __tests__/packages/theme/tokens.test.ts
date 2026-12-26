@@ -42,12 +42,13 @@ function contrast(left: string, right: string): number {
   return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
 }
 
-test("all eleven themes ship", () => {
+test("all twelve themes ship", () => {
   assert.deepEqual([...THEME_NAMES].sort(), [
     "catppuccin-latte",
     "embers",
     "gruvbox",
     "gruvbox-light",
+    "high-contrast",
     "midnight",
     "mocha",
     "paper",
@@ -215,5 +216,37 @@ test("accent ink text stays legible on the accent ink", () => {
       contrast(tokens["accent-ink"], tokens["accent-ink-foreground"]) >= 3,
       `${theme} accent ink contrast`,
     );
+  }
+});
+
+test("every text colour in High contrast clears 4.5:1 on every surface", () => {
+  const tokens = THEME_TOKENS["high-contrast"];
+  const inks = [
+    "foreground",
+    "muted-foreground",
+    "theme-text-secondary",
+    "theme-text-dim",
+    "sidebar-foreground",
+    "accent-ink",
+    "destructive",
+    "editor-link",
+    "editor-note-link",
+    "reference-tag",
+  ] as const;
+  const surfaces = [
+    "background",
+    "card",
+    "popover",
+    "muted",
+    "accent",
+    "sidebar-background",
+    "sidebar-accent",
+    "theme-bg-hover",
+    "theme-bg-active",
+  ] as const;
+  for (const ink of inks) {
+    for (const surface of surfaces) {
+      assert.ok(contrast(tokens[ink], tokens[surface]) >= 4.5, `--${ink} on --${surface}`);
+    }
   }
 });

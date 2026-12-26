@@ -1,9 +1,10 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { mediaDisplayName, type MediaLibraryEntry } from "@/features/media/media-library-model";
 import { CheckIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
-import { countFiles, filterMedia, isDeletableMedia, mediaFacts, mediaRatio } from "./model";
+import { filterMedia, isDeletableMedia, mediaFacts, mediaRatio } from "./model";
 import {
   DeleteButton,
   EmptyMedia,
@@ -30,6 +31,7 @@ export function WallView({
   onOpenUsage,
   headerSlot,
 }: MediaViewProps) {
+  const t = useT();
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [picking, setPicking] = useState(false);
   const [openHash, setOpenHash] = useState<string | null>(null);
@@ -78,14 +80,14 @@ export function WallView({
   const controls = selecting ? (
     <>
       <span className="shrink-0 text-[13px] tabular-nums text-foreground">
-        {countFiles(chosen.length)} selected
+        {t("media.filesSelected", { count: chosen.length })}
       </span>
       <button
         type="button"
         className={quietButton}
         onClick={() => setSelected(new Set(deletable.map((entry) => entry.contentHash)))}
       >
-        Select all {deletable.length}
+        {t("media.selectAllCount", { count: deletable.length })}
       </button>
       <span className="ml-auto flex shrink-0 items-center gap-1">
         <DeleteButton
@@ -96,7 +98,7 @@ export function WallView({
           }}
         />
         <button type="button" className={quietButton} onClick={clear}>
-          Done
+          {t("settingsMedia.done")}
         </button>
       </span>
     </>
@@ -107,13 +109,13 @@ export function WallView({
         {filter === "unused" && deletable.length > 0 && (
           <DeleteButton
             count={deletable.length}
-            label={`Delete all ${deletable.length}`}
+            label={t("media.deleteAllCount", { count: deletable.length })}
             onConfirm={library.sweep}
           />
         )}
         {deletable.length > 0 && (
           <button type="button" className={quietButton} onClick={() => setPicking(true)}>
-            Select
+            {t("settingsMedia.select")}
           </button>
         )}
       </span>
@@ -132,7 +134,7 @@ export function WallView({
         <EmptyMedia library={library} filter={filter} />
       ) : (
         <ul
-          aria-label="Stored media"
+          aria-label={t("settingsMedia.storedMedia")}
           className="m-0 flex list-none flex-wrap gap-1 px-1 pb-6"
           onKeyDown={(event) => {
             if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -181,6 +183,7 @@ type Props = {
 };
 
 function WallTile({ entry, chosen, checkShown, onToggle, onOpen }: Props) {
+  const t = useT();
   const [measured, setMeasured] = useState(() => measuredRatios.get(entry.contentHash));
   const ratio = mediaRatio(entry, measured);
   const name = mediaDisplayName(entry);
@@ -196,7 +199,7 @@ function WallTile({ entry, chosen, checkShown, onToggle, onOpen }: Props) {
         type="button"
         data-tile
         data-hash={entry.contentHash}
-        aria-label={`Open ${name}`}
+        aria-label={t("media.openNamed", { name })}
         className={cn(
           "absolute inset-0 block cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
           chosen && "scale-90",
@@ -219,7 +222,7 @@ function WallTile({ entry, chosen, checkShown, onToggle, onOpen }: Props) {
       {isDeletableMedia(entry) && (
         <button
           type="button"
-          aria-label={`Select ${name}`}
+          aria-label={t("settingsMedia.selectNamed", { name })}
           aria-pressed={chosen}
           className={cn(
             "absolute top-0 left-0 grid size-10 cursor-pointer place-items-center border-0 bg-transparent p-0 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:size-11",

@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import {
+  browsersFor,
   budgetStatus,
   failedBudgets,
   framesOver,
   gateFailures,
+  highRefreshCheck,
 } from "../../../../apps/workspace/performance/budgets";
 
 function passingRecord() {
@@ -97,4 +99,17 @@ test("the CI gate ignores slow timings and fails on a working set or bridge regr
     "boundedEditorWorkingSet",
     "referenceSuggestionsBridgeCalls",
   ]);
+});
+
+test("measures one engine or both", () => {
+  assert.deepEqual(browsersFor("chrome"), ["chrome"]);
+  assert.deepEqual(browsersFor("webkit"), ["webkit"]);
+  assert.deepEqual(browsersFor("both"), ["chrome", "webkit"]);
+  assert.throws(() => browsersFor("firefox"), /--browser/);
+});
+
+test("accepts a 120 Hz run only when frames arrived that fast", () => {
+  assert.equal(highRefreshCheck(8.33).pass, true);
+  assert.equal(highRefreshCheck(6.9).pass, true);
+  assert.equal(highRefreshCheck(16.67).pass, false);
 });

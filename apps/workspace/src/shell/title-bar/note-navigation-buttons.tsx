@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { Tooltip } from "@skriuw/shared/ui/tooltip";
 import { AppIcon } from "@/shared/icons/app-icon";
@@ -11,27 +12,28 @@ type Props = {
 };
 
 export function NoteNavigationButtons({ store, previousHint, nextHint }: Props) {
+  const t = useT();
   const noteNav = useNoteNavigation(store);
   return (
     <>
-      <Tooltip label="Previous note" side="bottom" shortcut={previousHint}>
+      <Tooltip label={t("navigation.previousNote")} side="bottom" shortcut={previousHint}>
         <button
           type="button"
           onClick={noteNav.navigatePrev}
           disabled={!noteNav.canNavigatePrev}
           className={toolbarIconButtonClass}
-          aria-label="Previous note"
+          aria-label={t("navigation.previousNote")}
         >
           <AppIcon name="previous-note" size={16} />
         </button>
       </Tooltip>
-      <Tooltip label="Next note" side="bottom" shortcut={nextHint}>
+      <Tooltip label={t("navigation.nextNote")} side="bottom" shortcut={nextHint}>
         <button
           type="button"
           onClick={noteNav.navigateNext}
           disabled={!noteNav.canNavigateNext}
           className={toolbarIconButtonClass}
-          aria-label="Next note"
+          aria-label={t("navigation.nextNote")}
         >
           <AppIcon name="next-note" size={16} />
         </button>

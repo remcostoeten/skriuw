@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
@@ -17,6 +18,7 @@ type ActiveRequest = ImportPreviewRequest & {
 };
 
 export function ImportPreviewHost() {
+  const t = useT();
   const [request, setRequest] = useState<ActiveRequest | null>(null);
   const [selectedSourceId, setSelectedSourceId] = useState("");
   const [destinationFolderId, setDestinationFolderId] = useState<string | null>(null);
@@ -71,14 +73,14 @@ export function ImportPreviewHost() {
           finish(null);
         }
       }}
-      title="Preview import"
+      title={t("transfer.previewTitle")}
       className="w-[min(620px,calc(100vw-24px))]"
     >
       <div className="grid gap-4 px-4 py-3.5 text-[12px]">
         <div className="grid grid-cols-[116px_1fr] items-center gap-3">
-          <span className="text-muted-foreground">Format</span>
+          <span className="text-muted-foreground">{t("transfer.format")}</span>
           <Select
-            label="Format"
+            label={t("transfer.format")}
             align="start"
             className="w-full"
             triggerClassName="h-8 w-full justify-between bg-background hover:bg-muted/40"
@@ -88,13 +90,13 @@ export function ImportPreviewHost() {
               value: candidate.sourceId,
               label:
                 candidate.sourceId === request.detectedSourceId
-                  ? `${candidate.sourceLabel} - detected`
+                  ? t("transfer.detectedSource", { source: candidate.sourceLabel })
                   : candidate.sourceLabel,
             }))}
           />
-          <span className="text-muted-foreground">Destination</span>
+          <span className="text-muted-foreground">{t("transfer.destination")}</span>
           <Select
-            label="Destination"
+            label={t("transfer.destination")}
             align="start"
             className="w-full"
             triggerClassName="h-8 w-full justify-between bg-background hover:bg-muted/40"
@@ -105,21 +107,21 @@ export function ImportPreviewHost() {
               label: destination.label,
             }))}
           />
-          <span className="text-muted-foreground">Re-import</span>
+          <span className="text-muted-foreground">{t("transfer.reimport")}</span>
           <Select
-            label="Re-import"
+            label={t("transfer.reimport")}
             align="start"
             className="w-full"
             triggerClassName="h-8 w-full justify-between bg-background hover:bg-muted/40"
             value={duplicateMode}
             onChange={setDuplicateMode}
             options={[
-              { value: "skip", label: "Skip previous imports" },
-              { value: "update", label: "Update previous imports" },
-              { value: "copy", label: "Create copies" },
+              { value: "skip", label: t("transfer.skipPrevious") },
+              { value: "update", label: t("transfer.updatePrevious") },
+              { value: "copy", label: t("transfer.createCopies") },
             ]}
           />
-          <span className="text-muted-foreground">Organize</span>
+          <span className="text-muted-foreground">{t("transfer.organize")}</span>
           <div className="grid gap-1.5">
             <label className="flex cursor-pointer items-center gap-2 text-muted-foreground">
               <Checkbox
@@ -127,7 +129,7 @@ export function ImportPreviewHost() {
                 checked={groupIntoSourceFolder}
                 onChange={(event) => setGroupIntoSourceFolder(event.target.checked)}
               />
-              <span>Place everything in a "{selectedSource.sourceLabel}" folder</span>
+              <span>{t("transfer.placeInFolder", { source: selectedSource.sourceLabel })}</span>
             </label>
             <label className="flex cursor-pointer items-center gap-2 text-muted-foreground">
               <Checkbox
@@ -135,24 +137,19 @@ export function ImportPreviewHost() {
                 checked={groupByYear}
                 onChange={(event) => setGroupByYear(event.target.checked)}
               />
-              <span>Group notes into folders by year created</span>
+              <span>{t("transfer.groupByYear")}</span>
             </label>
           </div>
-          <span className="text-muted-foreground">Origin</span>
+          <span className="text-muted-foreground">{t("transfer.origin")}</span>
           <label className="flex cursor-pointer items-center gap-2 text-muted-foreground">
             <Checkbox
               name="import-record-source"
               checked={recordSource}
               onChange={(event) => setRecordSource(event.target.checked)}
             />
-            <span>
-              Record the import source as a property on{" "}
-              {selected.sourcePropertyNoteCount === 1
-                ? "1 new note"
-                : `${selected.sourcePropertyNoteCount} new notes`}
-            </span>
+            <span>{t("transfer.recordSourceOn", { count: selected.sourcePropertyNoteCount })}</span>
           </label>
-          <span className="text-muted-foreground">Source</span>
+          <span className="text-muted-foreground">{t("transfer.source")}</span>
           <span className="truncate font-mono text-[11px]" title={request.sourcePath}>
             {request.sourcePath}
           </span>
@@ -160,11 +157,11 @@ export function ImportPreviewHost() {
 
         <div className="grid grid-cols-5 divide-x divide-border border-y border-border">
           {[
-            ["Notes", selected.noteCount],
-            ["Folders", selected.folderCount],
-            ["Images", selected.localImageCount],
-            ["Tags", selected.createdTagCount],
-            ["Properties", selected.propertyCount],
+            [t("transfer.statNotes"), selected.noteCount],
+            [t("transfer.statFolders"), selected.folderCount],
+            [t("transfer.statImages"), selected.localImageCount],
+            [t("transfer.statTags"), selected.createdTagCount],
+            [t("transfer.statProperties"), selected.propertyCount],
           ].map(([label, value]) => (
             <div key={label} className="grid gap-0.5 px-2.5 py-2">
               <span className={sectionLabelClass}>{label}</span>
@@ -174,7 +171,7 @@ export function ImportPreviewHost() {
         </div>
 
         <section className="grid gap-1.5">
-          <h3 className={cn("m-0", sectionLabelClass)}>Review</h3>
+          <h3 className={cn("m-0", sectionLabelClass)}>{t("transfer.review")}</h3>
           {selected.warningLines.length > 0 ? (
             <ul className="m-0 grid max-h-40 gap-1 overflow-y-auto border-l-2 border-amber-500/45 py-0.5 pl-3 text-muted-foreground">
               {selected.warningLines.map((line, index) => (
@@ -184,17 +181,14 @@ export function ImportPreviewHost() {
               ))}
             </ul>
           ) : (
-            <p className="m-0 text-muted-foreground">No migration warnings.</p>
+            <p className="m-0 text-muted-foreground">{t("transfer.noWarnings")}</p>
           )}
         </section>
 
-        <p className="m-0 text-[11px] text-muted-foreground">
-          This preview includes your destination and re-import choices. Workspace changes and import
-          receipts are saved together.
-        </p>
+        <p className="m-0 text-[11px] text-muted-foreground">{t("transfer.previewNote")}</p>
 
         <div className="flex justify-end gap-2 border-t border-border pt-3">
-          <Button onClick={() => finish(null)}>Cancel</Button>
+          <Button onClick={() => finish(null)}>{t("common.cancel")}</Button>
           <Button
             variant="primary"
             onClick={() =>
@@ -208,7 +202,7 @@ export function ImportPreviewHost() {
               })
             }
           >
-            Import {selected.noteCount} {selected.noteCount === 1 ? "note" : "notes"}
+            {t("transfer.importNotes", { count: selected.noteCount })}
           </Button>
         </div>
       </div>

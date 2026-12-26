@@ -1,3 +1,5 @@
+import { t } from "@/shared/i18n/translate";
+import { isLanguagePreference, type LanguagePreference } from "@/shared/i18n/language";
 import type { WorkspaceSettings } from "@skriuw/renderer-core/contracts/workspace";
 import { isCalendarView, type CalendarViewName } from "@skriuw/renderer-core/calendar/route";
 import { BUILTIN_THEMES, builtinThemeLabel, resolveTheme } from "@skriuw/theme";
@@ -16,27 +18,87 @@ export const THEME_OPTIONS = BUILTIN_THEMES.map((theme) => ({
 }));
 
 export const EDITOR_FONT_OPTIONS = [
-  { value: "inter", label: "Sans" },
-  { value: "serif", label: "Serif" },
-  { value: "mono", label: "Mono" },
+  {
+    value: "inter",
+    get label() {
+      return t("settings.sans");
+    },
+  },
+  {
+    value: "serif",
+    get label() {
+      return t("settings.serif");
+    },
+  },
+  {
+    value: "mono",
+    get label() {
+      return t("settings.mono");
+    },
+  },
 ] as const;
 
 export const EDITOR_LINE_HEIGHT_OPTIONS = [
-  { value: "cozy", label: "Cozy" },
-  { value: "comfortable", label: "Comfortable" },
-  { value: "relaxed", label: "Relaxed" },
+  {
+    value: "cozy",
+    get label() {
+      return t("settings.cozy");
+    },
+  },
+  {
+    value: "comfortable",
+    get label() {
+      return t("settings.comfortable");
+    },
+  },
+  {
+    value: "relaxed",
+    get label() {
+      return t("settings.relaxed");
+    },
+  },
 ] as const;
 
 export const VIM_CURSOR_STYLE_OPTIONS = [
-  { value: "block", label: "Block" },
-  { value: "underline", label: "Underline" },
-  { value: "bar", label: "Bar" },
+  {
+    value: "block",
+    get label() {
+      return t("settings.cursorBlock");
+    },
+  },
+  {
+    value: "underline",
+    get label() {
+      return t("settings.cursorUnderline");
+    },
+  },
+  {
+    value: "bar",
+    get label() {
+      return t("settings.cursorBar");
+    },
+  },
 ] as const;
 
 export const REMOTE_IMPORT_IMAGE_OPTIONS = [
-  { value: "ask", label: "Ask on next import" },
-  { value: "download", label: "Download during import" },
-  { value: "block", label: "Keep blocked" },
+  {
+    value: "ask",
+    get label() {
+      return t("settings.askNextImport");
+    },
+  },
+  {
+    value: "download",
+    get label() {
+      return t("settings.downloadDuringImport");
+    },
+  },
+  {
+    value: "block",
+    get label() {
+      return t("settings.keepBlocked");
+    },
+  },
 ] as const;
 
 export type RemoteImportImages = (typeof REMOTE_IMPORT_IMAGE_OPTIONS)[number]["value"];
@@ -77,6 +139,7 @@ export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
   paletteSize: "default",
   remoteImportImages: "ask",
   facehashAvatar: true,
+  language: "system",
 };
 
 export type SettingsViewModel = {
@@ -109,6 +172,7 @@ export type SettingsViewModel = {
   paletteSize: PaletteSize;
   remoteImportImages: RemoteImportImages;
   facehashAvatar: boolean;
+  language: LanguagePreference;
 };
 
 export type EditableSettings = SettingsViewModel;
@@ -159,6 +223,7 @@ export function projectSettings(settings: WorkspaceSettings): SettingsViewModel 
     paletteSize: paletteSize(settings),
     remoteImportImages: remoteImportImages(settings),
     facehashAvatar: usesFacehashAvatar(settings),
+    language: languagePreference(settings),
   };
 }
 
@@ -346,6 +411,19 @@ export function remoteImportImages(settings: WorkspaceSettings): RemoteImportIma
   return REMOTE_IMPORT_IMAGE_OPTIONS.some((option) => option.value === value)
     ? (value as RemoteImportImages)
     : "ask";
+}
+
+/**
+ * @name languagePreference
+ * @description The chosen interface language. Workspaces written before the
+ * setting existed, and unknown values, follow the device.
+ *
+ * @example
+ * applyLanguage(languagePreference(settings));
+ */
+export function languagePreference(settings: WorkspaceSettings): LanguagePreference {
+  const value = settings["language"];
+  return isLanguagePreference(value) ? value : "system";
 }
 
 export function vimCursorBlinks(settings: WorkspaceSettings): boolean {

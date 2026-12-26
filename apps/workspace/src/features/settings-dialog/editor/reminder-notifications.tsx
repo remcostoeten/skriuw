@@ -1,3 +1,5 @@
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useState } from "react";
 import { enableReminderNotifications } from "@/features/calendar/reminders";
 import {
@@ -16,19 +18,20 @@ function currentPermission(): Permission {
 
 function detailFor(permission: Permission): string {
   if (permission === "unsupported") {
-    return "This browser cannot show notifications. On an iPhone or iPad, add Skriuw to the Home Screen and open it from there.";
+    return t("settingsEditor.notificationsUnsupported");
   }
   if (permission === "denied") {
-    return "Notifications are blocked. Allow them for Skriuw in the browser's site settings.";
+    return t("settingsEditor.notificationsBlocked");
   }
   if (permission === "granted" && pushRemindersSupported()) {
-    return "On. While you are signed in, reminders also arrive when Skriuw is closed.";
+    return t("settingsEditor.notificationsPush");
   }
-  if (permission === "granted") return "On while Skriuw is open.";
-  return "Get a notification before an event starts, also when Skriuw is closed.";
+  if (permission === "granted") return t("settingsEditor.notificationsOpen");
+  return t("settingsEditor.notificationsOffer");
 }
 
 export function ReminderNotificationsSetting() {
+  const t = useT();
   const [permission, setPermission] = useState<Permission>(currentPermission);
   const [pending, setPending] = useState(false);
   const [needsSetup, setNeedsSetup] = useState(false);
@@ -58,14 +61,14 @@ export function ReminderNotificationsSetting() {
   }
 
   return (
-    <SettingsRow label="Event reminders" detail={detailFor(permission)}>
+    <SettingsRow label={t("settingsEditor.eventReminders")} detail={detailFor(permission)}>
       {permission === "default" ? (
         <Button onClick={() => void allow()} disabled={pending}>
-          Allow notifications
+          {t("settingsEditor.allowNotifications")}
         </Button>
       ) : permission === "granted" && needsSetup ? (
         <Button onClick={() => void allow()} disabled={pending}>
-          Set up push
+          {t("settingsEditor.setUpPush")}
         </Button>
       ) : null}
     </SettingsRow>

@@ -57,14 +57,16 @@
   "triggers": {
     "crons": ["* * * * *"]
   },
+  // Invocation logs and traces record request URLs, which carry workspace and
+  // share ids, so only the Worker's own structured lines are kept.
   "observability": {
     "enabled": true,
     "logs": {
-      "head_sampling_rate": 1
+      "head_sampling_rate": 1,
+      "invocation_logs": false
     },
     "traces": {
-      "enabled": true,
-      "head_sampling_rate": 0.01
+      "enabled": false
     }
   },
   // Verification-only deployment. It owns separate D1, R2, and Durable Object
@@ -120,7 +122,8 @@
       "observability": {
         "enabled": true,
         "logs": {
-          "head_sampling_rate": 1
+          "head_sampling_rate": 1,
+          "invocation_logs": false
         }
       }
     }

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { listNoteShares, type NoteShare } from "./share-api";
+import { t } from "@/shared/i18n/translate";
 
 export type NoteSharesState =
   | { status: "signed-out" }
@@ -45,7 +46,7 @@ export async function loadNoteShares(): Promise<void> {
     if (generation !== loadGeneration) return;
     setState({
       status: "failed",
-      message: error instanceof Error ? error.message : "Shared links could not be loaded.",
+      message: error instanceof Error ? error.message : t("sharing.loadFailed"),
     });
   }
 }

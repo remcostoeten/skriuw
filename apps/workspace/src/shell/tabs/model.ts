@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
 
 export type TabModel = {
@@ -17,7 +18,7 @@ export function tabModels(state: RendererState): TabModel[] {
   }
   return primary.openNoteIds.map((id) => ({
     id,
-    title: state.sourceNodes.get(id)?.title ?? "Untitled",
+    title: state.sourceNodes.get(id)?.title ?? t("shell.untitled"),
     isActive: primary.activeNoteId === id,
     isAvailable: state.metadata.has(id),
     isPinned: primary.pinnedNoteIds.includes(id),

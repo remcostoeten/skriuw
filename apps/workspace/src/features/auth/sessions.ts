@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { authConfiguration } from "./config";
 import { currentSessionToken } from "./session";
 
@@ -18,14 +19,14 @@ type WireSession = {
 // The server lists and ends sessions only for a recent sign-in.
 export function sessionError(code: unknown): string {
   return code === "SESSION_NOT_FRESH"
-    ? "For your security, sign out and sign back in to manage devices."
-    : "The device list could not be reached. Try again.";
+    ? t("auth.recentSignInForDevices")
+    : t("auth.devicesUnreachable");
 }
 
 async function authRequest(path: string, body?: { token?: string }): Promise<unknown> {
   if (!authConfiguration.available) throw new Error(authConfiguration.reason);
   const token = await currentSessionToken();
-  if (!token) throw new Error("Sign in again to manage devices.");
+  if (!token) throw new Error(t("auth.signInForDevices"));
   const response = await fetch(`${authConfiguration.baseUrl}/api/auth/${path}`, {
     method: body ? "POST" : "GET",
     headers: {
@@ -69,8 +70,8 @@ export function deviceLabel(userAgent: string): string {
         : /safari\//i.test(userAgent)
           ? "Safari"
           : null;
-  if (browser && system) return `${browser} on ${system}`;
-  return system ?? browser ?? "Unknown device";
+  if (browser && system) return t("auth.browserOnSystem", { browser, system });
+  return system ?? browser ?? t("auth.unknownDevice");
 }
 
 /**
@@ -81,7 +82,7 @@ export function deviceLabel(userAgent: string): string {
  * parseSessions(await authRequest("list-sessions"), currentId);
  */
 export function parseSessions(value: unknown, currentId: string | null): AccountSession[] {
-  if (!Array.isArray(value)) throw new Error("The server sent an unexpected device list.");
+  if (!Array.isArray(value)) throw new Error(t("auth.unexpectedDeviceList"));
   return (value as WireSession[])
     .filter((entry) => typeof entry.token === "string")
     .map((entry) => ({

@@ -59,6 +59,9 @@ import {
   ContextMenuTrigger,
 } from "@/shared/ui/context-menu";
 import { showToast } from "@/shared/ui/toast";
+import { formatLocale } from "@/shared/i18n/format";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { commitOperations } from "@/store/commit";
 import { updateSettings } from "@/store/settings";
 import { calendarDefaultId } from "@/features/settings/settings-model";
@@ -80,11 +83,15 @@ const actionRow =
 
 function syncedText(connection: CalendarConnection): string {
   if (connection.lastError) return connection.lastError;
-  if (connection.lastSyncedAt === null) return "Not synced yet";
+  if (connection.lastSyncedAt === null) return t("calendar.notSynced");
   const minutes = Math.round((Date.now() - connection.lastSyncedAt) / 60_000);
-  if (minutes < 1) return "Synced just now";
-  if (minutes < 60) return `Synced ${minutes} min ago`;
-  return `Synced at ${new Date(connection.lastSyncedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+  if (minutes < 1) return t("calendar.syncedNow");
+  if (minutes < 60) return t("calendar.syncedMinutes", { count: minutes });
+  const time = new Date(connection.lastSyncedAt).toLocaleTimeString(formatLocale(), {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  return t("calendar.syncedAt", { time });
 }
 
 function sameConnections(
@@ -130,6 +137,7 @@ function CalendarRows({
   onRenameCancel: () => void;
   onExport?: (calendar: CalendarRecord) => void;
 }) {
+  const t = useT();
   return (
     <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
       {calendars.map((calendar) => (
@@ -142,7 +150,7 @@ function CalendarRows({
           {renamingId === calendar.id ? (
             <input
               autoFocus
-              aria-label="Calendar name"
+              aria-label={t("calendar.calendarName")}
               value={renameValue}
               onChange={(event) => onRenameChange(event.target.value)}
               onBlur={() => onRenameCommit(calendar)}
@@ -163,26 +171,28 @@ function CalendarRows({
           {calendar.access === "reader" ? (
             <span
               role="img"
-              aria-label="Read-only"
-              title="Read-only"
+              aria-label={t("calendar.readOnly")}
+              title={t("calendar.readOnly")}
               className="flex shrink-0 text-theme-secondary/70"
             >
               <LockIcon size={11} />
             </span>
           ) : calendar.id === defaultId ? (
-            <span className="shrink-0 text-[11px] text-theme-secondary">new events</span>
+            <span className="shrink-0 text-[11px] text-theme-secondary">
+              {t("calendar.newEvents")}
+            </span>
           ) : null}
           {onExport && renamingId !== calendar.id ? (
             <button
               type="button"
-              aria-label={`Export ${calendar.name} as .ics`}
+              aria-label={t("calendar.exportAsIcsNamed", { name: calendar.name })}
               onClick={() => onExport(calendar)}
               className={cn(
                 textButton,
                 "pointer-fine:opacity-0 transition-opacity duration-75 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100",
               )}
             >
-              Export
+              {t("calendar.export")}
             </button>
           ) : null}
         </li>
@@ -217,14 +227,15 @@ function ConnectRow({
   disabled: boolean;
   onClick: () => void;
 }) {
+  const t = useT();
   return (
     <button type="button" className={actionRow} disabled={disabled} onClick={onClick}>
       <LinkIcon size={13} className="shrink-0" />
       <span className="truncate">
         {waiting
           ? isBrowserRuntime()
-            ? "Waiting for sign-in…"
-            : "Waiting in your browser…"
+            ? t("calendar.waitingSignIn")
+            : t("calendar.waitingBrowser")
           : label}
       </span>
     </button>
@@ -240,6 +251,7 @@ function AppleConnectForm({
   onCancel: () => void;
   onConnect: (account: string, password: string) => void;
 }) {
+  const t = useT();
   const [account, setAccount] = useState("");
   const [password, setPassword] = useState("");
   const field =
@@ -262,8 +274,8 @@ function AppleConnectForm({
         autoFocus
         type="email"
         autoComplete="username"
-        placeholder="Apple ID"
-        aria-label="Apple ID"
+        placeholder={t("calendar.appleId")}
+        aria-label={t("calendar.appleId")}
         value={account}
         onChange={(event) => setAccount(event.target.value)}
         className={field}
@@ -271,22 +283,22 @@ function AppleConnectForm({
       <input
         type="password"
         autoComplete="off"
-        placeholder="App-specific password"
-        aria-label="App-specific password"
+        placeholder={t("calendar.appPassword")}
+        aria-label={t("calendar.appPassword")}
         value={password}
         onChange={(event) => setPassword(event.target.value)}
         className={field}
       />
       <p className="m-0 text-[11px] leading-snug text-theme-secondary">
-        Apple asks for a separate password for Skriuw.{" "}
+        {t("calendar.appleSeparatePassword")}{" "}
         <button
           type="button"
           className="text-foreground underline underline-offset-2"
           onClick={() => void openExternalUrl(APPLE_PASSWORDS_URL)}
         >
-          Make one at account.apple.com
+          {t("calendar.appleMakeOne")}
         </button>
-        , under Sign-In and Security, App-Specific Passwords.
+        {t("calendar.appleWhere")}
       </p>
       <div className="flex gap-1">
         <button
@@ -294,10 +306,10 @@ function AppleConnectForm({
           className={textButton}
           disabled={busy || account.trim() === "" || password.trim() === ""}
         >
-          {busy ? "Connecting…" : "Connect"}
+          {busy ? t("calendar.connecting") : t("calendar.connect")}
         </button>
         <button type="button" className={textButton} onClick={onCancel}>
-          Cancel
+          {t("calendar.cancel")}
         </button>
       </div>
     </form>
@@ -325,6 +337,7 @@ function useConnections(): [readonly CalendarConnection[], () => void] {
  * @example <CalendarList store={store} />
  */
 export const CalendarList = memo(function CalendarList({ store }: { store: RendererStore }) {
+  const t = useT();
   const calendars = useRangeCalendars();
   const [connections, reload] = useConnections();
   const defaultId = useRendererSelector(store, selectDefaultCalendar);
@@ -375,7 +388,7 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
       "import",
       async () => {
         const events = await readCalendarFile(await file.text());
-        if (events.length === 0) throw new Error("the file has no events");
+        if (events.length === 0) throw new Error(t("calendar.fileHasNoEvents"));
         const color = IMPORT_COLORS[calendars.length % IMPORT_COLORS.length] ?? "teal";
         await commitOperations(
           store,
@@ -388,9 +401,11 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
             Date.now(),
           ),
         );
-        showToast({ message: `Imported ${events.length} events from ${file.name}.` });
+        showToast({
+          message: t("calendar.imported", { count: events.length, file: file.name }),
+        });
       },
-      "The file was not imported",
+      t("calendar.notImported"),
     );
   }
 
@@ -399,9 +414,9 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
       calendar.id,
       async () => {
         const text = await writeCalendarFile(calendar.id, calendar.name);
-        await saveTextFile("Export calendar", `${calendar.name}.ics`, "ics", text);
+        await saveTextFile(t("calendar.exportCalendar"), `${calendar.name}.ics`, "ics", text);
       },
-      "The calendar was not exported",
+      t("calendar.notExported"),
     );
   }
 
@@ -417,7 +432,7 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
         commitOperations(store, [
           createCalendarOperation(newId(), trimmed, color, deviceZone(), Date.now()),
         ]),
-      "The calendar was not created",
+      t("calendar.notCreated"),
     );
   }
 
@@ -433,7 +448,7 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
     void act(
       calendar.id,
       () => commitOperations(store, [renameCalendarOperation(calendar.id, trimmed, Date.now())]),
-      "The calendar was not renamed",
+      t("calendar.notRenamed"),
     );
   }
 
@@ -442,7 +457,7 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
     void act(
       calendar.id,
       () => commitOperations(store, [recolorCalendarOperation(calendar.id, color, Date.now())]),
-      "The calendar color was not changed",
+      t("calendar.colorNotChanged"),
     );
   }
 
@@ -450,7 +465,7 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
     void act(
       calendar.id,
       () => commitOperations(store, [deleteCalendarOperation(calendar.id, Date.now())]),
-      "The calendar was not deleted",
+      t("calendar.notDeleted"),
     );
   }
 
@@ -473,15 +488,17 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
     >
       <ContextMenuTrigger asChild>
         <section
-          aria-label="Calendars"
+          aria-label={t("calendar.calendars")}
           onContextMenu={handleContextMenu}
           className="flex flex-1 flex-col gap-3 border-t border-sidebar-border p-3"
         >
           <div className="flex items-center justify-between gap-1 pl-1.5">
-            <h2 className="m-0 text-[11.5px] font-[560] text-theme-secondary">Calendars</h2>
+            <h2 className="m-0 text-[11.5px] font-[560] text-theme-secondary">
+              {t("calendar.calendars")}
+            </h2>
             <button
               type="button"
-              aria-label="New calendar"
+              aria-label={t("calendar.newCalendar")}
               onClick={() => {
                 setCreating(true);
                 setNewName("");
@@ -506,8 +523,8 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
           {creating ? (
             <input
               autoFocus
-              aria-label="New calendar name"
-              placeholder="Calendar name"
+              aria-label={t("calendar.newCalendarName")}
+              placeholder={t("calendar.calendarName")}
               value={newName}
               onChange={(event) => setNewName(event.target.value)}
               onBlur={commitCreateCalendar}
@@ -537,7 +554,7 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
                   }}
                 >
                   <p className="m-0 text-[12px] text-foreground">
-                    Disconnect {connection.account}? Its events are removed from this device.
+                    {t("calendar.disconnectConfirm", { account: connection.account })}
                   </p>
                   <div className="flex gap-1">
                     <button
@@ -549,18 +566,20 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
                         void act(
                           connection.id,
                           () => googleCalendarDisconnect(connection.id),
-                          "The calendar did not disconnect",
+                          t("calendar.notDisconnected"),
                         )
                       }
                     >
-                      {busy === connection.id ? "Disconnecting…" : "Disconnect"}
+                      {busy === connection.id
+                        ? t("calendar.disconnecting")
+                        : t("calendar.disconnect")}
                     </button>
                     <button
                       type="button"
                       className={textButton}
                       onClick={() => setConfirming(null)}
                     >
-                      Cancel
+                      {t("calendar.cancel")}
                     </button>
                   </div>
                 </div>
@@ -574,15 +593,15 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
                   </span>
                   <button
                     type="button"
-                    aria-label={`Sync now. ${syncedText(connection)}`}
-                    title={`Sync now. ${syncedText(connection)}`}
+                    aria-label={t("calendar.syncNowStatus", { status: syncedText(connection) })}
+                    title={t("calendar.syncNowStatus", { status: syncedText(connection) })}
                     className={iconButton}
                     disabled={busy !== null}
                     onClick={() =>
                       void act(
                         connection.id,
                         () => googleCalendarSync(),
-                        "The calendar did not sync",
+                        t("calendar.notSyncedFailure"),
                       )
                     }
                   >
@@ -593,8 +612,8 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
                   </button>
                   <button
                     type="button"
-                    aria-label={`Disconnect ${connection.account}`}
-                    title="Disconnect"
+                    aria-label={t("calendar.disconnectAccount", { account: connection.account })}
+                    title={t("calendar.disconnect")}
                     className={iconButton}
                     disabled={busy !== null}
                     onClick={() => setConfirming(connection.id)}
@@ -637,30 +656,30 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
             >
               <UploadIcon size={13} className="shrink-0" />
               <span className="truncate">
-                {busy === "import" ? "Importing…" : "Import .ics file"}
+                {busy === "import" ? t("calendar.importing") : t("calendar.importIcs")}
               </span>
             </button>
             <ConnectRow
-              label="Connect Google Calendar"
+              label={t("calendar.connectGoogle")}
               waiting={busy === "connect-google"}
               disabled={busy !== null}
               onClick={() =>
                 void act(
                   "connect-google",
                   () => googleCalendarConnect("google"),
-                  "Google Calendar did not connect",
+                  t("calendar.googleNotConnected"),
                 )
               }
             />
             <ConnectRow
-              label="Connect Outlook"
+              label={t("calendar.connectOutlook")}
               waiting={busy === "connect-outlook"}
               disabled={busy !== null}
               onClick={() =>
                 void act(
                   "connect-outlook",
                   () => googleCalendarConnect("outlook"),
-                  "Outlook did not connect",
+                  t("calendar.outlookNotConnected"),
                 )
               }
             />
@@ -675,13 +694,13 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
                       await caldavCalendarConnect(account, password);
                       setAppleOpen(false);
                     },
-                    "Apple Calendar did not connect",
+                    t("calendar.appleNotConnected"),
                   )
                 }
               />
             ) : (
               <ConnectRow
-                label="Connect Apple Calendar"
+                label={t("calendar.connectApple")}
                 waiting={false}
                 disabled={busy !== null}
                 onClick={() => setAppleOpen(true)}
@@ -709,7 +728,7 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
                 className="gap-2"
               >
                 <PlusIcon className="h-4 w-4" />
-                New event in {menuCalendar.name}
+                {t("calendar.newEventIn", { name: menuCalendar.name })}
               </ContextMenuItem>
             ) : null}
             {menuCalendar.access !== "reader" ? (
@@ -725,19 +744,19 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
                 <CheckIcon
                   className={cn("h-4 w-4", menuCalendar.id !== defaultId && "invisible")}
                 />
-                Use for new events
+                {t("calendar.useForNewEvents")}
               </ContextMenuItem>
             ) : null}
             {menuCalendar.kind === "local" ? (
               <>
                 <ContextMenuItem onClick={() => startRename(menuCalendar)} className="gap-2">
                   <PencilIcon className="h-4 w-4" />
-                  Rename
+                  {t("calendar.rename")}
                 </ContextMenuItem>
                 <ContextMenuSub>
                   <ContextMenuSubTrigger className="gap-2">
                     <PaletteIcon className="h-4 w-4" />
-                    Color
+                    {t("calendar.color")}
                   </ContextMenuSubTrigger>
                   <ContextMenuSubContent className="min-w-36">
                     {CALENDAR_COLORS.map((color) => (
@@ -757,7 +776,7 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
                 </ContextMenuSub>
                 <ContextMenuItem onClick={() => exportCalendar(menuCalendar)} className="gap-2">
                   <DownloadIcon className="h-4 w-4" />
-                  Export as .ics
+                  {t("calendar.exportAsIcs")}
                 </ContextMenuItem>
                 <ContextMenuSeparator />
                 <ContextMenuItem
@@ -765,7 +784,7 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
                   className="gap-2 text-destructive focus:text-destructive"
                 >
                   <Trash2Icon className="h-4 w-4" />
-                  Delete calendar
+                  {t("calendar.deleteCalendar")}
                 </ContextMenuItem>
               </>
             ) : (
@@ -774,13 +793,13 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
                   void act(
                     menuCalendar.connectionId ?? "sync",
                     () => googleCalendarSync(),
-                    "The calendar did not sync",
+                    t("calendar.notSyncedFailure"),
                   )
                 }
                 className="gap-2"
               >
                 <RefreshIcon className="h-4 w-4" />
-                Sync now
+                {t("calendar.syncNow")}
               </ContextMenuItem>
             )}
           </>
@@ -794,11 +813,11 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
               className="gap-2"
             >
               <PlusIcon className="h-4 w-4" />
-              New calendar
+              {t("calendar.newCalendar")}
             </ContextMenuItem>
             <ContextMenuItem onClick={() => fileInput.current?.click()} className="gap-2">
               <UploadIcon className="h-4 w-4" />
-              Import .ics file
+              {t("calendar.importIcs")}
             </ContextMenuItem>
           </>
         )}

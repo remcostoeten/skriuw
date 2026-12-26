@@ -1,4 +1,4 @@
-import { settingsCopy } from "@/shared/ui/settings-copy";
+import { t } from "@/shared/i18n/translate";
 import { getVersion } from "@tauri-apps/api/app";
 
 export type AboutLink = {
@@ -11,20 +11,32 @@ export type AboutLink = {
 export const ABOUT_LINKS: readonly AboutLink[] = [
   {
     id: "repository",
-    label: "Source repository",
-    description: settingsCopy.about.browseTheCodeAndOpenPull,
+    get label() {
+      return t("settingsAbout.sourceRepository");
+    },
+    get description() {
+      return t("settingsAbout.browseTheCodeAndOpenPull");
+    },
     url: "https://github.com/remcostoeten/skriuw",
   },
   {
     id: "changelog",
-    label: "Changelog",
-    description: settingsCopy.about.seeWhatChangedInEachRelease,
+    get label() {
+      return t("settingsAbout.changelog");
+    },
+    get description() {
+      return t("settingsAbout.seeWhatChangedInEachRelease");
+    },
     url: "https://github.com/remcostoeten/skriuw/releases",
   },
   {
     id: "issues",
-    label: settingsCopy.about.reportAnIssue,
-    description: settingsCopy.about.fileABugOrRequestA,
+    get label() {
+      return t("settingsAbout.reportAnIssue");
+    },
+    get description() {
+      return t("settingsAbout.fileABugOrRequestA");
+    },
     url: "https://github.com/remcostoeten/skriuw/issues/new",
   },
 ];

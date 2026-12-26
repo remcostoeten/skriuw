@@ -18,6 +18,11 @@ pub(crate) struct AgentServerConfig {
     pub(crate) enabled: bool,
     pub(crate) port: u16,
     pub(crate) token: String,
+    #[serde(default)]
+    pub(crate) clipper_enabled: bool,
+    /// Separate from `token`: the browser extension may only add notes.
+    #[serde(default)]
+    pub(crate) clip_token: String,
 }
 
 impl AgentServerConfig {
@@ -27,6 +32,8 @@ impl AgentServerConfig {
             enabled: false,
             port: DEFAULT_PORT,
             token: generate_token()?,
+            clipper_enabled: false,
+            clip_token: generate_token()?,
         })
     }
 }
@@ -45,7 +52,14 @@ pub(crate) fn load(path: &Path) -> Result<AgentServerConfig, String> {
             config.version == CONFIG_VERSION && config.port != 0 && valid_token(&config.token)
         });
     match stored {
-        Some(config) => Ok(config),
+        Some(mut config) => {
+            // A file written before the web clipper has no token for it.
+            if !valid_token(&config.clip_token) {
+                config.clip_token = generate_token()?;
+                config.clipper_enabled = false;
+            }
+            Ok(config)
+        }
         None => AgentServerConfig::fresh(),
     }
 }
@@ -124,6 +138,24 @@ mod tests {
         let config = load(&path).unwrap();
         assert!(!config.enabled);
         assert_ne!(config.token, "short");
+    }
+
+    #[test]
+    fn a_file_without_a_clip_token_keeps_agent_access_and_leaves_the_clipper_off() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = config_path(directory.path());
+        let token = generate_token().unwrap();
+        fs::write(
+            &path,
+            format!(r#"{{"version":1,"enabled":true,"port":5000,"token":"{token}"}}"#),
+        )
+        .unwrap();
+        let config = load(&path).unwrap();
+        assert!(config.enabled);
+        assert_eq!(config.token, token);
+        assert!(!config.clipper_enabled);
+        assert!(valid_token(&config.clip_token));
+        assert_ne!(config.clip_token, config.token);
     }
 
     #[cfg(unix)]

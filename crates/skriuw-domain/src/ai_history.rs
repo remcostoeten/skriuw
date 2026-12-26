@@ -336,6 +336,7 @@ mod tests {
                 input_price_micros_per_mtok: 150_000,
                 output_price_micros_per_mtok: 600_000,
             }],
+            deprecated: Vec::new(),
         }
     }
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { useT } from "@/shared/i18n/use-t";
 import {
   formatVersionClock,
   formatVersionTimestamp,
@@ -73,6 +74,7 @@ export function VersionLedger({
   onCopy,
   onWarm,
 }: Props) {
+  const t = useT();
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [cursorId, setCursorId] = useState<string | null>(openVersionId);
   const [followedOpenId, setFollowedOpenId] = useState(openVersionId);
@@ -150,7 +152,7 @@ export function VersionLedger({
     <div
       ref={scrollerRef}
       role="listbox"
-      aria-label="Revisions"
+      aria-label={t("history.revisions")}
       aria-describedby="history-keyboard-help"
       className="history-ledger relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 [scrollbar-width:thin]"
     >
@@ -177,9 +179,11 @@ export function VersionLedger({
                 <span
                   className="history-day-net"
                   data-sign={signOf(row.netDelta)}
-                  title={row.netDelta === null ? undefined : "Net change that day, in words"}
+                  title={row.netDelta === null ? undefined : t("history.netChange")}
                 >
-                  {row.netDelta === null ? "" : `${formatSignedWords(row.netDelta)} words`}
+                  {row.netDelta === null
+                    ? ""
+                    : t("history.wordsWithDelta", { delta: formatSignedWords(row.netDelta) })}
                 </span>
               </div>
             );

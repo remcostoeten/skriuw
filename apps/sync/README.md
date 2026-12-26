@@ -122,6 +122,12 @@ architecture, completed work, and remaining delivery sequence. The
 documents route shapes, roles, stable errors, revocation behavior, and local
 setup.
 
+## Observability
+
+The Worker writes one structured line per request and per handled failure, with
+no identifiers in them. [OBSERVABILITY.md](OBSERVABILITY.md) lists the fields,
+the views and alerts to create, and what to do when one fires.
+
 ## Self-hosting
 
 You run a Worker, a D1 database, an R2 bucket
@@ -172,9 +178,13 @@ the account.
     VITE_SKRIUW_CLOUD_URL=https://<name>.<your-subdomain>.workers.dev ./bin/build desktop
     ```
 
-Release builds send your session only to `*.workers.dev` and `*.skriuw.app`
-addresses, so a Worker on your own domain is refused. The released apps cannot
-be pointed at your Worker.
+A build sends your session only to the Worker it was compiled for and to the
+hosted Skriuw Workers. The released apps cannot be pointed at your Worker.
+
+If you also host the web app, build it with the same `VITE_SKRIUW_CLOUD_URL` and
+add your Worker's `https` and `wss` origins to `connect-src` in
+`apps/site/public/_headers` and `apps/site/next.config.ts`
+([ADR-0095](../../docs/adr/0095-content-policy-and-trusted-cloud-hosts.md)).
 
 ## Removing a shared page
 

@@ -1,15 +1,61 @@
 import type { CalendarColor } from "@skriuw/renderer-core/contracts/workspace";
+import { t } from "@/shared/i18n/translate";
 
 export const CALENDAR_COLORS: readonly { value: CalendarColor; label: string }[] = [
-  { value: "blue", label: "Blue" },
-  { value: "teal", label: "Teal" },
-  { value: "green", label: "Green" },
-  { value: "amber", label: "Amber" },
-  { value: "orange", label: "Orange" },
-  { value: "red", label: "Red" },
-  { value: "pink", label: "Pink" },
-  { value: "purple", label: "Purple" },
-  { value: "gray", label: "Gray" },
+  {
+    value: "blue",
+    get label() {
+      return t("calendar.colorBlue");
+    },
+  },
+  {
+    value: "teal",
+    get label() {
+      return t("calendar.colorTeal");
+    },
+  },
+  {
+    value: "green",
+    get label() {
+      return t("calendar.colorGreen");
+    },
+  },
+  {
+    value: "amber",
+    get label() {
+      return t("calendar.colorAmber");
+    },
+  },
+  {
+    value: "orange",
+    get label() {
+      return t("calendar.colorOrange");
+    },
+  },
+  {
+    value: "red",
+    get label() {
+      return t("calendar.colorRed");
+    },
+  },
+  {
+    value: "pink",
+    get label() {
+      return t("calendar.colorPink");
+    },
+  },
+  {
+    value: "purple",
+    get label() {
+      return t("calendar.colorPurple");
+    },
+  },
+  {
+    value: "gray",
+    get label() {
+      return t("calendar.colorGray");
+    },
+  },
 ];
 
 const CHIP: Record<string, string> = {

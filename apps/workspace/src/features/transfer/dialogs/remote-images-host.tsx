@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/shared/ui/button";
 import { Dialog } from "@/shared/ui/dialog";
@@ -17,6 +18,7 @@ function splitAddress(source: string): { host: string; path: string } {
 }
 
 export function RemoteImagePromptHost() {
+  const t = useT();
   const [request, setRequest] = useState<RemoteImagePromptRequest | null>(null);
   const requestRef = useRef<RemoteImagePromptRequest | null>(null);
 
@@ -44,7 +46,6 @@ export function RemoteImagePromptHost() {
     current?.resolve(choice);
   }
 
-  const images = request.sources.length === 1 ? "1 image" : `${request.sources.length} images`;
   return (
     <Dialog
       open
@@ -53,17 +54,13 @@ export function RemoteImagePromptHost() {
           finish(null);
         }
       }}
-      title="Download remote images?"
+      title={t("transfer.downloadRemoteTitle")}
       className="w-[min(460px,calc(100vw-24px))]"
     >
       <div className="grid gap-3 px-4 py-3.5 text-[13px] text-muted-foreground">
-        <p className="m-0">
-          This import links {images} from the web, such as README badges. Skriuw can download each
-          one now and keep a copy in your workspace. Notes never load images from the web when they
-          open.
-        </p>
+        <p className="m-0">{t("transfer.linksRemoteImages", { count: request.sources.length })}</p>
         <ul
-          aria-label="Images to download"
+          aria-label={t("transfer.imagesToDownload")}
           className="m-0 grid max-h-44 list-none gap-1 overflow-y-auto rounded-md border border-border bg-background/60 px-2.5 py-2 font-mono text-[11px]"
         >
           {request.sources.map((source) => {
@@ -76,13 +73,11 @@ export function RemoteImagePromptHost() {
             );
           })}
         </ul>
-        <p className="m-0 text-[12px]">
-          Your choice is saved for future imports. Change it in Settings, Data.
-        </p>
+        <p className="m-0 text-[12px]">{t("transfer.choiceSaved")}</p>
         <div className="flex justify-end gap-2 border-t border-border pt-3">
-          <Button onClick={() => finish("block")}>Keep blocked</Button>
+          <Button onClick={() => finish("block")}>{t("transfer.keepBlocked")}</Button>
           <Button variant="primary" onClick={() => finish("download")}>
-            Download images
+            {t("transfer.downloadImages")}
           </Button>
         </div>
       </div>

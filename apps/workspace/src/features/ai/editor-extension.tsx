@@ -3,6 +3,11 @@ import { hasTauriRuntime } from "@/platform/runtime/runtime";
 import type { EditorAssistantHostProps, EditorExtension } from "@/features/editor/extensions";
 import { clearPendingAiAction, requestAiAction } from "./editor-actions";
 import { AiOptInGate, selectAiEnabled } from "./opt-in-gate";
+import {
+  requestAudioRecording,
+  requestRecordingTranscription,
+} from "./voice/audio-note-controller";
+import { AudioNoteHost } from "./voice/audio-note-host";
 import { requestVoiceDictation } from "./voice/dictation-controller";
 
 const AiEditorActionHost = lazy(async () => {
@@ -76,6 +81,7 @@ function EditorAssistantHost(props: EditorAssistantHostProps) {
     <>
       <AiEditorHost {...props} />
       <DictationHost {...props} />
+      <AudioNoteHost {...props} />
     </>
   );
 }
@@ -85,6 +91,8 @@ export const aiEditorExtension: EditorExtension = {
     selectEnabled: selectAiEnabled,
     ask: () => requestAiAction(null),
     dictate: requestVoiceDictation,
+    recordAudio: requestAudioRecording,
+    transcribeRecording: requestRecordingTranscription,
     Host: EditorAssistantHost,
   },
 };

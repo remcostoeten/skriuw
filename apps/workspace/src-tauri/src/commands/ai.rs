@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
+use serde::Serialize;
 use skriuw_ai_remote::{
-    RemoteProviderKind, ai_transcription_models, model_listing, remote_ai_catalog, remote_provider,
+    RemoteProviderKind, ai_transcription_models, model_listing, remote_provider,
 };
 use skriuw_domain::{
     AI_RUN_ORIGIN_PLAYGROUND, AiCompletionEvent, AiCompletionRequest, AiHistorySettings,
@@ -18,6 +19,7 @@ use tauri::{
 };
 
 use crate::ai_credentials::AiCredentialStore;
+use crate::ai_models::FetchedModelStore;
 use crate::state::AppState;
 
 /// `origin` is the feature that fired the request — the prompt playground
@@ -54,12 +56,13 @@ pub async fn ai_run_history(
 ) -> Result<AiHistoryView, String> {
     let history = Arc::clone(state.ai.history());
     let filter = filter.unwrap_or_default();
-    let pricing_as_of = remote_ai_catalog()
-        .ok()
-        .map(|catalog| catalog.pricing_as_of);
-    tauri::async_runtime::spawn_blocking(move || history.view(&filter, since_ms, pricing_as_of))
-        .await
-        .map_err(|error| error.to_string())?
+    let models = Arc::clone(&state.ai_models);
+    tauri::async_runtime::spawn_blocking(move || {
+        let pricing_as_of = models.catalog().ok().map(|catalog| catalog.pricing_as_of);
+        history.view(&filter, since_ms, pricing_as_of)
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -308,14 +311,16 @@ pub async fn credential_vault_state(app: AppHandle) -> CredentialVaultDetection 
         })
 }
 
-/// The catalog is a repository-owned document, so refreshing it re-reads the
-/// embedded copy instead of asking a provider what it offers.
+/// The shipped catalog updated by the last served one. Reading it never
+/// reaches the network.
 #[tauri::command]
-pub async fn remote_ai_catalogue() -> Result<RemoteAiCatalog, AiProviderError> {
-    tauri::async_runtime::spawn_blocking(remote_ai_catalog)
+pub async fn remote_ai_catalogue(
+    state: State<'_, AppState>,
+) -> Result<RemoteAiCatalog, AiProviderError> {
+    let models = Arc::clone(&state.ai_models);
+    tauri::async_runtime::spawn_blocking(move || models.catalog())
         .await
         .map_err(|error| catalogue_failure(&error.to_string()))?
-        .map_err(|error| catalogue_failure(&error.to_string()))
 }
 
 fn catalogue_failure(message: &str) -> AiProviderError {
@@ -340,9 +345,9 @@ pub async fn remote_ai_models(
 }
 
 /// Asks one provider which models the stored key can reach and records the
-/// answer on this device. Sends the key but spends no tokens; runs only from
-/// the explicit "Refresh models" action, and the credential resolve refuses an
-/// unconsented or keyless provider before any socket opens.
+/// answer on this device. Sends the key but spends no tokens, and the
+/// credential resolve refuses an unconsented or keyless provider before any
+/// socket opens.
 #[tauri::command]
 pub async fn refresh_remote_ai_models(
     provider_id: String,
@@ -352,20 +357,7 @@ pub async fn refresh_remote_ai_models(
     let credentials = Arc::clone(&state.ai_credentials);
     let models = Arc::clone(&state.ai_models);
     tauri::async_runtime::spawn_blocking(move || {
-        let provider = remote_provider(kind, credentials, models.clone()).map_err(|error| {
-            AiProviderError::new(
-                kind.id(),
-                AiProviderErrorCategory::TransportFailure,
-                &error.to_string(),
-                AiRecoveryAction::Retry,
-            )
-        })?;
-        // A listing is metadata: it never widens what the authority permits,
-        // so the store it is written to is the same one the provider was built
-        // with without making the fetch self-authorising.
-        let fetched = provider.list_models()?;
-        let fetched = fetched.iter().map(model_listing).collect();
-        models.replace(kind.id(), fetched, crate::state::now_millis())?;
+        refresh_listing(kind, credentials, &models)?;
         models.directory()
     })
     .await
@@ -377,6 +369,70 @@ pub async fn refresh_remote_ai_models(
             AiRecoveryAction::Retry,
         )
     })?
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteAiSourceRefresh {
+    directory: RemoteAiModelDirectory,
+    catalog_checked_at_ms: Option<i64>,
+    catalog_error: Option<String>,
+    provider_errors: Vec<AiProviderError>,
+}
+
+/// The background refresh (ADR-0088): the served catalog, then the listing of
+/// every provider that has a key and current consent. A failure is reported
+/// beside the directory and never blocks a run. The renderer only calls this
+/// while AI is on.
+#[tauri::command]
+pub async fn refresh_remote_ai_sources(
+    state: State<'_, AppState>,
+) -> Result<RemoteAiSourceRefresh, AiProviderError> {
+    let credentials = Arc::clone(&state.ai_credentials);
+    let models = Arc::clone(&state.ai_models);
+    tauri::async_runtime::spawn_blocking(move || {
+        let catalog_error = models
+            .served()
+            .refresh(
+                &crate::sync::default_cloud_base_url(),
+                crate::state::now_millis(),
+            )
+            .err();
+        let provider_errors = credentials
+            .listable_providers()
+            .into_iter()
+            .filter_map(|kind| refresh_listing(kind, Arc::clone(&credentials), &models).err())
+            .collect();
+        Ok(RemoteAiSourceRefresh {
+            directory: models.directory()?,
+            catalog_checked_at_ms: models.served().checked_at_ms(),
+            catalog_error,
+            provider_errors,
+        })
+    })
+    .await
+    .map_err(|error| catalogue_failure(&error.to_string()))?
+}
+
+fn refresh_listing(
+    kind: RemoteProviderKind,
+    credentials: Arc<AiCredentialStore>,
+    models: &Arc<FetchedModelStore>,
+) -> Result<(), AiProviderError> {
+    let provider = remote_provider(kind, credentials, models.clone()).map_err(|error| {
+        AiProviderError::new(
+            kind.id(),
+            AiProviderErrorCategory::TransportFailure,
+            &error.to_string(),
+            AiRecoveryAction::Retry,
+        )
+    })?;
+    // A listing is metadata: it never widens what the authority permits by
+    // itself, so the store it is written to is the one the provider was built
+    // with without making the fetch self-authorising.
+    let fetched = provider.list_models()?;
+    let fetched = fetched.iter().map(model_listing).collect();
+    models.replace(kind.id(), fetched, crate::state::now_millis())
 }
 
 #[tauri::command]

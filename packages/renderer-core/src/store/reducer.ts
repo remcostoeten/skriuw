@@ -99,10 +99,15 @@ export function reduceState(current: RendererState, operation: WorkspaceOperatio
     return { ...next, tasks };
   }
   if (operation.type === "update_task") {
-    if (!current.tasks.has(operation.task.id)) return current;
+    const stored = current.tasks.get(operation.task.id);
+    if (!stored) return current;
     const next = withSavedDocument(current, operation.document, operation.task.updatedAt);
     const tasks = new Map(next.tasks);
-    tasks.set(operation.task.id, operation.task);
+    const task =
+      operation.task.reminder == null && stored.reminder
+        ? { ...operation.task, reminder: stored.reminder }
+        : operation.task;
+    tasks.set(operation.task.id, task);
     return { ...next, tasks };
   }
   if (operation.type === "delete_task") {

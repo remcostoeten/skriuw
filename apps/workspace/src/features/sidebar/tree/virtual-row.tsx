@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { memo, useMemo } from "react";
 import { visualTreeIndent } from "@skriuw/renderer-core/store/tree";
 import {
@@ -43,6 +44,7 @@ function selectInboxOpen(state: RendererState): boolean {
 }
 
 export const VirtualRow = memo(function VirtualRow({ store, id, metrics, top, tabIndex }: Props) {
+  const t = useT();
   const folderId = moreRowFolderId(id);
   const isInbox = folderId === null;
   const selectCount = useMemo(
@@ -95,7 +97,11 @@ export const VirtualRow = memo(function VirtualRow({ store, id, metrics, top, ta
       >
         {isInbox && <InboxIcon size={14} className="shrink-0 text-muted-foreground/70" />}
         <span className="min-w-0 truncate select-none">
-          {isInbox ? "Inbox" : count === 0 ? "Show fewer" : `${count} more`}
+          {isInbox
+            ? t("sidebar.inbox")
+            : count === 0
+              ? t("sidebar.showFewer")
+              : t("sidebar.countMore", { count })}
         </span>
         {isInbox && !metrics.isVeryNarrow && (
           <span className="ml-auto min-w-4 shrink-0 text-right text-[11px] font-normal tabular-nums text-theme-dim">

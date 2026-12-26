@@ -1,16 +1,23 @@
 import type {
   TaskPriority,
+  TaskReminder,
   TaskSourceDocument,
   TaskStatus,
   WorkspaceOperation,
   WorkspaceTask,
 } from "@skriuw/renderer-core/contracts/workspace";
-import { countWords, productSchema, serializeProductMarkdown } from "@/features/editor/schema";
+import {
+  countWords,
+  serializeProductMarkdown,
+  parseStoredDocument,
+} from "@/features/editor/schema";
 import { nextOccurrenceAttrs, promotedChecklistTaskLinks } from "@/features/editor/tasks";
+import { t } from "@/shared/i18n/translate";
 import { todayKey, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
 import { isDueDate } from "@skriuw/renderer-core/tasks/due-dates";
 import { isRecurrence } from "@skriuw/renderer-core/tasks/recurrence";
+import { isReminderTime } from "@skriuw/renderer-core/tasks/reminders";
 import {
   findCheckItem,
   isJsonNode,
@@ -40,6 +47,7 @@ export type TaskFieldPatch = {
   priority?: TaskPriority;
   description?: string;
   tagIds?: string[];
+  reminder?: TaskReminder;
 };
 
 export type TaskDueChange = {
@@ -139,7 +147,7 @@ function rewriteDocument(
     return {
       status: "refused",
       reason: "note-not-loaded",
-      message: "The source note is not loaded, so it cannot be updated.",
+      message: t("tasks.noteNotLoaded"),
     };
   }
   let json = record.documentJson;
@@ -149,15 +157,14 @@ function rewriteDocument(
       return {
         status: "refused",
         reason: "block-missing",
-        message: "The source note no longer contains this checklist item.",
+        message: t("tasks.lineGone"),
       };
     }
     if (matches > 1) {
       return {
         status: "refused",
         reason: "block-ambiguous",
-        message:
-          "The source note links this task from more than one checklist item. Delete the duplicate to change it here.",
+        message: t("tasks.lineAmbiguous"),
       };
     }
     json = node;
@@ -168,13 +175,13 @@ function rewriteDocument(
       : withNextOccurrence(json, repeat.blockId, repeat.on);
   let document;
   try {
-    document = productSchema.nodeFromJSON(repeated.node);
+    document = parseStoredDocument(repeated.node);
   } catch (error) {
     console.error("task write could not read the source document", error);
     return {
       status: "refused",
       reason: "document-unreadable",
-      message: "The source note could not be read.",
+      message: t("tasks.noteUnreadable"),
     };
   }
   return {
@@ -222,7 +229,7 @@ function pairedTaskWrite(
     nextTaskId === null
       ? undefined
       : promotedChecklistTaskLinks(
-          productSchema.nodeFromJSON(rewritten.document.documentJson),
+          parseStoredDocument(rewritten.document.documentJson),
           noteId,
           task.updatedAt,
         ).find((link) => link.taskId === nextTaskId);
@@ -269,7 +276,7 @@ export function buildTaskStatus(
 ): TaskWriteResult {
   const task = state.tasks.get(taskId);
   if (!task) {
-    return refuse("unknown-task", "That task no longer exists.");
+    return refuse("unknown-task", t("tasks.taskGone"));
   }
   const next = { ...task, status, updatedAt: at };
   const checked = status === "done";
@@ -295,7 +302,7 @@ export function buildTaskToggle(
 ): TaskWriteResult {
   const task = state.tasks.get(taskId);
   if (!task) {
-    return refuse("unknown-task", "That task no longer exists.");
+    return refuse("unknown-task", t("tasks.taskGone"));
   }
   return buildTaskStatus(state, taskId, task.status === "done" ? "todo" : "done", at, today);
 }
@@ -321,10 +328,10 @@ export function buildTaskDueDates(
   for (const change of changes) {
     const task = state.tasks.get(change.taskId);
     if (!task) {
-      return refuse("unknown-task", "That task no longer exists.");
+      return refuse("unknown-task", t("tasks.taskGone"));
     }
     if (change.dueDate !== null && !isDueDate(change.dueDate)) {
-      return refuse("invalid-date", "That is not a calendar date.");
+      return refuse("invalid-date", t("tasks.notADate"));
     }
     const next = { ...task, dueDate: change.dueDate, updatedAt: at };
     if (task.source === null) {
@@ -407,20 +414,17 @@ export function buildTaskTitle(
 ): TaskWriteResult {
   const task = state.tasks.get(taskId);
   if (!task) {
-    return refuse("unknown-task", "That task no longer exists.");
+    return refuse("unknown-task", t("tasks.taskGone"));
   }
   const text = title.replace(/\s+/g, " ").trim();
   if (text.length === 0 || byteLength(text) > MAX_TITLE_BYTES) {
-    return refuse("invalid-title", "A task title needs between 1 and 512 bytes of text.");
+    return refuse("invalid-title", t("tasks.titleLength"));
   }
   if (task.source !== null) {
     const record = state.documents.get(task.source.noteId);
     const item = record ? findCheckItem(record.documentJson, task.source.blockId) : null;
     if (item && plainTitleLine(item) === null) {
-      return refuse(
-        "formatted-title",
-        "This task's line has links or formatting. Rename it in the note to keep them.",
-      );
+      return refuse("formatted-title", t("tasks.formattedTitle"));
     }
   }
   return pairedTaskWrite(state, { ...task, title: text, updatedAt: at }, (node) => {
@@ -433,7 +437,7 @@ export function buildTaskTitle(
 /**
  * @name buildTaskFields
  * @description Changes the fields that live only on the task record:
- * priority, notes, and tags. The note's text cannot express them, so no
+ * priority, notes, tags, and the due date reminder. The note's text cannot express them, so no
  * document is written. Tags must name tags that exist in the workspace.
  *
  * @example
@@ -447,19 +451,22 @@ export function buildTaskFields(
 ): TaskWriteResult {
   const task = state.tasks.get(taskId);
   if (!task) {
-    return refuse("unknown-task", "That task no longer exists.");
+    return refuse("unknown-task", t("tasks.taskGone"));
   }
   if (patch.description !== undefined && byteLength(patch.description) > MAX_DESCRIPTION_BYTES) {
-    return refuse("invalid-field", "Task notes are limited to 4,000 bytes.");
+    return refuse("invalid-field", t("tasks.notesTooLong"));
   }
   if (patch.tagIds !== undefined) {
     const unique = new Set(patch.tagIds);
     if (unique.size !== patch.tagIds.length || patch.tagIds.length > MAX_TAGS) {
-      return refuse("invalid-field", "A task takes up to 32 different tags.");
+      return refuse("invalid-field", t("tasks.tooManyTags"));
     }
     if (patch.tagIds.some((tagId) => !state.tags.has(tagId))) {
-      return refuse("invalid-field", "That tag no longer exists.");
+      return refuse("invalid-field", t("tasks.tagGone"));
     }
+  }
+  if (patch.reminder !== undefined && !isReminderTime(patch.reminder.time)) {
+    return refuse("invalid-field", t("tasks.notATime"));
   }
   return recordOnly({ ...task, ...patch, updatedAt: at });
 }
@@ -481,13 +488,13 @@ export function buildTaskRecurrence(
 ): TaskWriteResult {
   const task = state.tasks.get(taskId);
   if (!task) {
-    return refuse("unknown-task", "That task no longer exists.");
+    return refuse("unknown-task", t("tasks.taskGone"));
   }
   if (task.source === null) {
-    return refuse("no-source", "Only a task with a line in a note can repeat.");
+    return refuse("no-source", t("tasks.repeatNeedsLine"));
   }
   if (recurrence !== null && !isRecurrence(recurrence)) {
-    return refuse("invalid-field", "That is not a repeat rule.");
+    return refuse("invalid-field", t("tasks.notARepeatRule"));
   }
   return pairedTaskWrite(state, { ...task, updatedAt: at }, patchAttrs({ recurrence }));
 }
@@ -518,13 +525,13 @@ export function buildSubtaskToggle(
 ): TaskWriteResult {
   const task = state.tasks.get(taskId);
   if (!task) {
-    return refuse("unknown-task", "That task no longer exists.");
+    return refuse("unknown-task", t("tasks.taskGone"));
   }
   const subtask = readSubtasks(state, task)?.find(
     (entry) => entry.path.list === path.list && entry.path.item === path.item,
   );
   if (!subtask) {
-    return refuse("unknown-subtask", "That subtask is no longer in the note.");
+    return refuse("unknown-subtask", t("tasks.subtaskGone"));
   }
   const own = subtask.taskId === null ? undefined : state.tasks.get(subtask.taskId);
   if (own && own.source?.blockId === subtask.blockId) {
@@ -559,14 +566,14 @@ export function buildSubtaskAdd(
 ): TaskWriteResult {
   const task = state.tasks.get(taskId);
   if (!task) {
-    return refuse("unknown-task", "That task no longer exists.");
+    return refuse("unknown-task", t("tasks.taskGone"));
   }
   if (task.source === null) {
-    return refuse("no-source", "Only a task with a line in a note can have subtasks.");
+    return refuse("no-source", t("tasks.subtasksNeedLine"));
   }
   const text = title.replace(/\s+/g, " ").trim();
   if (text.length === 0) {
-    return refuse("invalid-title", "A subtask needs some text.");
+    return refuse("invalid-title", t("tasks.subtaskNeedsText"));
   }
   const item = {
     type: "check_item",

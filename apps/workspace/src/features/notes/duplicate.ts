@@ -4,7 +4,9 @@ import type {
   WorkspaceOperation,
 } from "@skriuw/renderer-core/contracts/workspace";
 import { boundTitle } from "./title";
+import { stripBlockAnchor } from "@skriuw/renderer-core/references/block-anchors";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
+import { decodeStoredDocument } from "@skriuw/renderer-core/store/stored-document";
 
 export const DUPLICATE_TITLE_SUFFIX = " (copy)";
 
@@ -88,7 +90,8 @@ export function suffixDocumentTitle(documentJson: unknown, suffix: string): unkn
   }
   const target = first.content[index] as JsonRecord & { text: string };
   const content = [...first.content];
-  content[index] = { ...target, text: `${target.text}${suffix}` };
+  const head = stripBlockAnchor(target.text);
+  content[index] = { ...target, text: `${head}${suffix}${target.text.slice(head.length)}` };
   return { ...documentJson, content: [{ ...first, content }, ...rest] };
 }
 
@@ -112,7 +115,7 @@ export function documentTitleText(documentJson: unknown): string {
     return "";
   }
   const [first] = documentJson.content;
-  return isRecord(first) ? textContent(first) : "";
+  return isRecord(first) ? stripBlockAnchor(textContent(first)) : "";
 }
 
 export function remapMarkdownIds(markdown: string, idMap: ReadonlyMap<string, string>): string {
@@ -131,12 +134,12 @@ export function remapMarkdownIds(markdown: string, idMap: ReadonlyMap<string, st
 export function suffixMarkdownTitle(markdown: string, title: string, suffix: string): string {
   const breakAt = markdown.indexOf("\n");
   const firstLine = breakAt < 0 ? markdown : markdown.slice(0, breakAt);
-  if (title.length === 0 || !firstLine.trimEnd().endsWith(title)) {
+  const head = stripBlockAnchor(firstLine.trimEnd());
+  if (title.length === 0 || !head.endsWith(title)) {
     return markdown;
   }
-  const trimmed = firstLine.trimEnd();
-  const trailing = firstLine.slice(trimmed.length);
-  return `${trimmed}${suffix}${trailing}${breakAt < 0 ? "" : markdown.slice(breakAt)}`;
+  const trailing = firstLine.slice(head.length);
+  return `${head}${suffix}${trailing}${breakAt < 0 ? "" : markdown.slice(breakAt)}`;
 }
 
 function duplicatePropertyValue(value: NotePropertyValue): NotePropertyValue {
@@ -191,7 +194,7 @@ export function planNoteDuplicate(
   const noteId = createId();
   const idMap = new Map<string, string>();
   const documentJson = suffixDocumentTitle(
-    withFreshBlockIds(document.documentJson, createId, idMap),
+    withFreshBlockIds(decodeStoredDocument(document.documentJson), createId, idMap),
     DUPLICATE_TITLE_SUFFIX,
   );
   const suffixedText = documentTitleText(documentJson);

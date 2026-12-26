@@ -43,6 +43,8 @@ import { createBrowserPropertyIdFactory } from "@/features/note-chrome/property-
 import { titledNoteDocument } from "@/features/notes/operations";
 import { boundTitle } from "@/features/notes/title";
 import { commitOperations } from "@/store/commit";
+import { useT } from "@/shared/i18n/use-t";
+import { layoutProblemText, localizeColumn, writeRefusalText } from "../text";
 
 export type DatabaseModel = {
   status: DatabaseScopeStatus;
@@ -90,6 +92,7 @@ export function useDatabase(
   folderId: string | null,
   layout?: DatabaseView["layout"],
 ): DatabaseModel {
+  const t = useT();
   const storedViews = useRendererSelector(store, selectStoredViews);
   const read = useMemo(() => readDatabaseView(storedViews, folderId), [storedViews, folderId]);
   const storedView = useMemo(
@@ -105,9 +108,11 @@ export function useDatabase(
   const selectTitle = useCallback(
     (state: RendererState) =>
       folderId === null
-        ? "All notes"
-        : (state.nodes.get(folderId)?.title ?? state.sourceNodes.get(folderId)?.title ?? "Folder"),
-    [folderId],
+        ? t("database.allNotes")
+        : (state.nodes.get(folderId)?.title ??
+          state.sourceNodes.get(folderId)?.title ??
+          t("database.folder")),
+    [folderId, t],
   );
   const title = useRendererSelector(store, selectTitle);
   const selectRows = useMemo(
@@ -136,12 +141,13 @@ export function useDatabase(
     return columns;
   }, [rows, includeFolder]);
   const previousColumns = useRef<readonly DatabaseColumn[]>([]);
-  const columns = useMemo(() => {
+  const storedColumns = useMemo(() => {
     const ordered = orderedColumns(discovered, storedView.order);
     if (sameColumns(previousColumns.current, ordered)) return previousColumns.current;
     previousColumns.current = ordered;
     return ordered;
   }, [discovered, storedView.order]);
+  const columns = useMemo(() => storedColumns.map(localizeColumn), [storedColumns, t]);
   const visible = useMemo(
     () => visibleColumns(columns, storedView.order, storedView.hidden),
     [columns, storedView.order, storedView.hidden],
@@ -176,18 +182,18 @@ export function useDatabase(
   const commit = useCallback(
     (write: DatabaseWrite): boolean => {
       if (write.status === "refused") {
-        setNotice(write.message);
+        setNotice(writeRefusalText(write));
         return false;
       }
       setNotice(null);
       if (write.operations.length === 0) return true;
       commitOperations(store, write.operations).catch((error: unknown) => {
         console.error("database write rejected", error);
-        setNotice("That change could not be saved.");
+        setNotice(t("database.saveFailed"));
       });
       return true;
     },
-    [store],
+    [store, t],
   );
 
   const updateView = useCallback(
@@ -195,7 +201,7 @@ export function useDatabase(
       const state = store.getState();
       const current = readDatabaseView(state.settings[DATABASE_VIEWS_KEY], folderId);
       if (current.readOnly) {
-        setNotice(current.problem);
+        setNotice(current.problem === null ? null : layoutProblemText(current.problem));
         return;
       }
       let operation: WorkspaceOperation;
@@ -206,16 +212,20 @@ export function useDatabase(
           updatedAt: Date.now(),
         });
       } catch (error) {
-        setNotice(error instanceof Error ? error.message : "That layout could not be saved.");
+        setNotice(
+          error instanceof Error
+            ? layoutProblemText(error.message)
+            : t("database.layoutSaveFailed"),
+        );
         return;
       }
       const operations: WorkspaceOperation[] = [operation];
       commitOperations(store, operations).catch((error: unknown) => {
         console.error("database layout rejected", error);
-        setNotice("That layout could not be saved.");
+        setNotice(t("database.layoutSaveFailed"));
       });
     },
-    [store, folderId],
+    [store, folderId, t],
   );
 
   const writeCell = useCallback(
@@ -254,7 +264,7 @@ export function useDatabase(
     arranged,
     view,
     groupColumn,
-    problem: read.problem,
+    problem: read.problem === null ? null : layoutProblemText(read.problem),
     readOnly: read.readOnly,
     people,
     search,

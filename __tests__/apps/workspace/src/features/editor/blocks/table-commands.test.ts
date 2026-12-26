@@ -16,7 +16,12 @@ import {
   tableCommands,
   toggleHeaderRow,
 } from "@/features/editor/blocks/table-commands";
-import { parseProductMarkdown, productSchema } from "@/features/editor/schema";
+import { sortTableByColumn } from "@/features/editor/blocks/table-sort";
+import {
+  parseProductMarkdown,
+  productSchema,
+  serializeProductMarkdown,
+} from "@/features/editor/schema";
 
 const TABLE = "| Name | Age |\n| --- | --- |\n| Ada | 36 |\n| Bob | 41 |\n";
 
@@ -57,6 +62,8 @@ test("table commands expose stable menu labels", () => {
       { id: "add-column-after", label: "Add column right" },
       { id: "delete-column", label: "Delete column" },
       { id: "toggle-header-row", label: "Toggle header row" },
+      { id: "sort-ascending", label: "Sort by column, A to Z" },
+      { id: "sort-descending", label: "Sort by column, Z to A" },
       { id: "delete-table", label: "Delete table" },
     ],
   );
@@ -150,4 +157,19 @@ test("delete table removes the selected table and leaves a valid document", () =
   assert.equal(next.doc.childCount, 1);
   assert.notEqual(next.doc.firstChild?.type.name, "table");
   next.doc.check();
+});
+
+test("sorting reorders body rows by value and keeps the header", () => {
+  const source = "| Name | Price |\n| --- | --- |\n| b | 10 |\n| a |  |\n| c | 9.5 |\n";
+  const doc = parseProductMarkdown(source);
+  const state = EditorState.create({ doc, schema: productSchema });
+  const inPriceColumn = firstTable(doc).child(0).child(0).nodeSize + 4;
+  const selected = state.apply(state.tr.setSelection(TextSelection.create(doc, inPriceColumn)));
+
+  const ascending = apply(selected, sortTableByColumn("ascending"));
+  const descending = apply(selected, sortTableByColumn("descending"));
+
+  assert.match(serializeProductMarkdown(ascending.doc), /Price[\s\S]*c[\s\S]*b[\s\S]*a/);
+  assert.match(serializeProductMarkdown(descending.doc), /Price[\s\S]*b[\s\S]*c[\s\S]*a/);
+  ascending.doc.check();
 });

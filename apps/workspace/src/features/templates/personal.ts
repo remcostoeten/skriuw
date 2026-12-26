@@ -3,8 +3,9 @@ import { withFreshBlockIds } from "@/features/notes/duplicate";
 import { commitOperations } from "@/store/commit";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { flushPendingWork } from "@/store/pending-work";
-import { productSchema } from "@/features/editor/schema";
 import type { NoteTemplate } from "./model";
+import { parseStoredDocument } from "@/features/editor/schema";
+import { t } from "@/shared/i18n/translate";
 
 /** Source notes remain canonical; this preference only records picker membership. */
 export function personalTemplateIds(settings: WorkspaceSettings): readonly string[] {
@@ -15,7 +16,7 @@ export function personalTemplateIds(settings: WorkspaceSettings): readonly strin
     value.length > 200 ||
     value.some((id) => typeof id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(id))
   ) {
-    throw new Error("Saved note templates are invalid. Restore a verified workspace backup.");
+    throw new Error(t("templates.invalidSaved"));
   }
   return value as string[];
 }
@@ -24,12 +25,10 @@ export function personalTemplateIds(settings: WorkspaceSettings): readonly strin
 export async function savePersonalTemplate(store: RendererStore, noteId: string): Promise<void> {
   await flushPendingWork();
   const state = store.getState();
-  if (state.nodes.get(noteId)?.kind !== "note")
-    throw new Error("This note is no longer available.");
+  if (state.nodes.get(noteId)?.kind !== "note") throw new Error(t("templates.noteUnavailable"));
   const ids = personalTemplateIds(state.settings);
   if (ids.includes(noteId)) return;
-  if (ids.length >= 200)
-    throw new Error("Remove a saved template before adding another (limit: 200).");
+  if (ids.length >= 200) throw new Error(t("templates.limitReached"));
   await commitOperations(store, [
     {
       type: "update_settings",
@@ -87,7 +86,9 @@ export function personalTemplates(state: RendererState): NoteTemplate[] {
         id: `personal_${id}`,
         sourceNoteId: id,
         name: node.title,
-        description: "Personal template. Edit the source note to update it.",
+        get description() {
+          return t("templates.personalDescription");
+        },
         defaultParentId: node.parentId,
         propertyTemplateId: null,
         propertyTemplate: {
@@ -102,7 +103,7 @@ export function personalTemplates(state: RendererState): NoteTemplate[] {
         buildDocument: (at: number, createId: () => string) => {
           const date = new Date(at);
           const stamp = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-          return productSchema.nodeFromJSON(
+          return parseStoredDocument(
             withFreshBlockIds(
               expandTemplateText(document.documentJson, stamp),
               createId,

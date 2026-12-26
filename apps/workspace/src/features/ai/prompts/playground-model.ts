@@ -1,3 +1,5 @@
+import { t } from "@/shared/i18n/translate";
+import { formatLocale } from "@/shared/i18n/format";
 import type {
   AiCompletionEvent,
   AiCompletionRequest,
@@ -23,13 +25,19 @@ export const FAKE_MODEL: AiModelSelection = { providerId: "fake", modelId: "fake
 
 const FAKE_GROUP: AiProviderGroup = {
   providerId: FAKE_MODEL.providerId,
-  label: "Offline",
+  get label() {
+    return t("ai.offline");
+  },
   options: [
     {
       providerId: FAKE_MODEL.providerId,
       modelId: FAKE_MODEL.modelId,
-      label: "Fake (offline demo)",
-      detail: "Scripted response, no provider involved",
+      get label() {
+        return t("ai.fakeModel");
+      },
+      get detail() {
+        return t("ai.fakeModelDetail");
+      },
       available: true,
       disabledReason: null,
     },
@@ -97,7 +105,10 @@ export function promptByteError(systemPrompt: string, userPrompt: string): strin
   if (size <= MAX_PLAYGROUND_PROMPT_BYTES) {
     return null;
   }
-  return `Prompt is ${size.toLocaleString()} bytes and the limit is ${MAX_PLAYGROUND_PROMPT_BYTES.toLocaleString()} bytes. Shorten it. Skriuw doesn't truncate prompts.`;
+  return t("ai.promptTooLarge", {
+    size: size.toLocaleString(formatLocale()),
+    limit: MAX_PLAYGROUND_PROMPT_BYTES.toLocaleString(formatLocale()),
+  });
 }
 
 export function clampTemperatureMillis(raw: string): number | null {
@@ -203,25 +214,28 @@ export function playgroundStatusLine(run: PlaygroundRun, timing: PlaygroundTimin
     return "";
   }
   if (run.phase === "streaming") {
-    return "Streaming…";
+    return t("ai.streaming");
   }
   if (run.phase === "cancelled") {
-    return "Cancelled";
+    return t("ai.cancelled");
   }
   if (run.phase === "timeout") {
-    return "Timed out";
+    return t("ai.timedOut");
   }
   if (run.phase === "error") {
-    return `Failed: ${run.error.message}`;
+    return t("ai.runFailed", { error: run.error.message });
   }
   const duration = formatSeconds((timing.finishedAt ?? timing.startedAt) - timing.startedAt);
   if (run.usage === null) {
-    return `Done · ${duration}`;
+    return t("ai.doneIn", { duration });
   }
   const rate = tokensPerSecond(run.usage, timing);
-  const tokens = `${run.usage.inputTokens} in / ${run.usage.outputTokens} out tokens`;
+  const tokens = t("ai.playgroundTokens", {
+    input: run.usage.inputTokens,
+    output: run.usage.outputTokens,
+  });
   if (rate === null) {
-    return `Done · ${duration} · ${tokens}`;
+    return t("ai.doneInTokens", { duration, tokens });
   }
-  return `Done · ${duration} · ${tokens} · ${rate.toFixed(1)} tok/s`;
+  return t("ai.doneInRate", { duration, tokens, rate: rate.toFixed(1) });
 }

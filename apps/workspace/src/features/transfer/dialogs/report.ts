@@ -34,10 +34,6 @@ export function publishTransferReport(report: TransferReport): void {
   }
 }
 
-export function count(amount: number, noun: string): string {
-  return `${amount} ${noun}${amount === 1 ? "" : "s"}`;
-}
-
 export function reportFailure(title: string, error: unknown): void {
   publishTransferReport({
     title,

@@ -87,6 +87,25 @@ impl AiCredentialStore {
             .collect()
     }
 
+    // Consent first and never a locked keyring, so a background call cannot raise a prompt.
+    pub(crate) fn listable_providers(&self) -> Vec<RemoteProviderKind> {
+        let mut vault_open = None;
+        REMOTE_PROVIDERS
+            .into_iter()
+            .filter(|kind| kind.supports_model_listing() && self.consent_is_current(kind.id()))
+            .filter(|kind| {
+                if lock(&self.session_keys).contains_key(kind.id()) {
+                    return true;
+                }
+                *vault_open.get_or_insert_with(|| {
+                    detect_vault_state().state == CredentialVaultState::VaultOk
+                }) && entry(kind.id())
+                    .and_then(|entry| entry.get_password())
+                    .is_ok()
+            })
+            .collect()
+    }
+
     pub(crate) fn save_key(
         &self,
         kind: RemoteProviderKind,
@@ -458,6 +477,22 @@ mod tests {
     fn store() -> (AiCredentialStore, TempDir) {
         let directory = tempdir().expect("tempdir");
         (AiCredentialStore::new(directory.path()), directory)
+    }
+
+    #[test]
+    fn only_consented_providers_with_a_key_are_listed_in_the_background() {
+        let (store, _directory) = store();
+        assert!(store.listable_providers().is_empty());
+
+        store
+            .save_key(RemoteProviderKind::Groq, KEY, RemoteAiKeyTier::SessionOnly)
+            .expect("session key");
+        assert!(store.listable_providers().is_empty());
+
+        store
+            .grant_consent(RemoteProviderKind::Groq)
+            .expect("consent");
+        assert_eq!(store.listable_providers(), [RemoteProviderKind::Groq]);
     }
 
     #[test]

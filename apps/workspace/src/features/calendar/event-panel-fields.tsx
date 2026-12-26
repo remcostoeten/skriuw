@@ -11,21 +11,46 @@ import { googleCalendarEvent } from "@/platform/runtime/commands";
 import { CloseIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { Select } from "@/shared/ui/select";
+import { useT } from "@/shared/i18n/use-t";
+import { t } from "@/shared/i18n/translate";
 
 const field =
   "h-8 w-full min-w-0 rounded-md border border-border bg-transparent px-2 text-[13px] text-foreground outline-none focus-visible:border-foreground/50";
 
 const VISIBILITY_OPTIONS: { value: GoogleVisibility; label: string }[] = [
-  { value: "default", label: "Calendar default" },
-  { value: "public", label: "Public" },
-  { value: "private", label: "Private" },
+  {
+    value: "default",
+    get label() {
+      return t("calendar.reminderDefault");
+    },
+  },
+  {
+    value: "public",
+    get label() {
+      return t("calendar.visibilityPublic");
+    },
+  },
+  {
+    value: "private",
+    get label() {
+      return t("calendar.visibilityPrivate");
+    },
+  },
 ];
 
 const RESPONSES: Record<string, string> = {
-  accepted: "Going",
-  declined: "Not going",
-  tentative: "Maybe",
-  needsAction: "Invited",
+  get accepted() {
+    return t("calendar.going");
+  },
+  get declined() {
+    return t("calendar.notGoing");
+  },
+  get tentative() {
+    return t("calendar.maybe");
+  },
+  get needsAction() {
+    return t("calendar.invited");
+  },
 };
 
 type SharingState = {
@@ -57,7 +82,7 @@ export function useGoogleSharing(eventId: string | null): SharingState {
         if (live) setLoaded(sharingOf(raw));
       },
       (failure: unknown) => {
-        if (live) setError(`Guests could not load: ${String(failure)}`);
+        if (live) setError(t("calendar.guestsFailed", { reason: String(failure) }));
       },
     );
     return () => {
@@ -74,13 +99,14 @@ export function useGoogleSharing(eventId: string | null): SharingState {
 }
 
 export function GoogleSharingFields({ sharing }: { sharing: SharingState }) {
+  const t = useT();
   const [guest, setGuest] = useState("");
   const { shown } = sharing;
   if (sharing.error) {
     return <p className="m-0 text-[12px] text-theme-secondary">{sharing.error}</p>;
   }
   if (shown === null) {
-    return <p className="m-0 text-[12px] text-theme-secondary">Loading guests…</p>;
+    return <p className="m-0 text-[12px] text-theme-secondary">{t("calendar.loadingGuests")}</p>;
   }
   const current = shown;
   const canInvite = current.organizedByMe;
@@ -96,16 +122,16 @@ export function GoogleSharingFields({ sharing }: { sharing: SharingState }) {
     <>
       {current.organizer ? (
         <p className="m-0 text-[12px] text-theme-secondary">
-          Organized by{" "}
+          {t("calendar.organizedBy")}{" "}
           <span className="text-foreground">
-            {current.organizedByMe ? "you" : current.organizer}
+            {current.organizedByMe ? t("calendar.you") : current.organizer}
           </span>
         </p>
       ) : null}
       <label className="flex flex-col gap-1 text-[11.5px] text-theme-secondary">
-        Visible to
+        {t("calendar.visibleTo")}
         <Select
-          label="Visible to"
+          label={t("calendar.visibleTo")}
           value={current.visibility === "confidential" ? "private" : current.visibility}
           options={VISIBILITY_OPTIONS}
           onChange={(visibility) => sharing.update({ ...current, visibility })}
@@ -113,9 +139,9 @@ export function GoogleSharingFields({ sharing }: { sharing: SharingState }) {
         />
       </label>
       <div className="flex flex-col gap-1 text-[11.5px] text-theme-secondary">
-        Guests
+        {t("calendar.guests")}
         {current.attendees.length === 0 ? (
-          <span className="text-[12.5px]">No guests</span>
+          <span className="text-[12.5px]">{t("calendar.noGuests")}</span>
         ) : (
           <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
             {current.attendees.map((attendee) => (
@@ -126,16 +152,16 @@ export function GoogleSharingFields({ sharing }: { sharing: SharingState }) {
                 <span className="min-w-0 flex-1 truncate" title={attendee.email}>
                   {attendee.displayName ?? attendee.email}
                   {attendee.organizer ? (
-                    <span className="text-theme-secondary"> · organizer</span>
+                    <span className="text-theme-secondary"> · {t("calendar.organizer")}</span>
                   ) : null}
                 </span>
                 <span className="shrink-0 text-[11.5px] text-theme-secondary">
-                  {RESPONSES[attendee.responseStatus ?? "needsAction"] ?? "Invited"}
+                  {RESPONSES[attendee.responseStatus ?? "needsAction"] ?? t("calendar.invited")}
                 </span>
                 {canInvite && !attendee.organizer ? (
                   <button
                     type="button"
-                    aria-label={`Remove ${attendee.email}`}
+                    aria-label={t("calendar.removeGuest", { email: attendee.email })}
                     onClick={() =>
                       sharing.update({
                         ...current,
@@ -155,9 +181,9 @@ export function GoogleSharingFields({ sharing }: { sharing: SharingState }) {
         )}
         {canInvite ? (
           <input
-            aria-label="Add a guest"
+            aria-label={t("calendar.addGuest")}
             type="email"
-            placeholder="Add a guest by email"
+            placeholder={t("calendar.addGuestByEmail")}
             value={guest}
             onChange={(event) => setGuest(event.target.value)}
             onKeyDown={(event) => {
@@ -172,9 +198,7 @@ export function GoogleSharingFields({ sharing }: { sharing: SharingState }) {
         ) : null}
       </div>
       {sharing.changed && current.attendees.length > 0 ? (
-        <p className="m-0 text-[11.5px] text-theme-secondary">
-          Saving emails the guests about the change.
-        </p>
+        <p className="m-0 text-[11.5px] text-theme-secondary">{t("calendar.emailsGuests")}</p>
       ) : null}
     </>
   );
@@ -201,29 +225,30 @@ export function LinkField({
   link: CalendarEventLink | undefined;
   onChange: (link: CalendarEventLink) => void;
 }) {
+  const t = useT();
   const options = useMemo(() => {
     const state = store.getState();
     const notes = state.noteIds.map((id) => ({
       value: `note:${id}`,
-      label: state.metadata.get(id)?.title || state.nodes.get(id)?.title || "Untitled",
-      group: "Notes",
+      label: state.metadata.get(id)?.title || state.nodes.get(id)?.title || t("calendar.untitled"),
+      group: t("calendar.notesGroup"),
     }));
     const tasks = [...state.tasks.values()].map((task) => ({
       value: `task:${task.id}`,
-      label: task.title || "Untitled task",
-      group: "Tasks",
+      label: task.title || t("calendar.untitledTask"),
+      group: t("calendar.tasksGroup"),
     }));
-    return [{ value: "none", label: "Nothing" }, ...notes, ...tasks];
-  }, [store]);
+    return [{ value: "none", label: t("calendar.nothing") }, ...notes, ...tasks];
+  }, [store, t]);
   const value = linkValue(link);
   const shown = options.some((option) => option.value === value)
     ? options
-    : [...options, { value, label: "Missing item" }];
+    : [...options, { value, label: t("calendar.missingItem") }];
   return (
     <label className="flex flex-col gap-1 text-[11.5px] text-theme-secondary">
-      Linked to
+      {t("calendar.linkedTo")}
       <Select
-        label="Linked to"
+        label={t("calendar.linkedTo")}
         value={value}
         options={shown}
         onChange={(next) => onChange(linkOf(next))}

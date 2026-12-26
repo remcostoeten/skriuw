@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useState } from "react";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
@@ -8,7 +9,6 @@ import {
   validateMathMacros,
 } from "@/features/editor/math";
 import type { SectionProps } from "../sections";
-import { settingsCopy } from "@/shared/ui/settings-copy";
 import { cn } from "@skriuw/shared/helpers/cn";
 import {
   SettingsGroup,
@@ -24,6 +24,7 @@ function selectMathMacros(state: RendererState) {
 }
 
 export function MathMacrosSettings({ store }: SectionProps) {
+  const t = useT();
   const macros = useRendererSelector(store, selectMathMacros);
   const source = Object.entries(macros)
     .map(([name, definition]) => `${name} = ${definition}`)
@@ -49,10 +50,10 @@ export function MathMacrosSettings({ store }: SectionProps) {
       }
       await commitOperations(store, [{ type: "set_math_macros", macros: parsed.macros }]);
       setDraft(null);
-      setMessage(settingsCopy.editor.mathMacrosSaved);
+      setMessage(t("settingsEditor.mathMacrosSaved"));
     } catch (error) {
       setMessage(
-        error instanceof Error ? error.message : settingsCopy.editor.mathMacrosCouldNotBeSaved,
+        error instanceof Error ? error.message : t("settingsEditor.mathMacrosCouldNotBeSaved"),
       );
     } finally {
       setSaving(false);
@@ -62,25 +63,25 @@ export function MathMacrosSettings({ store }: SectionProps) {
   return (
     <SettingsGroup
       id="math"
-      title={settingsCopy.editor.mathMacros}
-      hint={<span id="settings-math-macros-help">{settingsCopy.editor.mathMacrosPortability}</span>}
-      keywords="katex latex tex math mhchem"
+      title={t("settingsEditor.mathMacros")}
+      hint={<span id="settings-math-macros-help">{t("settingsEditor.mathMacrosPortability")}</span>}
+      keywords={t("settingsEditor.mathKeywords")}
     >
       <SettingsRow
-        label="Workspace macros"
-        detail={settingsCopy.editor.mathMacrosDescription}
+        label={t("settingsEditor.workspaceMacros")}
+        detail={t("settingsEditor.mathMacrosDescription")}
         changed={source.length > 0}
         stack
       >
         <textarea
           id="settings-math-macros"
-          aria-label="Workspace macros"
+          aria-label={t("settingsEditor.workspaceMacros")}
           className={cn(settingsTextInput, "min-h-28 w-full font-mono leading-[1.6]")}
           value={value}
           spellCheck={false}
           disabled={saving}
           aria-describedby="settings-math-macros-help settings-math-macros-status"
-          placeholder={settingsCopy.editor.rMathbbrnormLeftlvert1Rightrvert}
+          placeholder={t("settingsEditor.rMathbbrnormLeftlvert1Rightrvert")}
           onChange={(event) => {
             setDraft(event.currentTarget.value);
             setMessage(null);
@@ -102,7 +103,7 @@ export function MathMacrosSettings({ store }: SectionProps) {
             }}
             className={cn(settingsButton, settingsButtonPrimary)}
           >
-            {saving ? "Checking macros…" : settingsCopy.editor.saveMathMacros}
+            {saving ? t("settingsEditor.checkingMacros") : t("settingsEditor.saveMathMacros")}
           </button>
         </span>
       </SettingsRow>

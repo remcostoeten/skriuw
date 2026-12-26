@@ -5,6 +5,8 @@ import { restoreNoteVersion } from "@/features/history/restore-version";
 import type { HistoryVersionContent } from "@/platform/runtime/commands";
 import { readHistoryVersion } from "@/platform/runtime/commands";
 import { productSchema } from "@/features/editor/schema";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { showToast } from "@/shared/ui/toast";
 import { useMediaQuery } from "@/shared/viewport/use-media-query";
@@ -58,9 +60,9 @@ function isTextEntry(target: EventTarget): boolean {
 function copyMarkdown(markdown: string): void {
   navigator.clipboard
     .writeText(markdown)
-    .then(() => showToast({ message: "Revision copied as Markdown" }))
+    .then(() => showToast({ message: t("history.copied") }))
     .catch((error: unknown) => {
-      showToast({ message: errorMessage(error, "Could not copy this revision.") });
+      showToast({ message: errorMessage(error, t("history.copyFailed")) });
     });
 }
 
@@ -71,6 +73,7 @@ export function VersionHistoryPanel({
   requestedVersionId,
   onBack,
 }: Props) {
+  const t = useT();
   const [preview, setPreview] = useState<PreviewState | null>(null);
   const [mode, setMode] = useState<PreviewMode>("diff");
   const [scrubVersionId, setScrubVersionId] = useState<string | null>(null);
@@ -91,7 +94,7 @@ export function VersionHistoryPanel({
   const currentMarkdown = useRendererSelector(store, selectCurrentMarkdown);
   const diffLayout = useRendererSelector(store, selectDiffLayout);
   const layout: DiffLayout = compact ? "unified" : diffLayout;
-  const rows = useMemo(() => buildLedgerRows(versions), [versions]);
+  const rows = useMemo(() => buildLedgerRows(versions), [versions, t]);
 
   const selectedVersionId = scrubVersionId ?? preview?.versionId ?? null;
   const selectedIndex = useMemo(() => {
@@ -189,7 +192,7 @@ export function VersionHistoryPanel({
         setPreview({
           status: "error",
           versionId,
-          message: errorMessage(error, "Could not load this version."),
+          message: errorMessage(error, t("history.loadFailed")),
         });
       });
   }
@@ -218,7 +221,7 @@ export function VersionHistoryPanel({
         setPreview({
           status: "error",
           versionId,
-          message: errorMessage(error, "Could not load this version."),
+          message: errorMessage(error, t("history.loadFailed")),
         });
       });
   }
@@ -240,7 +243,7 @@ export function VersionHistoryPanel({
     fetchVersion(versionId)
       .then((content) => copyMarkdown(content.markdown))
       .catch((error: unknown) => {
-        showToast({ message: errorMessage(error, "Could not copy this revision.") });
+        showToast({ message: errorMessage(error, t("history.copyFailed")) });
       });
   }
 
@@ -255,17 +258,19 @@ export function VersionHistoryPanel({
         .then(() => {
           closePreview();
           showToast({
-            message: `Restored revision from ${formatVersionTimestamp(content.createdAt)}`,
+            message: t("history.restored", {
+              time: formatVersionTimestamp(content.createdAt),
+            }),
             action:
               previousMarkdown === null
                 ? undefined
                 : {
-                    label: "Undo",
+                    label: t("history.undo"),
                     run: () => {
                       restoreNoteVersion(store, noteId, previousMarkdown).catch(
                         (error: unknown) => {
                           showToast({
-                            message: errorMessage(error, "Could not undo the restore."),
+                            message: errorMessage(error, t("history.undoRestoreFailed")),
                           });
                         },
                       );
@@ -277,7 +282,7 @@ export function VersionHistoryPanel({
           setPreview({
             status: "error",
             versionId: current.versionId,
-            message: errorMessage(error, "Restore failed."),
+            message: errorMessage(error, t("history.restoreFailed")),
           });
         });
       return { ...current, restoring: true };
@@ -347,7 +352,7 @@ export function VersionHistoryPanel({
       onKeyDown={handleKeyDown}
     >
       <aside
-        aria-label="Revisions"
+        aria-label={t("history.revisions")}
         className={cn(
           "flex min-h-0 flex-col border-r border-sidebar-border bg-sidebar pt-2",
           compact && "hidden",
@@ -364,7 +369,7 @@ export function VersionHistoryPanel({
         />
         {versions.length === 1 && (
           <p className="m-0 border-t border-theme-divider/85 px-5 py-3 text-xs leading-[1.45] text-theme-secondary">
-            One revision so far. Skriuw captures the next one after a pause in typing.
+            {t("history.oneRevisionSoFar")}
           </p>
         )}
         <p
@@ -373,21 +378,25 @@ export function VersionHistoryPanel({
           className="m-0 flex flex-wrap gap-x-2.5 gap-y-[5px] border-t border-theme-divider/85 px-4 py-2.5 text-[10.5px] whitespace-nowrap text-theme-dim"
         >
           <span>
-            <kbd>↑</kbd> <kbd>↓</kbd> Move
+            <kbd>↑</kbd> <kbd>↓</kbd> {t("history.move")}
           </span>
           <span>
-            <kbd>Enter</kbd> Open
+            <kbd>Enter</kbd> {t("history.open")}
           </span>
           <span>
-            <kbd>C</kbd> Copy
+            <kbd>C</kbd> {t("history.copy")}
           </span>
           <span>
-            <kbd>Esc</kbd> {selectedVersionId === null ? "Back to note" : "Close"}
+            <kbd>Esc</kbd>{" "}
+            {selectedVersionId === null ? t("history.backToNote") : t("history.close")}
           </span>
         </p>
       </aside>
 
-      <section aria-label="Revision" className="relative flex min-h-0 min-w-0 flex-col">
+      <section
+        aria-label={t("history.revision")}
+        className="relative flex min-h-0 min-w-0 flex-col"
+      >
         {versions.length > 1 && (
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-4 pb-[max(12px,env(safe-area-inset-bottom,0px))]">
             <HistoryScrubber
@@ -469,15 +478,17 @@ type ClosedPlaceholderProps = {
 };
 
 function ClosedPlaceholder({ count }: ClosedPlaceholderProps) {
+  const t = useT();
   return (
     <div className="m-auto flex max-w-[40ch] flex-col items-center gap-1.5 px-6 pb-24 text-center">
       <p className="m-0 text-[13px] font-medium text-foreground">
-        {count === 1 ? "One revision" : `${count} revisions`}
+        {t("history.revisionCount", { count })}
       </p>
       <p className="m-0 text-xs leading-[1.5] text-theme-secondary">
-        Pick a revision to compare it with the note now.{" "}
+        {t("history.pickRevision")}{" "}
         <span data-keyboard-hint="">
-          <kbd>Enter</kbd> opens the highlighted one, <kbd>Esc</kbd> goes back to the note.
+          <kbd>Enter</kbd> {t("history.opensHighlighted")} <kbd>Esc</kbd>{" "}
+          {t("history.goesBackToNote")}
         </span>
       </p>
     </div>
@@ -489,6 +500,7 @@ type VersionMarkdownPreviewProps = {
 };
 
 function VersionMarkdownPreview({ markdown }: VersionMarkdownPreviewProps) {
+  const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const host = ref.current;
@@ -507,6 +519,6 @@ function VersionMarkdownPreview({ markdown }: VersionMarkdownPreviewProps) {
       />
     </div>
   ) : (
-    <p className="m-auto px-6 pb-24 text-xs text-theme-secondary">This revision has no content.</p>
+    <p className="m-auto px-6 pb-24 text-xs text-theme-secondary">{t("history.noContent")}</p>
   );
 }

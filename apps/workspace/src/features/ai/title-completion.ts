@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { AiCompletionEvent, AiCompletionRequest } from "@/contracts/ai";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
 import { MAX_AI_ACTION_INPUT_BYTES, aiEditorAction, buildAiActionRequest } from "./actions/catalog";
@@ -56,7 +57,7 @@ function terminalMessage(event: Exclude<AiCompletionEvent, { type: "delta" | "do
   if (event.type === "provider_error") {
     return event.error.message;
   }
-  return event.type === "timeout" ? "The model took too long to answer." : "The run was cancelled.";
+  return event.type === "timeout" ? t("ai.modelTooSlow") : t("ai.runCancelled");
 }
 
 /**
