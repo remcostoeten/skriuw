@@ -22,9 +22,18 @@ export type AiActionScope = "selection" | "note" | "caret";
  * confirmation. `diagram` is a Mermaid fence that joins the text it was drawn
  * from instead of replacing it. `board` is a proposed database board that is
  * only created once the writer accepts it. `event` opens a proposed calendar
- * event in the event panel, where nothing is written until it is saved.
+ * event in the event panel, where nothing is written until it is saved. `links`
+ * is a list of existing notes to link, applied only for the ones kept.
  */
-export type AiActionOutcome = "text" | "title" | "tasks" | "tags" | "diagram" | "board" | "event";
+export type AiActionOutcome =
+  | "text"
+  | "title"
+  | "tasks"
+  | "tags"
+  | "diagram"
+  | "board"
+  | "event"
+  | "links";
 
 type AiActionInstruction = {
   label: string;
@@ -224,6 +233,19 @@ export const AI_EDITOR_ACTIONS: readonly AiEditorAction[] = [
     keywords: ["tag", "topics", "labels", "categorise", "categorize"],
   },
   {
+    id: "suggest-links",
+    promptId: "suggest-links",
+    label: "Suggest links",
+    scope: "note",
+    outcome: "links",
+    instruction: {
+      label: "Focus",
+      placeholder: "Only people and projects…",
+      required: false,
+    },
+    keywords: ["link", "related", "backlinks", "connect", "wikilink"],
+  },
+  {
     id: "board",
     promptId: "board",
     label: "Create database board",
@@ -386,12 +408,13 @@ export function aiActionUserPrompt(
   action: AiEditorAction,
   input: string,
   instruction: string,
+  context = "",
 ): string {
   const trimmedInstruction = action.instruction === null ? "" : instruction.trim();
   if (trimmedInstruction.length === 0) {
-    return input;
+    return `${input}${context}`;
   }
-  return `${action.instruction?.label}: ${trimmedInstruction}\n\n---\n\n${input}`;
+  return `${action.instruction?.label}: ${trimmedInstruction}\n\n---\n\n${input}${context}`;
 }
 
 type AiActionRequestInput = {
@@ -402,6 +425,7 @@ type AiActionRequestInput = {
   input: string;
   instruction: string;
   requestId: string;
+  context?: string;
 };
 
 export function buildAiActionRequest(input: AiActionRequestInput): AiCompletionRequest {
@@ -410,7 +434,7 @@ export function buildAiActionRequest(input: AiActionRequestInput): AiCompletionR
     providerId: input.selection.providerId,
     modelId: input.selection.modelId,
     systemPrompt: input.systemPrompt,
-    userPrompt: aiActionUserPrompt(input.action, input.input, input.instruction),
+    userPrompt: aiActionUserPrompt(input.action, input.input, input.instruction, input.context),
     parameters: {
       maxOutputBytes: input.parameters.maxOutputBytes,
       timeoutMs: AI_ACTION_TIMEOUT_MS,

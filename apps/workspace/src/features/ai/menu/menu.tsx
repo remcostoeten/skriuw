@@ -117,6 +117,7 @@ type AiMenuProps = {
   to: number;
   hasSelection: boolean;
   offered: (action: AiEditorAction) => boolean;
+  contextFor: (action: AiEditorAction) => string;
   /** The text a selection action would be given, for the request preview. */
   selectionInput: string;
   noteInput: string;
@@ -148,6 +149,7 @@ export function AiMenu({
   to,
   hasSelection,
   offered,
+  contextFor,
   selectionInput,
   noteInput,
   modelLabel,
@@ -267,6 +269,7 @@ export function AiMenu({
               <AiMenuCompose
                 action={pending}
                 input={pending.scope === "selection" ? selectionInput : noteInput}
+                context={contextFor(pending)}
                 modelLabel={modelLabel}
                 remote={remote}
                 blocked={blocked}
@@ -456,6 +459,7 @@ function AiMenuList({
 type ComposeProps = {
   action: AiEditorAction;
   input: string;
+  context: string;
   modelLabel: string | null;
   remote: boolean;
   blocked: string | null;
@@ -468,6 +472,7 @@ type ComposeProps = {
 function AiMenuCompose({
   action,
   input,
+  context,
   modelLabel,
   remote,
   blocked,
@@ -535,7 +540,7 @@ function AiMenuCompose({
           className="mx-3 mb-[9px] max-h-[150px] overflow-y-auto whitespace-pre-wrap rounded-lg border border-border bg-background px-2.5 py-2 font-mono text-[11.5px] leading-[1.55] text-foreground/85 [overflow-wrap:anywhere]"
           aria-label="Request preview"
         >
-          {aiActionUserPrompt(action, input, instruction)}
+          {aiActionUserPrompt(action, input, instruction, context)}
         </pre>
       )}
       <div className="flex items-center gap-[9px] border-t border-border/80 px-3 py-[9px]">

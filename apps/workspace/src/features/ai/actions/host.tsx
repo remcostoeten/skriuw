@@ -15,6 +15,7 @@ import {
   type AiEditorAction,
 } from "./catalog";
 import { actionInputRange, actionInputText } from "./apply";
+import { linkCandidates, linkContext } from "./links";
 import { registerAiActionListener, rememberAiAction } from "./controller";
 import { aiModelLabel } from "@/features/ai/menu/model";
 import { LOCKED_NOTE_AI_REFUSAL, isWithheldFromAi } from "@/features/ai/locked-note";
@@ -133,6 +134,12 @@ export function AiEditorActionHost({
     });
   }
 
+  function actionContext(noteId: string, action: AiEditorAction, input: string): string {
+    return action.outcome === "links"
+      ? linkContext(linkCandidates(store.getState(), noteId, input))
+      : "";
+  }
+
   /**
    * A repeat skips the menu, so its refusal has nowhere to land unless the menu
    * is opened for it: on the action's own pane when it takes an instruction,
@@ -198,6 +205,7 @@ export function AiEditorActionHost({
       input,
       instruction,
       requestId: crypto.randomUUID(),
+      context: actionContext(capture.noteId, action, input),
     });
     const session = createRunSession({
       origin: aiActionOrigin(action),
@@ -251,6 +259,7 @@ export function AiEditorActionHost({
           to={stage.capture.state.selection.to}
           hasSelection={menuInputs.hasSelection}
           offered={(action) => aiActionOffered(action, store.getState().settings)}
+          contextFor={(action) => actionContext(stage.capture.noteId, action, menuInputs.note)}
           selectionInput={menuInputs.selection}
           noteInput={menuInputs.note}
           modelLabel={modelLabel}

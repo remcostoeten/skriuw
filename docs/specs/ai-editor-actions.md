@@ -38,6 +38,7 @@ copy of a built-in shadows it through `promptLibraryEntries`, so editing
 | Suggest a title | `title` | note | title |
 | Extract tasks | `extract-tasks` | note | tasks |
 | Suggest tags | `suggest-tags` | note | tags |
+| Suggest links | `suggest-links` | note | links |
 | Create database board | `board` | note | board |
 | Create calendar event | `calendar-event` | selection | event |
 
@@ -202,6 +203,18 @@ the text has no usable date the panel opens with the date empty and refuses to
 save until one is picked. A calendar is chosen by name only when the text names
 one; calendar names are not sent to the model. The action is hidden while the
 calendar is turned off.
+
+## Link suggestions
+
+`suggest-links` sends the note followed by the titles of notes it could link to
+(`actions/links.ts`): live notes outside the journal that are not locked and not
+linked yet, at most 200 titles and 12 KiB, those sharing words with the note
+first. The compose step shows the titles as part of the exact request. A reply
+line that is not one of the offered titles is dropped, so a link cannot point at
+an invented note. The kept links are appended as ordinary note mentions in one
+transaction.
+
+Titles and tags already have their own actions, `title` and `suggest-tags`.
 
 ## Late results and stale ranges
 

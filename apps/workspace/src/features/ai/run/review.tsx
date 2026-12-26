@@ -14,6 +14,11 @@ import {
 } from "@/features/ai/actions/board";
 import type { AiActionOutcome } from "@/features/ai/actions/catalog";
 import { parseEventPlan } from "@/features/ai/actions/event";
+import {
+  appendLinkPlanTransaction,
+  linkCandidates,
+  parseLinkPlan,
+} from "@/features/ai/actions/links";
 import type { AiActionTarget } from "@/features/ai/actions/model";
 import { openCalendarDraft, type AiEventDraft } from "@/features/ai/calendar-handoff";
 import { LOCKED_NOTE_AI_REFUSAL, isWithheldFromAi } from "@/features/ai/locked-note";
@@ -47,7 +52,7 @@ type Props = {
  * isReviewOutcome(action.outcome);
  */
 export function isReviewOutcome(outcome: AiActionOutcome): boolean {
-  return outcome === "board" || outcome === "event";
+  return outcome === "board" || outcome === "event" || outcome === "links";
 }
 
 function toggled(current: ReadonlySet<string>, key: string): ReadonlySet<string> {
@@ -150,6 +155,7 @@ export function useAiReview({
   if (!isReviewOutcome(outcome)) return null;
   if (result === null) return { body: null, error: null, primaryLabel: null, apply: () => null };
   if (outcome === "event") return eventReview(result);
+  if (outcome === "links") return linkReview(result);
 
   function toggle(key: string): void {
     setExcluded((current) => toggled(current, key));
@@ -181,6 +187,43 @@ export function useAiReview({
       });
     }
     return null;
+  }
+
+  function linkReview(reply: string): AiReview {
+    const state = store.getState();
+    const candidates = linkCandidates(state, target.noteId, target.input);
+    const parsed = parseLinkPlan(reply, candidates);
+    if (!parsed.ok) {
+      return { body: null, error: parsed.message, primaryLabel: null, apply: () => parsed.message };
+    }
+    const chosen = parsed.links.filter((note) => !excluded.has(note.noteId));
+    return {
+      body: (
+        <fieldset className="skriuw-run-plan">
+          <legend>Links to add, from {candidates.length} note titles</legend>
+          <ul>
+            {parsed.links.map((note) => (
+              <li key={note.noteId}>
+                <label>
+                  <Checkbox
+                    checked={!excluded.has(note.noteId)}
+                    onChange={() => toggle(note.noteId)}
+                  />
+                  <span>{note.title}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </fieldset>
+      ),
+      error: null,
+      primaryLabel: `Add ${chosen.length} link${chosen.length === 1 ? "" : "s"}`,
+      apply: (editor) => {
+        if (chosen.length === 0) return "Choose at least one link to add.";
+        editor.dispatch(appendLinkPlanTransaction(editor.state, chosen));
+        return null;
+      },
+    };
   }
 
   const parsed = parseBoardPlan(result);

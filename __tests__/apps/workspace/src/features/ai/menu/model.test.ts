@@ -77,6 +77,7 @@ test("only an action that asks the writer something opens a second step", () => 
     "diagram",
     "custom",
     "custom-note",
+    "suggest-links",
     "board",
   ]);
 });

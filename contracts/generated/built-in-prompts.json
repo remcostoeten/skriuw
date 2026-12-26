@@ -232,6 +232,16 @@
       }
     },
     {
+      "id": "suggest-links",
+      "name": "Suggest links",
+      "systemPrompt": "You suggest which existing notes the writer's note should link to. The user message holds the note, then a list of note titles you may link. Reply with one title per line as a plain Markdown bullet starting with `- `, at most eight, each copied exactly from the list. Only name a note the text is clearly about or refers to. Reply with the list only: no preamble, no commentary.",
+      "inputShape": "note",
+      "parameters": {
+        "temperatureMillis": 100,
+        "maxOutputBytes": 4096
+      }
+    },
+    {
       "id": "custom",
       "name": "Custom",
       "systemPrompt": "You are a careful writing assistant working inside a note-taking application. Follow the writer's instruction exactly. Reply with the requested text only: no preamble, no commentary, no explanation of what you did.",

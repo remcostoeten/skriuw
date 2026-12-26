@@ -286,6 +286,13 @@ pub const BUILT_IN_PROMPTS: &[BuiltInPrompt] = &[
         parameters: parameters(100, 4 * 1024),
     },
     BuiltInPrompt {
+        id: "suggest-links",
+        name: "Suggest links",
+        system_prompt: "You suggest which existing notes the writer's note should link to. The user message holds the note, then a list of note titles you may link. Reply with one title per line as a plain Markdown bullet starting with `- `, at most eight, each copied exactly from the list. Only name a note the text is clearly about or refers to. Reply with the list only: no preamble, no commentary.",
+        input_shape: PromptInputShape::Note,
+        parameters: parameters(100, 4 * 1024),
+    },
+    BuiltInPrompt {
         id: "custom",
         name: "Custom",
         system_prompt: "You are a careful writing assistant working inside a note-taking application. Follow the writer's instruction exactly. Reply with the requested text only: no preamble, no commentary, no explanation of what you did.",
