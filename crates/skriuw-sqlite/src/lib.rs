@@ -352,15 +352,18 @@ impl WorkspaceStorage for SqliteWorkspace {
     }
 
     fn pending_image_text(&self) -> Result<Vec<PendingImageText>, StorageError> {
-        image_text::pending(&self.lock()?)
+        let connection = self.lock()?;
+        image_text::pending(&connection)
     }
 
     fn save_image_text(&self, content_hash: &str, text: &str) -> Result<(), StorageError> {
-        image_text::save(&self.lock()?, content_hash, text)
+        let connection = self.lock()?;
+        image_text::save(&connection, content_hash, text)
     }
 
     fn clear_image_text(&self) -> Result<(), StorageError> {
-        image_text::clear(&self.lock()?)
+        let connection = self.lock()?;
+        image_text::clear(&connection)
     }
 
     fn read_workspace_delta(&self, ids: &[String]) -> Result<WorkspaceDelta, StorageError> {
