@@ -1,5 +1,5 @@
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
-import { productSchema } from "@/features/editor/schema";
+import { parseStoredDocument } from "@/features/editor/schema/stored-document";
 import { saveBinaryFile, saveTextFile } from "@/platform/runtime/commands";
 import { showToast } from "@/shared/ui/toast";
 import { publishTransferReport, reportFailure } from "../dialogs/report";
@@ -70,7 +70,7 @@ export async function exportNoteDocument(
     const resources = exportResources(store);
     const coverId = state.sourceNodes.get(noteId)?.coverImageId;
     const cover = coverId ? await resources.image(coverId) : null;
-    const body = await documentBlocks(productSchema.nodeFromJSON(record.documentJson), resources);
+    const body = await documentBlocks(parseStoredDocument(record.documentJson), resources);
     const first = body[0];
     const titled =
       first?.kind === "heading" && first.level === 1 ? body : [titleBlock(title), ...body];

@@ -2,6 +2,7 @@ import type { Mark, Node as ProseMirrorNode } from "prosemirror-model";
 import { isRenderableMermaidFence, serializeMermaidFlowchart } from "@/features/editor/diagrams";
 import { highlightColors } from "@/features/editor/schema";
 import { calloutLabel } from "@/features/editor/schema/callouts";
+import { blockEmbedSyntax } from "@skriuw/renderer-core/references/block-anchors";
 
 /** A picture ready to embed: image bytes, or UTF-8 SVG source. */
 export type ExportAsset = {
@@ -303,6 +304,10 @@ async function blockOf(node: ProseMirrorNode, resources: ExportResources): Promi
       return [await mediaBlockOf(node, resources)];
     case "database_view":
       return [{ kind: "placeholder", text: "Database view" }];
+    case "block_embed": {
+      const syntax = blockEmbedSyntax(String(node.attrs.target), String(node.attrs.anchor));
+      return [{ kind: "placeholder", text: `Embedded block: ${syntax}` }];
+    }
     case "horizontal_rule":
       return [{ kind: "rule" }];
     default:

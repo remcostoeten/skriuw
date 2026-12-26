@@ -7,7 +7,7 @@ import { selectJournalDays } from "@skriuw/renderer-core/journal/days";
 import { journalEntryMood } from "@skriuw/renderer-core/journal/entries";
 import { MOOD_LABELS, MOOD_LEVELS, type MoodLevel } from "@skriuw/renderer-core/journal/moods";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
-import { productSchema } from "@/features/editor/schema";
+import { isReadableDocument, parseStoredDocument } from "@/features/editor/schema/stored-document";
 import { showToast } from "@/shared/ui/toast";
 import { reportFailure } from "../dialogs/report";
 import { titleBlock, writeExport, type ExportFormat } from "./actions";
@@ -101,7 +101,10 @@ async function entryBlocks(
   if (cover !== null) blocks.push({ kind: "figure", asset: cover, alt: "Cover" });
   const record = state.documents.get(noteId);
   if (!record) return blocks;
-  const body = await documentBlocks(productSchema.nodeFromJSON(record.documentJson), resources);
+  if (!isReadableDocument(record.documentJson)) {
+    return [...blocks, plain("This entry needs a newer version of Skriuw.")];
+  }
+  const body = await documentBlocks(parseStoredDocument(record.documentJson), resources);
   return [...blocks, ...body.map(demote)];
 }
 
