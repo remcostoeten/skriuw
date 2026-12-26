@@ -237,9 +237,9 @@ This is the finding that most changes the plan. The durable task model is
   (`todo`/`in_progress`/`done`), `TaskPriority`, `TaskSource {noteId, blockId}`,
   `TaskSourceDocument`, `document_task_links`, `unique_document_task_link`.
 - `crates/skriuw-sqlite/migrations/0016_workspace_tasks.sql`.
-- `crates/skriuw-sqlite/src/operations.rs` — handlers for `CreateTask`,
+- `crates/skriuw-sqlite/src/operations/tasks.rs` — handlers for `CreateTask`,
   `PromoteChecklistTask`, `UpdateTask`, `DeleteTask`, `DetachTask`;
-  `reconcile_note_tasks` (line 1068) re-syncs linked task title/status/block on
+  `reconcile_note_tasks` re-syncs linked task title/status/block on
   every `SaveDocument`; `detach_tasks` clears the link instead of deleting.
 - `apps/workspace/src/contracts/workspace.ts:115-139, 306-310` — generated TS mirrors:
   `TaskStatus`, `TaskPriority`, `TaskSource`, `WorkspaceTask`,
