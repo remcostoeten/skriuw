@@ -11,11 +11,11 @@ use rusqlite::{
     params,
 };
 use skriuw_domain::{
-    CalendarConnection, CalendarEvent, CalendarEventDetail, CalendarRange, HistoryHeader,
-    MirrorCalendar, MirrorEventRef, MirrorPage, NodeKind, NoteLockState, OperationAck,
-    SEARCH_INDEX_VERSION, SearchHit, SearchIndexStatus, WorkspaceArchive, WorkspaceDelta,
-    WorkspaceDocument, WorkspaceImage, WorkspaceOperation, WorkspaceOperationEnvelope,
-    WorkspaceSnapshot,
+    CalendarConnection, CalendarEvent, CalendarEventDetail, CalendarRange, EmbeddedChunk,
+    EmbeddingSource, HistoryHeader, MirrorCalendar, MirrorEventRef, MirrorPage, NodeKind,
+    NoteLockState, OperationAck, SEARCH_INDEX_VERSION, SearchHit, SearchIndexStatus,
+    SemanticCoverage, WorkspaceArchive, WorkspaceDelta, WorkspaceDocument, WorkspaceImage,
+    WorkspaceOperation, WorkspaceOperationEnvelope, WorkspaceSnapshot,
 };
 use skriuw_storage::{
     ConfigureNoteLockRequest, Diagnostic, HistoryCache, HistoryMaterialization, HistoryProvenance,
@@ -36,6 +36,7 @@ mod migration;
 mod operations;
 mod queries;
 mod recovery;
+mod semantic;
 mod sync;
 mod sync_discard;
 mod sync_heads;
@@ -505,6 +506,45 @@ fn read_search_index_status(connection: &Connection) -> Result<SearchIndexStatus
 }
 
 impl SearchIndexMaintenance for SqliteWorkspace {
+    fn notes_awaiting_embedding(
+        &self,
+        model: &str,
+        limit: usize,
+    ) -> Result<Vec<EmbeddingSource>, StorageError> {
+        let connection = self.lock()?;
+        semantic::awaiting(&connection, model, limit)
+    }
+
+    fn store_note_embeddings(
+        &self,
+        model: &str,
+        source: &EmbeddingSource,
+        chunks: &[EmbeddedChunk],
+    ) -> Result<bool, StorageError> {
+        let mut connection = self.lock()?;
+        semantic::store(&mut connection, model, source, chunks)
+    }
+
+    fn nearest_notes(
+        &self,
+        model: &str,
+        query: &[f32],
+        limit: usize,
+    ) -> Result<Vec<SearchHit>, StorageError> {
+        let connection = self.lock()?;
+        semantic::nearest(&connection, model, query, limit)
+    }
+
+    fn semantic_coverage(&self, model: &str) -> Result<SemanticCoverage, StorageError> {
+        let connection = self.lock()?;
+        semantic::coverage(&connection, model)
+    }
+
+    fn clear_note_embeddings(&self) -> Result<(), StorageError> {
+        let connection = self.lock()?;
+        semantic::clear(&connection)
+    }
+
     fn search_index_status(&self) -> Result<SearchIndexStatus, StorageError> {
         let connection = self.lock()?;
         read_search_index_status(&connection)

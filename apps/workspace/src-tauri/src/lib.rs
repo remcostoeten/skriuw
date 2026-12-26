@@ -12,6 +12,7 @@ mod ollama;
 mod opened_files;
 mod quick_add;
 mod remote_media;
+mod semantic;
 #[cfg(test)]
 mod smoke_tests;
 mod speech_models;
@@ -237,6 +238,11 @@ pub fn run() {
                 &app_data_dir,
             )?));
             let calendars = Arc::new(calendar_accounts::CalendarAccounts::new());
+            app.manage(semantic::SemanticIndexer::start(
+                Arc::clone(&ollama_runtime),
+                Arc::clone(&maintenance),
+                &app_data_dir,
+            ));
             app.manage(AppState {
                 ai: ai::LazyAiCompletion::new(
                     ollama_runtime,
@@ -423,7 +429,11 @@ pub fn run() {
             quick_add::configure_quick_add_shortcut,
             quick_add::take_quick_add_tasks,
             quick_add::submit_quick_add_task,
-            quick_add::close_quick_add_window
+            quick_add::close_quick_add_window,
+            semantic::semantic_search_status,
+            semantic::configure_semantic_search,
+            semantic::rebuild_semantic_index,
+            semantic::semantic_search
         ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::Destroyed = event

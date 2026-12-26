@@ -1,7 +1,7 @@
 use models::{ModelRequest, TagsResponse, validate_model, validate_model_name};
 use reqwest::blocking::Client;
 use reqwest::{StatusCode, Url};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use skriuw_domain::{
     AiCancellation, LocalAiError, LocalAiErrorCategory, LocalAiModel, LocalAiOperation,
     LocalAiProgress, LocalAiProgressSink, LocalAiRuntime, LocalAiRuntimeState, LocalAiStatus,
@@ -21,6 +21,7 @@ const DEFAULT_ENDPOINT: &str = "http://127.0.0.1:11434";
 const MAX_API_RESPONSE_BYTES: u64 = 16 * 1024 * 1024;
 
 const START_TIMEOUT: Duration = Duration::from_secs(15);
+const EMBED_TIMEOUT: Duration = Duration::from_secs(120);
 
 pub struct OllamaRuntime {
     endpoint: Url,
@@ -88,6 +89,48 @@ impl OllamaRuntime {
     #[must_use]
     pub fn endpoint(&self) -> &Url {
         &self.endpoint
+    }
+
+    /// Embeds each input with a model on this machine, in order. Cloud models
+    /// are refused because they would send the text away. See ADR-0092.
+    pub fn embed(&self, model: &str, inputs: &[String]) -> Result<Vec<Vec<f32>>, LocalAiError> {
+        validate_model_name(model)?;
+        if is_cloud_model(model) {
+            return Err(LocalAiError::new(
+                LocalAiErrorCategory::InvalidRequest,
+                "Choose a model that runs on this machine, not an Ollama cloud model",
+            ));
+        }
+        if inputs.is_empty() {
+            return Ok(Vec::new());
+        }
+        let response = self
+            .client
+            .post(self.api_url("/api/embed")?)
+            .timeout(EMBED_TIMEOUT)
+            .json(&EmbedRequest {
+                model,
+                input: inputs,
+                truncate: true,
+            })
+            .send();
+        if response
+            .as_ref()
+            .is_ok_and(|response| response.status() == StatusCode::NOT_FOUND)
+        {
+            return Err(LocalAiError::new(
+                LocalAiErrorCategory::Unavailable,
+                format!("The model {model} is not installed. Run ollama pull {model}"),
+            ));
+        }
+        let response = read_json_capped::<EmbedResponse>(response, MAX_API_RESPONSE_BYTES)?;
+        if response.embeddings.len() != inputs.len() {
+            return Err(LocalAiError::new(
+                LocalAiErrorCategory::MalformedResponse,
+                "Ollama returned a different number of embeddings than asked for",
+            ));
+        }
+        Ok(response.embeddings)
     }
 
     fn detail(&self, failure: Option<String>) -> Option<String> {
@@ -329,6 +372,24 @@ impl LocalAiRuntime for OllamaRuntime {
             let _ = child.wait();
         }
     }
+}
+
+/// Whether Ollama would run this model on its own servers.
+#[must_use]
+pub fn is_cloud_model(model: &str) -> bool {
+    model.ends_with(":cloud") || model.ends_with("-cloud")
+}
+
+#[derive(Serialize)]
+struct EmbedRequest<'a> {
+    model: &'a str,
+    input: &'a [String],
+    truncate: bool,
+}
+
+#[derive(Deserialize)]
+struct EmbedResponse {
+    embeddings: Vec<Vec<f32>>,
 }
 
 #[derive(Deserialize)]

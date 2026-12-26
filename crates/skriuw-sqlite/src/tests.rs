@@ -35,6 +35,7 @@ mod placement;
 mod prompts;
 mod properties;
 mod search;
+mod semantic;
 mod settings;
 mod storage;
 mod sync_apply;

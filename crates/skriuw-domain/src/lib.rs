@@ -27,6 +27,7 @@ mod reconcile;
 mod references;
 mod remote_ai;
 mod search;
+mod semantic;
 mod settings;
 mod snapshot;
 mod sync;
@@ -105,6 +106,10 @@ pub use remote_ai::{
     RemoteAiProviderState,
 };
 pub use search::{SEARCH_INDEX_VERSION, SearchIndexStatus, index_text};
+pub use semantic::{
+    EmbeddedChunk, EmbeddingSource, MAX_CHUNKS_PER_NOTE, MAX_EMBEDDING_DIMENSIONS,
+    SemanticCoverage, TextChunk, embedding_chunks, normalize_embedding, similarity,
+};
 pub use settings::*;
 pub use snapshot::*;
 pub use sync::{

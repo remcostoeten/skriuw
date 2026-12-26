@@ -1,11 +1,12 @@
 use std::{collections::BTreeSet, fmt, sync::Arc};
 
 use skriuw_domain::{
-    CalendarConnection, CalendarEvent, CalendarEventDetail, CalendarRange, HistoryHeader,
-    MirrorCalendar, MirrorEventRef, MirrorPage, NoteLockKind, NoteLockState, OperationAck,
-    ReplicatedWorkspaceOperation, SearchHit, SearchIndexStatus, SyncAcceptedOperation,
-    SyncConflictReason, SyncPushRequest, WorkspaceArchive, WorkspaceDelta, WorkspaceDocument,
-    WorkspaceOperation, WorkspaceOperationEnvelope, WorkspaceSnapshot,
+    CalendarConnection, CalendarEvent, CalendarEventDetail, CalendarRange, EmbeddedChunk,
+    EmbeddingSource, HistoryHeader, MirrorCalendar, MirrorEventRef, MirrorPage, NoteLockKind,
+    NoteLockState, OperationAck, ReplicatedWorkspaceOperation, SearchHit, SearchIndexStatus,
+    SemanticCoverage, SyncAcceptedOperation, SyncConflictReason, SyncPushRequest, WorkspaceArchive,
+    WorkspaceDelta, WorkspaceDocument, WorkspaceOperation, WorkspaceOperationEnvelope,
+    WorkspaceSnapshot,
 };
 use thiserror::Error;
 
@@ -402,6 +403,47 @@ pub trait SearchIndexMaintenance: Send + Sync {
             "Search index maintenance is unavailable in this adapter".into(),
         ))
     }
+
+    /// Readable notes the semantic projection has no rows for under `model`.
+    fn notes_awaiting_embedding(
+        &self,
+        _model: &str,
+        _limit: usize,
+    ) -> Result<Vec<EmbeddingSource>, StorageError> {
+        Err(semantic_unavailable())
+    }
+
+    /// Stores one note's embeddings. False when the note was locked, edited or
+    /// removed since `source` was read, so nothing was written.
+    fn store_note_embeddings(
+        &self,
+        _model: &str,
+        _source: &EmbeddingSource,
+        _chunks: &[EmbeddedChunk],
+    ) -> Result<bool, StorageError> {
+        Err(semantic_unavailable())
+    }
+
+    fn nearest_notes(
+        &self,
+        _model: &str,
+        _query: &[f32],
+        _limit: usize,
+    ) -> Result<Vec<SearchHit>, StorageError> {
+        Err(semantic_unavailable())
+    }
+
+    fn semantic_coverage(&self, _model: &str) -> Result<SemanticCoverage, StorageError> {
+        Err(semantic_unavailable())
+    }
+
+    fn clear_note_embeddings(&self) -> Result<(), StorageError> {
+        Err(semantic_unavailable())
+    }
+}
+
+fn semantic_unavailable() -> StorageError {
+    StorageError::InvalidOperation("Semantic search is unavailable in this adapter".into())
 }
 
 pub trait WorkspaceMaintenance: Send + Sync {
@@ -921,6 +963,40 @@ where
 
     fn rebuild_search_index(&self) -> Result<SearchIndexStatus, StorageError> {
         self.as_ref().rebuild_search_index()
+    }
+
+    fn notes_awaiting_embedding(
+        &self,
+        model: &str,
+        limit: usize,
+    ) -> Result<Vec<EmbeddingSource>, StorageError> {
+        self.as_ref().notes_awaiting_embedding(model, limit)
+    }
+
+    fn store_note_embeddings(
+        &self,
+        model: &str,
+        source: &EmbeddingSource,
+        chunks: &[EmbeddedChunk],
+    ) -> Result<bool, StorageError> {
+        self.as_ref().store_note_embeddings(model, source, chunks)
+    }
+
+    fn nearest_notes(
+        &self,
+        model: &str,
+        query: &[f32],
+        limit: usize,
+    ) -> Result<Vec<SearchHit>, StorageError> {
+        self.as_ref().nearest_notes(model, query, limit)
+    }
+
+    fn semantic_coverage(&self, model: &str) -> Result<SemanticCoverage, StorageError> {
+        self.as_ref().semantic_coverage(model)
+    }
+
+    fn clear_note_embeddings(&self) -> Result<(), StorageError> {
+        self.as_ref().clear_note_embeddings()
     }
 }
 

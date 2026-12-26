@@ -351,6 +351,7 @@ Each architecture decision record (ADR) explains why one part of the system work
 - [ADR-0088: the model catalog is served and listings refresh themselves](adr/0088-served-model-catalog.md)
 - [ADR-0089: chat over a note or folder, with full-text retrieval](adr/0089-chat-over-notes.md)
 - [ADR-0091: a task reminder is a task record field that an older writer cannot clear](adr/0091-task-reminders-are-a-record-field.md)
+- [ADR-0092: semantic search is a local, opt-in projection built with Ollama](adr/0092-semantic-search-is-a-local-projection.md)
 
 Personal templates are ordinary notes used as sources. Saved searches, and which notes count as templates, are stored in bounded workspace preferences. See [ADR-0038](adr/0038-personal-template-and-search-preferences.md).
 

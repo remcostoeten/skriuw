@@ -531,6 +531,35 @@ export function configureQuickAddShortcut(
   return invoke<QuickAddStatus>("configure_quick_add_shortcut", { enabled, accelerator });
 }
 
+export type SemanticSearchStatus = {
+  enabled: boolean;
+  model: string;
+  indexed: number;
+  total: number;
+  indexing: boolean;
+  problem: string | null;
+};
+
+export function semanticSearchStatus(): Promise<SemanticSearchStatus> {
+  return invoke<SemanticSearchStatus>("semantic_search_status");
+}
+
+export function configureSemanticSearch(
+  enabled: boolean,
+  model: string,
+): Promise<SemanticSearchStatus> {
+  return invoke<SemanticSearchStatus>("configure_semantic_search", { enabled, model });
+}
+
+export function rebuildSemanticIndex(): Promise<SemanticSearchStatus> {
+  return invoke<SemanticSearchStatus>("rebuild_semantic_index");
+}
+
+/** Notes close in meaning to `query`; empty while semantic search is off. */
+export function semanticSearch(query: string, limit: number): Promise<SearchHit[]> {
+  return invoke<SearchHit[]>("semantic_search", { query, limit });
+}
+
 export function cleanupImportSource(rootPath: string): Promise<void> {
   return invoke<void>("cleanup_import_source", { rootPath });
 }

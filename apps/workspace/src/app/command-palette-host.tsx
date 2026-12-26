@@ -4,6 +4,7 @@ import { appRouteHash, journalDayHash } from "@skriuw/renderer-core/route/app-ro
 import { JOURNAL_ROOT_ID } from "@skriuw/renderer-core/journal/constants";
 import { journalEntryDateKey } from "@skriuw/renderer-core/journal/days";
 import { searchWorkspace } from "@/platform/runtime/commands";
+import { useSemanticHits } from "@/features/search/semantic-hits";
 import type { CommandRegistry, CommandUiState } from "@/commands/registry";
 import type { SearchHit } from "@skriuw/renderer-core/contracts/workspace";
 import { projectEntities, type EntityKind, type EntityRow } from "@/features/references/shell";
@@ -85,14 +86,15 @@ function contentItems(
   hits: readonly SearchHit[],
   query: string,
   dedupeAgainstTitles: boolean,
+  similar = false,
 ): CommandPaletteItem[] {
   return hits
     .filter((hit) => !dedupeAgainstTitles || fuzzyMatchScore(query, hit.title) === null)
     .map((hit) => ({
       id: `note:${hit.noteId}`,
       label: hit.title,
-      hint: snippetPlainText(hit.snippet),
-      hintSegments: snippetSegments(hit.snippet),
+      hint: similar ? `Similar: ${hit.snippet}` : snippetPlainText(hit.snippet),
+      hintSegments: similar ? undefined : snippetSegments(hit.snippet),
       group: "Content",
       searchOnly: true,
       alwaysShow: true,
@@ -210,6 +212,8 @@ export function CommandPaletteHost({ store, registry, ui, open, onOpenChange }: 
     return () => window.clearTimeout(timer);
   }, [plan]);
 
+  const similarHits = useSemanticHits(plan);
+
   const commandItems = useMemo<CommandPaletteItem[]>(() => {
     if (!open) {
       return [];
@@ -261,8 +265,19 @@ export function CommandPaletteHost({ store, registry, ui, open, onOpenChange }: 
       return [];
     }
     const results = applySearchPlan(store.getState(), plan, hits, SEARCH_LIMIT);
-    return contentItems(store, results, plan.text, plan.allowedNoteIds === null);
-  }, [open, store, plan, hits]);
+    const matched = new Set(results.map((hit) => hit.noteId));
+    const similar =
+      similarHits.length === 0
+        ? []
+        : applySearchPlan(store.getState(), plan, similarHits, SEARCH_LIMIT).filter(
+            (hit) => !matched.has(hit.noteId),
+          );
+    const dedupe = plan.allowedNoteIds === null;
+    return [
+      ...contentItems(store, results, plan.text, dedupe),
+      ...contentItems(store, similar, plan.text, dedupe, true),
+    ];
+  }, [open, store, plan, hits, similarHits]);
 
   const items = useMemo(
     () => [...commandItems, ...noteItems, ...browseItems, ...contentItemsForQuery],
