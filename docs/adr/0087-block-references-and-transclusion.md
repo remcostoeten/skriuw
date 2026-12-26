@@ -89,9 +89,8 @@ embedded, and opening the source moves the window to it.
 
 - An embed shows the source as last saved, a moment behind typing in another
   pane.
-- A build without this node cannot read the document JSON of a note that holds
-  an embed. It shows the note as empty, and an edit there would overwrite it, so
-  update other devices before opening such a note on them.
+- A build without this node shows the embed as a linked `![[Note#^id]]` line
+  ([ADR-0083](0083-markdown-block-extensions.md)).
 - Obsidian imports keep block embeds. Other note and heading embeds still become
   links.
 - The native mobile editor shows the `![[...]]` line and does not draw the copy.

@@ -5,7 +5,7 @@ import type {
   WorkspaceOperation,
   WorkspaceTask,
 } from "@skriuw/renderer-core/contracts/workspace";
-import { countWords, productSchema, serializeProductMarkdown } from "@/features/editor/schema";
+import { countWords, serializeProductMarkdown } from "@/features/editor/schema";
 import { nextOccurrenceAttrs, promotedChecklistTaskLinks } from "@/features/editor/tasks";
 import { todayKey, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
@@ -18,6 +18,7 @@ import {
   type JsonNode,
   type SubtaskPath,
 } from "@skriuw/renderer-core/tasks/task-document";
+import { parseStoredDocument } from "@/features/editor/schema/stored-document";
 
 export type TaskWriteRefusal =
   | "unknown-task"
@@ -168,7 +169,7 @@ function rewriteDocument(
       : withNextOccurrence(json, repeat.blockId, repeat.on);
   let document;
   try {
-    document = productSchema.nodeFromJSON(repeated.node);
+    document = parseStoredDocument(repeated.node);
   } catch (error) {
     console.error("task write could not read the source document", error);
     return {
@@ -222,7 +223,7 @@ function pairedTaskWrite(
     nextTaskId === null
       ? undefined
       : promotedChecklistTaskLinks(
-          productSchema.nodeFromJSON(rewritten.document.documentJson),
+          parseStoredDocument(rewritten.document.documentJson),
           noteId,
           task.updatedAt,
         ).find((link) => link.taskId === nextTaskId);

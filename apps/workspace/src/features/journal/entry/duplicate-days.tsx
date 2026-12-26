@@ -20,6 +20,7 @@ const REFUSALS: Record<MergeRefusal, string> = {
   locked: "Unlock this page to merge it.",
   ink: "This page has ink. Merging would lose it.",
   changed: "This page changed while merging. Try again.",
+  unreadable: "Update Skriuw to merge this page.",
 };
 
 const NO_EXTRAS: readonly string[] = [];

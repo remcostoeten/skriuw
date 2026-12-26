@@ -243,6 +243,17 @@ fn validate_task_ids(
     Ok(())
 }
 
+/// A footnote reference as stored for builds without the node: its `[^label]`
+/// text behind a marker link. Titles leave it out like the node itself.
+fn is_stored_footnote_reference(node: &serde_json::Map<String, Value>) -> bool {
+    node.get("marks")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|mark| mark.pointer("/attrs/title").and_then(Value::as_str))
+        .any(|title| title == "skriuw:footnote" || title.starts_with("skriuw:footnote "))
+}
+
 /// Collect every promoted checklist item in a stored document, in document
 /// order. Items without a complete, well-formed link are ordinary checklist
 /// content and are deliberately invisible here: nothing in the document ever
@@ -254,7 +265,9 @@ pub fn document_task_links(document: &Value) -> Vec<DocumentTaskLink> {
         let Some(object) = value.as_object() else {
             return;
         };
-        if let Some(text) = object.get("text").and_then(Value::as_str) {
+        if let Some(text) = object.get("text").and_then(Value::as_str)
+            && !is_stored_footnote_reference(object)
+        {
             out.push_str(text);
         }
         if let Some(content) = object.get("content").and_then(Value::as_array) {
@@ -504,5 +517,35 @@ mod tests {
             WorkspaceTask::reconciled_status(TaskStatus::InProgress, false),
             TaskStatus::InProgress
         );
+    }
+
+    #[test]
+    fn titles_leave_out_stored_footnote_references() {
+        let document = json!({
+            "type": "doc",
+            "content": [{
+                "type": "check_list",
+                "content": [{
+                    "type": "check_item",
+                    "attrs": { "checked": false, "taskId": "task-1", "blockId": "block-1" },
+                    "content": [{
+                        "type": "paragraph",
+                        "content": [
+                            { "type": "text", "text": "Ship it" },
+                            {
+                                "type": "text",
+                                "text": "[^1]",
+                                "marks": [{
+                                    "type": "link",
+                                    "attrs": { "href": "#skriuw", "title": "skriuw:footnote" }
+                                }]
+                            }
+                        ]
+                    }]
+                }]
+            }]
+        });
+
+        assert_eq!(document_task_links(&document)[0].title, "Ship it");
     }
 }

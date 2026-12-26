@@ -28,5 +28,6 @@ download in the browser and a save dialog on the desktop.
 
 - Operation and table names still say "image".
 - A build older than this one rejects the new MIME types, so attachments need
-  both sides of a sync to be current.
+  both sides of a sync to be current. An older device stops pulling changes at
+  the first such attachment until it is updated.
 - Documents have no preview. Public note links do not include attachments.

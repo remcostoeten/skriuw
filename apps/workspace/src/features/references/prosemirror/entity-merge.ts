@@ -2,10 +2,11 @@ import type {
   NotePropertyField,
   WorkspaceOperation,
 } from "@skriuw/renderer-core/contracts/workspace";
-import { countWords, productSchema, serializeProductMarkdown } from "@/features/editor/schema";
+import { countWords, serializeProductMarkdown } from "@/features/editor/schema";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
 import type { EntityKind } from "../entities/manager-model";
 import { projectReferencingNotes } from "../references/panel-model";
+import { parseStoredDocument } from "@/features/editor/schema/stored-document";
 
 type JsonNode = {
   type?: unknown;
@@ -128,7 +129,7 @@ export function buildMergeSaveDocuments(
     if (!changed) {
       continue;
     }
-    const document = productSchema.nodeFromJSON(node);
+    const document = parseStoredDocument(node);
     operations.push({
       type: "save_document",
       noteId: backlink.noteId,

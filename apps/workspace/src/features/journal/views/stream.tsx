@@ -34,6 +34,7 @@ import { useEntries, useRecalled, useTotals } from "./hooks";
 import { MoodDot, count, quietButton, shortDate, type JournalViewProps } from "./parts";
 import { STREAM_STEP, rangeShowing, streamItems, type StreamRange } from "./stream-items";
 import { TrendStrip } from "./trend-strip";
+import { isReadableDocument, parseStoredDocument } from "@/features/editor/schema/stored-document";
 
 const serializer = DOMSerializer.fromSchema(productSchema);
 const readingFragments = new WeakMap<object, DocumentFragment>();
@@ -45,11 +46,13 @@ function readingFragment(documentJson: unknown): Node {
   let fragment = readingFragments.get(documentJson);
   if (!fragment) {
     fragment = document.createDocumentFragment();
-    serializer.serializeFragment(
-      productSchema.nodeFromJSON(documentJson).content,
-      undefined,
-      fragment,
-    );
+    if (isReadableDocument(documentJson)) {
+      serializer.serializeFragment(parseStoredDocument(documentJson).content, undefined, fragment);
+    } else {
+      const notice = document.createElement("p");
+      notice.textContent = "This entry needs a newer version of Skriuw. Open it to read it.";
+      fragment.append(notice);
+    }
     readingFragments.set(documentJson, fragment);
   }
   return fragment.cloneNode(true);

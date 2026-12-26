@@ -55,11 +55,13 @@ import { useEditorReveal } from "./navigation/use-reveal";
 import { UtilityOverlay } from "./navigation/utility-overlay";
 import { SaveFailureBanner } from "./persistence/save-failure-banner";
 import { toggleCheckItemAtSelection } from "./schema";
+import { isReadableDocument } from "./schema/stored-document";
 import { createSearchTarget } from "./search/bounded-target";
 import { useEditorSearch } from "./search/use-search";
 import { reportBackgroundSaveFailure } from "./session/note-saving";
 import { createEditorRuntime } from "./session/runtime";
 import type { NoteEditorShortcutId } from "./shortcuts/bound-ids";
+import { UnreadableNote } from "./unreadable-note";
 import { setVimEnabled } from "./vim/plugin";
 import { mountEditorView } from "./view/mount-editor";
 
@@ -149,7 +151,17 @@ export function NoteEditor({
   const blockMenu = useBlockMenu();
   const imageMenu = useImageMenu(session);
   const annotations = useRendererSelector(store, selectAnnotations);
-  const activeNoteId = useRendererSelector(store, selectNoteId);
+  const boundNoteId = useRendererSelector(store, selectNoteId);
+  const selectUnreadable = useMemo(
+    () => (state: RendererState) => {
+      const noteId = selectNoteId(state);
+      const record = noteId === null ? undefined : state.documents.get(noteId);
+      return record !== undefined && !isReadableDocument(record.documentJson);
+    },
+    [selectNoteId],
+  );
+  const unreadable = useRendererSelector(store, selectUnreadable);
+  const activeNoteId = unreadable ? null : boundNoteId;
   const selectAnnotating = useMemo(
     () => (state: RendererState) => {
       const noteId = selectNoteId(state);
@@ -470,6 +482,7 @@ export function NoteEditor({
         data-line-numbers={editorLineNumbers ? "true" : "false"}
         style={
           {
+            display: unreadable ? "none" : undefined,
             "--editor-placeholder": cssStringLiteral(editorSettings.editorPlaceholder),
           } as CSSProperties
         }
@@ -491,7 +504,8 @@ export function NoteEditor({
           if (accessibleDocumentRef.current) accessibleDocumentRef.current.value = "";
         }}
       />
-      {activeNoteId === null && <div className="editor-empty">Select a note</div>}
+      {boundNoteId === null && <div className="editor-empty">Select a note</div>}
+      {unreadable && boundNoteId !== null && <UnreadableNote store={store} noteId={boundNoteId} />}
       {assistant && (
         <assistant.Host
           store={store}

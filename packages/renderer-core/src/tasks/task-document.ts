@@ -1,3 +1,4 @@
+import { isStoredFootnoteReference } from "@skriuw/renderer-core/store/stored-document";
 import { isRecurrence } from "@skriuw/renderer-core/tasks/recurrence";
 
 export type JsonNode = {
@@ -51,7 +52,7 @@ function children(node: JsonNode): readonly unknown[] {
 }
 
 function textOf(value: unknown): string {
-  if (!isJsonNode(value)) return "";
+  if (!isJsonNode(value) || isStoredFootnoteReference(value)) return "";
   if (typeof value.text === "string") return value.text;
   return children(value).map(textOf).join("");
 }

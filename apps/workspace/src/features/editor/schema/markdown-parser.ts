@@ -28,6 +28,7 @@ import { normalizeAutolink } from "./links";
 import { isAnnotationThreadId } from "./marks";
 import type { MediaKind } from "./media";
 import { productSchema } from "./product-schema";
+import { parseStoredDocument } from "./stored-document";
 
 type MarkdownTokenizer = typeof defaultMarkdownParser.tokenizer;
 type InlineRuleState = Parameters<Parameters<MarkdownTokenizer["inline"]["ruler"]["before"]>[2]>[0];
@@ -895,7 +896,7 @@ export function parseProductMarkdownWithImages(
   const parsed = parseProductMarkdown(markdown);
   try {
     const previous =
-      previousDocumentJson === undefined ? null : productSchema.nodeFromJSON(previousDocumentJson);
+      previousDocumentJson === undefined ? null : parseStoredDocument(previousDocumentJson);
     const previousDiagrams: ProseMirrorNode[] = [];
     previous?.descendants((node) => {
       if (node.type.name === "diagram") previousDiagrams.push(node);

@@ -87,6 +87,8 @@ import { Tooltip } from "@skriuw/shared/ui/tooltip";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { cn } from "@skriuw/shared/helpers/cn";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
+import { showToast } from "@/shared/ui/toast";
+import type { WorkspaceOperation } from "@skriuw/renderer-core/contracts/workspace";
 import type { ReferenceOperation } from "@skriuw/renderer-core/references/types";
 
 const swatchBaseClass =
@@ -223,7 +225,16 @@ export function EntityView({ store, kind }: Props) {
   }
 
   function mergeInto(source: EntityRow, targetId: string): void {
-    const saves = buildMergeSaveDocuments(store.getState(), kind, source.id, targetId);
+    let saves: WorkspaceOperation[];
+    try {
+      saves = buildMergeSaveDocuments(store.getState(), kind, source.id, targetId);
+    } catch (error) {
+      console.error("entity merge rejected", error);
+      showToast({
+        message: "Nothing was merged. A note that uses this needs a newer version of Skriuw.",
+      });
+      return;
+    }
     function finalizeDelete() {
       commit([buildDelete(kind, source.id)]);
     }

@@ -3,8 +3,8 @@ import { withFreshBlockIds } from "@/features/notes/duplicate";
 import { commitOperations } from "@/store/commit";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { flushPendingWork } from "@/store/pending-work";
-import { productSchema } from "@/features/editor/schema";
 import type { NoteTemplate } from "./model";
+import { parseStoredDocument } from "@/features/editor/schema/stored-document";
 
 /** Source notes remain canonical; this preference only records picker membership. */
 export function personalTemplateIds(settings: WorkspaceSettings): readonly string[] {
@@ -102,7 +102,7 @@ export function personalTemplates(state: RendererState): NoteTemplate[] {
         buildDocument: (at: number, createId: () => string) => {
           const date = new Date(at);
           const stamp = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-          return productSchema.nodeFromJSON(
+          return parseStoredDocument(
             withFreshBlockIds(
               expandTemplateText(document.documentJson, stamp),
               createId,

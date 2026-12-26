@@ -64,6 +64,8 @@ import { countWords, parseProductMarkdownWithImages } from "./schema";
 import { SaveFailureBanner } from "./persistence/save-failure-banner";
 import { SaveSequencer } from "./persistence/save-sequencer";
 import { toastActionIsAvailable } from "@/shared/ui/toast";
+import { isReadableDocument } from "./schema/stored-document";
+import { keepUnsavedDraft } from "./document/unsaved-drafts";
 
 const SAVE_DEBOUNCE_MS = 500;
 const WORD_COUNT_DEBOUNCE_MS = 250;
@@ -191,6 +193,10 @@ export function RawMarkdownEditor({ store, selectNoteId }: Props) {
   function persistMarkdown(noteId: string, markdown: string): Promise<void> {
     const current = store.getState().documents.get(noteId);
     if (!current) {
+      return Promise.resolve();
+    }
+    if (!isReadableDocument(current.documentJson)) {
+      keepUnsavedDraft(store, noteId, markdown);
       return Promise.resolve();
     }
     const document = parseProductMarkdownWithImages(

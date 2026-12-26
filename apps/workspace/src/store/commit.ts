@@ -3,9 +3,14 @@ import {
   bootstrapWorkspace,
   readWorkspaceDelta,
 } from "@/platform/runtime/commands";
+import {
+  isReadableDocument,
+  UnreadableDocumentError,
+} from "@/features/editor/schema/stored-document";
 import { envelope } from "@skriuw/renderer-core/contracts/workspace";
 import type {
   OperationAck,
+  TaskSourceDocument,
   WorkspaceDelta,
   WorkspaceOperation,
   WorkspaceOperationEnvelope,
@@ -13,6 +18,7 @@ import type {
 } from "@skriuw/renderer-core/contracts/workspace";
 import { commitGate } from "@skriuw/renderer-core/store/commit-gate";
 import type { CommitGate } from "@skriuw/renderer-core/store/commit-gate";
+import { encodeStoredDocument } from "@skriuw/renderer-core/store/stored-document";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import type { ReferenceOperation } from "@skriuw/renderer-core/references/types";
 
@@ -32,6 +38,54 @@ export type Committer = {
   ) => void;
 };
 
+function replacedNoteId(operation: WorkspaceOperation): string | null {
+  switch (operation.type) {
+    case "save_document":
+      return operation.noteId;
+    case "promote_checklist_task":
+    case "update_task":
+    case "delete_task":
+    case "detach_task":
+      return operation.document?.noteId ?? null;
+    default:
+      return null;
+  }
+}
+
+function assertReplaceable(store: RendererStore, operations: readonly WorkspaceOperation[]): void {
+  for (const operation of operations) {
+    const noteId = replacedNoteId(operation);
+    const record = noteId === null ? undefined : store.getState().documents.get(noteId);
+    if (record && !isReadableDocument(record.documentJson)) throw new UnreadableDocumentError();
+  }
+}
+
+function storedSource(document: TaskSourceDocument): TaskSourceDocument {
+  const documentJson = encodeStoredDocument(document.documentJson);
+  return documentJson === document.documentJson ? document : { ...document, documentJson };
+}
+
+function inStoredForm(operation: WorkspaceOperation): WorkspaceOperation {
+  if (operation.type === "create_note" || operation.type === "save_document") {
+    const documentJson = encodeStoredDocument(operation.documentJson);
+    return documentJson === operation.documentJson ? operation : { ...operation, documentJson };
+  }
+  if (operation.type === "promote_checklist_task") {
+    const document = storedSource(operation.document);
+    return document === operation.document ? operation : { ...operation, document };
+  }
+  if (
+    (operation.type === "update_task" ||
+      operation.type === "delete_task" ||
+      operation.type === "detach_task") &&
+    operation.document
+  ) {
+    const document = storedSource(operation.document);
+    return document === operation.document ? operation : { ...operation, document };
+  }
+  return operation;
+}
+
 /**
  * @name createCommitter
  * @description Builds the renderer's commit path over an injected gate and
@@ -39,6 +93,8 @@ export type Committer = {
  * rejection the store is refreshed from canonical storage before the error
  * surfaces. A refresh read that overlaps a newer optimistic commit is
  * discarded and repeated after that commit lands, so it never clobbers it.
+ * Every commit that would replace a note this build cannot read is rejected
+ * before anything applies.
  *
  * @example
  * const committer = createCommitter({
@@ -92,8 +148,10 @@ export function createCommitter(dependencies: CommitDependencies): Committer {
 
   async function commitOperations(
     store: RendererStore,
-    operations: WorkspaceOperation[],
+    requested: WorkspaceOperation[],
   ): Promise<void> {
+    assertReplaceable(store, requested);
+    const operations = requested.map(inStoredForm);
     store.applyOperations(operations);
     gate.noteLocalCommit();
     try {

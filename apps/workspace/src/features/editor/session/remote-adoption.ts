@@ -5,6 +5,9 @@ import { setNoteAnnotationDecorations } from "../annotations/decorations";
 import { createBoundedDocument, shouldUseBoundedEditor } from "../document/bounded";
 import { type CachedNote, createEditorState } from "../document/cached-note";
 import { buildRemoteTr, mergeDocuments } from "../document/remote-merge";
+import { keepUnsavedDraft } from "../document/unsaved-drafts";
+import { serializeProductMarkdown } from "../schema";
+import { isReadableDocument } from "../schema/stored-document";
 import { carryVimState } from "../vim/plugin";
 import type { BoundedWindow } from "./bounded-window";
 import type { EditorSession } from "./session";
@@ -78,6 +81,14 @@ export function createRemoteAdoption(
     if (onScreen) boundedWindow.syncSurface(entry);
   }
 
+  function releaseUnreadable(noteId: string, entry: CachedNote): void {
+    if (session.dirtyNoteIds.delete(noteId)) {
+      const draft = entry.bounded?.fullDocument() ?? entry.state.doc;
+      keepUnsavedDraft(session.store, noteId, serializeProductMarkdown(draft));
+    }
+    session.cache.delete(noteId);
+  }
+
   /**
    * Brings a cached note in line with a store record that changed underneath
    * it. A record the entry already produced (its own staged save, or the
@@ -92,6 +103,10 @@ export function createRemoteAdoption(
     if (!entry) return;
     if (record.documentJson === entry.seenJson) {
       entry.revision = record.revision;
+      return;
+    }
+    if (!isReadableDocument(record.documentJson)) {
+      releaseUnreadable(noteId, entry);
       return;
     }
     const onScreen = session.activeNoteId === noteId && session.view !== null;

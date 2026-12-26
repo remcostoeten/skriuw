@@ -6,6 +6,7 @@ import type {
 import { boundTitle } from "./title";
 import { stripBlockAnchor } from "@skriuw/renderer-core/references/block-anchors";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
+import { decodeStoredDocument } from "@skriuw/renderer-core/store/stored-document";
 
 export const DUPLICATE_TITLE_SUFFIX = " (copy)";
 
@@ -193,7 +194,7 @@ export function planNoteDuplicate(
   const noteId = createId();
   const idMap = new Map<string, string>();
   const documentJson = suffixDocumentTitle(
-    withFreshBlockIds(document.documentJson, createId, idMap),
+    withFreshBlockIds(decodeStoredDocument(document.documentJson), createId, idMap),
     DUPLICATE_TITLE_SUFFIX,
   );
   const suffixedText = documentTitleText(documentJson);

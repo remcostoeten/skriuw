@@ -1,5 +1,6 @@
 import type { TaskStatus, WorkspaceTask } from "../contracts/workspace";
 import { isDateKey } from "../journal/dates";
+import { isStoredFootnoteReference } from "./stored-document";
 
 type DocumentLink = {
   blockId: string;
@@ -22,7 +23,7 @@ function isJsonNode(value: unknown): value is JsonNode {
 }
 
 function textContent(value: unknown): string {
-  if (!isJsonNode(value)) return "";
+  if (!isJsonNode(value) || isStoredFootnoteReference(value)) return "";
   let text = typeof value.text === "string" ? value.text : "";
   if (Array.isArray(value.content)) {
     for (const child of value.content) text += textContent(child);

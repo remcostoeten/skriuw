@@ -1,6 +1,7 @@
 import { commitOperations, isRevisionConflict } from "@/store/commit";
 import type { WorkspaceOperation } from "@skriuw/renderer-core/contracts/workspace";
 import type { DocumentRecord } from "@skriuw/renderer-core/store/types";
+import { keepUnsavedDraft } from "../document/unsaved-drafts";
 import { deriveTitle } from "../note-title";
 import { saveWithConflictRetry } from "../persistence/save-retry";
 import { SaveSequencer } from "../persistence/save-sequencer";
@@ -11,6 +12,7 @@ import {
   afterNextPaint,
 } from "../persistence/save-timing";
 import { countWords, serializeProductMarkdown } from "../schema";
+import { isReadableDocument, storedDocumentJson } from "../schema/stored-document";
 import { documentSaveOperations } from "../tasks/linking";
 import type { EditorSession } from "./session";
 
@@ -38,8 +40,14 @@ export function createNoteSaving(session: EditorSession, { adoptRecord, onFailur
     const record = store.getState().documents.get(noteId);
     if (!cached || !record) return null;
     const document = cached.bounded?.fullDocument() ?? cached.state.doc;
+    if (!isReadableDocument(record.documentJson)) {
+      if (session.dirtyNoteIds.delete(noteId)) {
+        keepUnsavedDraft(store, noteId, serializeProductMarkdown(document));
+      }
+      return null;
+    }
     const at = Date.now();
-    const documentJson = document.toJSON();
+    const documentJson = storedDocumentJson(document);
     session.preparedDocuments.stage(noteId, documentJson, document);
     cached.seenJson = documentJson;
     const source = {

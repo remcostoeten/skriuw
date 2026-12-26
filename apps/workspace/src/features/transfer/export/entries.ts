@@ -7,6 +7,8 @@ import {
   serializeProductMarkdown,
 } from "@/features/editor/schema";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
+import { isReadableDocument } from "@/features/editor/schema/stored-document";
+import { decodeStoredDocument } from "@skriuw/renderer-core/store/stored-document";
 
 export type MarkdownExportEntry = {
   relativePath: string;
@@ -161,7 +163,7 @@ export function referenceSafeMarkdown(
   nodes: ExportSource["nodes"],
   calendarMentions: "links" | "text" = "links",
 ): string {
-  if (hasLosslessMarkdownDocument(documentJson)) {
+  if (hasLosslessMarkdownDocument(documentJson) || !isReadableDocument(documentJson)) {
     return storedMarkdown;
   }
   function visit(value: unknown): unknown {
@@ -204,7 +206,9 @@ export function referenceSafeMarkdown(
     };
   }
   try {
-    const rendered = serializeProductMarkdown(productSchema.nodeFromJSON(visit(documentJson)));
+    const rendered = serializeProductMarkdown(
+      productSchema.nodeFromJSON(visit(decodeStoredDocument(documentJson))),
+    );
     return rendered.length === 0 && storedMarkdown.length > 0 ? storedMarkdown : rendered;
   } catch {
     return storedMarkdown;

@@ -1,4 +1,5 @@
 import { trailingBlockAnchor } from "@skriuw/renderer-core/references/block-anchors";
+import { decodeStoredDocument } from "@skriuw/renderer-core/store/stored-document";
 import type { DocumentRecord } from "@skriuw/renderer-core/store/types";
 import type { Attrs } from "prosemirror-model";
 
@@ -90,7 +91,7 @@ export function anchoredBlock(
   const known = cache.get(documentJson)?.get(anchor);
   if (known !== undefined) return known;
   if (!scan) return undefined;
-  const block = search(Object(documentJson), anchor);
+  const block = search(Object(decodeStoredDocument(documentJson)), anchor);
   const found = block ? { block, fingerprint: JSON.stringify(block) } : null;
   const entries = cache.get(documentJson) ?? new Map<string, AnchoredBlock | null>();
   cache.set(documentJson, entries.set(anchor, found));

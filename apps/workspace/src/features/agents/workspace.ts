@@ -10,12 +10,12 @@ import { deriveTitle } from "@/features/editor/note-title";
 import {
   countWords,
   parseProductMarkdown,
-  productSchema,
   serializeProductMarkdown,
 } from "@/features/editor/schema";
 import { documentSaveOperations } from "@/features/editor/tasks";
 import { boundTitle } from "@/features/notes/title";
 import { refuse } from "./protocol/input";
+import { isReadableDocument, parseStoredDocument } from "@/features/editor/schema/stored-document";
 
 export const POSITIONS = ["first", "last"] as const;
 
@@ -170,7 +170,10 @@ export function noteDocument(state: RendererState, noteId: string): ProseMirrorN
   editableNote(state, noteId);
   const record = state.documents.get(noteId);
   if (record === undefined) refuse(`The body of note ${noteId} is not loaded.`);
-  return productSchema.nodeFromJSON(record.documentJson);
+  if (!isReadableDocument(record.documentJson)) {
+    refuse(`Note ${noteId} needs a newer version of Skriuw and is read-only.`);
+  }
+  return parseStoredDocument(record.documentJson);
 }
 
 /**
@@ -244,7 +247,7 @@ export function saveDocumentOperations(
     state.tasks,
     at,
   );
-  const previousTitle = deriveTitle(productSchema.nodeFromJSON(record.documentJson));
+  const previousTitle = deriveTitle(parseStoredDocument(record.documentJson));
   const title = deriveTitle(document);
   const current = state.sourceNodes.get(noteId)?.title ?? "";
   if (title !== previousTitle && title.length > 0 && title !== current) {
