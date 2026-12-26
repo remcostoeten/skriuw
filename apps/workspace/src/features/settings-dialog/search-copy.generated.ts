@@ -791,7 +791,7 @@ export const SETTINGS_SEARCH_GROUPS = {
       keywords: "import export archive markdown obsidian notion evernote provider",
       rows: [
         { label: "Import notes from a folder", detail: "Markdown, text, Obsidian vaults, extracted Notion exports, or TextBundles. Shows a preview before anything changes." },
-        { label: "Import a provider export", detail: "ZIP, Evernote ENEX, Joplin, Google Keep, Standard Notes, Bear .bear2bk, Simplenote JSON, Notion CSV, Markdown, or text files. Shows a preview before anything changes." },
+        { label: "Import a provider export", detail: "ZIP, Evernote ENEX, OneNote MHT, Joplin, Google Keep, Standard Notes, Bear .bear2bk, Simplenote JSON, Notion CSV, Markdown, or text files. Shows a preview before anything changes." },
         { label: "Remote images in imports", detail: "Images that Markdown links from the web, such as README badges. Downloading fetches each one once during import and stores it in the workspace. Notes never load them from the web when opened." },
         { label: "Export workspace", detail: "Downloads a portable JSON archive of this workspace. Writes a portable JSON archive into the exports folder next to the database." },
       ],

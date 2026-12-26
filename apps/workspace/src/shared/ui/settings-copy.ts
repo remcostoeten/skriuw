@@ -233,7 +233,7 @@ export const settingsCopy = {
       "Markdown, text, Obsidian vaults, extracted Notion exports, or TextBundles. Shows a preview before anything changes.",
     importAProviderExport: "Import a provider export",
     zipEvernoteEnexJoplinGoogleKeep:
-      "ZIP, Evernote ENEX, Joplin, Google Keep, Standard Notes, Bear .bear2bk, Simplenote JSON, Notion CSV, Markdown, or text files. Shows a preview before anything changes.",
+      "ZIP, Evernote ENEX, OneNote MHT, Joplin, Google Keep, Standard Notes, Bear .bear2bk, Simplenote JSON, Notion CSV, Markdown, or text files. Shows a preview before anything changes.",
     remoteImagesInImports: "Remote images in imports",
     imagesThatMarkdownLinksFromThe:
       "Images that Markdown links from the web, such as README badges. Downloading fetches each one once during import and stores it in the workspace. Notes never load them from the web when opened.",

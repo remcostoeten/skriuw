@@ -204,7 +204,7 @@ fn prepare_import_source_path(source: &Path) -> Result<PreparedImportSource, Str
                 .ok_or_else(|| "import file has no name".to_string())?;
             copy_import_file(source, &temporary.join(file_name))?;
         } else {
-            return Err("unsupported import source; choose a folder, ZIP, Bear backup, Markdown, MDX, text, JSON, CSV, or Evernote ENEX file".to_string());
+            return Err("unsupported import source; choose a folder, ZIP, Bear backup, Markdown, MDX, text, JSON, CSV, Evernote ENEX, or OneNote MHT file".to_string());
         }
         Ok(PreparedImportSource {
             root_path: temporary.display().to_string(),
@@ -292,7 +292,7 @@ fn prepare_import_source_paths(sources: &[PathBuf]) -> Result<PreparedImportSour
                         .ok_or_else(|| "import file has no name".to_string())?;
                     if !has_importable_extension(&file_name.to_lowercase()) {
                         return Err(format!(
-                            "unsupported import file; choose Markdown, MDX, text, JSON, CSV, or ENEX files: {}",
+                            "unsupported import file; choose Markdown, MDX, text, JSON, CSV, ENEX, or MHT files: {}",
                             source.display()
                         ));
                     }
@@ -378,9 +378,11 @@ fn write_markdown_entries(
 
 fn has_importable_extension(name: &str) -> bool {
     let lowered = name.to_lowercase();
-    ["md", "markdown", "mdx", "txt", "json", "csv", "enex"]
-        .iter()
-        .any(|extension| lowered.ends_with(&format!(".{extension}")))
+    [
+        "md", "markdown", "mdx", "txt", "json", "csv", "enex", "mht", "mhtml",
+    ]
+    .iter()
+    .any(|extension| lowered.ends_with(&format!(".{extension}")))
 }
 
 /// Must stay in sync with `sniff_mime` in `crates/skriuw-images/src/lib.rs`.

@@ -12,6 +12,7 @@ commit and exercise the same parser paths as local exports.
 - `bear/` models an unencrypted TextBundle export with `info.json`.
 - `simplenote/` models the `notes.json` bulk export.
 - `apple-notes/` models Markdown files produced by Notes on macOS.
+- `onenote/` models a OneNote Single File Web Page export with one picture.
 
 Binary archive wrapping is tested separately by native ZIP and `.bear2bk`
 intake tests.

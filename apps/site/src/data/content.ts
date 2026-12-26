@@ -54,6 +54,7 @@ export const importSources = [
     keeps: "Exported files only, not Apple's database",
   },
   { name: "Evernote", format: ".enex", keeps: "Checkboxes, code, tables" },
+  { name: "OneNote", format: "exported .mht", keeps: "Lists, tables, pictures" },
   {
     name: "Joplin",
     format: "RAW folder",

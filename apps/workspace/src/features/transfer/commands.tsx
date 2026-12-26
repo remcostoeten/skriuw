@@ -154,6 +154,7 @@ export function transferCommands(
         "apple notes",
         "joplin",
         "logseq",
+        "onenote",
       ],
       icon: <UploadIcon size={15} />,
       run: () => {
@@ -175,6 +176,8 @@ export function transferCommands(
         "json",
         "evernote",
         "enex",
+        "onenote",
+        "mht",
         "keep",
         "standard notes",
       ],

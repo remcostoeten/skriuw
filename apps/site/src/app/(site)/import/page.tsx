@@ -67,6 +67,10 @@ const sources = [
     body: "Imports notebooks, checkboxes, code blocks, tables, formatting and images from .enex files. Encrypted content and other attachments become placeholders listed in the report.",
   },
   {
+    title: "OneNote",
+    body: "Export pages as Single File Web Pages (.mht) from the OneNote desktop app. Text, headings, lists, tables, links and pictures import.",
+  },
+  {
     title: "Joplin",
     body: "Notebooks become nested folders and links to exported resources are resolved. Use Joplin's RAW export, not JEX.",
   },
@@ -140,7 +144,7 @@ export default function ImportPage() {
         trail="your current app produces."
         intro="Skriuw reads documented export formats and ordinary local files. It does not log in to another notes service or read a private application database."
       >
-        <CardGrid columns={4} items={sources} />
+        <CardGrid columns={3} items={sources} />
       </PageSection>
 
       <PageSection

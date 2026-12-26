@@ -8,7 +8,7 @@ Open the command palette and choose:
   Notion exports, TextBundles, Joplin RAW exports, Logseq graphs, or Google Keep
   Takeout folders.
 - **Import provider export or files…** for ZIP, `.bear2bk`, `.enex`, Markdown, text,
-  Simplenote JSON, Standard Notes backups, or Notion CSV files.
+  Simplenote JSON, Standard Notes backups, Notion CSV, or OneNote `.mht` files.
 
 Skriuw scans the source before changing the workspace. Check the detected format,
 destination, re-import mode, counts, and warnings in the preview. Change the
@@ -42,6 +42,7 @@ being skipped.
 - [Apple Notes](import/apple-notes.md)
 - [Skriuw v1](import/skriuw-v1.md)
 - [Evernote](import/evernote.md)
+- [OneNote](import/onenote.md)
 - [Joplin](import/joplin.md)
 - [Google Keep](import/google-keep.md)
 - [Day One](import/day-one.md)
@@ -98,6 +99,13 @@ In Evernote, export a notebook as `.enex` and import the file directly, or place
 several `.enex` files in one folder to get a folder per notebook. Checkboxes,
 code blocks, tables, formatting, and images import. Encrypted content and other
 attachments become placeholders listed in the report.
+
+### OneNote
+
+In the OneNote desktop app for Windows, export a page as a **Single File Web
+Page** (`.mht`). Import that file, or a folder of them. Text, headings, lists,
+tables, links and pictures import. OneNote's own `.one` and `.onepkg` files and
+PDF exports are not read.
 
 ### Joplin
 

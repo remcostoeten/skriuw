@@ -5,6 +5,20 @@ const NAMED_ENTITIES: Record<string, string> = {
   quot: '"',
   apos: "'",
   nbsp: " ",
+  ndash: "\u2013",
+  mdash: "\u2014",
+  lsquo: "\u2018",
+  rsquo: "\u2019",
+  ldquo: "\u201c",
+  rdquo: "\u201d",
+  hellip: "\u2026",
+  bull: "\u2022",
+  middot: "\u00b7",
+  deg: "\u00b0",
+  copy: "\u00a9",
+  reg: "\u00ae",
+  trade: "\u2122",
+  euro: "\u20ac",
 };
 
 export function decodeXmlEntities(value: string): string {
@@ -132,7 +146,7 @@ export function enmlToMarkdown(
       codeLine += text;
       return;
     }
-    line += text;
+    line += line.length === 0 ? text.trimStart() : text;
     lineHasContent = lineHasContent || text.trim().length > 0;
   }
 

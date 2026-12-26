@@ -68,6 +68,12 @@ export const importGuides: ImportGuide[] = [
       "Import Evernote .enex notebooks into Skriuw with tags, tables, checkboxes and images.",
   }),
   importGuide({
+    slug: "onenote",
+    app: "OneNote",
+    description:
+      "Export OneNote pages as Single File Web Pages and import them into Skriuw with text, lists, tables and pictures.",
+  }),
+  importGuide({
     slug: "joplin",
     app: "Joplin",
     description: "Import a Joplin RAW export into Skriuw with notebooks, tags and linked images.",
