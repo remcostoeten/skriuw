@@ -39,6 +39,13 @@ import { createSuggestionPlugin } from "../suggestions/decorations";
 import { createDueDateChipPlugin, dueDateInputRule } from "../tasks/due-date";
 import { createRecurrenceChipPlugin, recurrenceInputRule } from "../tasks/recurrence";
 import {
+  calloutInputRule,
+  calloutTitleEnter,
+  createCalloutPlugin,
+  toggleCalloutFold,
+  unwrapCalloutOnBackspace,
+} from "./callouts";
+import {
   createCheckboxTogglePlugin,
   splitTaskItem,
   taskInputRule,
@@ -105,7 +112,7 @@ function breakOrSplitParagraph(
   const { $from, $to } = selection;
   if ($from.parent.type !== productSchema.nodes.paragraph || !$from.sameParent($to)) return false;
   const container = $from.node($from.depth - 1).type.name;
-  if (container !== "doc" && container !== "blockquote") return false;
+  if (container !== "doc" && container !== "blockquote" && container !== "callout") return false;
 
   if (dispatch) {
     dispatch(state.tr.replaceSelectionWith(hardBreak.create()).scrollIntoView());
@@ -193,6 +200,7 @@ export function createProductPlugins(): Plugin[] {
     createDueDateChipPlugin(),
     createRecurrenceChipPlugin(),
     createToggleListPlugin(),
+    createCalloutPlugin(),
     inputRules({
       rules: [
         ...smartQuotes,
@@ -214,6 +222,7 @@ export function createProductPlugins(): Plugin[] {
           (match, node) => node.childCount + Number(node.attrs.order) === Number(match[1]),
         ),
         lineWrappingInputRule(/\s*>\s$/, blockquote),
+        calloutInputRule(),
         diagramInputRule(),
         lineTextblockInputRule(/```([\w+#.-]*)\s$/, codeBlock, (match) => ({
           params: match[1] ?? "",
@@ -245,7 +254,8 @@ export function createProductPlugins(): Plugin[] {
       ArrowUp: enterAdjacentMathBlock("up"),
       ArrowLeft: enterAdjacentMathBlock("left"),
       ArrowRight: enterAdjacentMathBlock("right"),
-      "Alt-Enter": toggleItemAtSelection,
+      "Alt-Enter": chainCommands(toggleItemAtSelection, toggleCalloutFold),
+      Backspace: unwrapCalloutOnBackspace,
       "Alt-Shift-Enter": toggleCheckItemAtSelection,
       Escape: chainCommands(exitMermaidSource, exitMathBlock),
       Enter: chainCommands(
@@ -254,6 +264,7 @@ export function createProductPlugins(): Plugin[] {
         editSelectedInlineMath,
         mathBlockFromDollarFence,
         codeFenceOnEnter,
+        calloutTitleEnter,
         splitTaskItem(checkItem),
         splitListItem(toggleItem, { open: true }),
         splitListItem(listItem),
@@ -261,6 +272,7 @@ export function createProductPlugins(): Plugin[] {
       ),
       "Shift-Enter": chainCommands(
         newlineInCode,
+        calloutTitleEnter,
         splitTaskItem(checkItem),
         splitListItem(toggleItem, { open: true }),
         splitListItem(listItem),

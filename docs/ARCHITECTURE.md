@@ -343,6 +343,7 @@ Each architecture decision record (ADR) explains why one part of the system work
 - [ADR-0080: the compact shell is one column with sheets, a tab bar, and touch-owned gestures](adr/0080-compact-shell-and-touch-gestures.md)
 - [ADR-0081: group the v2 repository by product boundary](adr/0081-v2-repository-layout.md)
 - [ADR-0082: math blocks and the dollar trigger](adr/0082-math-blocks-and-the-dollar-trigger.md)
+- [ADR-0083: callouts and footnotes keep their portable Markdown spelling](adr/0083-markdown-block-extensions.md)
 
 Personal templates are ordinary notes used as sources. Saved searches, and which notes count as templates, are stored in bounded workspace preferences. See [ADR-0038](adr/0038-personal-template-and-search-preferences.md).
 

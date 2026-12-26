@@ -15,6 +15,7 @@ import {
   Heading5Icon,
   Heading6Icon,
   ImageIcon,
+  InfoIcon,
   ListIcon,
   ListOrderedIcon,
   ListTodoIcon,
@@ -30,11 +31,13 @@ import {
   TextQuoteIcon,
   TypeIcon,
   VideoIcon,
+  WarningIcon,
   WaypointsIcon,
 } from "@/shared/icons/static";
 import { createDefaultDiagram, diagramTemplates, type DiagramModel } from "../diagrams/model";
 import { mermaidTemplates, type MermaidTemplate } from "../diagrams/mermaid-render";
 import { emojiEntries } from "./emoji";
+import { insertCallout } from "../schema/callouts";
 import {
   productSchema,
   setLineBlockType,
@@ -127,6 +130,49 @@ function toggleHeadingCommands(): SlashCommand[] {
       command: wrapInToggleHeading(level),
     };
   });
+}
+
+const CALLOUT_CHOICES = [
+  {
+    kind: "note",
+    label: "Callout",
+    subtext: "Highlighted note with an optional title",
+    aliases: ["note", "admonition"],
+    Icon: InfoIcon,
+  },
+  {
+    kind: "tip",
+    label: "Tip callout",
+    subtext: "Advice worth keeping",
+    aliases: ["tip", "hint"],
+    Icon: InfoIcon,
+  },
+  {
+    kind: "warning",
+    label: "Warning callout",
+    subtext: "Something to watch out for",
+    aliases: ["warning", "caution"],
+    Icon: WarningIcon,
+  },
+  {
+    kind: "danger",
+    label: "Danger callout",
+    subtext: "Something that can go badly wrong",
+    aliases: ["danger", "error"],
+    Icon: WarningIcon,
+  },
+] as const;
+
+function calloutCommands(): SlashCommand[] {
+  return CALLOUT_CHOICES.map(({ kind, label, subtext, aliases, Icon }) => ({
+    id: kind === "note" ? "callout" : `callout-${kind}`,
+    label,
+    subtext,
+    group: "Blocks",
+    aliases,
+    icon: <Icon size={16} />,
+    command: insertCallout(kind),
+  }));
 }
 
 function mediaCommands(): SlashCommand[] {
@@ -228,6 +274,7 @@ export const slashCommands: SlashCommand[] = [
     icon: <TextQuoteIcon size={16} />,
     command: wrapIn(requiredNode("blockquote")),
   },
+  ...calloutCommands(),
   {
     id: "code",
     label: "Code block",

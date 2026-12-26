@@ -17,6 +17,7 @@ import {
 } from "../diagrams/model";
 import { inlineMathRule, mathBlockRule } from "../math/markdown";
 import { isHighlightColor } from "./attributes";
+import { convertCallouts } from "./callout-markdown";
 import { DATABASE_FENCE_LANGUAGE, databaseFolderFromSource } from "./database";
 import { excalidrawSceneFromFence } from "./excalidraw";
 import { EMPTY_EXCALIDRAW_SCENE_SOURCE, EXCALIDRAW_FENCE_LANGUAGE } from "../excalidraw/scene";
@@ -202,6 +203,10 @@ if (!hasMarkdownRule(defaultMarkdownParser.tokenizer.core.ruler, "table_cell_par
   defaultMarkdownParser.tokenizer.core.ruler.push("table_cell_paragraphs", wrapTableCellContent);
 }
 
+if (!hasMarkdownRule(defaultMarkdownParser.tokenizer.core.ruler, "skriuw_callouts")) {
+  defaultMarkdownParser.tokenizer.core.ruler.push("skriuw_callouts", convertCallouts);
+}
+
 function applyTextAlignmentMarkers(state: CoreRuleState): boolean {
   const tokens = state.tokens;
   for (let index = 0; index < tokens.length - 1; index += 1) {
@@ -370,6 +375,13 @@ const productMarkdownParser = new MarkdownParser(productSchema, defaultMarkdownP
     getAttrs: (tok) => ({
       level: +tok.tag.slice(1),
       textAlign: tok.meta?.textAlign ?? "left",
+    }),
+  },
+  skriuw_callout: {
+    block: "callout",
+    getAttrs: (tok) => ({
+      kind: tok.meta?.calloutKind ?? "note",
+      fold: tok.meta?.calloutFold ?? "",
     }),
   },
   skriuw_underline: { mark: "underline" },

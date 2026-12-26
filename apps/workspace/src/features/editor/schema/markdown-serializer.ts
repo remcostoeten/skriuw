@@ -67,6 +67,15 @@ function pipeRow(cells: readonly string[], width: number): string {
   return `| ${padded.join(" | ")} |`;
 }
 
+/** A callout title is one Markdown line, whatever pasted content holds. */
+function serializeCalloutTitle(title: ProseMirrorNode): string {
+  const line = productSchema.node("paragraph", null, title.content);
+  return productMarkdownSerializer
+    .serialize(productSchema.node("doc", null, [line]))
+    .replace(/\s*\\?\n\s*/g, " ")
+    .trim();
+}
+
 function textAlignmentMarker(node: ProseMirrorNode): string {
   const textAlign = isTextAlignment(node.attrs.textAlign) ? node.attrs.textAlign : "left";
   return textAlign === "left" ? "" : `<!--skriuw-align:${textAlign}-->`;
@@ -153,6 +162,23 @@ const productNodeSerializers: MarkdownSerializer["nodes"] = {
     state.ensureNewLine();
     state.write(fence);
     state.closeBlock(node);
+  },
+  callout(state, node) {
+    state.wrapBlock("> ", null, node, () => {
+      const title = node.firstChild;
+      if (!title) return;
+      const text = serializeCalloutTitle(title);
+      state.write(`[!${node.attrs.kind}]${node.attrs.fold}${text ? ` ${text}` : ""}`);
+      node.forEach((child, _offset, index) => {
+        if (index === 0) return;
+        // A paragraph may sit directly under the marker line, unless it would read as a setext underline.
+        const tight =
+          index === 1 && child.type.name === "paragraph" && !child.textContent.startsWith("=");
+        if (tight) state.ensureNewLine();
+        else if (index === 1) state.closeBlock(title);
+        state.render(child, node, index);
+      });
+    });
   },
   check_list(state, node) {
     state.renderList(node, "  ", () => "- ");
