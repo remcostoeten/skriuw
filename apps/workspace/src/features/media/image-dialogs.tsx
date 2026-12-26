@@ -1,3 +1,5 @@
+import { useT } from "@/shared/i18n/use-t";
+import { formatLocale } from "@/shared/i18n/format";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 import type { WorkspaceImage } from "@skriuw/renderer-core/contracts/workspace";
@@ -77,6 +79,7 @@ type EditDialogProps = {
  * The name is shared by every note that uses the same file.
  */
 function ImageEditDialog({ initial, onSubmit, onClose }: EditDialogProps) {
+  const t = useT();
   const [name, setName] = useState(initial.name);
   const [alt, setAlt] = useState(initial.alt);
   const altRef = useRef<HTMLTextAreaElement>(null);
@@ -87,7 +90,7 @@ function ImageEditDialog({ initial, onSubmit, onClose }: EditDialogProps) {
   }, []);
 
   return (
-    <Dialog open title="Edit image" onOpenChange={(open) => !open && onClose()}>
+    <Dialog open title={t("media.editImage")} onOpenChange={(open) => !open && onClose()}>
       <ImageFieldsForm
         name={name}
         alt={alt}
@@ -123,8 +126,9 @@ function ImageFieldsForm({
   onAltChange,
   onSubmit,
   onCancel,
-  submitLabel = "Save",
+  submitLabel,
 }: FieldsFormProps) {
+  const t = useT();
   return (
     <form
       className="flex flex-col gap-3 p-4"
@@ -134,34 +138,34 @@ function ImageFieldsForm({
       }}
     >
       <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-        File name
+        {t("media.fileName")}
         <input
           className={fieldClass}
           value={name}
           maxLength={MEDIA_NAME_MAX_BYTES}
-          placeholder="Untitled image"
+          placeholder={t("media.untitledImage")}
           onChange={(event) => onNameChange(event.target.value)}
         />
       </label>
       <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-        Alt text
+        {t("media.altText")}
         <textarea
           ref={altRef}
           className={`${fieldClass} min-h-16 resize-y`}
           value={alt}
           maxLength={MEDIA_ALT_MAX_BYTES}
-          placeholder="Describe the image for screen readers"
+          placeholder={t("media.altTextPlaceholder")}
           onChange={(event) => onAltChange(event.target.value)}
         />
       </label>
       <div className="flex justify-end gap-2">
         {onCancel && (
           <button type="button" className={secondaryButtonClass} onClick={onCancel}>
-            Cancel
+            {t("common.cancel")}
           </button>
         )}
         <button type="submit" className={primaryButtonClass}>
-          {submitLabel}
+          {submitLabel ?? t("settingsMedia.save")}
         </button>
       </div>
     </form>
@@ -176,6 +180,7 @@ type LightboxProps = {
 };
 
 function ImageLightbox({ store, image, alt, onClose }: LightboxProps) {
+  const t = useT();
   const [src, setSrc] = useState<string | null>(null);
   const entry = useImageLibraryEntry(store, image.contentHash);
 
@@ -194,7 +199,7 @@ function ImageLightbox({ store, image, alt, onClose }: LightboxProps) {
     <MediaLightbox
       open
       src={src}
-      title={entry ? mediaDisplayName(entry) : alt || "Image"}
+      title={entry ? mediaDisplayName(entry) : alt || t("settingsMedia.image")}
       alt={alt}
       mimeType={image.mimeType}
       byteSize={image.byteSize}
@@ -218,24 +223,25 @@ type InfoDialogProps = {
 };
 
 function ImageInfoDialog({ store, image, alt, onSave, onClose }: InfoDialogProps) {
+  const t = useT();
   const entry = useImageLibraryEntry(store, image.contentHash);
   const [name, setName] = useState(entry?.name ?? "");
   const [draftAlt, setDraftAlt] = useState(alt);
   const rows: Array<{ label: string; value: string }> = [
     {
-      label: "File name",
+      label: t("media.fileName"),
       value: mediaDisplayName({ name, mimeType: image.mimeType, contentHash: image.contentHash }),
     },
-    { label: "Format", value: `${imageFormatLabel(image.mimeType)} (${image.mimeType})` },
-    { label: "Size", value: formatByteSize(image.byteSize) },
+    { label: t("media.format"), value: `${imageFormatLabel(image.mimeType)} (${image.mimeType})` },
+    { label: t("media.size"), value: formatByteSize(image.byteSize) },
     ...(image.width && image.height
-      ? [{ label: "Dimensions", value: `${image.width} × ${image.height}` }]
+      ? [{ label: t("media.dimensions"), value: `${image.width} × ${image.height}` }]
       : []),
-    { label: "Added", value: new Date(image.createdAt).toLocaleString() },
+    { label: t("media.added"), value: new Date(image.createdAt).toLocaleString(formatLocale()) },
   ];
 
   return (
-    <Dialog open title="Image info" onOpenChange={(open) => !open && onClose()}>
+    <Dialog open title={t("media.imageInfo")} onOpenChange={(open) => !open && onClose()}>
       <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 border-b border-border p-4 text-sm">
         {rows.map((row) => (
           <Fragment key={row.label}>

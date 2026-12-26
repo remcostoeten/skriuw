@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { WorkspaceTask } from "@skriuw/renderer-core/contracts/workspace";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
@@ -58,7 +59,7 @@ export async function bindQuickAddTasks(store: RendererStore): Promise<UnlistenF
       const task = quickAddTask(text, crypto.randomUUID(), Date.now());
       if (task === null) continue;
       await commitOperations(store, [{ type: "create_task", task }]);
-      showToast({ message: "Task added", description: task.title });
+      showToast({ message: t("capture.taskAdded"), description: task.title });
     }
   }
 

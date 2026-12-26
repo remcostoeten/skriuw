@@ -1,3 +1,5 @@
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { AUDIO_ACCEPT, DOCUMENT_ACCEPT } from "@/platform/browser/media-types";
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
@@ -40,9 +42,27 @@ type MediaView = {
 };
 
 const VIEWS: Record<MediaViewMode, MediaView> = {
-  wall: { label: "Wall", shortcut: "mediaViewWall", View: WallView },
-  desk: { label: "Desk", shortcut: "mediaViewDesk", View: DeskView },
-  context: { label: "Context", shortcut: "mediaViewContext", View: ContextView },
+  wall: {
+    get label() {
+      return t("media.viewWall");
+    },
+    shortcut: "mediaViewWall",
+    View: WallView,
+  },
+  desk: {
+    get label() {
+      return t("media.viewDesk");
+    },
+    shortcut: "mediaViewDesk",
+    View: DeskView,
+  },
+  context: {
+    get label() {
+      return t("media.viewContext");
+    },
+    shortcut: "mediaViewContext",
+    View: ContextView,
+  },
 };
 
 type Props = {
@@ -50,6 +70,7 @@ type Props = {
 };
 
 export function MediaLibraryView({ store }: Props) {
+  const t = useT();
   const library = useMediaLibrary(store);
   const mode = useSyncExternalStore(subscribeMediaViewMode, mediaViewMode);
   const hints = useShortcutHints(store, SHORTCUT_IDS);
@@ -73,13 +94,15 @@ export function MediaLibraryView({ store }: Props) {
   return (
     <main
       className="col-[2/-1] flex min-h-0 min-w-0 flex-col overflow-hidden bg-theme-editor"
-      aria-label="Media library"
+      aria-label={t("media.library")}
     >
       <header
         data-tauri-drag-region
         className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 border-b border-theme-divider/60 pl-4 max-[1099px]:pt-1.5 max-[899px]:pl-3"
       >
-        <h1 className="m-0 text-[15px] font-semibold text-foreground">Media</h1>
+        <h1 className="m-0 text-[15px] font-semibold text-foreground">
+          {t("settingsMedia.media")}
+        </h1>
         <div
           ref={setHeaderSlot}
           data-tauri-drag-region
@@ -87,7 +110,7 @@ export function MediaLibraryView({ store }: Props) {
         />
         <div
           role="group"
-          aria-label="Media view"
+          aria-label={t("media.view")}
           className="flex shrink-0 items-center gap-0.5 max-[1099px]:ml-auto"
         >
           {MEDIA_VIEW_MODES.map((candidate) => {
@@ -115,8 +138,8 @@ export function MediaLibraryView({ store }: Props) {
             <button
               type="button"
               className={cn(quietButton, "max-[899px]:hidden")}
-              aria-label="Show media folder in file manager"
-              title="Show media folder in file manager"
+              aria-label={t("media.showFolder")}
+              title={t("media.showFolder")}
               onClick={library.revealFolder}
             >
               <AppIcon name="folder" size={16} />
@@ -139,7 +162,7 @@ export function MediaLibraryView({ store }: Props) {
             onClick={requestMediaAdd}
           >
             <AppIcon name="plus" size={16} className="max-[899px]:hidden" />
-            Add
+            {t("media.add")}
             <ShortcutCaps hint={hints.mediaAdd} />
           </button>
         </span>
@@ -150,9 +173,9 @@ export function MediaLibraryView({ store }: Props) {
           role="alert"
           className="grid flex-1 place-content-center justify-items-center gap-2 text-[13px] text-muted-foreground"
         >
-          The media library could not be listed.
+          {t("settingsMedia.theMediaLibraryCouldNotBe")}
           <button type="button" className={solidButton} onClick={library.retry}>
-            Try again
+            {t("media.tryAgain")}
           </button>
         </div>
       ) : library.status === "ready" ? (

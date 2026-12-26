@@ -1,3 +1,6 @@
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
+import { formatLocale } from "@/shared/i18n/format";
 import {
   CloseIcon,
   CopyIcon,
@@ -66,13 +69,15 @@ export function MediaLightbox({
   mimeType,
   byteSize,
   contentHash,
-  title = "Media preview",
+  title: givenTitle,
   alt = "",
   dimensions,
   addedAt,
   usages = [],
   onVideoError,
 }: MediaLightboxProps) {
+  const t = useT();
+  const title = givenTitle ?? t("media.preview");
   return (
     <Dialog
       open={open}
@@ -103,7 +108,7 @@ export function MediaLightbox({
               </audio>
             ) : !mimeType.startsWith("image/") ? (
               <p className="relative m-0 text-[13px] text-muted-foreground">
-                This file has no preview.
+                {t("media.noPreview")}
               </p>
             ) : (
               <ZoomableImage src={src} alt={alt} />
@@ -111,7 +116,7 @@ export function MediaLightbox({
           </div>
           <aside className="flex max-h-[45%] w-full shrink-0 flex-col overflow-y-auto border-t border-border bg-popover lg:max-h-none lg:w-80 lg:border-t-0 lg:border-l">
             <div className="border-b border-border px-5 py-4">
-              <p className={cn("m-0", sectionLabelClass)}>Media details</p>
+              <p className={cn("m-0", sectionLabelClass)}>{t("media.details")}</p>
               <p
                 className="mt-1.5 break-all font-mono text-xs leading-5 text-foreground"
                 title={contentHash}
@@ -129,15 +134,15 @@ export function MediaLightbox({
                 onClick={() => copyFileId(contentHash)}
               >
                 <CopyIcon size={13} />
-                Copy file ID
+                {t("media.copyFileId")}
               </button>
             </div>
             <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-4 border-b border-border px-5 py-4 text-xs">
-              <MediaDetail label="Format" value={mimeType} />
-              <MediaDetail label="Size" value={formatByteSize(byteSize)} />
-              {dimensions && <MediaDetail label="Dimensions" value={dimensions} />}
+              <MediaDetail label={t("media.format")} value={mimeType} />
+              <MediaDetail label={t("media.size")} value={formatByteSize(byteSize)} />
+              {dimensions && <MediaDetail label={t("media.dimensions")} value={dimensions} />}
               {addedAt !== null && addedAt !== undefined && (
-                <MediaDetail label="Added" value={formatMediaDate(addedAt)} />
+                <MediaDetail label={t("media.added")} value={formatMediaDate(addedAt)} />
               )}
             </dl>
             <div className="min-h-0 flex-1 px-3 py-4">
@@ -151,6 +156,7 @@ export function MediaLightbox({
 }
 
 function MediaLightboxHeader({ title }: { title: string }) {
+  const t = useT();
   const close = useDialogClose();
   return (
     <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-popover py-1 pr-1 pl-4">
@@ -162,7 +168,7 @@ function MediaLightboxHeader({ title }: { title: string }) {
           settingsTransition,
           settingsPress,
         )}
-        aria-label="Close preview"
+        aria-label={t("media.closePreview")}
         onClick={close}
       >
         <CloseIcon size={18} />
@@ -176,19 +182,20 @@ function MediaLightboxHeader({ title }: { title: string }) {
  * the native element before navigating, so the opened note can take focus.
  */
 export function MediaUsageList({ usages }: { usages: readonly MediaLightboxUsage[] }) {
+  const t = useT();
   const close = useDialogClose();
   const usageCount = usages.length;
   return (
     <>
       <div className="flex items-baseline justify-between px-2">
-        <h3 className="m-0 text-xs font-semibold text-foreground">Used in</h3>
+        <h3 className="m-0 text-xs font-semibold text-foreground">{t("media.usedIn")}</h3>
         <span className="text-[11px] tabular-nums text-muted-foreground">
-          {usageCount === 0 ? "Not used" : usageCount === 1 ? "1 place" : `${usageCount} places`}
+          {usageCount === 0 ? t("media.notUsed") : t("media.placeCount", { count: usageCount })}
         </span>
       </div>
       {usageCount === 0 ? (
         <p className="m-0 px-2 pt-3 text-xs leading-5 text-muted-foreground">
-          This file is stored in the workspace but is not used in a note yet.
+          {t("media.notUsedYet")}
         </p>
       ) : (
         <ul className="m-0 mt-2 max-h-52 list-none space-y-1 overflow-y-auto p-0 lg:max-h-none">
@@ -418,6 +425,7 @@ function sliderTrackStyle(fraction: number): { background: string } {
 }
 
 export function MediaLightboxVideo({ src, onError }: { src: string; onError?: () => void }) {
+  const t = useT();
   const playerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -494,7 +502,7 @@ export function MediaLightboxVideo({ src, onError }: { src: string; onError?: ()
       <button
         type="button"
         className={`${videoControlClass} absolute top-1/2 left-1/2 size-12 -translate-x-1/2 -translate-y-1/2 bg-black/60 hover:bg-black/80`}
-        aria-label={isPlaying ? "Pause video" : "Play video"}
+        aria-label={isPlaying ? t("media.pauseVideo") : t("media.playVideo")}
         onClick={togglePlayback}
         hidden={isPlaying}
       >
@@ -504,14 +512,14 @@ export function MediaLightboxVideo({ src, onError }: { src: string; onError?: ()
         <button
           type="button"
           className={videoControlClass}
-          aria-label={isPlaying ? "Pause video" : "Play video"}
+          aria-label={isPlaying ? t("media.pauseVideo") : t("media.playVideo")}
           onClick={togglePlayback}
         >
           {isPlaying ? <PauseIcon size={16} /> : <PlayIcon size={16} />}
         </button>
         <output
           className="min-w-[5.8em] text-[11px] tabular-nums text-white/80"
-          aria-label="Playback time"
+          aria-label={t("media.playbackTime")}
         >
           {timeLabel}
         </output>
@@ -523,8 +531,11 @@ export function MediaLightboxVideo({ src, onError }: { src: string; onError?: ()
           max={duration || 0}
           step="0.1"
           value={Math.min(currentTime, duration || 0)}
-          aria-label="Playback position"
-          aria-valuetext={`${formatPlaybackTime(currentTime)} of ${formatPlaybackTime(duration)}`}
+          aria-label={t("media.playbackPosition")}
+          aria-valuetext={t("media.playbackProgress", {
+            current: formatPlaybackTime(currentTime),
+            total: formatPlaybackTime(duration),
+          })}
           onChange={(event) => {
             const nextTime = Number(event.target.value);
             if (videoRef.current) videoRef.current.currentTime = nextTime;
@@ -534,7 +545,7 @@ export function MediaLightboxVideo({ src, onError }: { src: string; onError?: ()
         <button
           type="button"
           className={videoControlClass}
-          aria-label={volume === 0 ? "Unmute video" : "Mute video"}
+          aria-label={volume === 0 ? t("media.unmuteVideo") : t("media.muteVideo")}
           onClick={() => updateVolume(volume === 0 ? 0.5 : 0)}
         >
           {volume === 0 ? <VolumeOffIcon size={16} /> : <VolumeIcon size={16} />}
@@ -547,7 +558,7 @@ export function MediaLightboxVideo({ src, onError }: { src: string; onError?: ()
           max="1"
           step="0.01"
           value={volume}
-          aria-label="Volume"
+          aria-label={t("media.volume")}
           aria-valuetext={`${Math.round(volume * 100)}%`}
           onChange={(event) => updateVolume(Number(event.target.value))}
           onWheel={(event) => {
@@ -561,7 +572,7 @@ export function MediaLightboxVideo({ src, onError }: { src: string; onError?: ()
         <button
           type="button"
           className={`${videoControlClass} ${loop ? "bg-white/25" : ""}`}
-          aria-label={loop ? "Turn loop off" : "Turn loop on"}
+          aria-label={loop ? t("media.loopOff") : t("media.loopOn")}
           aria-pressed={loop}
           onClick={() => {
             const nextLoop = !loop;
@@ -574,7 +585,7 @@ export function MediaLightboxVideo({ src, onError }: { src: string; onError?: ()
         <button
           type="button"
           className={videoControlClass}
-          aria-label={isPip ? "Return video to preview" : "Keep video playing in Skriuw"}
+          aria-label={isPip ? t("media.returnToPreview") : t("media.keepPlaying")}
           onClick={() => setIsPip((value) => !value)}
         >
           {isPip ? <PictureInPictureExitIcon size={16} /> : <PictureInPictureEnterIcon size={16} />}
@@ -582,7 +593,7 @@ export function MediaLightboxVideo({ src, onError }: { src: string; onError?: ()
         <button
           type="button"
           className={videoControlClass}
-          aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+          aria-label={isFullscreen ? t("media.exitFullscreen") : t("media.enterFullscreen")}
           onClick={toggleFullscreen}
         >
           {isFullscreen ? <ExitFullscreenIcon size={16} /> : <EnterFullscreenIcon size={16} />}
@@ -610,7 +621,7 @@ function MediaDetail({ label, value }: { label: string; value: string }) {
 }
 
 function formatMediaDate(value: number): string {
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(formatLocale(), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -619,11 +630,11 @@ function formatMediaDate(value: number): string {
 
 function copyFileId(contentHash: string): void {
   if (!navigator.clipboard) {
-    showToast({ message: "Clipboard is not available here" });
+    showToast({ message: t("media.clipboardUnavailable") });
     return;
   }
   navigator.clipboard.writeText(contentHash).then(
-    () => showToast({ message: "Copied file ID", durationMs: 2_000 }),
-    () => showToast({ message: "Couldn't copy the file ID" }),
+    () => showToast({ message: t("media.copiedFileId"), durationMs: 2_000 }),
+    () => showToast({ message: t("media.copyFileIdFailed") }),
   );
 }

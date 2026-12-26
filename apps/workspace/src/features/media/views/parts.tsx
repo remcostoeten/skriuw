@@ -1,3 +1,5 @@
+import { useT } from "@/shared/i18n/use-t";
+import { formatLocale } from "@/shared/i18n/format";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   MEDIA_ALT_MAX_BYTES,
@@ -33,7 +35,7 @@ export const dangerButton = cn(quietButton, "hover:bg-destructive/15 hover:text-
 export const solidButton = cn(quietButton, "bg-theme-hover text-foreground hover:bg-theme-active");
 
 export function formatDay(timestamp: number): string {
-  return new Date(timestamp).toLocaleDateString(undefined, {
+  return new Date(timestamp).toLocaleDateString(formatLocale(), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -47,10 +49,11 @@ export function MediaFilters({
   filter: MediaFilter;
   onChange: (filter: MediaFilter) => void;
 }) {
+  const t = useT();
   return (
     <div
       role="group"
-      aria-label="Filter media"
+      aria-label={t("settingsMedia.filterMedia")}
       className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]"
     >
       {MEDIA_FILTERS.map((option) => (
@@ -123,11 +126,12 @@ type NameAndAltProps = {
 };
 
 export function NameAndAlt({ entry, library, nameClass }: NameAndAltProps) {
+  const t = useT();
   return (
     <div>
       <EditableText
         key={`name:${entry.contentHash}:${entry.name}`}
-        label="Name"
+        label={t("settingsMedia.name")}
         value={entry.name}
         placeholder={mediaDisplayName({ ...entry, name: "" })}
         maxLength={MEDIA_NAME_MAX_BYTES}
@@ -136,9 +140,9 @@ export function NameAndAlt({ entry, library, nameClass }: NameAndAltProps) {
       />
       <EditableText
         key={`alt:${entry.contentHash}:${entry.alt}`}
-        label="Description"
+        label={t("settingsMedia.description")}
         value={entry.alt}
-        placeholder="Add a description"
+        placeholder={t("media.addDescription")}
         maxLength={MEDIA_ALT_MAX_BYTES}
         className="text-[13px] text-theme-secondary focus:text-foreground"
         onSave={(alt) => library.rename(entry, { alt })}
@@ -180,22 +184,23 @@ type DeleteButtonProps = {
   onConfirm: () => void;
 };
 
-export function DeleteButton({ count, label = "Delete", onConfirm }: DeleteButtonProps) {
+export function DeleteButton({ count, label, onConfirm }: DeleteButtonProps) {
+  const t = useT();
   const [armed, setArmed] = useState(false);
   return (
     <span data-escape-local={armed ? "" : undefined}>
       <InlineConfirm
         armed={armed}
         onArmedChange={setArmed}
-        confirmLabel={count === 1 ? "Delete file" : `Delete ${count} files`}
-        message="This can't be undone"
+        confirmLabel={t("media.deleteFiles", { count })}
+        message={t("media.cannotBeUndone")}
         onConfirm={() => {
           setArmed(false);
           onConfirm();
         }}
         renderIdle={(arm) => (
           <button type="button" className={dangerButton} disabled={count === 0} onClick={arm}>
-            {label}
+            {label ?? t("settingsMedia.delete")}
           </button>
         )}
       />
@@ -210,11 +215,12 @@ type FileActionsProps = {
 };
 
 export function FileActions({ entry, library, onDeleted }: FileActionsProps) {
+  const t = useT();
   return (
     <>
       {!isBrowserRuntime() && !entry.missingBlob && (
         <button type="button" className={quietButton} onClick={() => library.reveal(entry)}>
-          Show in file manager
+          {t("settingsMedia.showInFileManager")}
         </button>
       )}
       {isDeletableMedia(entry) && (
@@ -236,16 +242,17 @@ type EmptyMediaProps = {
 };
 
 export function EmptyMedia({ library, filter = "all" }: EmptyMediaProps) {
+  const t = useT();
   return (
     <p
       role="status"
       className="m-0 grid min-h-60 place-content-center px-6 text-center text-[13px] leading-6 text-muted-foreground"
     >
       {library.entries.length === 0
-        ? "No media yet. Add a file here or paste one into a note."
+        ? t("media.noMediaYet")
         : filter === "unused"
-          ? "Every file is used in a note."
-          : "No media matches this filter."}
+          ? t("media.everyFileUsed")
+          : t("settingsMedia.noMediaMatchesThisFilter")}
     </p>
   );
 }

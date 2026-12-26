@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useState, type ReactNode } from "react";
 import { FileTile } from "@/features/media/file-tile";
 import {
@@ -25,6 +26,7 @@ type Props = {
 };
 
 export function Viewer({ entries, hash, onMove, onClose, renderDetails }: Props) {
+  const t = useT();
   const [detailsOpen, setDetailsOpen] = useState(false);
   const index = entries.findIndex((entry) => entry.contentHash === hash);
   const entry = entries[index];
@@ -64,12 +66,12 @@ export function Viewer({ entries, hash, onMove, onClose, renderDetails }: Props)
           <header className="flex h-14 shrink-0 items-center gap-1 px-3">
             <BackButton />
             <span className="mr-2 ml-auto text-[12px] tabular-nums text-muted-foreground">
-              {index + 1} of {entries.length}
+              {t("media.positionOf", { index: index + 1, total: entries.length })}
             </span>
             <button
               type="button"
               className={quietButton}
-              aria-label="Previous file"
+              aria-label={t("media.previousFile")}
               disabled={index === 0}
               onClick={() => step(-1)}
             >
@@ -78,7 +80,7 @@ export function Viewer({ entries, hash, onMove, onClose, renderDetails }: Props)
             <button
               type="button"
               className={quietButton}
-              aria-label="Next file"
+              aria-label={t("media.nextFile")}
               disabled={index === entries.length - 1}
               onClick={() => step(1)}
             >
@@ -91,7 +93,7 @@ export function Viewer({ entries, hash, onMove, onClose, renderDetails }: Props)
                 className={cn(quietButton, detailsOpen && "bg-theme-hover text-foreground")}
                 onClick={() => setDetailsOpen((open) => !open)}
               >
-                Details
+                {t("media.detailsPanel")}
               </button>
             )}
           </header>
@@ -101,7 +103,7 @@ export function Viewer({ entries, hash, onMove, onClose, renderDetails }: Props)
         </div>
         {renderDetails && detailsOpen && (
           <aside
-            aria-label="Details"
+            aria-label={t("media.detailsPanel")}
             className="w-80 shrink-0 overflow-y-auto bg-theme-editor px-6 pt-4 pb-6 max-[899px]:absolute max-[899px]:inset-x-0 max-[899px]:top-14 max-[899px]:bottom-0 max-[899px]:z-10 max-[899px]:w-auto"
           >
             {renderDetails(entry)}
@@ -113,9 +115,10 @@ export function Viewer({ entries, hash, onMove, onClose, renderDetails }: Props)
 }
 
 function ViewerMedia({ entry }: { entry: MediaLibraryEntry }) {
+  const t = useT();
   const { url, onVideoError } = useMediaUrl(entry, true);
   if (entry.missingBlob) {
-    return <p className="m-0 text-[13px] text-muted-foreground">File missing</p>;
+    return <p className="m-0 text-[13px] text-muted-foreground">{t("media.fileMissing")}</p>;
   }
   if (!isVisualMime(entry.mimeType)) {
     return <ViewerFile entry={entry} url={url} />;
@@ -129,12 +132,13 @@ function ViewerMedia({ entry }: { entry: MediaLibraryEntry }) {
 }
 
 function ViewerFile({ entry, url }: { entry: MediaLibraryEntry; url: string | null }) {
+  const t = useT();
   const name = mediaDisplayName(entry);
 
   function save(): void {
     saveAttachmentCopy(entry.contentHash, entry.mimeType, name).catch((error) => {
       console.error("attachment save failed", error);
-      showToast({ message: "Could not save the file" });
+      showToast({ message: t("media.saveFileFailed") });
     });
   }
 
@@ -147,18 +151,19 @@ function ViewerFile({ entry, url }: { entry: MediaLibraryEntry; url: string | nu
         </audio>
       )}
       <button type="button" className={quietButton} onClick={save}>
-        Save a copy
+        {t("media.saveCopy")}
       </button>
     </div>
   );
 }
 
 function BackButton() {
+  const t = useT();
   const close = useDialogClose();
   return (
     <button type="button" className={quietButton} onClick={close}>
       <AppIcon name="back" size={16} />
-      Media
+      {t("settingsMedia.media")}
     </button>
   );
 }

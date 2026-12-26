@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useState } from "react";
 import { FileTile } from "@/features/media/file-tile";
 import {
@@ -57,6 +58,7 @@ type Props = {
 };
 
 export function Picture({ entry, className, onMeasure }: Props) {
+  const t = useT();
   const [ref, near] = useNearViewport<HTMLSpanElement>("400px");
   const { url, onVideoError } = useMediaUrl(entry, near);
   const name = entry.alt || mediaDisplayName(entry);
@@ -75,7 +77,7 @@ export function Picture({ entry, className, onMeasure }: Props) {
       )}
     >
       {entry.missingBlob ? (
-        "File missing"
+        t("media.fileMissing")
       ) : !isVisualMime(entry.mimeType) ? (
         <FileTile mimeType={entry.mimeType} name={name} className="absolute inset-0" />
       ) : near && url !== null ? (

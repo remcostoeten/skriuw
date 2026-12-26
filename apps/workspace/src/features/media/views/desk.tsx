@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { mediaDisplayName, type MediaLibraryEntry } from "@/features/media/media-library-model";
@@ -32,6 +33,7 @@ export function DeskView({
   onOpenUsage,
   headerSlot,
 }: MediaViewProps) {
+  const t = useT();
   const entries = useMemo(() => filterMedia(library.entries, filter), [library.entries, filter]);
   const { shown, more } = usePaged(entries);
   const [selected, setSelected] = useState<readonly string[]>(() =>
@@ -77,7 +79,7 @@ export function DeskView({
       <span className="ml-auto flex shrink-0 items-center gap-1">
         {picking && (
           <button type="button" className={quietButton} onClick={selectAll}>
-            Select all
+            {t("media.selectAll")}
           </button>
         )}
         {picking && chosen.length > 0 && (
@@ -86,7 +88,7 @@ export function DeskView({
             className={cn(quietButton, "min-[900px]:hidden")}
             onClick={() => setCompactOpen(true)}
           >
-            Review {chosen.length}
+            {t("media.reviewCount", { count: chosen.length })}
           </button>
         )}
         <button
@@ -98,7 +100,7 @@ export function DeskView({
             setSelected(picking ? selected.slice(0, 1) : []);
           }}
         >
-          {picking ? "Done" : "Select"}
+          {picking ? t("settingsMedia.done") : t("settingsMedia.select")}
         </button>
       </span>
     </>
@@ -112,7 +114,7 @@ export function DeskView({
           <EmptyMedia library={library} filter={filter} />
         ) : (
           <ul
-            aria-label="Stored media"
+            aria-label={t("settingsMedia.storedMedia")}
             className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(116px,1fr))] p-0"
             onKeyDown={(event) => {
               if (event.altKey) return;
@@ -175,7 +177,7 @@ export function DeskView({
         {more}
       </div>
       <aside
-        aria-label="Inspector"
+        aria-label={t("media.inspector")}
         className={cn(
           "w-[340px] shrink-0 overflow-y-auto border-l border-theme-divider bg-card px-5 pt-4 pb-6",
           "max-[899px]:absolute max-[899px]:inset-0 max-[899px]:z-10 max-[899px]:w-auto max-[899px]:border-0 max-[899px]:bg-theme-editor",
@@ -188,7 +190,7 @@ export function DeskView({
           onClick={() => setCompactOpen(false)}
         >
           <AppIcon name="back" size={16} />
-          Media
+          {t("settingsMedia.media")}
         </button>
         {chosen.length > 1 || (picking && chosen.length === 0) ? (
           <ManyInspector
@@ -210,7 +212,7 @@ export function DeskView({
             onDeleted={() => setCompactOpen(false)}
           />
         ) : (
-          <p className="m-0 text-[13px] text-muted-foreground">Select a file to see it here.</p>
+          <p className="m-0 text-[13px] text-muted-foreground">{t("media.selectAFile")}</p>
         )}
       </aside>
       {fullHash !== null && (
@@ -237,11 +239,12 @@ type OneInspectorProps = {
 };
 
 function OneInspector({ entry, library, onOpenUsage, onFull, onDeleted }: OneInspectorProps) {
+  const t = useT();
   return (
     <div className="flex flex-col gap-5">
       <button
         type="button"
-        aria-label="View full size"
+        aria-label={t("media.viewFullSize")}
         className="grid h-60 w-full cursor-zoom-in grid-rows-[minmax(0,1fr)] place-items-center rounded-md border-0 bg-transparent p-0"
         onClick={() => onFull(entry.contentHash)}
       >
@@ -250,7 +253,7 @@ function OneInspector({ entry, library, onOpenUsage, onFull, onDeleted }: OneIns
       <NameAndAlt entry={entry} library={library} nameClass="text-[17px]" />
       <section>
         <h2 className="m-0 mb-1 text-[12px] font-normal text-muted-foreground">
-          {entry.usages.length > 0 ? "Used in" : "Not used in any note"}
+          {entry.usages.length > 0 ? t("media.usedIn") : t("settingsMedia.notUsed")}
         </h2>
         <UsageLinks entry={entry} onOpenUsage={onOpenUsage} />
       </section>
@@ -288,6 +291,7 @@ type ManyInspectorProps = {
 };
 
 function ManyInspector({ entries, library, onDeleted }: ManyInspectorProps) {
+  const t = useT();
   const unused = entries.filter(isDeletableMedia);
   const kept = entries.length - unused.length;
   const size = entries.reduce((total, entry) => total + entry.byteSize, 0);
@@ -300,18 +304,20 @@ function ManyInspector({ entries, library, onDeleted }: ManyInspectorProps) {
       </div>
       <div>
         <p className="m-0 text-[17px] font-medium text-foreground">
-          {entries.length === 0 ? "Nothing selected" : countFiles(entries.length)}
+          {entries.length === 0 ? t("media.nothingSelected") : countFiles(entries.length)}
         </p>
         <p className="m-0 mt-1 text-[13px] leading-5 text-muted-foreground">
-          {entries.length === 0 ? "Pick files in the grid." : `${formatSizeBytes(size)} in total.`}
-          {kept > 0 && " Only unused files can be deleted."}
+          {entries.length === 0
+            ? t("media.pickFiles")
+            : t("media.totalSize", { size: formatSizeBytes(size) })}
+          {kept > 0 && ` ${t("media.onlyUnusedDeletable")}`}
         </p>
       </div>
       {unused.length > 0 && (
         <span className="-mx-2.5 flex items-start">
           <DeleteButton
             count={unused.length}
-            label={`Delete ${unused.length} unused`}
+            label={t("settingsMedia.deleteUnused", { count: unused.length })}
             onConfirm={() => {
               library.remove(unused);
               onDeleted();
