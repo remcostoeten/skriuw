@@ -25,6 +25,7 @@ function fixture(): RendererState {
     documents: [],
     historyHeaders: [],
     activeNoteId: null,
+    settings: {},
     nodes: [note("a", 1), note("b", 2), note("c", 3), note("gone", 4, 5)],
   } as never);
   return {
