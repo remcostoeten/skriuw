@@ -44,14 +44,11 @@ impl SyncAssetStore for ImageAssetStore {
             .map_err(|error| error.to_string())
     }
 
-    fn store_asset(
-        &self,
-        content_hash: &str,
-        _mime_type: &str,
-        bytes: &[u8],
-    ) -> Result<(), String> {
+    fn store_asset(&self, content_hash: &str, mime_type: &str, bytes: &[u8]) -> Result<(), String> {
         let store = ImageStore::open(&self.blob_directory).map_err(|error| error.to_string())?;
-        let stored = store.put(bytes).map_err(|error| error.to_string())?;
+        let stored = store
+            .put_recorded(bytes, mime_type)
+            .map_err(|error| error.to_string())?;
         if stored.content_hash != content_hash {
             return Err("stored asset bytes do not match their declared content hash".into());
         }

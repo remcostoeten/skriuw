@@ -1,3 +1,5 @@
+import { FileTile } from "@/features/media/file-tile";
+import { AUDIO_ACCEPT, DOCUMENT_ACCEPT } from "@/platform/browser/media-types";
 import { settingsCopy } from "@/shared/ui/settings-copy";
 import {
   useEffect,
@@ -37,6 +39,7 @@ import {
   imageFormatLabel,
   isUnusedMedia,
   isVideoMime,
+  isVisualMime,
   listMediaFolders,
   mediaDisplayName,
   projectMediaLibrary,
@@ -88,8 +91,7 @@ import {
 } from "@/shared/ui/settings-controls";
 import { Checkbox } from "@/shared/ui/checkbox";
 
-const ACCEPTED_TYPES =
-  "image/png,image/jpeg,image/gif,image/webp,image/svg+xml,video/mp4,video/webm";
+const ACCEPTED_TYPES = `image/png,image/jpeg,image/gif,image/webp,image/svg+xml,video/mp4,video/webm,${AUDIO_ACCEPT},${DOCUMENT_ACCEPT}`;
 const PAGE_SIZE = 60;
 
 type MediaStatus =
@@ -1147,7 +1149,7 @@ function MediaPreview({ entry, selecting, onOpen }: MediaPreviewProps) {
     setUseBlobFallback(false);
   }, [entry.contentHash, entry.mimeType]);
   useEffect(() => {
-    if (entry.missingBlob || !nearViewport) {
+    if (entry.missingBlob || !nearViewport || !isVisualMime(entry.mimeType)) {
       return;
     }
     let cancelled = false;
@@ -1172,10 +1174,10 @@ function MediaPreview({ entry, selecting, onOpen }: MediaPreviewProps) {
   }, [entry.contentHash, entry.mimeType, entry.missingBlob, nearViewport, useBlobFallback]);
   return (
     <span ref={placeholderRef} className="block">
-      {url && nearViewport ? (
+      {(url || !isVisualMime(entry.mimeType)) && nearViewport ? (
         <MediaPreviewButton
           entry={entry}
-          url={url}
+          url={url ?? ""}
           selecting={selecting}
           onOpen={onOpen}
           onVideoError={() => setUseBlobFallback(true)}
@@ -1208,7 +1210,11 @@ function MediaPreviewButton({
   onOpen,
   onVideoError,
 }: MediaPreviewButtonProps) {
-  const kind = isVideoMime(entry.mimeType) ? "video" : "image";
+  const kind = isVisualMime(entry.mimeType)
+    ? isVideoMime(entry.mimeType)
+      ? "video"
+      : "image"
+    : "file";
   return (
     <button
       type="button"
@@ -1223,7 +1229,13 @@ function MediaPreviewButton({
       }}
       onClick={onOpen}
     >
-      {isVideoMime(entry.mimeType) ? (
+      {!isVisualMime(entry.mimeType) ? (
+        <FileTile
+          mimeType={entry.mimeType}
+          name={mediaDisplayName(entry)}
+          className={previewClass}
+        />
+      ) : isVideoMime(entry.mimeType) ? (
         <video
           className={previewClass}
           src={url}

@@ -526,6 +526,18 @@ export function revealMediaBlob(contentHash: string, mimeType: string): Promise<
  * database-side view of attachments; the desktop backend derives the live
  * set from its own images table and ignores the argument.
  */
+/**
+ * Copies one stored attachment to a path the user picks. Desktop only; the
+ * browser downloads the blob instead.
+ */
+export function saveMediaCopy(
+  contentHash: string,
+  mimeType: string,
+  fileName: string,
+): Promise<string | null> {
+  return invoke<string | null>("save_media_copy", { contentHash, mimeType, fileName });
+}
+
 export function sweepUnusedMediaBlobs(liveContentHashes: readonly string[]): Promise<number> {
   return invoke<number>("sweep_unused_media_blobs", { liveContentHashes });
 }

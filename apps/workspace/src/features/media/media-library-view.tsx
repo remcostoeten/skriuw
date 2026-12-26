@@ -1,3 +1,4 @@
+import { AUDIO_ACCEPT, DOCUMENT_ACCEPT } from "@/platform/browser/media-types";
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import type { ShortcutActionId } from "@/commands/definitions";
@@ -28,8 +29,7 @@ import {
   type MediaViewMode,
 } from "./view-mode";
 
-const ACCEPTED_TYPES =
-  "image/png,image/jpeg,image/gif,image/webp,image/svg+xml,video/mp4,video/webm";
+const ACCEPTED_TYPES = `image/png,image/jpeg,image/gif,image/webp,image/svg+xml,video/mp4,video/webm,${AUDIO_ACCEPT},${DOCUMENT_ACCEPT}`;
 
 const SHORTCUT_IDS = ["mediaViewWall", "mediaViewDesk", "mediaViewContext", "mediaAdd"] as const;
 

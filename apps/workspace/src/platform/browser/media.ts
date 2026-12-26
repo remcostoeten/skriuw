@@ -1,6 +1,8 @@
 import type { MediaBlobPayload } from "@/platform/ports/media";
 import type { StoredImagePayload } from "@skriuw/renderer-core/bridge/port";
 import { isInertSvg } from "./inert-svg";
+import { isAudioOnlyMp4, isAudioOnlyWebm, sniffDocumentMime } from "./media-sniff";
+import { AUDIO_TYPES, DOCUMENT_TYPES } from "./media-types";
 import { activeBlobsDirectory } from "./workspace-slot";
 
 /**
@@ -20,6 +22,9 @@ const EXTENSION_BY_MIME: Record<string, string> = {
   "video/webm": "webm",
   "video/quicktime": "mov",
   "image/svg+xml": "svg",
+  ...Object.fromEntries(
+    [...AUDIO_TYPES, ...DOCUMENT_TYPES].map(({ mimeType, extension }) => [mimeType, extension]),
+  ),
 };
 
 const HEIC_BRANDS = new Set(["heic", "heix", "hevc", "hevx", "heim", "heis"]);
@@ -57,15 +62,33 @@ export function sniffMediaMime(bytes: Uint8Array): string | null {
     return "image/webp";
   }
   if (bytes.length >= 12 && textAt(bytes, 4, 4) === "ftyp") {
-    return isoBrandMime(textAt(bytes, 8, 4));
+    const mime = isoBrandMime(textAt(bytes, 8, 4));
+    return mime === "video/mp4" && isAudioOnlyMp4(bytes) ? "audio/mp4" : mime;
   }
   if (startsWith(bytes, [0x1a, 0x45, 0xdf, 0xa3]) && containsWebmDoctype(bytes)) {
-    return "video/webm";
+    return isAudioOnlyWebm(bytes) ? "audio/webm" : "video/webm";
+  }
+  if (startsWithText(bytes, "OggS")) {
+    return "audio/ogg";
+  }
+  if (bytes.length >= 12 && startsWithText(bytes, "RIFF") && textAt(bytes, 8, 4) === "WAVE") {
+    return "audio/wav";
+  }
+  if (startsWithText(bytes, "ID3") || isMpegFrame(bytes)) {
+    return "audio/mpeg";
+  }
+  const documentMime = sniffDocumentMime(bytes);
+  if (documentMime) {
+    return documentMime;
   }
   if (isInertSvg(bytes)) {
     return "image/svg+xml";
   }
   return null;
+}
+
+function isMpegFrame(bytes: Uint8Array): boolean {
+  return bytes[0] === 0xff && [0xfb, 0xf3, 0xf2].includes(bytes[1] ?? 0);
 }
 
 function isoBrandMime(brand: string): string {
@@ -77,6 +100,9 @@ function isoBrandMime(brand: string): string {
   }
   if (brand === "qt  ") {
     return "video/quicktime";
+  }
+  if (brand === "M4A " || brand === "M4B ") {
+    return "audio/mp4";
   }
   return "video/mp4";
 }
@@ -143,11 +169,24 @@ function writeThroughWorker(fileName: string, buffer: ArrayBuffer): Promise<void
   });
 }
 
-export async function storeBrowserMediaBlob(bytes: Uint8Array): Promise<StoredImagePayload> {
-  const mimeType = sniffMediaMime(bytes);
+/**
+ * A WebM or MP4 recorded as video before audio was told apart keeps that type,
+ * so a synced blob lands under the name its note asks for.
+ */
+function recordedMime(sniffed: string | null, recorded: string | undefined): string | null {
+  if (sniffed === "audio/webm" && recorded === "video/webm") return recorded;
+  if (sniffed === "audio/mp4" && recorded === "video/mp4") return recorded;
+  return sniffed;
+}
+
+export async function storeBrowserMediaBlob(
+  bytes: Uint8Array,
+  recorded?: string,
+): Promise<StoredImagePayload> {
+  const mimeType = recordedMime(sniffMediaMime(bytes), recorded);
   if (!mimeType) {
     throw new UnsupportedMediaError(
-      "This file type isn’t supported. Use PNG, JPEG, GIF, WebP, MP4, WebM or MOV.",
+      "This file type isn’t supported. Use an image, MP4, WebM, MOV, an audio file, a PDF or an office document.",
     );
   }
   if (UNSTORABLE_MEDIA_MIMES.has(mimeType)) {

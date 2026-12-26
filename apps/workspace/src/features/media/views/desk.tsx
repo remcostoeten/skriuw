@@ -268,7 +268,7 @@ function OneInspector({ entry, library, onOpenUsage, onFull, onDeleted }: OneIns
 
 function InspectorPicture({ entry }: { entry: MediaLibraryEntry }) {
   const { url } = useMediaUrl(entry, true);
-  if (url === null || entry.missingBlob || entry.mimeType.startsWith("video/")) {
+  if (url === null || entry.missingBlob || !entry.mimeType.startsWith("image/")) {
     return <Picture entry={entry} className="h-full w-full rounded-md" />;
   }
   return (

@@ -195,6 +195,21 @@ pub const MAX_DATABASE_VIEWS_BYTES: usize = 256 * 1024;
 pub const MAX_REFERENCE_NAME_BYTES: usize = 512;
 pub const MAX_REFERENCE_COLOR_BYTES: usize = 64;
 pub const MAX_IMAGE_MIME_BYTES: usize = 128;
+
+/// The document types a note attachment may carry besides images, video and
+/// audio (ADR-0084).
+const ATTACHMENT_DOCUMENT_MIME_TYPES: [&str; 10] = [
+    "application/pdf",
+    "application/msword",
+    "application/vnd.ms-excel",
+    "application/vnd.ms-powerpoint",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "application/vnd.oasis.opendocument.text",
+    "application/vnd.oasis.opendocument.spreadsheet",
+    "application/vnd.oasis.opendocument.presentation",
+];
 pub const IMAGE_CONTENT_HASH_BYTES: usize = 64;
 /// The cover gradients a note may name. A cover gradient travels as an
 /// identifier, never as CSS, so a synced or imported workspace can never make
@@ -588,9 +603,13 @@ fn validate_mime_type(value: &str) -> Result<(), OperationValidationError> {
             maximum: MAX_IMAGE_MIME_BYTES,
         });
     }
+    if ATTACHMENT_DOCUMENT_MIME_TYPES.contains(&value) {
+        return Ok(());
+    }
     let subtype = value
         .strip_prefix("image/")
         .or_else(|| value.strip_prefix("video/"))
+        .or_else(|| value.strip_prefix("audio/"))
         .unwrap_or("");
     if subtype.is_empty()
         || !subtype

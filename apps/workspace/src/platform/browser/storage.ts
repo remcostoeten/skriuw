@@ -235,7 +235,7 @@ export async function readMediaBlobWithReplicaFallback(
     if (!(error instanceof DOMException && error.name === "NotFoundError")) throw error;
   }
   const bytes = await readReplicatedMediaBlob(contentHash, mimeType);
-  await storeBrowserMediaBlob(bytes);
+  await storeBrowserMediaBlob(bytes, mimeType);
   return bytes.buffer as ArrayBuffer;
 }
 

@@ -49,7 +49,7 @@ export function projectCoverMediaPicker(
   const metadata = options.metadata ?? new Map<string, MediaMetadata>();
 
   return blobs
-    .filter((blob) => !blob.mimeType.startsWith("video/"))
+    .filter((blob) => blob.mimeType.startsWith("image/"))
     .map((blob) => {
       const references = [...(referencesByHash.get(blob.contentHash) ?? [])].sort(
         compareReferences,

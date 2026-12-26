@@ -272,7 +272,9 @@ impl MaintenanceCoordinator {
                     "workspace archive has invalid image data",
                 )
             })?;
-            let stored = image_store.put(&bytes).map_err(image_store_error)?;
+            let stored = image_store
+                .put_recorded(&bytes, &blob.mime_type)
+                .map_err(image_store_error)?;
             if stored.content_hash != blob.content_hash
                 || stored.mime_type != blob.mime_type
                 || expected_sizes

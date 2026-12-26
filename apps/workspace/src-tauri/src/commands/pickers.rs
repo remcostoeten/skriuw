@@ -135,6 +135,42 @@ pub async fn save_text_file(
     .map_err(|error| error.to_string())?
 }
 
+/// Copies one stored attachment to a place the user picks, so editing it never
+/// touches the content-addressed blob.
+#[tauri::command]
+pub async fn save_media_copy(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, crate::state::AppState>,
+    content_hash: String,
+    mime_type: String,
+    file_name: String,
+) -> Result<Option<String>, String> {
+    let image_store = std::sync::Arc::clone(&state.image_store);
+    tauri::async_runtime::spawn_blocking(move || {
+        let source = image_store
+            .blob_path(&content_hash, &mime_type)
+            .map_err(|error| error.to_string())?;
+        if !source.exists() {
+            return Err("the file is no longer in the workspace store".into());
+        }
+        let extension = skriuw_images::extension_for(&mime_type);
+        #[cfg(debug_assertions)]
+        let picked = match picker_override() {
+            Some(paths) => paths.into_iter().next().map(std::path::PathBuf::from),
+            None => pick_save_path(&app, "Save a copy", &file_name, extension)?,
+        };
+        #[cfg(not(debug_assertions))]
+        let picked = pick_save_path(&app, "Save a copy", &file_name, extension)?;
+        let Some(path) = picked else {
+            return Ok(None);
+        };
+        std::fs::copy(&source, &path).map_err(|error| error.to_string())?;
+        Ok(Some(path.display().to_string()))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 fn pick_save_path(
     app: &tauri::AppHandle,
     title: &str,

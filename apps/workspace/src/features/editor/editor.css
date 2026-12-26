@@ -1405,6 +1405,28 @@ dialog.mermaid-expand .mermaid-expand-canvas svg {
   min-width: 0;
 }
 
+.prosemirror-host .ProseMirror .note-attachment {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+}
+
+.prosemirror-host .ProseMirror .note-attachment-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.prosemirror-host .ProseMirror .note-attachment-facts {
+  margin-right: auto;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.85em;
+}
+
 .prosemirror-host .ProseMirror code {
   padding: 1px 4px;
   border-radius: calc(var(--radius) - 2px);

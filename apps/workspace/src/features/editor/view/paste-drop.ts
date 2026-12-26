@@ -6,8 +6,10 @@ import { insertExcalidrawScene } from "../excalidraw/insert";
 import { pasteMarkdown } from "../markdown/paste";
 import { noteImageIds } from "../media/image-actions";
 import {
+  collectAttachmentFiles,
   collectImageFiles,
   collectVideoFiles,
+  insertAttachments,
   insertImages,
   insertVideos,
 } from "../media/image-input";
@@ -49,6 +51,11 @@ export function createPasteDropHandlers(session: EditorSession) {
       event.preventDefault();
       return insertVideos(store, view, noteId, videos, null);
     }
+    const attachments = collectAttachmentFiles(event.clipboardData);
+    if (noteId && attachments.length > 0) {
+      event.preventDefault();
+      return insertAttachments(store, view, noteId, attachments, null);
+    }
     const text = event.clipboardData?.getData("text/plain") ?? "";
     if (linkPastedText(view, text)) {
       event.preventDefault();
@@ -74,12 +81,20 @@ export function createPasteDropHandlers(session: EditorSession) {
     const noteId = session.activeNoteId;
     const files = collectImageFiles(event.dataTransfer);
     const videos = collectVideoFiles(event.dataTransfer);
-    if (!noteId || (files.length === 0 && videos.length === 0)) return false;
+    const attachments = collectAttachmentFiles(event.dataTransfer);
+    if (!noteId || files.length + videos.length + attachments.length === 0) return false;
     event.preventDefault();
     const drop = view.posAtCoords({ left: event.clientX, top: event.clientY });
     const insertedImages = insertImages(store, view, noteId, files, drop?.pos ?? null);
     const insertedVideos = insertVideos(store, view, noteId, videos, drop?.pos ?? null);
-    return insertedImages || insertedVideos;
+    const insertedAttachments = insertAttachments(
+      store,
+      view,
+      noteId,
+      attachments,
+      drop?.pos ?? null,
+    );
+    return insertedImages || insertedVideos || insertedAttachments;
   }
 
   return { handlePaste, handleDrop };

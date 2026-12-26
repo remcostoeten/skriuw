@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
+import { FileTile } from "@/features/media/file-tile";
 import {
+  isAudioMime,
   isVideoMime,
+  isVisualMime,
   mediaDisplayName,
   type MediaLibraryEntry,
 } from "@/features/media/media-library-model";
@@ -21,13 +24,15 @@ type MediaUrl = {
 export function useMediaUrl(entry: MediaLibraryEntry, enabled: boolean): MediaUrl {
   const { contentHash, mimeType, missingBlob } = entry;
   const video = isVideoMime(mimeType);
-  const [url, setUrl] = useState(() => (video ? null : resolvedImageBlobUrl(contentHash)));
+  const playable = video || isAudioMime(mimeType);
+  const resolvable = playable || isVisualMime(mimeType);
+  const [url, setUrl] = useState(() => (playable ? null : resolvedImageBlobUrl(contentHash)));
   const [useBlob, setUseBlob] = useState(false);
 
   useEffect(() => {
-    if (missingBlob || !enabled) return;
+    if (missingBlob || !enabled || !resolvable) return;
     let active = true;
-    const resolve = video && !useBlob ? resolveMediaPlaybackUrl : resolveImageBlobUrl;
+    const resolve = playable && !useBlob ? resolveMediaPlaybackUrl : resolveImageBlobUrl;
     resolve(contentHash, mimeType).then(
       (resolved) => {
         if (active) setUrl(resolved);
@@ -40,7 +45,7 @@ export function useMediaUrl(entry: MediaLibraryEntry, enabled: boolean): MediaUr
     return () => {
       active = false;
     };
-  }, [contentHash, enabled, mimeType, missingBlob, useBlob, video]);
+  }, [contentHash, enabled, mimeType, missingBlob, useBlob, playable, resolvable]);
 
   return { url, onVideoError: () => setUseBlob(true) };
 }
@@ -71,6 +76,8 @@ export function Picture({ entry, className, onMeasure }: Props) {
     >
       {entry.missingBlob ? (
         "File missing"
+      ) : !isVisualMime(entry.mimeType) ? (
+        <FileTile mimeType={entry.mimeType} name={name} className="absolute inset-0" />
       ) : near && url !== null ? (
         isVideoMime(entry.mimeType) ? (
           <>

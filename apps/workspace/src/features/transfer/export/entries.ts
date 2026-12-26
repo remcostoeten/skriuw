@@ -1,3 +1,4 @@
+import { attachmentType } from "@/platform/browser/media-types";
 import { isCalendarMentionKind } from "@skriuw/renderer-core/references/calendar-mentions";
 import type { WorkspaceImage } from "@skriuw/renderer-core/contracts/workspace";
 import {
@@ -37,7 +38,7 @@ export function imageFileExtension(mimeType: string): string {
     case "image/svg+xml":
       return "svg";
     default:
-      return "img";
+      return attachmentType(mimeType)?.extension ?? "img";
   }
 }
 

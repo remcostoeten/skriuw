@@ -97,6 +97,14 @@ export function MediaLightbox({
             />
             {mimeType.startsWith("video/") ? (
               <MediaLightboxVideo src={src} onError={onVideoError} />
+            ) : mimeType.startsWith("audio/") ? (
+              <audio controls src={src} aria-label={title} className="relative">
+                <track kind="captions" />
+              </audio>
+            ) : !mimeType.startsWith("image/") ? (
+              <p className="relative m-0 text-[13px] text-muted-foreground">
+                This file has no preview.
+              </p>
             ) : (
               <ZoomableImage src={src} alt={alt} />
             )}

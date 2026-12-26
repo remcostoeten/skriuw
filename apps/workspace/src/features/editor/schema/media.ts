@@ -45,6 +45,7 @@ export const mediaSpec: NodeSpec = {
           class: "note-media note-media-file",
           "data-media-file": "true",
           "data-media-title": title,
+          "data-media-ref": refId || null,
           href: src || "#",
         },
         title || src || "Untitled file",
@@ -69,6 +70,7 @@ export const mediaSpec: NodeSpec = {
         kind: "file",
         src: dom.getAttribute("href") ?? "",
         title: dom.getAttribute("data-media-title") ?? dom.textContent ?? "",
+        refId: dom.getAttribute("data-media-ref") ?? "",
       }),
     },
     {

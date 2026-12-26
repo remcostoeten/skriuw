@@ -234,7 +234,7 @@ fn validate_asset_identity(content_hash: &str, mime_type: &str) -> Result<(), St
         && content_hash
             .bytes()
             .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
-    if !hash_valid || mime_type.is_empty() || mime_type.len() > 64 {
+    if !hash_valid || mime_type.is_empty() || mime_type.len() > 128 {
         return Err("invalid asset identity".into());
     }
     Ok(())

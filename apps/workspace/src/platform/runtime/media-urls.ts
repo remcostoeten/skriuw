@@ -1,5 +1,5 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { noteMediaPath, readNoteImageBlob } from "./commands";
+import { noteMediaPath, readNoteImageBlob, saveMediaCopy } from "./commands";
 import { browserMediaFile } from "@/platform/browser/media";
 import { isBrowserRuntime } from "./runtime";
 
@@ -34,6 +34,32 @@ export function resolveImageBlobUrl(contentHash: string, mimeType: string): Prom
     objectUrlByHash.delete(contentHash);
   });
   return pending;
+}
+
+/**
+ * @name saveAttachmentCopy
+ * @description Hands the user their own copy of a stored file: a download in
+ * the browser, a save dialog on the desktop.
+ *
+ * @example
+ * await saveAttachmentCopy(image.contentHash, image.mimeType, "report.pdf");
+ */
+export async function saveAttachmentCopy(
+  contentHash: string,
+  mimeType: string,
+  fileName: string,
+): Promise<void> {
+  if (!isBrowserRuntime()) {
+    await saveMediaCopy(contentHash, mimeType, fileName);
+    return;
+  }
+  const anchor = document.createElement("a");
+  anchor.href = await resolveImageBlobUrl(contentHash, mimeType);
+  anchor.download = fileName;
+  anchor.rel = "noopener";
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
 }
 
 const playbackUrlByHash = new Map<string, Promise<string>>();

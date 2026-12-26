@@ -1,3 +1,4 @@
+import { attachmentType } from "@/platform/browser/media-types";
 import type { MediaBlobPayload } from "@/platform/ports/media";
 import type { MediaMetadata, WorkspaceImage } from "@skriuw/renderer-core/contracts/workspace";
 import { JOURNAL_ROOT_ID } from "@skriuw/renderer-core/journal/constants";
@@ -55,11 +56,24 @@ const FORMAT_LABELS: Record<string, string> = {
 };
 
 export function imageFormatLabel(mimeType: string): string {
-  return FORMAT_LABELS[mimeType] ?? (isVideoMime(mimeType) ? "Video" : "Image");
+  return (
+    FORMAT_LABELS[mimeType] ??
+    attachmentType(mimeType)?.label ??
+    (isVideoMime(mimeType) ? "Video" : "Image")
+  );
 }
 
 export function isVideoMime(mimeType: string): boolean {
   return mimeType.startsWith("video/");
+}
+
+export function isAudioMime(mimeType: string): boolean {
+  return mimeType.startsWith("audio/");
+}
+
+/** Whether a stored file has a picture or a frame to show. */
+export function isVisualMime(mimeType: string): boolean {
+  return mimeType.startsWith("image/") || isVideoMime(mimeType);
 }
 
 /**

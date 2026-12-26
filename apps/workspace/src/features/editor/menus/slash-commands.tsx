@@ -192,7 +192,7 @@ function mediaCommands(): SlashCommand[] {
     {
       id: "audio",
       label: "Audio",
-      subtext: "Embed audio from a URL",
+      subtext: "Upload audio or embed a URL",
       group: "Media",
       aliases: ["sound", "mp3", "music", "podcast", "embed"],
       icon: <MusicIcon size={16} />,
@@ -201,7 +201,7 @@ function mediaCommands(): SlashCommand[] {
     {
       id: "file",
       label: "File",
-      subtext: "Link an attachment by URL",
+      subtext: "Attach a PDF or office document, or link a URL",
       group: "Media",
       aliases: ["attachment", "document", "download", "pdf"],
       icon: <PaperclipIcon size={16} />,

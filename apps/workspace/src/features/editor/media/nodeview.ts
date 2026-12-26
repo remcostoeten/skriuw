@@ -1,9 +1,17 @@
 import type { Node as ProseMirrorNode } from "prosemirror-model";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { glyphMarkup } from "@/shared/icons/markup";
-import { resolveImageBlobUrl, resolveMediaPlaybackUrl } from "@/platform/runtime/media-urls";
+import { attachmentType } from "@/platform/browser/media-types";
+import { revealMediaBlob } from "@/platform/runtime/commands";
+import {
+  resolveImageBlobUrl,
+  resolveMediaPlaybackUrl,
+  saveAttachmentCopy,
+} from "@/platform/runtime/media-urls";
+import { isBrowserRuntime } from "@/platform/runtime/runtime";
+import { showToast } from "@/shared/ui/toast";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
-import { VIDEO_ACCEPT } from "./image-input";
+import { MEDIA_ACCEPT } from "./image-input";
 import { mediaUploadState, setMediaUploadState, subscribeMediaUploads } from "./upload-state";
 import { createUploadStatus } from "./touch-ui";
 import { isMediaKind, mediaTitleFromSource, type MediaKind } from "../schema";
@@ -284,6 +292,73 @@ function createPlayer(
   return link;
 }
 
+function formatByteSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+type Attachment = {
+  contentHash: string;
+  mimeType: string;
+  byteSize: number;
+};
+
+function attachmentFileName(title: string, mimeType: string): string {
+  const extension = attachmentType(mimeType)?.extension;
+  const name = title || "attachment";
+  if (!extension || name.toLowerCase().endsWith(`.${extension}`)) return name;
+  return `${name}.${extension}`;
+}
+
+function reportAttachmentFailure(message: string, detail: string): void {
+  console.error("attachment action failed", detail);
+  showToast({ message, description: detail });
+}
+
+function createAttachmentCard(
+  attachment: Attachment,
+  title: string,
+  onLeave: () => void,
+): HTMLElement {
+  const { contentHash, mimeType, byteSize } = attachment;
+  const card = document.createElement("div");
+  card.className = "note-attachment";
+  const name = document.createElement("span");
+  name.className = "note-attachment-name";
+  name.textContent = title || "Untitled file";
+  const facts = document.createElement("span");
+  facts.className = "note-attachment-facts";
+  facts.textContent = `${attachmentType(mimeType)?.label ?? "File"} · ${formatByteSize(byteSize)}`;
+  const save = document.createElement("button");
+  save.type = "button";
+  save.className = "note-media-submit";
+  save.textContent = "Save a copy";
+  save.addEventListener("click", () => {
+    saveAttachmentCopy(contentHash, mimeType, attachmentFileName(title, mimeType)).catch((error) =>
+      reportAttachmentFailure("Could not save the file", String(error)),
+    );
+  });
+  card.append(name, facts, save);
+  if (!isBrowserRuntime()) {
+    const reveal = document.createElement("button");
+    reveal.type = "button";
+    reveal.className = "note-media-submit";
+    reveal.textContent = "Show in folder";
+    reveal.addEventListener("click", () => {
+      revealMediaBlob(contentHash, mimeType).catch((error) =>
+        reportAttachmentFailure("Could not show the file", String(error)),
+      );
+    });
+    card.append(reveal);
+  }
+  card.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    onLeave();
+  });
+  return card;
+}
+
 function createEmptyState(
   kind: MediaKind,
   onSubmit: (src: string) => void,
@@ -350,10 +425,10 @@ export function createMediaNodeView(
     setAttrs({ src, title: mediaTitleFromSource(src) });
   }
 
-  function pickVideo(): void {
+  function pickStored(kind: MediaKind): void {
     const picker = document.createElement("input");
     picker.type = "file";
-    picker.accept = VIDEO_ACCEPT;
+    picker.accept = MEDIA_ACCEPT[kind];
     picker.hidden = true;
     document.body.append(picker);
     picker.addEventListener("change", () => {
@@ -411,7 +486,14 @@ export function createMediaNodeView(
     }
     stopWatching();
     resolvedRefId = refId;
-    const { contentHash, mimeType } = image;
+    const { contentHash, mimeType, byteSize } = image;
+    if (kind === "file") {
+      dom.dataset.mediaState = "ready";
+      dom.replaceChildren(
+        createAttachmentCard({ contentHash, mimeType, byteSize }, title, () => view.focus()),
+      );
+      return;
+    }
     resolveMediaPlaybackUrl(contentHash, mimeType)
       .then((url) => {
         if (resolvedRefId !== refId) return;
@@ -468,8 +550,8 @@ export function createMediaNodeView(
     disposePlayer(dom.firstElementChild as HTMLElement | null);
     dom.replaceChildren();
     if (!src) {
-      const canUpload = kind === "video" && onUpload !== undefined;
-      const empty = createEmptyState(kind, setSource, canUpload ? pickVideo : undefined);
+      const upload = onUpload === undefined ? undefined : () => pickStored(kind);
+      const empty = createEmptyState(kind, setSource, upload);
       input = empty.input;
       dom.append(empty.form);
       return;

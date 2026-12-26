@@ -1,13 +1,18 @@
 import { useState, type ReactNode } from "react";
+import { FileTile } from "@/features/media/file-tile";
 import {
+  isAudioMime,
   isVideoMime,
+  isVisualMime,
   mediaDisplayName,
   type MediaLibraryEntry,
 } from "@/features/media/media-library-model";
 import { MediaLightboxVideo, ZoomableImage } from "@/features/media/media-lightbox";
+import { saveAttachmentCopy } from "@/platform/runtime/media-urls";
 import { AppIcon } from "@/shared/icons/app-icon";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { Dialog, useDialogClose } from "@/shared/ui/dialog";
+import { showToast } from "@/shared/ui/toast";
 import { useMediaUrl } from "./picture";
 import { quietButton } from "./parts";
 
@@ -112,11 +117,39 @@ function ViewerMedia({ entry }: { entry: MediaLibraryEntry }) {
   if (entry.missingBlob) {
     return <p className="m-0 text-[13px] text-muted-foreground">File missing</p>;
   }
+  if (!isVisualMime(entry.mimeType)) {
+    return <ViewerFile entry={entry} url={url} />;
+  }
   if (url === null) return null;
   return isVideoMime(entry.mimeType) ? (
     <MediaLightboxVideo src={url} onError={onVideoError} />
   ) : (
     <ZoomableImage src={url} alt={entry.alt || mediaDisplayName(entry)} />
+  );
+}
+
+function ViewerFile({ entry, url }: { entry: MediaLibraryEntry; url: string | null }) {
+  const name = mediaDisplayName(entry);
+
+  function save(): void {
+    saveAttachmentCopy(entry.contentHash, entry.mimeType, name).catch((error) => {
+      console.error("attachment save failed", error);
+      showToast({ message: "Could not save the file" });
+    });
+  }
+
+  return (
+    <div className="flex flex-col items-center gap-4">
+      <FileTile mimeType={entry.mimeType} name={name} className="size-40 rounded-md" />
+      {isAudioMime(entry.mimeType) && url !== null && (
+        <audio controls src={url} aria-label={name}>
+          <track kind="captions" />
+        </audio>
+      )}
+      <button type="button" className={quietButton} onClick={save}>
+        Save a copy
+      </button>
+    </div>
   );
 }
 

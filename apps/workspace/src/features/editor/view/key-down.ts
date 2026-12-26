@@ -122,6 +122,15 @@ export function createKeyDownHandler({ runtime, menus, slash, openTableMenu }: O
       ) {
         return true;
       }
+      if (selection instanceof NodeSelection && selection.node.type.name === "media") {
+        const dom = view.nodeDOM(selection.from);
+        const action = dom instanceof HTMLElement ? dom.querySelector("button") : null;
+        if (action) {
+          event.preventDefault();
+          action.focus();
+          return true;
+        }
+      }
     }
     if (event.key === "Escape" && menus.store.get("bubble").open) {
       event.preventDefault();
