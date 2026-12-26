@@ -38,6 +38,7 @@ import {
 import { createDefaultDiagram, diagramTemplates, type DiagramModel } from "../diagrams/model";
 import { mermaidTemplates, type MermaidTemplate } from "../diagrams/mermaid-render";
 import { emojiEntries } from "./emoji";
+import { providedAssistant } from "../extensions";
 import { insertCallout } from "../schema/callouts";
 import { insertFootnote } from "../schema/footnotes";
 import {
@@ -56,7 +57,8 @@ export type SlashAction =
   | "pick-video"
   | "open-emoji"
   | "import-excalidraw"
-  | "dictate";
+  | "dictate"
+  | "record-audio";
 
 export type SlashCommand = {
   id: string;
@@ -197,6 +199,16 @@ function mediaCommands(): SlashCommand[] {
       aliases: ["sound", "mp3", "music", "podcast", "embed"],
       icon: <MusicIcon size={16} />,
       command: insertMedia("audio"),
+    },
+    {
+      id: "record-audio",
+      label: "Record audio",
+      subtext: "Record into the note, transcribe later",
+      group: "Media",
+      aliases: ["voice memo", "recording", "microphone"],
+      icon: <MicIcon size={16} />,
+      command: () => true,
+      action: "record-audio",
     },
     {
       id: "file",
@@ -659,7 +671,12 @@ function rankCommands(commands: readonly SlashCommand[], query: string): SlashCo
  * (grouped) order is kept as the tiebreak.
  */
 export function filterSlashCommands(query: string): SlashCommand[] {
-  return rankCommands(slashCommands, query);
+  // A host without a recorder, such as the mobile editor, must not offer one.
+  const records = providedAssistant()?.recordAudio !== undefined;
+  return rankCommands(
+    records ? slashCommands : slashCommands.filter((command) => command.action !== "record-audio"),
+    query,
+  );
 }
 
 export function filterEmojiCommands(query: string): SlashCommand[] {

@@ -1580,6 +1580,17 @@ dialog.mermaid-expand .mermaid-expand-canvas svg {
   margin: 0.5em 0;
 }
 
+.note-media-block[data-media-kind="audio"][data-media-state="ready"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.note-media-block[data-media-kind="audio"] audio.note-media {
+  flex: 1;
+  min-width: 0;
+}
+
 .note-media-block.is-selected {
   outline: none;
 }

@@ -345,6 +345,7 @@ Each architecture decision record (ADR) explains why one part of the system work
 - [ADR-0082: math blocks and the dollar trigger](adr/0082-math-blocks-and-the-dollar-trigger.md)
 - [ADR-0083: callouts and footnotes keep their portable Markdown spelling](adr/0083-markdown-block-extensions.md)
 - [ADR-0084: documents and audio are stored like images and video](adr/0084-note-attachments.md)
+- [ADR-0085: recordings are attachments, transcribed on request](adr/0085-audio-notes.md)
 
 Personal templates are ordinary notes used as sources. Saved searches, and which notes count as templates, are stored in bounded workspace preferences. See [ADR-0038](adr/0038-personal-template-and-search-preferences.md).
 

@@ -1,6 +1,7 @@
 import type { AppCommand } from "@/commands/registry";
 import { aiEditorActionCommands, lastAiAction, requestAiRepeat } from "./editor-actions";
 import { aiSettingsCommands, selectAiEnabled } from "./opt-in-gate";
+import { audioNoteCommands } from "./voice/audio-note-controller";
 import { voiceDictationCommands } from "./voice-dictation";
 
 export function aiCommands(
@@ -27,5 +28,6 @@ export function aiCommands(
     ...aiSettingsCommands(enabled, openSettings, openPlayground),
     ...aiEditorActionCommands(enabled),
     ...voiceDictationCommands(),
+    ...audioNoteCommands(),
   ];
 }

@@ -1,9 +1,10 @@
 import { openExternalUrl } from "@/platform/runtime/external-links";
+import { hasTauriRuntime } from "@/platform/runtime/runtime";
 import type { NodeViewConstructor } from "prosemirror-view";
 import { createCodeBlockNodeView } from "../code-blocks/nodeview";
 import { createDiagramNodeView } from "../diagrams/nodeview";
 import { createExcalidrawNodeView } from "../excalidraw/nodeview";
-import { providedNodeViews } from "../extensions";
+import { providedAssistant, providedNodeViews } from "../extensions";
 import { createMathBlockNodeView, createMathInlineNodeView } from "../math/nodeview";
 import { workspaceMathRendering } from "../math/workspace-render";
 import type { ImageMenuActions } from "../media/image-context-menu";
@@ -15,6 +16,8 @@ import type { EditorSession } from "../session/session";
 export function createEditorNodeViews(session: EditorSession, image: ImageMenuActions) {
   const { store } = session;
   const provided = providedNodeViews(store);
+  // Transcription runs in the desktop shell, so the browser offers no button for it.
+  const transcribe = hasTauriRuntime() ? providedAssistant()?.transcribeRecording : undefined;
   const images = createImageNodeViews(store, image.openMenu, {
     rename: image.rename,
     view: image.view,
@@ -47,6 +50,7 @@ export function createEditorNodeViews(session: EditorSession, image: ImageMenuAc
             persistMediaFile(store, noteId, assignedId, file);
           }
         },
+        transcribe && ((recording) => transcribe(view, recording)),
       ),
   } satisfies Record<string, NodeViewConstructor>;
   return {

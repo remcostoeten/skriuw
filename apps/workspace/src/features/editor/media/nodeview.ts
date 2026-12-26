@@ -1,3 +1,4 @@
+import type { StoredRecording } from "../extensions";
 import type { Node as ProseMirrorNode } from "prosemirror-model";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { glyphMarkup } from "@/shared/icons/markup";
@@ -19,6 +20,8 @@ import { isMediaKind, mediaTitleFromSource, type MediaKind } from "../schema";
 export type MediaOpenHandler = (src: string) => void;
 
 export type MediaUploadHandler = (file: File, assignedId: string) => void;
+
+export type MediaTranscribeHandler = (recording: StoredRecording) => void;
 
 type VideoPlayerElement = HTMLDivElement & { disposePlayer: () => void };
 
@@ -404,6 +407,7 @@ export function createMediaNodeView(
   getPos: () => number | undefined,
   onOpen?: MediaOpenHandler,
   onUpload?: MediaUploadHandler,
+  onTranscribe?: MediaTranscribeHandler,
 ): NodeView {
   const dom = document.createElement("div");
   let input: HTMLInputElement | null = null;
@@ -494,6 +498,18 @@ export function createMediaNodeView(
       );
       return;
     }
+    function mount(player: HTMLElement): void {
+      if (kind !== "audio" || !onTranscribe) {
+        dom.replaceChildren(player);
+        return;
+      }
+      const transcribe = document.createElement("button");
+      transcribe.type = "button";
+      transcribe.className = "note-media-submit";
+      transcribe.textContent = "Transcribe";
+      transcribe.addEventListener("click", () => onTranscribe({ refId, contentHash, mimeType }));
+      dom.replaceChildren(player, transcribe);
+    }
     resolveMediaPlaybackUrl(contentHash, mimeType)
       .then((url) => {
         if (resolvedRefId !== refId) return;
@@ -507,7 +523,7 @@ export function createMediaNodeView(
                 return;
               }
               disposePlayer(dom.firstElementChild as HTMLElement | null);
-              dom.replaceChildren(
+              mount(
                 createPlayer(kind, fallbackUrl, title, onOpen, () => {
                   if (resolvedRefId !== refId) return;
                   paintFailure("This video can’t be played on this device.");
@@ -519,7 +535,7 @@ export function createMediaNodeView(
               paintFailure("This video can’t be played on this device.");
             });
         }
-        dom.replaceChildren(createPlayer(kind, url, title, onOpen, retryWithBlobUrl));
+        mount(createPlayer(kind, url, title, onOpen, retryWithBlobUrl));
       })
       .catch(() => {
         if (resolvedRefId !== refId) return;

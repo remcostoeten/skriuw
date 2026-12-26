@@ -131,6 +131,7 @@ const REGISTERED_COMMAND_IDS = [
   "previous-note",
   "previous-tab",
   "quit-app",
+  "record-audio",
   "rename-current-note",
   "reopen-closed-tab",
   "reset-split-size",

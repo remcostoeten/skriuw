@@ -21,10 +21,18 @@ export type EditorHostProps = {
 
 export type EditorAssistantHostProps = EditorHostProps & { enabled: boolean };
 
+export type StoredRecording = {
+  refId: string;
+  contentHash: string;
+  mimeType: string;
+};
+
 export type EditorAssistant = {
   selectEnabled: (state: RendererState) => boolean;
   ask: () => void;
   dictate?: () => void;
+  recordAudio?: () => void;
+  transcribeRecording?: (view: EditorView, recording: StoredRecording) => void;
   Host: ComponentType<EditorAssistantHostProps>;
 };
 

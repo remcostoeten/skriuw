@@ -62,6 +62,10 @@ function createSlashMenuController({
       view.focus();
       return;
     }
+    if (action === "record-audio") {
+      assistant?.recordAudio?.();
+      return;
+    }
     if (action === "dictate") {
       assistant?.dictate?.();
       return;
