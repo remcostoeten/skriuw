@@ -353,8 +353,8 @@ Each architecture decision record (ADR) explains why one part of the system work
 - [ADR-0090: a task reminder is a task record field that an older writer cannot clear](adr/0090-task-reminders-are-a-record-field.md)
 - [ADR-0091: semantic search is a local, opt-in projection built with Ollama](adr/0091-semantic-search-is-a-local-projection.md)
 - [ADR-0092: the web clipper adds notes through its own loopback route](adr/0092-web-clipper-loopback-bridge.md)
-- [ADR-0103: a folder publishes as a static site the writer hosts](adr/0103-folder-static-site-export.md)
-- [ADR-0104: text in images is recognized on the device and indexed as a projection](adr/0104-local-image-text-search.md)
+- [ADR-0093: a folder publishes as a static site the writer hosts](adr/0093-folder-static-site-export.md)
+- [ADR-0094: text in images is recognized on the device and indexed as a projection](adr/0094-local-image-text-search.md)
 
 Personal templates are ordinary notes used as sources. Saved searches, and which notes count as templates, are stored in bounded workspace preferences. See [ADR-0038](adr/0038-personal-template-and-search-preferences.md).
 

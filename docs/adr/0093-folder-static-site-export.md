@@ -1,4 +1,4 @@
-# ADR-0103: A folder publishes as a static site the writer hosts
+# ADR-0093: A folder publishes as a static site the writer hosts
 
 - Status: accepted
 - Date: 2026-12-26

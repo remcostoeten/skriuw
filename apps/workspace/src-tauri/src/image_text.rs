@@ -16,7 +16,7 @@ use crate::maintenance::MaintenanceCoordinator;
 const IDLE_DELAY: Duration = Duration::from_secs(15);
 const BETWEEN_IMAGES: Duration = Duration::from_millis(500);
 
-/// Opt-in text recognition for attached images (ADR-0104). The downloaded
+/// Opt-in text recognition for attached images (ADR-0094). The downloaded
 /// models are the opt-in: without them nothing is read and nothing is stored.
 pub(crate) struct ImageTextIndexer {
     models: OcrModelStore,

@@ -1,4 +1,4 @@
-# ADR-0104: Text in images is recognized on the device and indexed as a projection
+# ADR-0094: Text in images is recognized on the device and indexed as a projection
 
 - Status: accepted
 - Date: 2026-12-26

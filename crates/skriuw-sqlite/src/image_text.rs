@@ -1,6 +1,6 @@
 //! Text recognized in attached images: a device-local projection that is never
 //! synced or archived and can be rebuilt from the blobs at any time. An image
-//! any locked note holds is never listed, stored or matched. See ADR-0104.
+//! any locked note holds is never listed, stored or matched. See ADR-0094.
 
 use std::collections::HashSet;
 
