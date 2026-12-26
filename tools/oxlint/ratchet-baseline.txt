@@ -128,7 +128,6 @@ no-shape-in-symbol-names	apps/workspace/src/features/drawing	99
 no-shape-in-symbol-names	apps/workspace/src/features/editor	41
 no-shape-in-symbol-names	apps/workspace/src/features/on-screen-keyboard	13
 no-shape-in-symbol-names	apps/workspace/src/features/settings-dialog	8
-no-shape-in-symbol-names	apps/workspace/src/shared/ui	1
 no-shape-in-symbol-names	packages/renderer-core/src/contracts	3
 no-unknown-parameters	apps/mobile/modules/skriuw-core/e2e	1
 no-unknown-parameters	apps/mobile/modules/skriuw-core/src	2

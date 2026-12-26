@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useState } from "react";
 import {
   imageTextStatus,
@@ -9,6 +10,7 @@ import { SettingsRow, settingsButton, settingsRowDetail } from "@/shared/ui/sett
 const REFRESH_MS = 5_000;
 
 export function ImageTextRow() {
+  const t = useT();
   const [status, setStatus] = useState<ImageTextStatusPayload | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -46,8 +48,8 @@ export function ImageTextRow() {
   return (
     <>
       <SettingsRow
-        label="Search text in images"
-        detail="Finds notes by the words in their screenshots and photos. Images are read on this computer, after a one-time 12 MB model download. Latin script only. Locked notes are skipped."
+        label={t("settingsData.searchImageText")}
+        detail={t("settingsData.searchImageTextDetail")}
       >
         <button
           type="button"
@@ -56,12 +58,20 @@ export function ImageTextRow() {
           aria-busy={busy}
           onClick={toggle}
         >
-          {busy ? (enabled ? "Turning off…" : "Downloading…") : enabled ? "Turn off" : "Turn on"}
+          {busy
+            ? enabled
+              ? t("settingsData.turningOff")
+              : t("settingsData.downloading")
+            : enabled
+              ? t("settingsData.turnOff")
+              : t("settingsData.turnOn")}
         </button>
       </SettingsRow>
       {enabled && waiting && (
         <p className={settingsRowDetail} role="status">
-          {pending === 1 ? "1 image left to read." : `${pending} images left to read.`}
+          {pending === 1
+            ? t("settingsData.oneImageLeft")
+            : t("settingsData.imagesLeft", { pending })}
         </p>
       )}
       {failure !== null && (

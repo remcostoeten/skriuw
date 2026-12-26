@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { BUILTIN_THEMES, builtinThemeLabel } from "@skriuw/theme";
 
 export type ThemeOption = {
@@ -16,9 +17,15 @@ export const COMPACT_MENU_QUERY = "(max-width: 620px)";
 export type AccountMenuPanel = "root" | "appearance" | "transfer";
 
 const PANEL_TITLES: Record<AccountMenuPanel, string> = {
-  root: "Account",
-  appearance: "Appearance",
-  transfer: "Import and export",
+  get root() {
+    return t("navigation.account");
+  },
+  get appearance() {
+    return t("navigation.appearance");
+  },
+  get transfer() {
+    return t("navigation.importAndExport");
+  },
 };
 
 /** Heading for a compact menu panel, reused as the label of its back row. */

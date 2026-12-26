@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import type { ReactNode } from "react";
 import { cn } from "@skriuw/shared/helpers/cn";
 import {
@@ -39,10 +40,11 @@ type Props = {
 };
 
 export function SettingsSearchResults({ query, hits, keywordOnly, renderSection, onJump }: Props) {
+  const t = useT();
   if (hits.length === 0 && keywordOnly.length === 0) {
     return (
       <p className="m-0 py-6 text-[13px] text-theme-secondary">
-        No settings match “{query.trim()}”. Try a word from a label or description.
+        {t("settings.noMatchTryWord", { query: query.trim() })}
       </p>
     );
   }
@@ -81,7 +83,7 @@ export function SettingsSearchResults({ query, hits, keywordOnly, renderSection,
               className={settingsButton}
               onClick={() => onJump({ sectionId: section.id })}
             >
-              Open
+              {t("settings.open")}
             </button>
           </div>
         </div>
@@ -166,6 +168,7 @@ type ResultRowProps = {
 };
 
 function ResultRow({ label, detail, onShow }: ResultRowProps) {
+  const t = useT();
   return (
     <div className={settingsRow}>
       <span className={settingsRowLabel}>
@@ -175,7 +178,7 @@ function ResultRow({ label, detail, onShow }: ResultRowProps) {
         ) : null}
       </span>
       <button type="button" className={settingsButton} onClick={onShow}>
-        Show
+        {t("settings.show")}
       </button>
     </div>
   );

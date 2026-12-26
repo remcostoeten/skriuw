@@ -1,3 +1,5 @@
+import { localDateFormat } from "@/shared/i18n/format";
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useState } from "react";
 import {
   listSessions,
@@ -13,10 +15,11 @@ import {
   settingsButtonDanger,
 } from "@/shared/ui/settings-controls";
 
-const usedFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const usedFormat = localDateFormat({ dateStyle: "medium" });
 
 /** Where the account is signed in, with a way to end each session. */
 export function Devices() {
+  const t = useT();
   const [sessions, setSessions] = useState<readonly AccountSession[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -40,10 +43,10 @@ export function Devices() {
 
   const others = sessions?.filter((session) => !session.current) ?? [];
   return (
-    <SettingsGroup id="devices" title="Signed-in devices">
+    <SettingsGroup id="devices" title={t("settingsAccount.signedInDevices")}>
       {error !== null && (
         <SettingsRow
-          label="Devices are not available"
+          label={t("settingsAccount.devicesUnavailable")}
           detail={
             <span className="text-destructive" role="alert">
               {error}
@@ -56,15 +59,19 @@ export function Devices() {
             disabled={busy}
             onClick={() => void run(async () => undefined)}
           >
-            Try again
+            {t("settingsAccount.tryAgain")}
           </button>
         </SettingsRow>
       )}
       {sessions?.map((session) => (
         <SettingsRow
           key={session.token}
-          label={session.current ? `${session.device} (this device)` : session.device}
-          detail={`Last used ${usedFormat.format(session.lastUsedAt)}`}
+          label={
+            session.current
+              ? t("settingsAccount.thisDevice", { device: session.device })
+              : session.device
+          }
+          detail={t("settingsAccount.lastUsed", { when: usedFormat().format(session.lastUsedAt) })}
         >
           {!session.current && (
             <button
@@ -73,20 +80,20 @@ export function Devices() {
               disabled={busy}
               onClick={() => void run(() => revokeSession(session.token))}
             >
-              Sign out
+              {t("settingsAccount.signOut")}
             </button>
           )}
         </SettingsRow>
       ))}
       {others.length > 0 && (
         <SettingsRow
-          label="Every other device"
-          detail="They stop syncing until signed in again. Their notes stay on them."
+          label={t("settingsAccount.everyOtherDevice")}
+          detail={t("settingsAccount.everyOtherDeviceDetail")}
         >
           <InlineConfirm
             className="shrink-0"
-            confirmLabel="Sign out all"
-            message="Sign out every other device?"
+            confirmLabel={t("settingsAccount.signOutAll")}
+            message={t("settingsAccount.signOutAllConfirm")}
             messagePlacement="stacked"
             onConfirm={() => void run(revokeOtherSessions)}
             renderIdle={(arm) => (
@@ -96,7 +103,7 @@ export function Devices() {
                 disabled={busy}
                 onClick={arm}
               >
-                Sign out all…
+                {t("settingsAccount.signOutAllEllipsis")}
               </button>
             )}
           />

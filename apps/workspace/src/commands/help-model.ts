@@ -6,7 +6,7 @@ import {
   shortcutShadowedByQuit,
 } from "./bindings";
 import type { ShortcutOverrides } from "./bindings";
-import { SHORTCUT_DEFINITIONS } from "./definitions";
+import { SHORTCUT_DEFINITIONS, shortcutGroupTitle } from "./definitions";
 import type {
   ShortcutActionId,
   ShortcutDefinition,
@@ -251,7 +251,7 @@ export function shortcutHelpGroups({
   const rowsByGroup = new Map<string, ShortcutHelpRow[]>();
   for (const definition of definitions) {
     const row = shortcutHelpRow(definition, overrides, platform);
-    if (!row || !shortcutHelpMatches(definition.group, row, query)) {
+    if (!row || !shortcutHelpMatches(shortcutGroupTitle(definition.group), row, query)) {
       continue;
     }
     const existing = rowsByGroup.get(definition.group);

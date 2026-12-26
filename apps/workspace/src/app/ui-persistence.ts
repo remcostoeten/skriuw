@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { bindWindowClosePersistence } from "@/app/window-close";
 import { onWindowCloseRequested } from "@/platform/desktop/window";
 import {
@@ -33,14 +34,14 @@ export async function bindDesktopWindowClose(store: RendererStore): Promise<() =
       onError: (error) => {
         console.error("window close persistence failed", error);
         showToast({
-          message: "Skriuw stayed open because some changes are not saved yet.",
+          message: t("shell.closeBlocked"),
           durationMs: 8_000,
         });
       },
       onCloseError: (error) => {
         console.error("window close failed", error);
         showToast({
-          message: "Skriuw could not close its window. Try again.",
+          message: t("shell.closeFailed"),
           durationMs: 8_000,
         });
       },

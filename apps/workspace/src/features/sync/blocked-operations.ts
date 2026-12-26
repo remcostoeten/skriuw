@@ -1,44 +1,121 @@
+import { t } from "@/shared/i18n/translate";
 import type { BlockedSyncOperation } from "@skriuw/renderer-core/bridge/port";
 
 const OPERATION_LABELS: Record<string, string> = {
-  create_tag: "Create tag",
-  rename_tag: "Rename tag",
-  recolor_tag: "Recolor tag",
-  delete_tag: "Delete tag",
-  create_person: "Create person",
-  rename_person: "Rename person",
-  recolor_person: "Recolor person",
-  delete_person: "Delete person",
-  create_folder: "Create folder",
-  create_note: "Create note",
-  rename_node: "Rename",
-  set_note_cover: "Change note cover",
-  set_note_cover_gradient: "Change note cover gradient",
-  set_note_cover_full_width: "Change note cover layout",
-  set_note_cover_transform: "Adjust note cover",
-  move_node: "Move",
-  set_node_pinned: "Pin or unpin",
-  save_document: "Edit note",
-  trash_subtree: "Move to trash",
-  restore_subtree: "Restore from trash",
-  purge_subtree: "Delete permanently",
-  attach_image: "Attach image",
-  set_media_metadata: "Rename media",
-  set_note_property: "Change note property",
-  remove_note_property: "Remove note property",
-  reorder_note_properties: "Reorder note properties",
-  set_note_property_template: "Change property template",
-  delete_note_property_template: "Delete property template",
-  reorder_note_property_templates: "Reorder property templates",
-  set_database_view: "Change database layout",
-  create_calendar: "Create calendar",
-  update_calendar: "Change calendar",
-  delete_calendar: "Delete calendar",
-  create_calendar_event: "Create event",
-  import_calendar_events: "Import events",
-  update_calendar_event: "Change event",
-  delete_calendar_event: "Delete event",
-  split_calendar_series: "Split repeating event",
+  get create_tag() {
+    return t("settingsAccount.opCreateTag");
+  },
+  get rename_tag() {
+    return t("settingsAccount.opRenameTag");
+  },
+  get recolor_tag() {
+    return t("settingsAccount.opRecolorTag");
+  },
+  get delete_tag() {
+    return t("settingsAccount.opDeleteTag");
+  },
+  get create_person() {
+    return t("settingsAccount.opCreatePerson");
+  },
+  get rename_person() {
+    return t("settingsAccount.opRenamePerson");
+  },
+  get recolor_person() {
+    return t("settingsAccount.opRecolorPerson");
+  },
+  get delete_person() {
+    return t("settingsAccount.opDeletePerson");
+  },
+  get create_folder() {
+    return t("settingsAccount.opCreateFolder");
+  },
+  get create_note() {
+    return t("settingsAccount.opCreateNote");
+  },
+  get rename_node() {
+    return t("settingsAccount.opRename");
+  },
+  get set_note_cover() {
+    return t("settingsAccount.opCover");
+  },
+  get set_note_cover_gradient() {
+    return t("settingsAccount.opCoverGradient");
+  },
+  get set_note_cover_full_width() {
+    return t("settingsAccount.opCoverLayout");
+  },
+  get set_note_cover_transform() {
+    return t("settingsAccount.opCoverAdjust");
+  },
+  get move_node() {
+    return t("settingsAccount.opMove");
+  },
+  get set_node_pinned() {
+    return t("settingsAccount.opPin");
+  },
+  get save_document() {
+    return t("settingsAccount.opEditNote");
+  },
+  get trash_subtree() {
+    return t("settingsAccount.opTrash");
+  },
+  get restore_subtree() {
+    return t("settingsAccount.opRestore");
+  },
+  get purge_subtree() {
+    return t("settingsAccount.opPurge");
+  },
+  get attach_image() {
+    return t("settingsAccount.opAttachImage");
+  },
+  get set_media_metadata() {
+    return t("settingsAccount.opRenameMedia");
+  },
+  get set_note_property() {
+    return t("settingsAccount.opSetProperty");
+  },
+  get remove_note_property() {
+    return t("settingsAccount.opRemoveProperty");
+  },
+  get reorder_note_properties() {
+    return t("settingsAccount.opReorderProperties");
+  },
+  get set_note_property_template() {
+    return t("settingsAccount.opSetTemplate");
+  },
+  get delete_note_property_template() {
+    return t("settingsAccount.opDeleteTemplate");
+  },
+  get reorder_note_property_templates() {
+    return t("settingsAccount.opReorderTemplates");
+  },
+  get set_database_view() {
+    return t("settingsAccount.opDatabaseLayout");
+  },
+  get create_calendar() {
+    return t("settingsAccount.opCreateCalendar");
+  },
+  get update_calendar() {
+    return t("settingsAccount.opUpdateCalendar");
+  },
+  get delete_calendar() {
+    return t("settingsAccount.opDeleteCalendar");
+  },
+  get create_calendar_event() {
+    return t("settingsAccount.opCreateEvent");
+  },
+  get import_calendar_events() {
+    return t("settingsAccount.opImportEvents");
+  },
+  get update_calendar_event() {
+    return t("settingsAccount.opUpdateEvent");
+  },
+  get delete_calendar_event() {
+    return t("settingsAccount.opDeleteEvent");
+  },
+  get split_calendar_series() {
+    return t("settingsAccount.opSplitSeries");
+  },
 };
 
 /** Human label for one blocked change: the action plus the note it touches. */
@@ -55,15 +132,15 @@ export function blockedItemLabel(
 export function blockedCauseText(reasonCode: string): string {
   switch (reasonCode) {
     case "asset_content_missing":
-      return "The image for this change is not on this device yet. It uploads automatically when the image arrives, or you can retry now.";
+      return t("settingsAccount.causeImageMissing");
     case "operation_too_large":
-      return "This change is too large for the current sync protocol, so it can only be discarded.";
+      return t("settingsAccount.causeTooLarge");
     case "unsupported_operation":
-      return "This change is not supported by the current sync protocol, so it can only be discarded.";
+      return t("settingsAccount.causeUnsupported");
     case "restored_backup":
-      return "Waiting from a restored backup.";
+      return t("settingsAccount.causeRestored");
     default:
-      return "The server rejected this change.";
+      return t("settingsAccount.causeRejected");
   }
 }
 
@@ -76,28 +153,28 @@ export function blockedItemRetryable(reasonCode: string): boolean {
 export function blockedStateText(reason: string): string {
   switch (reason) {
     case "quota_exceeded":
-      return "Cloud storage for this workspace is full. Your changes are safe on this device, and sync retries on its own.";
+      return t("settingsAccount.stateFull");
     case "authorization_denied":
-      return "The cloud denied this workspace access. Check the blocked changes below, then retry sync.";
+      return t("settingsAccount.stateDenied");
     case "push_conflict":
-      return "The cloud received a conflicting upload from another device. Retry sync to reconcile.";
+      return t("settingsAccount.stateConflict");
     case "protocol_mismatch":
-      return "This app version and the cloud use different sync protocols. Update Skriuw, then retry sync.";
+      return t("settingsAccount.stateProtocol");
     case "rejected_acknowledgement":
-      return "The cloud rejected the last upload receipt. Retry sync. Blocked changes are listed below.";
+      return t("settingsAccount.stateReceipt");
     case "rejected_checkpoint":
-      return "The cloud rejected the workspace checkpoint. Retry sync. Blocked changes are listed below.";
+      return t("settingsAccount.stateCheckpoint");
     case "storage_failure":
-      return "The local sync queue hit a storage failure. Retry sync. If it keeps failing, check the Data section.";
+      return t("settingsAccount.stateStorage");
     case "encryption_key_required":
-      return "This workspace is encrypted and this device has no key. Enter its recovery code in the encryption settings above.";
+      return t("settingsAccount.stateNoKey");
     case "encryption_downgrade_refused":
-      return "The cloud returned unencrypted content for this encrypted workspace, and Skriuw refused it. Nothing was applied. Contact support if this keeps happening.";
+      return t("settingsAccount.statePlaintext");
     case "sealed_content_unreadable":
-      return "The encrypted cloud copy could not be opened with this device's recovery code. Check the code. If it is correct, the cloud copy may have been altered.";
+      return t("settingsAccount.stateWrongKey");
     case "server_too_old":
-      return "The Skriuw cloud server is older than this app and cannot confirm this workspace's encryption key. Nothing was uploaded. Sync resumes when the server is updated.";
+      return t("settingsAccount.stateOldServer");
     default:
-      return "Sync stopped because the server rejected a local change. Blocked changes are listed below.";
+      return t("settingsAccount.stateBlocked");
   }
 }

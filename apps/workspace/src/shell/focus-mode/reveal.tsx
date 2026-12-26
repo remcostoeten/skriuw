@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useRef, useState } from "react";
 import { Tooltip } from "@skriuw/shared/ui/tooltip";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
@@ -41,6 +42,7 @@ function rescueFocus(): void {
 }
 
 export function FocusModeReveal({ store, active, shortcut, onExit }: Props) {
+  const t = useT();
   const [announcement, setAnnouncement] = useState("");
   const [revealed, setRevealed] = useState(false);
   const previousRef = useRef(active);
@@ -95,12 +97,12 @@ export function FocusModeReveal({ store, active, shortcut, onExit }: Props) {
       </div>
       {active ? (
         <div className="focus-mode-reveal" data-revealed={revealed} data-tauri-drag-region>
-          <Tooltip label="Exit focus mode" side="bottom" shortcut={shortcut}>
+          <Tooltip label={t("shell.exitFocusMode")} side="bottom" shortcut={shortcut}>
             <button
               type="button"
               onClick={onExit}
               className={`focus-mode-exit ${toolbarIconButtonClass}`}
-              aria-label="Exit focus mode"
+              aria-label={t("shell.exitFocusMode")}
             >
               <ExitFullscreenIcon size={16} />
             </button>

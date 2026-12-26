@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { savedSearches, setSearchSaved } from "@/features/search/saved-searches";
@@ -14,6 +15,7 @@ function selectSavedSearches(state: RendererState) {
 }
 
 export function SavedSearchList({ store, query, onSelect }: Props) {
+  const t = useT();
   const value = useRendererSelector(store, selectSavedSearches);
   const searches = savedSearches({
     ...store.getState().settings,
@@ -22,7 +24,7 @@ export function SavedSearchList({ store, query, onSelect }: Props) {
   if (!query && searches.length === 0) return null;
   return (
     <nav
-      aria-label="Saved searches"
+      aria-label={t("sidebar.savedSearches")}
       className="max-h-40 shrink-0 overflow-y-auto border-b border-border px-2 py-1 text-xs"
     >
       {query && !searches.includes(query) && (
@@ -35,7 +37,7 @@ export function SavedSearchList({ store, query, onSelect }: Props) {
             );
           }}
         >
-          Save this search
+          {t("sidebar.saveSearch")}
         </button>
       )}
       {searches.map((search) => (
@@ -51,7 +53,7 @@ export function SavedSearchList({ store, query, onSelect }: Props) {
           </button>
           <button
             type="button"
-            aria-label={`Remove saved search ${search}`}
+            aria-label={t("sidebar.removeSavedSearch", { search })}
             className="rounded px-2 py-1.5 text-muted-foreground hover:bg-accent"
             onClick={() => {
               void setSearchSaved(store, search, false).catch((error: unknown) =>

@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { parseShortcut } from "@remcostoeten/use-shortcut/parser";
 import type { WorkspaceSettings } from "@skriuw/renderer-core/contracts/workspace";
 import type { AppRoute } from "@skriuw/renderer-core/route/app-route";
@@ -17,18 +18,42 @@ export type ShortcutCondition = {
 export type ShortcutConditions = Partial<Record<ShortcutActionId, ShortcutCondition>>;
 
 const ROUTE_LABELS: Record<AppRoute, string> = {
-  notes: "Notes",
-  journal: "Journal",
-  calendar: "Calendar",
-  tasks: "Tasks",
-  tags: "Tags",
-  people: "People",
-  database: "Database",
-  media: "Media",
-  graph: "Graph",
-  history: "History",
-  trash: "Trash",
-  "prompt-playground": "Prompt playground",
+  get notes() {
+    return t("navigation.notes");
+  },
+  get journal() {
+    return t("navigation.journal");
+  },
+  get calendar() {
+    return t("navigation.calendar");
+  },
+  get tasks() {
+    return t("navigation.tasks");
+  },
+  get tags() {
+    return t("navigation.tags");
+  },
+  get people() {
+    return t("navigation.people");
+  },
+  get database() {
+    return t("navigation.database");
+  },
+  get media() {
+    return t("settingsShortcuts.screenMedia");
+  },
+  get graph() {
+    return t("navigation.graph");
+  },
+  get history() {
+    return t("settingsShortcuts.screenHistory");
+  },
+  get trash() {
+    return t("navigation.trash");
+  },
+  get "prompt-playground"() {
+    return t("navigation.promptPlayground");
+  },
 };
 
 export const SHORTCUT_ROUTES = Object.keys(ROUTE_LABELS) as readonly AppRoute[];
@@ -44,11 +69,21 @@ const ROUTE_SCOPES: ReadonlySet<string> = new Set(
 const LAYERED_SCOPES: ReadonlySet<string> = new Set(["drawing"]);
 
 const SURFACE_LABELS: Record<string, string> = {
-  drawing: "While drawing",
-  "note-focus": "Editor focused",
-  tabs: "Tabs on",
-  split: "Split open",
-  "sidebar-route": "Sidebar shown",
+  get drawing() {
+    return t("settingsShortcuts.stateDrawing");
+  },
+  get "note-focus"() {
+    return t("settingsShortcuts.stateEditorFocused");
+  },
+  get tabs() {
+    return t("settingsShortcuts.stateTabs");
+  },
+  get split() {
+    return t("settingsShortcuts.stateSplit");
+  },
+  get "sidebar-route"() {
+    return t("settingsShortcuts.stateSidebar");
+  },
 };
 
 /**
@@ -213,16 +248,20 @@ export function shortcutConditionLabel(
   if (!shortcutTakesPrecedence(definition)) {
     const routes = shortcutRoutes(definition, conditions);
     if (routes.length === 0) {
-      parts.push("Nowhere");
+      parts.push(t("settingsShortcuts.nowhere"));
     } else if (routes.length < SHORTCUT_ROUTES.length) {
       parts.push(routes.map(shortcutRouteLabel).join(", "));
     }
   }
   if (parts.length === 0) {
-    parts.push(definition.boundInEditor ? "In the editor" : "Everywhere");
+    parts.push(
+      definition.boundInEditor
+        ? t("settingsShortcuts.inEditor")
+        : t("settingsShortcuts.everywhere"),
+    );
   }
   if (!definition.boundInEditor && !shortcutWorksWhileTyping(definition, conditions, keys)) {
-    parts.push("not while typing");
+    parts.push(t("settingsShortcuts.notWhileTyping"));
   }
   return parts.join(" · ");
 }

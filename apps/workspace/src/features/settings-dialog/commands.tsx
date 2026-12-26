@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import type { AppCommand } from "@/commands/registry";
 import { updateSetting } from "@/features/settings/update-settings";
@@ -29,7 +30,7 @@ function themeChoices(): ThemeChoice[] {
 function themeCommands(store: RendererStore): AppCommand[] {
   return themeChoices().map((choice) => ({
     id: `set-theme-${choice.id}`,
-    label: `Theme: ${choice.label}`,
+    label: t("settings.themeCommand", { label: choice.label }),
     group: "View",
     family: "Themes",
     keywords: ["theme", "appearance", "color", "switch"],
@@ -54,7 +55,7 @@ export function settingsCommands(
   return [
     {
       id: "open-settings",
-      label: "Open settings",
+      label: t("settings.openSettings"),
       group: "General",
       keywords: ["preferences"],
       icon: <SettingsIcon size={15} />,
@@ -63,7 +64,7 @@ export function settingsCommands(
     },
     {
       id: "open-theme-settings",
-      label: "Theme settings",
+      label: t("settings.themeSettings"),
       group: "General",
       keywords: ["theme", "appearance", "color", "dark", "light", "preferences"],
       icon: <PaletteIcon size={15} />,
@@ -73,7 +74,7 @@ export function settingsCommands(
       ? [
           {
             id: "open-dictation-settings",
-            label: "Dictation settings",
+            label: t("settings.dictationSettings"),
             group: "General",
             keywords: [
               "voice",

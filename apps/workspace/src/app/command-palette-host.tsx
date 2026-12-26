@@ -1,3 +1,5 @@
+import { useT } from "@/shared/i18n/use-t";
+import { t } from "@/shared/i18n/translate";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { activateNote } from "@/features/notes/navigation";
 import { appRouteHash, journalDayHash } from "@skriuw/renderer-core/route/app-route";
@@ -93,7 +95,9 @@ function contentItems(
     .map((hit) => ({
       id: `note:${hit.noteId}`,
       label: hit.title,
-      hint: similar ? `Similar: ${hit.snippet}` : snippetPlainText(hit.snippet),
+      hint: similar
+        ? t("shell.similarSnippet", { snippet: hit.snippet })
+        : snippetPlainText(hit.snippet),
       hintSegments: similar ? undefined : snippetSegments(hit.snippet),
       group: "Content",
       searchOnly: true,
@@ -122,7 +126,7 @@ function entityItems(rows: readonly EntityRow[], kind: EntityKind): CommandPalet
   return rows.map((row) => ({
     id: `${kind}:${row.id}`,
     label: row.name,
-    hint: `${row.noteCount} ${row.noteCount === 1 ? "note" : "notes"}`,
+    hint: t("shell.noteCount", { count: row.noteCount }),
     group,
     searchOnly: true,
     icon: kind === "tag" ? <WaypointsIcon size={15} /> : <CircleIcon size={15} />,
@@ -141,7 +145,7 @@ function recentNoteItems(store: RendererStore, state: RendererState): CommandPal
   const now = Date.now();
   return recentNotes(state.noteIds, state.metadata).map((note) => ({
     id: `recent:${note.id}`,
-    label: note.title || "Untitled",
+    label: note.title || t("shell.untitled"),
     hint: compactAge(note.updatedAt, now),
     group: RECENT_NOTES_GROUP,
     searchOnly: true,
@@ -167,6 +171,7 @@ function selectPaletteSize(state: RendererState) {
 }
 
 export function CommandPaletteHost({ store, registry, ui, open, onOpenChange }: Props) {
+  const t = useT();
   const { route, sidebarOpen, metadataOpen, settingsOpen, compact } = ui;
   const [searchQuery, setSearchQuery] = useState("");
   const [hits, setHits] = useState<readonly SearchHit[]>([]);
@@ -232,7 +237,7 @@ export function CommandPaletteHost({ store, registry, ui, open, onOpenChange }: 
         return shortcutShadowedByQuit(definition, keys, overrides) ? "" : keys;
       },
     );
-  }, [open, registry, store, route, sidebarOpen, metadataOpen, settingsOpen, compact]);
+  }, [open, registry, store, route, sidebarOpen, metadataOpen, settingsOpen, compact, t]);
 
   const noteItems = useMemo<CommandPaletteItem[]>(() => {
     if (!open) {
@@ -258,7 +263,7 @@ export function CommandPaletteHost({ store, registry, ui, open, onOpenChange }: 
       ...entityItems(projectEntities(state, "tag"), "tag"),
       ...entityItems(projectEntities(state, "person"), "person"),
     ];
-  }, [open, store]);
+  }, [open, store, t]);
 
   const contentItemsForQuery = useMemo<CommandPaletteItem[]>(() => {
     if (!open) {
@@ -277,7 +282,7 @@ export function CommandPaletteHost({ store, registry, ui, open, onOpenChange }: 
       ...contentItems(store, results, plan.text, dedupe),
       ...contentItems(store, similar, plan.text, dedupe, true),
     ];
-  }, [open, store, plan, hits, similarHits]);
+  }, [open, store, plan, hits, similarHits, t]);
 
   const items = useMemo(
     () => [...commandItems, ...noteItems, ...browseItems, ...contentItemsForQuery],
@@ -286,7 +291,7 @@ export function CommandPaletteHost({ store, registry, ui, open, onOpenChange }: 
 
   const previewFor = useCallback(
     (item: CommandPaletteItem) => palettePreviewFor(store.getState(), item.id, Date.now()),
-    [store],
+    [store, t],
   );
 
   const paletteHints = useShortcutHints(store, PALETTE_SHORTCUT_IDS);

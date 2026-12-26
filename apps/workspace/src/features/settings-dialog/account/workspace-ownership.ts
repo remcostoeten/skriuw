@@ -1,4 +1,4 @@
-import { settingsCopy } from "@/shared/ui/settings-copy";
+import { t } from "@/shared/i18n/translate";
 /**
  * Explains which cloud account the local workspace on this device belongs to.
  *
@@ -11,12 +11,12 @@ import { settingsCopy } from "@/shared/ui/settings-copy";
 export function workspaceOwnershipText(slot: string | null, signedIn: boolean): string {
   if (signedIn) {
     return slot === null
-      ? settingsCopy.account.sharedByEveryAccountThatSigns
-      : settingsCopy.account.linkedToThisAccountAnotherAccount;
+      ? t("settingsAccount.sharedByEveryAccountThatSigns")
+      : t("settingsAccount.linkedToThisAccountAnotherAccount");
   }
   return slot === null
-    ? settingsCopy.account.notLinkedToAnAccountYet
-    : settingsCopy.account.linkedToACloudAccountSign;
+    ? t("settingsAccount.notLinkedToAnAccountYet")
+    : t("settingsAccount.linkedToACloudAccountSign");
 }
 
 /** Short form of a workspace id for the settings row: `w_a1b2c3d4…`. */

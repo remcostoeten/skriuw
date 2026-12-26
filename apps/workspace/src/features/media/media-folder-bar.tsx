@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useState, type DragEvent } from "react";
 import { FolderIcon, FolderPlusIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
@@ -38,6 +39,7 @@ export function MediaFolderBar({
   onCreatingChange,
   onCreate,
 }: Props) {
+  const t = useT();
   const [dropTarget, setDropTarget] = useState<string | null>(null);
 
   function dropProps(folder: string) {
@@ -59,7 +61,7 @@ export function MediaFolderBar({
   }
 
   return (
-    <div className="mt-2.5 flex items-center gap-2" aria-label="Media folders">
+    <div className="mt-2.5 flex items-center gap-2" aria-label={t("settingsMedia.folders")}>
       <span className={cn(settingsSegmentGroup, "min-w-0 overflow-x-auto")}>
         <button
           type="button"
@@ -67,7 +69,7 @@ export function MediaFolderBar({
           className={chipClass}
           onClick={() => onScopeChange({ kind: "all" })}
         >
-          All files
+          {t("settingsMedia.allFiles")}
           <span className="tabular-nums text-theme-dim">{totalCount}</span>
         </button>
         <button
@@ -77,7 +79,7 @@ export function MediaFolderBar({
           onClick={() => onScopeChange({ kind: "unfiled" })}
           {...dropProps("")}
         >
-          Unfiled
+          {t("settingsMedia.unfiled")}
           <span className="tabular-nums text-theme-dim">{unfiledCount}</span>
         </button>
         {folders.map((folder) => (
@@ -104,7 +106,7 @@ export function MediaFolderBar({
           onClick={() => onCreatingChange(true)}
         >
           <FolderPlusIcon size={13} />
-          New folder
+          {t("settingsMedia.folderNew")}
         </button>
       )}
     </div>
@@ -118,6 +120,7 @@ function NewFolderInput({
   onCancel: () => void;
   onSubmit: (name: string) => void;
 }) {
+  const t = useT();
   const [name, setName] = useState("");
   return (
     <form
@@ -136,8 +139,8 @@ function NewFolderInput({
         autoFocus
         type="text"
         value={name}
-        aria-label="Folder name"
-        placeholder="Folder name"
+        aria-label={t("settingsMedia.folderName")}
+        placeholder={t("settingsMedia.folderName")}
         className="h-7 w-36 rounded-md border border-border bg-background px-2 text-[12px] outline-none placeholder:text-muted-foreground hover:border-foreground/20 focus-visible:border-foreground/40 pointer-coarse:h-11 pointer-coarse:text-[14px]"
         onChange={(event) => setName(event.currentTarget.value)}
         onBlur={() => {

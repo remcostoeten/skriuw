@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { StrictMode } from "react";
 import type { Root } from "react-dom/client";
 import type { UnlistenFn } from "@tauri-apps/api/event";
@@ -23,6 +24,7 @@ import { rendersRawEditor } from "@/features/editor/editor-mode";
 import { isReadableDocument } from "@/features/editor/schema";
 import { preloadRawMarkdownEditor } from "@/features/editor/raw-markdown-editor-loader";
 import { bindSettingsToRoot } from "@/features/settings/apply-settings";
+import { bindLanguage } from "@/features/settings/bind-language";
 import { projectSettings } from "@/features/settings/settings-model";
 import { bindOpenedFiles } from "@/features/transfer/opened-files";
 import { bindQuickAddTasks } from "@/features/capture/quick-add";
@@ -57,7 +59,7 @@ function captureLaunchShare(store: RendererStore): void {
   applyLaunchCapture(store, launchCapture).catch((error) => {
     console.error("launch capture failed", error);
     showToast({
-      message: "Skriuw could not capture what was shared. Try pasting it into a note.",
+      message: t("shell.captureFailed"),
       durationMs: 8_000,
     });
   });
@@ -111,6 +113,7 @@ export async function openWorkspace(root: Root): Promise<() => Promise<void>> {
   let unlistenOpenedFiles: UnlistenFn | null = null;
   let unbindAgentBridge: (() => void) | null = null;
   let unlistenQuickAdd: UnlistenFn | null = null;
+  let unbindLanguage: (() => void) | null = null;
   try {
     ({ sync, unlistenSessionExpiry, history } = await listenBeforeBootstrap());
     const store = await loadWorkspaceStore();
@@ -127,6 +130,7 @@ export async function openWorkspace(root: Root): Promise<() => Promise<void>> {
       unlistenOpenedFiles?.();
       unlistenQuickAdd?.();
       unbindAgentBridge?.();
+      unbindLanguage?.();
       unbindWindowClosePersistence();
       unbindLockSession();
       unbindThemeColor();
@@ -137,6 +141,7 @@ export async function openWorkspace(root: Root): Promise<() => Promise<void>> {
     bindSettingsToRoot(store, document.documentElement);
     const unbindLockSession = bindLockSession(store);
     const unbindThemeColor = bindThemeColor(store, document.documentElement);
+    unbindLanguage = await bindLanguage(store);
     void announcePersistenceRisk();
     captureLaunchShare(store);
     const openedFiles = isBrowserRuntime() ? null : bindOpenedFiles(store);

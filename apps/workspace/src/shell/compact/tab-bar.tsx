@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import type { MouseEvent, ReactNode } from "react";
 import { replaceRouteHash } from "@/shared/routing/app-route";
 import { type AppRoute } from "@skriuw/renderer-core/route/app-route";
@@ -35,9 +36,10 @@ function onTabClick(event: MouseEvent<HTMLAnchorElement>, hash: string): void {
  * gesture leaves the app instead of walking through every tab visited.
  */
 export function TabBar({ route, calendar, account }: Props) {
+  const t = useT();
   return (
     <nav
-      aria-label="Primary"
+      aria-label={t("navigation.primary")}
       className="shell-tab-bar flex min-h-14 items-stretch border-t border-sidebar-border bg-sidebar pb-(--safe-bottom) text-sidebar-foreground keyboard-open:hidden"
     >
       {RAIL_ITEMS.map((railItem) => {

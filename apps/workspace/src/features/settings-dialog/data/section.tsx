@@ -1,4 +1,6 @@
-import { settingsCopy } from "@/shared/ui/settings-copy";
+import { localDateFormat } from "@/shared/i18n/format";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   cancelWorkspaceMaintenance,
@@ -74,20 +76,31 @@ import type { SectionProps } from "@/features/settings-dialog/sections";
 import { Select } from "@/shared/ui/select";
 import { REMOTE_IMPORT_IMAGE_OPTIONS } from "@/features/settings/settings-model";
 
-const maintenanceTimeFormatter = new Intl.DateTimeFormat(undefined, {
+const maintenanceTimeFormatter = localDateFormat({
   dateStyle: "medium",
   timeStyle: "short",
 });
 
 const RUNNING_LABELS: Record<MaintenanceKind, string> = {
-  export: "Exporting archive…",
-  import: "Importing archive…",
-  backup: "Backing up…",
-  restore: "Restoring backup…",
-  relocate: "Moving workspace…",
+  get export() {
+    return t("settingsData.exportingArchive");
+  },
+  get import() {
+    return t("settingsData.importingArchive");
+  },
+  get backup() {
+    return t("settingsData.backingUp");
+  },
+  get restore() {
+    return t("settingsData.restoringBackup");
+  },
+  get relocate() {
+    return t("settingsData.movingWorkspace");
+  },
 };
 
 export function DataSection({ store }: SectionProps) {
+  const t = useT();
   const browser = isBrowserRuntime();
   const { settings, change, changed } = useEditableSettings(store);
   const installable = useSyncExternalStore(subscribeInstallOffer, installOffered, () => false);
@@ -126,7 +139,7 @@ export function DataSection({ store }: SectionProps) {
           }
         })
         .catch((error) => {
-          console.error(settingsCopy.data.storagePathLookupRejected, error);
+          console.error(t("settingsData.storagePathLookupRejected"), error);
         });
       refreshInventory();
     }
@@ -225,19 +238,19 @@ export function DataSection({ store }: SectionProps) {
   }
 
   function chooseArchiveFile(): void {
-    pickImportFile(settingsCopy.data.chooseAWorkspaceArchive)
+    pickImportFile(t("settingsData.chooseAWorkspaceArchive"))
       .then((picked) => {
         if (picked && mountedRef.current) {
           setImportPath(picked);
         }
       })
       .catch((error) => {
-        console.error(settingsCopy.data.archivePickRejected, error);
+        console.error(t("settingsData.archivePickRejected"), error);
       });
   }
 
   function chooseStorageLocation(): void {
-    pickDirectory(settingsCopy.data.chooseANewStorageFolder)
+    pickDirectory(t("settingsData.chooseANewStorageFolder"))
       .then((picked) => {
         if (!picked) {
           return;
@@ -251,7 +264,7 @@ export function DataSection({ store }: SectionProps) {
         }
       })
       .catch((error) => {
-        console.error(settingsCopy.data.storageFolderPickRejected, error);
+        console.error(t("settingsData.storageFolderPickRejected"), error);
       });
   }
 
@@ -284,20 +297,23 @@ export function DataSection({ store }: SectionProps) {
   const backingUp = running === "backup";
 
   return (
-    <section aria-label={settingsCopy.data.dataAndRecovery} className={settingsSection}>
+    <section aria-label={t("settingsData.dataAndRecovery")} className={settingsSection}>
       <SettingsGroup
         id="storage"
-        title="Storage"
-        keywords="database sqlite local file manager workspace path move location install"
+        title={t("settingsData.storage")}
+        keywords={t("settingsData.storageKeywords")}
       >
         {browser && (
           <SettingsRow
-            label="Workspace database"
-            detail={settingsCopy.data.storedDurablyInThisBrowsersPrivate}
+            label={t("settingsData.workspaceDatabase")}
+            detail={t("settingsData.storedDurablyInThisBrowsersPrivate")}
           />
         )}
         {browser && installable && (
-          <SettingsRow label="Install Skriuw" detail={settingsCopy.data.addsSkriuwToYourHomeScreen}>
+          <SettingsRow
+            label={t("settingsData.installSkriuw")}
+            detail={t("settingsData.addsSkriuwToYourHomeScreen")}
+          >
             <button
               type="button"
               className={settingsButton}
@@ -306,40 +322,42 @@ export function DataSection({ store }: SectionProps) {
               }}
             >
               <DownloadIcon size={15} />
-              Install
+              {t("settingsData.install")}
             </button>
           </SettingsRow>
         )}
         {!browser && (
           <SettingsRow
-            label="Workspace database"
-            detail={<span className={settingsRowDetail}>{storagePath ?? "Locating…"}</span>}
+            label={t("settingsData.workspaceDatabase")}
+            detail={
+              <span className={settingsRowDetail}>{storagePath ?? t("settingsData.locating")}</span>
+            }
           >
             <button
               type="button"
               className={settingsButton}
               onClick={() => {
                 revealWorkspaceStorage().catch((error) => {
-                  console.error(settingsCopy.data.revealStorageRejected, error);
+                  console.error(t("settingsData.revealStorageRejected"), error);
                 });
               }}
             >
               <FolderOpenIcon size={15} />
-              {settingsCopy.data.showInFileManager}
+              {t("settingsData.showInFileManager")}
             </button>
           </SettingsRow>
         )}
         {!browser && (
           <SettingsRow
-            label="Move workspace"
-            detail={settingsCopy.data.copiesTheDatabaseImagesHistoryAnd}
+            label={t("settingsData.moveWorkspace")}
+            detail={t("settingsData.copiesTheDatabaseImagesHistoryAnd")}
           >
             <InlineConfirm
               className="shrink-0"
               confirmLabel={
                 confirmation?.kind === "relocate" && copy
                   ? copy.confirmLabel
-                  : settingsCopy.data.moveAndRestart
+                  : t("settingsData.moveAndRestart")
               }
               message={confirmation?.kind === "relocate" && copy ? copy.body : null}
               messagePlacement="stacked"
@@ -357,7 +375,7 @@ export function DataSection({ store }: SectionProps) {
                   disabled={busy}
                   onClick={chooseStorageLocation}
                 >
-                  Change location…
+                  {t("settingsData.changeLocation")}
                 </button>
               )}
             />
@@ -372,14 +390,14 @@ export function DataSection({ store }: SectionProps) {
       </SettingsGroup>
       <SettingsGroup
         id="transfer"
-        title={settingsCopy.data.importExport}
-        keywords="import export archive markdown obsidian notion evernote provider"
+        title={t("settingsData.importExport")}
+        keywords={t("settingsData.importKeywords")}
       >
         {!browser && (
           <>
             <SettingsRow
-              label={settingsCopy.data.importNotesFromAFolder}
-              detail={settingsCopy.data.markdownTextObsidianVaultsExtractedNotion}
+              label={t("settingsData.importNotesFromAFolder")}
+              detail={t("settingsData.markdownTextObsidianVaultsExtractedNotion")}
             >
               <button
                 type="button"
@@ -390,12 +408,12 @@ export function DataSection({ store }: SectionProps) {
                 }}
               >
                 <UploadIcon size={15} />
-                Choose folder…
+                {t("settingsData.chooseFolder")}
               </button>
             </SettingsRow>
             <SettingsRow
-              label={settingsCopy.data.importAProviderExport}
-              detail={settingsCopy.data.zipEvernoteEnexJoplinGoogleKeep}
+              label={t("settingsData.importAProviderExport")}
+              detail={t("settingsData.zipEvernoteEnexJoplinGoogleKeep")}
             >
               <button
                 type="button"
@@ -406,17 +424,17 @@ export function DataSection({ store }: SectionProps) {
                 }}
               >
                 <UploadIcon size={15} />
-                Choose file…
+                {t("settingsData.chooseFile")}
               </button>
             </SettingsRow>
             <SettingsRow
-              label={settingsCopy.data.remoteImagesInImports}
-              detail={settingsCopy.data.imagesThatMarkdownLinksFromThe}
+              label={t("settingsData.remoteImagesInImports")}
+              detail={t("settingsData.imagesThatMarkdownLinksFromThe")}
               changed={changed("remoteImportImages")}
               className={settingsInputRow}
             >
               <Select
-                label={settingsCopy.data.remoteImagesInImports}
+                label={t("settingsData.remoteImagesInImports")}
                 align="end"
                 value={settings.remoteImportImages}
                 options={REMOTE_IMPORT_IMAGE_OPTIONS}
@@ -426,11 +444,11 @@ export function DataSection({ store }: SectionProps) {
           </>
         )}
         <SettingsRow
-          label="Export workspace"
+          label={t("settingsData.exportWorkspace")}
           detail={
             browser
-              ? settingsCopy.data.downloadsAPortableJsonArchiveOf
-              : settingsCopy.data.writesAPortableJsonArchiveInto
+              ? t("settingsData.downloadsAPortableJsonArchiveOf")
+              : t("settingsData.writesAPortableJsonArchiveInto")
           }
         >
           <button
@@ -440,7 +458,7 @@ export function DataSection({ store }: SectionProps) {
             aria-busy={exporting}
             onClick={runExport}
           >
-            {exporting ? "Exporting…" : "Export archive"}
+            {exporting ? t("settingsData.exporting") : t("settingsData.exportArchive")}
           </button>
         </SettingsRow>
         <MaintenanceStatus
@@ -453,29 +471,33 @@ export function DataSection({ store }: SectionProps) {
       {!browser && (
         <SettingsGroup
           id="image-text"
-          title="Search"
-          keywords="ocr image text screenshot photo recognize search"
+          title={t("settingsData.search")}
+          keywords={t("settingsData.searchKeywords")}
         >
           <ImageTextRow />
         </SettingsGroup>
       )}
-      <SettingsGroup id="clean-up" title="Clean up" keywords="empty notes trash">
+      <SettingsGroup
+        id="clean-up"
+        title={t("settingsData.cleanUp")}
+        keywords={t("settingsData.cleanUpKeywords")}
+      >
         <EmptyNotesRow store={store} />
       </SettingsGroup>
       <SettingsGroup
         id="backups"
-        title={settingsCopy.data.backupsRecovery}
-        keywords="backup restore recovery rollback safety snapshot"
+        title={t("settingsData.backupsRecovery")}
+        keywords={t("settingsData.backupKeywords")}
       >
         {browser && (
           <p className={settingsRowDetail} role="note">
-            {settingsCopy.data.verifiedScheduledBackupsRunInThe}
+            {t("settingsData.verifiedScheduledBackupsRunInThe")}
           </p>
         )}
         {!browser && (
           <SettingsRow
-            label="Scheduled backups"
-            detail={settingsCopy.data.theDesktopAppTakesAVerified}
+            label={t("settingsData.scheduledBackups")}
+            detail={t("settingsData.theDesktopAppTakesAVerified")}
           >
             <button
               type="button"
@@ -484,7 +506,7 @@ export function DataSection({ store }: SectionProps) {
               aria-busy={backingUp}
               onClick={() => runBackup(false)}
             >
-              {backingUp ? "Backing up…" : settingsCopy.data.backUpNow}
+              {backingUp ? t("settingsData.backingUp") : t("settingsData.backUpNow")}
             </button>
           </SettingsRow>
         )}
@@ -514,7 +536,9 @@ export function DataSection({ store }: SectionProps) {
               confirmation?.kind === "restore" ? confirmation.artifactFileName : null
             }
             restoreConfirmLabel={
-              confirmation?.kind === "restore" && copy ? copy.confirmLabel : "Restore backup"
+              confirmation?.kind === "restore" && copy
+                ? copy.confirmLabel
+                : t("settingsData.restoreBackup")
             }
             restoreMessage={confirmation?.kind === "restore" && copy ? copy.body : null}
             onCancelRestore={() => setPhase((current) => dismissConfirmation(current))}
@@ -524,16 +548,16 @@ export function DataSection({ store }: SectionProps) {
       </SettingsGroup>
       <SettingsGroup
         id="danger"
-        title="Danger zone"
+        title={t("settingsData.dangerZone")}
         tone="danger"
-        keywords="replace archive clear delete erase all data reset"
+        keywords={t("settingsData.dangerKeywords")}
       >
         <SettingsRow
-          label={settingsCopy.data.replaceWorkspaceFromArchive}
+          label={t("settingsData.replaceWorkspaceFromArchive")}
           detail={
             <>
-              {settingsCopy.data.replacesEveryNoteInThisWorkspace}
-              {browser ? settingsCopy.data.aSafetyCopyOfTheCurrent : ""}
+              {t("settingsData.replacesEveryNoteInThisWorkspace")}
+              {browser ? t("settingsData.aSafetyCopyOfTheCurrent") : ""}
             </>
           }
           notes={importPath !== "" ? <span className={settingsRowDetail}>{importPath}</span> : null}
@@ -546,11 +570,13 @@ export function DataSection({ store }: SectionProps) {
               disabled={busy}
               onClick={chooseArchiveFile}
             >
-              Choose archive…
+              {t("settingsData.chooseArchive")}
             </button>
             <InlineConfirm
               confirmLabel={
-                confirmation?.kind === "import" && copy ? copy.confirmLabel : "Replace workspace"
+                confirmation?.kind === "import" && copy
+                  ? copy.confirmLabel
+                  : t("settingsData.replaceWorkspace")
               }
               message={confirmation?.kind === "import" && copy ? copy.body : null}
               messagePlacement="stacked"
@@ -576,7 +602,7 @@ export function DataSection({ store }: SectionProps) {
                     }
                   }}
                 >
-                  Replace…
+                  {t("settingsData.replaceEllipsis")}
                 </button>
               )}
             />
@@ -589,22 +615,18 @@ export function DataSection({ store }: SectionProps) {
           onForceBackup={() => runBackup(true)}
         />
         <SettingsRow
-          label={settingsCopy.data.clearAllData}
+          label={t("settingsData.clearAllData")}
           detail={
             <>
-              {settingsCopy.data.permanentlyDeletesNotesSettingsAnd}{" "}
               {browser
-                ? settingsCopy.data.browserownedSqliteAndMediaStorage
-                : settingsCopy.data.sqliteDataMarkdownHistoryMediaBackups}{" "}
-              {settingsCopy.data.fromThisDeviceThen}
-              {browser ? " reloads with" : " restarts into"}
-              {settingsCopy.data.aFreshWorkspaceYouWillAlso}
+                ? t("settingsData.clearDetailBrowser")
+                : t("settingsData.clearDetailDesktop")}
             </>
           }
           notes={
             clearError ? (
               <span className="text-[11px] text-destructive" role="alert">
-                {settingsCopy.data.couldNotClearAllData}
+                {t("settingsData.couldNotClearAllData")}
                 {clearError}
               </span>
             ) : null
@@ -613,8 +635,8 @@ export function DataSection({ store }: SectionProps) {
         >
           <InlineConfirm
             className="shrink-0"
-            confirmLabel="Delete everything"
-            message={settingsCopy.data.thisCannotBeUndoneExportAnything}
+            confirmLabel={t("settingsData.deleteEverything")}
+            message={t("settingsData.thisCannotBeUndoneExportAnything")}
             messagePlacement="stacked"
             onConfirm={runClearAllData}
             renderIdle={(arm) => (
@@ -624,7 +646,7 @@ export function DataSection({ store }: SectionProps) {
                 disabled={busy}
                 onClick={arm}
               >
-                {settingsCopy.data.clearAllData2}
+                {t("settingsData.clearAllData2")}
               </button>
             )}
           />
@@ -667,13 +689,14 @@ function BackupInventory({
   onCancelRestore,
   onConfirmRestore,
 }: BackupInventoryProps) {
+  const t = useT();
   const [showAllBackups, setShowAllBackups] = useState(false);
   if (failed) {
     return (
       <div className={cn(settingsRow, "text-destructive")} role="alert">
-        <span className={settingsRowLabel}>{settingsCopy.data.backupsCouldNotBeListed}</span>
+        <span className={settingsRowLabel}>{t("settingsData.backupsCouldNotBeListed")}</span>
         <button type="button" className={settingsButton} onClick={onRetry}>
-          Retry
+          {t("settingsData.retry")}
         </button>
       </div>
     );
@@ -681,14 +704,14 @@ function BackupInventory({
   if (inventory === null) {
     return (
       <p className={cn(settingsRowDetail, "mt-1")} role="status">
-        Loading backups…
+        {t("settingsData.loadingBackups")}
       </p>
     );
   }
   if (inventory.empty) {
     return (
       <p className={settingsRowDetail} role="status">
-        {settingsCopy.data.noBackupsYetUseBackUp}
+        {t("settingsData.noBackupsYetUseBackUp")}
       </p>
     );
   }
@@ -704,14 +727,14 @@ function BackupInventory({
   const hiddenCount = inventory.backups.length - BACKUP_PREVIEW_COUNT;
   return (
     <>
-      <ul className={backupListClass} aria-label="Retained backups">
+      <ul className={backupListClass} aria-label={t("settingsData.retainedBackups")}>
         {visibleBackups.map((entry) => (
           <li key={entry.fileName} className={backupItemClass}>
             <span className={settingsRowLabel}>
-              {maintenanceTimeFormatter.format(new Date(entry.createdAt))}
+              {maintenanceTimeFormatter().format(new Date(entry.createdAt))}
               <span className={settingsRowDetail}>
                 {entry.fileName} · {formatSizeBytes(entry.sizeBytes)}
-                {entry.verified ? "" : " · unverified"}
+                {entry.verified ? "" : t("settingsData.unverified")}
               </span>
             </span>
             <InlineConfirm
@@ -733,7 +756,7 @@ function BackupInventory({
                   disabled={busy}
                   onClick={() => onRestore(entry)}
                 >
-                  Restore…
+                  {t("settingsData.restoreEllipsis")}
                 </button>
               )}
             />
@@ -748,20 +771,20 @@ function BackupInventory({
               onClick={() => setShowAllBackups((current) => !current)}
             >
               {showAllBackups
-                ? "Show fewer"
-                : `Show ${hiddenCount} more ${hiddenCount === 1 ? "backup" : "backups"}`}
+                ? t("settingsData.showFewer")
+                : t("settingsData.showMoreBackups", { count: hiddenCount })}
             </button>
           </li>
         )}
       </ul>
       {inventory.rollbacks.length > 0 && (
         <>
-          <p className={settingsSubheading}>{settingsCopy.data.keptAfterRestores}</p>
-          <ul className={backupListClass} aria-label="Rollback databases">
+          <p className={settingsSubheading}>{t("settingsData.keptAfterRestores")}</p>
+          <ul className={backupListClass} aria-label={t("settingsData.rollbackDatabases")}>
             {inventory.rollbacks.map((entry) => (
               <li key={entry.fileName} className={backupItemClass}>
                 <span className={settingsRowLabel}>
-                  {maintenanceTimeFormatter.format(new Date(entry.createdAt))}
+                  {maintenanceTimeFormatter().format(new Date(entry.createdAt))}
                   <span className={settingsRowDetail}>
                     {entry.fileName} · {formatSizeBytes(entry.sizeBytes)}
                   </span>
@@ -786,6 +809,7 @@ type MaintenanceStatusProps = {
 };
 
 function MaintenanceStatus({ phase, kinds, onCancel, onForceBackup }: MaintenanceStatusProps) {
+  const t = useT();
   const kind = maintenanceKind(phase);
   if (kind === null || !kinds.includes(kind)) {
     return null;
@@ -800,7 +824,7 @@ function MaintenanceStatus({ phase, kinds, onCancel, onForceBackup }: Maintenanc
           disabled={phase.cancelRequested}
           onClick={onCancel}
         >
-          {phase.cancelRequested ? "Cancelling…" : "Cancel"}
+          {phase.cancelRequested ? t("settingsData.cancelling") : t("common.cancel")}
         </button>
       </div>
     );
@@ -816,7 +840,7 @@ function MaintenanceStatus({ phase, kinds, onCancel, onForceBackup }: Maintenanc
     return (
       <p className={maintenanceStatusClass} role="status">
         {RUNNING_LABELS[phase.kind].replace("…", "")}
-        {settingsCopy.data.wasCancelledNothingChanged}
+        {t("settingsData.wasCancelledNothingChanged")}
       </p>
     );
   }
@@ -824,11 +848,11 @@ function MaintenanceStatus({ phase, kinds, onCancel, onForceBackup }: Maintenanc
     return (
       <div className={maintenanceStatusClass} role="status">
         <span>
-          {settingsCopy.data.backupNotDueYetNextScheduled}{" "}
-          {maintenanceTimeFormatter.format(new Date(phase.nextDueAt))}.
+          {t("settingsData.backupNotDueYetNextScheduled")}{" "}
+          {maintenanceTimeFormatter().format(new Date(phase.nextDueAt))}.
         </span>
         <button type="button" className={settingsButton} onClick={onForceBackup}>
-          {settingsCopy.data.backUpAnyway}
+          {t("settingsData.backUpAnyway")}
         </button>
       </div>
     );

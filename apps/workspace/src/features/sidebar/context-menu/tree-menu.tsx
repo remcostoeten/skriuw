@@ -1,3 +1,5 @@
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { useState } from "react";
 import type { MouseEvent, ReactNode, RefObject } from "react";
 import { requestNoteShare } from "@/features/sharing/share-dialog-controller";
@@ -98,8 +100,18 @@ type MoveToProps = {
 };
 
 const COPY_STRUCTURE_FORMATS: { format: FolderStructureFormat; label: string }[] = [
-  { format: "json", label: "As JSON" },
-  { format: "tree", label: "As file tree" },
+  {
+    format: "json",
+    get label() {
+      return t("sidebar.asJson");
+    },
+  },
+  {
+    format: "tree",
+    get label() {
+      return t("sidebar.asFileTree");
+    },
+  },
 ];
 
 // One menu serves every row: a right click resolves the row under `data-row-key` instead of mounting a menu per row.
@@ -169,38 +181,39 @@ export function TreeContextMenu({ store, asideRef, touch, onMove, children }: Tr
 }
 
 function RootEntries({ store }: StoreProps) {
+  const t = useT();
   return (
     <>
       <ContextMenuItem onClick={() => createNoteInSpace(store)} className="gap-2">
         <FilePlusIcon className="w-4 h-4" />
-        New note
+        {t("sidebar.newNote")}
         <ContextMenuShortcut keys="N" />
       </ContextMenuItem>
       <ContextMenuItem onClick={() => requestTemplatePicker(null)} className="gap-2">
         <FileTextIcon className="w-4 h-4" />
-        New note from template…
+        {t("sidebar.newNoteFromTemplate")}
         <ContextMenuShortcut keys="T" />
       </ContextMenuItem>
       <ContextMenuItem onClick={() => createFolderInSpace(store)} className="gap-2">
         <FolderPlusIcon className="w-4 h-4" />
-        New folder
+        {t("sidebar.newFolder")}
         <ContextMenuShortcut keys="F" />
       </ContextMenuItem>
       <ContextMenuSeparator />
       <ContextMenuItem onClick={() => setAllFoldersExpanded(store, true)} className="gap-2">
         <UnfoldVerticalIcon size={14} className="h-3.5 w-3.5" />
-        Expand all folders
+        {t("sidebar.expandAllFolders")}
         <ContextMenuShortcut keys="E" />
       </ContextMenuItem>
       <ContextMenuItem onClick={() => setAllFoldersExpanded(store, false)} className="gap-2">
         <FoldVerticalIcon size={14} className="h-3.5 w-3.5" />
-        Collapse all folders
+        {t("sidebar.collapseAllFolders")}
         <ContextMenuShortcut keys="C" />
       </ContextMenuItem>
       <ContextMenuSeparator />
       <ContextMenuItem onClick={() => openAsDatabase(null)} className="gap-2">
         <TableIcon size={14} className="h-3.5 w-3.5" />
-        Open all notes as database
+        {t("sidebar.openAllAsDatabase")}
         <ContextMenuShortcut keys="O" />
       </ContextMenuItem>
     </>
@@ -208,12 +221,13 @@ function RootEntries({ store }: StoreProps) {
 }
 
 function MoveToSubmenu({ store, id, parentId }: MoveToProps) {
+  const t = useT();
   const folders = moveTargetFolders(store.getState(), id);
   return (
     <ContextMenuSub>
       <ContextMenuSubTrigger className="gap-2">
         <FolderInputIcon className="w-4 h-4" />
-        Move to
+        {t("sidebar.moveTo")}
         <ContextMenuShortcut keys="M" />
       </ContextMenuSubTrigger>
       <ContextMenuSubContent className="w-48">
@@ -221,7 +235,7 @@ function MoveToSubmenu({ store, id, parentId }: MoveToProps) {
           <ContextMenuItem
             onClick={() => moveNode(store, id, { parentId: null, position: { type: "last" } })}
           >
-            Root
+            {t("sidebar.root")}
           </ContextMenuItem>
         )}
         {folders.length > 0
@@ -235,18 +249,21 @@ function MoveToSubmenu({ store, id, parentId }: MoveToProps) {
                 {folder.title}
               </ContextMenuItem>
             ))
-          : parentId === null && <ContextMenuItem disabled>No folders available</ContextMenuItem>}
+          : parentId === null && (
+              <ContextMenuItem disabled>{t("sidebar.noFolders")}</ContextMenuItem>
+            )}
       </ContextMenuSubContent>
     </ContextMenuSub>
   );
 }
 
 function CopyStructureSubmenu({ store, id }: NodeProps) {
+  const t = useT();
   return (
     <ContextMenuSub>
       <ContextMenuSubTrigger className="gap-2">
         <CopyIcon className="w-4 h-4" />
-        Copy structure
+        {t("sidebar.copyStructure")}
       </ContextMenuSubTrigger>
       <ContextMenuSubContent className="w-44">
         {COPY_STRUCTURE_FORMATS.map(({ format, label }) => (
@@ -258,7 +275,9 @@ function CopyStructureSubmenu({ store, id }: NodeProps) {
                   key={depth ?? "all"}
                   onClick={() => copyFolderStructure(store, id, format, depth)}
                 >
-                  {depth === null ? "All levels" : `${depth} level${depth === 1 ? "" : "s"} deep`}
+                  {depth === null
+                    ? t("sidebar.allLevels")
+                    : t("sidebar.levelsDeep", { count: depth })}
                 </ContextMenuItem>
               ))}
             </ContextMenuSubContent>
@@ -270,6 +289,7 @@ function CopyStructureSubmenu({ store, id }: NodeProps) {
 }
 
 function ItemEntries({ store, id }: NodeProps) {
+  const t = useT();
   const compact = useMediaQuery(COMPACT_VIEWPORT_QUERY);
   const node = store.getState().nodes.get(id);
   if (!node) {
@@ -285,23 +305,23 @@ function ItemEntries({ store, id }: NodeProps) {
         <>
           <ContextMenuItem onClick={() => store.setEditingNode(id)} className="gap-2">
             <PencilIcon className="w-4 h-4" />
-            Rename
+            {t("sidebar.rename")}
             <ContextMenuShortcut keys="R" />
           </ContextMenuItem>
           <ContextMenuItem onClick={() => setNodePinned(store, id, !isPinned)} className="gap-2">
             {isPinned ? <PinOffIcon className="w-4 h-4" /> : <PinIcon className="w-4 h-4" />}
-            {isPinned ? "Unpin" : "Pin"}
+            {isPinned ? t("sidebar.unpin") : t("sidebar.pin")}
             <ContextMenuShortcut keys="P" />
           </ContextMenuItem>
           <ContextMenuItem onClick={() => toggleNodeLock(store, id)} className="gap-2">
             {isLocked ? <LockOpenIcon className="w-4 h-4" /> : <LockIcon className="w-4 h-4" />}
             {isLocked
               ? node.kind === "folder"
-                ? "Unlock folder"
-                : "Unlock note"
+                ? t("sidebar.unlockFolder")
+                : t("sidebar.unlockNote")
               : node.kind === "folder"
-                ? "Lock folder…"
-                : "Lock note…"}
+                ? t("sidebar.lockFolder")
+                : t("sidebar.lockNote")}
             <ContextMenuShortcut keys="L" />
           </ContextMenuItem>
           {node.kind === "folder" && (
@@ -309,29 +329,29 @@ function ItemEntries({ store, id }: NodeProps) {
               {id !== JOURNAL_ROOT_ID && (
                 <ContextMenuItem onClick={() => toggleSpace(store, id)} className="gap-2">
                   {isSpace ? <FolderIcon className="w-4 h-4" /> : <PlusIcon className="w-4 h-4" />}
-                  {isSpace ? "Turn into folder" : "Make space"}
+                  {isSpace ? t("sidebar.turnIntoFolder") : t("sidebar.makeSpace")}
                   <ContextMenuShortcut keys="S" />
                 </ContextMenuItem>
               )}
               <ContextMenuItem onClick={() => createNoteIn(store, id)} className="gap-2">
                 <FilePlusIcon className="w-4 h-4" />
-                New note inside
+                {t("sidebar.newNoteInside")}
                 <ContextMenuShortcut keys="N" />
               </ContextMenuItem>
               <ContextMenuItem onClick={() => requestTemplatePicker(id)} className="gap-2">
                 <FileTextIcon className="w-4 h-4" />
-                New note from template…
+                {t("sidebar.newNoteFromTemplate")}
                 <ContextMenuShortcut keys="T" />
               </ContextMenuItem>
               <ContextMenuItem onClick={() => createFolder(store, id)} className="gap-2">
                 <FolderPlusIcon className="w-4 h-4" />
-                New folder inside
+                {t("sidebar.newFolderInside")}
                 <ContextMenuShortcut keys="F" />
               </ContextMenuItem>
               {canOpenAsDatabase(id) && (
                 <ContextMenuItem onClick={() => openAsDatabase(id)} className="gap-2">
                   <TableIcon className="w-4 h-4" />
-                  Open as database
+                  {t("sidebar.openAsDatabase")}
                   <ContextMenuShortcut keys="O" />
                 </ContextMenuItem>
               )}
@@ -342,7 +362,7 @@ function ItemEntries({ store, id }: NodeProps) {
                   className="gap-2"
                 >
                   <ExternalLinkIcon className="w-4 h-4" />
-                  Publish as website…
+                  {t("sidebar.publishAsWebsite")}
                   <ContextMenuShortcut keys="W" />
                 </ContextMenuItem>
               )}
@@ -353,13 +373,13 @@ function ItemEntries({ store, id }: NodeProps) {
             <>
               <ContextMenuItem onClick={() => openNoteInTab(store, id)} className="gap-2">
                 <FilePlusIcon className="w-4 h-4" />
-                Open in new tab
+                {t("sidebar.openInNewTab")}
                 <ContextMenuShortcut keys="O" />
               </ContextMenuItem>
               {compact ? null : (
                 <ContextMenuItem onClick={() => openBeside(store, id)} className="gap-2">
                   <PanelRightIcon className="w-4 h-4" />
-                  Open beside
+                  {t("sidebar.openBeside")}
                   <ContextMenuShortcut keys="B" />
                 </ContextMenuItem>
               )}
@@ -368,12 +388,12 @@ function ItemEntries({ store, id }: NodeProps) {
                 className="gap-2"
               >
                 <DownloadIcon className="w-4 h-4" />
-                Export as Markdown…
+                {t("sidebar.exportAsMarkdown")}
                 <ContextMenuShortcut keys="E" />
               </ContextMenuItem>
               <ContextMenuItem onClick={() => requestNoteShare(id)} className="gap-2">
                 <LinkIcon className="w-4 h-4" />
-                Share as link…
+                {t("sidebar.shareAsLink")}
                 <ContextMenuShortcut keys="S" />
               </ContextMenuItem>
               {canShareNotes() && (
@@ -381,13 +401,13 @@ function ItemEntries({ store, id }: NodeProps) {
                   onClick={() => {
                     void shareNoteAsText(store, id).catch((error) => {
                       console.error("note share failed", error);
-                      showToast({ message: "Sharing failed. Try exporting instead." });
+                      showToast({ message: t("sidebar.sharingFailed") });
                     });
                   }}
                   className="gap-2"
                 >
                   <ShareIcon className="w-4 h-4" />
-                  Share as text…
+                  {t("sidebar.shareAsText")}
                 </ContextMenuItem>
               )}
             </>
@@ -400,7 +420,7 @@ function ItemEntries({ store, id }: NodeProps) {
         className="gap-2 text-destructive focus:text-destructive"
       >
         <Trash2Icon className="w-4 h-4" />
-        {isBulkSelection ? "Delete selected" : "Delete"}
+        {isBulkSelection ? t("sidebar.deleteSelected") : t("sidebar.delete")}
         <ContextMenuShortcut keys="D" />
         <ContextMenuShortcut keys="⌫" className="ml-0 pl-[3px]" />
       </ContextMenuItem>

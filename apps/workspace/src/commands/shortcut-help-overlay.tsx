@@ -1,3 +1,5 @@
+import { useT } from "@/shared/i18n/use-t";
+import { shortcutGroupTitle } from "./definitions";
 import { useMemo, useState } from "react";
 import type { ComponentProps } from "react";
 import { detectPlatform } from "@remcostoeten/use-shortcut/constants";
@@ -93,13 +95,14 @@ type DialogProps = {
 };
 
 function ShortcutHelpDialog({ store, onOpenChange }: DialogProps) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const overrides = useRendererSelector(store, selectShortcutOverrides, sameShortcutOverrides);
   const platform = detectPlatform() as ShortcutPlatform;
   const toggleKeys = effectiveShortcutKeys(shortcutDefinition("showShortcutHelp"), overrides);
   const groups = useMemo(
     () => shortcutHelpGroups({ overrides, platform, query }),
-    [overrides, platform, query],
+    [overrides, platform, query, t],
   );
 
   function handleKeyDown(event: KeyboardEvent): void {
@@ -145,7 +148,7 @@ function ShortcutHelpDialog({ store, onOpenChange }: DialogProps) {
           ) : (
             groups.map((group) => (
               <section key={group.group} className={settingsGroup}>
-                <h3 className={settingsGroupTitle}>{group.group}</h3>
+                <h3 className={settingsGroupTitle}>{shortcutGroupTitle(group.group)}</h3>
                 {group.rows.map((row) => (
                   <HelpRow key={row.id} row={row} />
                 ))}

@@ -1,6 +1,8 @@
-const relativeTimeFormatter = new Intl.RelativeTimeFormat(undefined, {
-  numeric: "auto",
-});
+import { perLocale } from "@/shared/i18n/format";
+
+const relativeTimeFormatter = perLocale(
+  (locale) => new Intl.RelativeTimeFormat(locale, { numeric: "auto" }),
+);
 
 const DIVISIONS: readonly { amount: number; unit: Intl.RelativeTimeFormatUnit }[] = [
   { amount: 60, unit: "second" },
@@ -20,9 +22,9 @@ export function formatRelativeTime(timestamp: number, now: number = Date.now()):
   let duration = (timestamp - now) / 1000;
   for (const division of DIVISIONS) {
     if (Math.abs(duration) < division.amount) {
-      return relativeTimeFormatter.format(Math.round(duration), division.unit);
+      return relativeTimeFormatter().format(Math.round(duration), division.unit);
     }
     duration /= division.amount;
   }
-  return relativeTimeFormatter.format(Math.round(duration), "year");
+  return relativeTimeFormatter().format(Math.round(duration), "year");
 }

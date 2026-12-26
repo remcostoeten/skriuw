@@ -1,4 +1,5 @@
-import { settingsCopy } from "@/shared/ui/settings-copy";
+import { localDateFormat } from "@/shared/i18n/format";
+import { useT } from "@/shared/i18n/use-t";
 import type { FocusEvent, FormEvent, KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence, motion, type Variants } from "motion/react";
@@ -61,7 +62,7 @@ type ModelsPanelProps = {
   onDeleteBlur: (model: string) => void;
 };
 
-const modelDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const modelDate = localDateFormat({ dateStyle: "medium" });
 
 const progressPanelVariants: Variants = {
   hidden: { opacity: 0, height: 0 },
@@ -110,13 +111,14 @@ export function OllamaRuntimeCard({
   onCancel,
   onOpenSource,
 }: RuntimeCardProps) {
+  const t = useT();
   const percent = ollamaProgressPercent(progress);
   const timing = ollamaProgressTiming(progress, elapsedMs);
   const pendingAction = pending ?? (status?.state === "starting" ? "start" : null);
   const pendingSeconds = usePendingSeconds(pendingAction);
   return (
     <div className="py-2">
-      <p className={settingsSubheading}>Local runtime</p>
+      <p className={settingsSubheading}>{t("settingsAi.localRuntime")}</p>
       <div className="overflow-hidden rounded-xl border border-border bg-theme-deep">
         <div className="flex items-center gap-3 px-3.5 py-3">
           <motion.span
@@ -144,7 +146,7 @@ export function OllamaRuntimeCard({
                 ? ollamaPendingLabel(pendingAction)
                 : status
                   ? ollamaStatusLabel(status)
-                  : "Checking Ollama…"}
+                  : t("settingsAi.checkingOllama")}
             </span>
             <span className={cn(settingsRowDescription, "block truncate")}>
               {pendingAction
@@ -153,7 +155,7 @@ export function OllamaRuntimeCard({
                   }`
                 : status
                   ? ollamaOwnershipLabel(status)
-                  : settingsCopy.ai.noProcessOrNetworkWorkRuns}
+                  : t("settingsAi.noProcessOrNetworkWorkRuns")}
             </span>
           </span>
           <RuntimeAction
@@ -209,7 +211,7 @@ export function OllamaRuntimeCard({
                       className="-my-0.5 -mr-1 shrink-0 rounded-md px-1.5 py-0.5 font-[560] text-foreground/70 transition-colors hover:bg-theme-hover hover:text-foreground"
                       onClick={onCancel}
                     >
-                      Cancel
+                      {t("common.cancel")}
                     </button>
                   ) : null}
                 </div>
@@ -217,7 +219,9 @@ export function OllamaRuntimeCard({
                   <div
                     role="progressbar"
                     aria-label={
-                      progress.operation === "install" ? "Ollama installation" : "Model download"
+                      progress.operation === "install"
+                        ? t("settingsAi.ollamaInstallation")
+                        : t("settingsAi.modelDownload")
                     }
                     aria-valuemin={0}
                     aria-valuemax={100}
@@ -236,7 +240,7 @@ export function OllamaRuntimeCard({
                     className="mt-1.5 text-[11px] font-medium text-foreground/70 underline-offset-2 transition-colors hover:text-foreground hover:underline"
                     onClick={onOpenSource}
                   >
-                    View source
+                    {t("settingsAi.viewSource")}
                   </button>
                 ) : null}
               </motion.div>
@@ -274,6 +278,7 @@ function RuntimeAction({
   | "onOpenInstaller"
   | "onRefresh"
 >) {
+  const t = useT();
   if (pending) {
     return (
       <button type="button" className={settingsButton} disabled>
@@ -285,21 +290,21 @@ function RuntimeAction({
   if (status?.state === "not_installed") {
     return (
       <button type="button" className={settingsButton} disabled={busy} onClick={onInstall}>
-        Install
+        {t("settingsAi.install")}
       </button>
     );
   }
   if (status?.state === "installed_stopped" || status?.state === "failed") {
     return (
       <button type="button" className={settingsButton} disabled={busy} onClick={onStart}>
-        {status.state === "failed" ? "Restart" : "Start"}
+        {status.state === "failed" ? t("settingsAi.restart") : t("settingsAi.start")}
       </button>
     );
   }
   if (status?.state === "unsupported") {
     return (
       <button type="button" className={settingsButton} onClick={onOpenInstaller}>
-        Open installer
+        {t("settingsAi.openInstaller")}
       </button>
     );
   }
@@ -313,11 +318,11 @@ function RuntimeAction({
             disabled={busy}
             onClick={onStop}
           >
-            Stop
+            {t("settingsAi.stop")}
           </button>
         ) : null}
         <button type="button" className={settingsButton} disabled={busy} onClick={onRefresh}>
-          Refresh
+          {t("settingsAi.refresh")}
         </button>
       </span>
     );
@@ -337,11 +342,12 @@ function PendingSpinner() {
 }
 
 function IndeterminateBar({ label }: { label: string }) {
+  const t = useT();
   return (
     <div
       role="progressbar"
       aria-label={label}
-      aria-valuetext="In progress"
+      aria-valuetext={t("settingsAi.inProgress")}
       className="h-1 overflow-hidden rounded-full bg-theme-hover"
     >
       <motion.div
@@ -383,6 +389,7 @@ export function OllamaModelsPanel({
   onDelete,
   onDeleteBlur,
 }: ModelsPanelProps) {
+  const t = useT();
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     onPull();
@@ -390,14 +397,14 @@ export function OllamaModelsPanel({
 
   return (
     <div className="py-2">
-      <p className={settingsSubheading}>Models</p>
-      <p className={settingsGroupHint}>{settingsCopy.ai.pullAModelFromOllamaThen}</p>
+      <p className={settingsSubheading}>{t("settingsAi.models")}</p>
+      <p className={settingsGroupHint}>{t("settingsAi.pullAModelFromOllamaThen")}</p>
       <form className="mb-3 flex gap-2 max-[620px]:flex-col" onSubmit={handleSubmit}>
         <input
           className={cn(settingsTextInput, "min-w-0 flex-1 max-[620px]:w-full")}
           value={modelName}
           disabled={busy}
-          aria-label="Model name"
+          aria-label={t("settingsAi.modelName")}
           placeholder="gemma3:4b"
           onChange={(event) => onModelNameChange(event.currentTarget.value)}
         />
@@ -407,17 +414,17 @@ export function OllamaModelsPanel({
           onPick={onModelNameChange}
         />
         <button type="submit" className={settingsButton} disabled={busy || !modelName.trim()}>
-          Pull model
+          {t("settingsAi.pullModel")}
         </button>
       </form>
       {models.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border px-3 py-4 text-center text-xs text-theme-secondary">
-          {settingsCopy.ai.noLocalModelsYetEnterA}
+          {t("settingsAi.noLocalModelsYetEnterA")}
         </p>
       ) : (
         <div
           role="radiogroup"
-          aria-label={settingsCopy.ai.localAiModel}
+          aria-label={t("settingsAi.localAiModel")}
           className="divide-y divide-border/60 rounded-xl border border-border"
         >
           {models.map((model) => (
@@ -449,6 +456,7 @@ function SuggestedModelsMenu({
   installed: ReadonlySet<string>;
   onPick: (model: OllamaSuggestedModelId) => void;
 }) {
+  const t = useT();
   const listId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -593,7 +601,7 @@ function SuggestedModelsMenu({
       <button
         ref={triggerRef}
         type="button"
-        aria-label="Suggested models"
+        aria-label={t("settingsAi.suggestedModels")}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
@@ -602,7 +610,7 @@ function SuggestedModelsMenu({
         className={cn(settingsButton, "gap-1")}
         onClick={() => (open ? setOpen(false) : openAt(0))}
       >
-        Suggestions
+        {t("settingsAi.suggestions")}
         <ChevronDownIcon
           size={13}
           aria-hidden="true"
@@ -614,7 +622,7 @@ function SuggestedModelsMenu({
           ref={listRef}
           id={listId}
           role="listbox"
-          aria-label="Suggested models"
+          aria-label={t("settingsAi.suggestedModels")}
           tabIndex={-1}
           className="absolute right-0 top-[calc(100%+6px)] z-50 max-h-[320px] w-[300px] overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-xl animate-in fade-in-0 zoom-in-95 slide-in-from-top-1 duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:animate-none"
         >
@@ -700,6 +708,7 @@ function ModelRow({
   onDelete: (model: string) => void;
   onDeleteBlur: (model: string) => void;
 }) {
+  const t = useT();
   return (
     <div className="flex items-center gap-3 px-3 py-2.5">
       <button
@@ -736,7 +745,7 @@ function ModelRow({
         onBlur={() => onDeleteBlur(model.name)}
         onClick={() => onDelete(model.name)}
       >
-        {deleteArmed ? "Confirm delete" : "Delete"}
+        {deleteArmed ? t("settingsAi.confirmDelete") : t("settingsAi.delete")}
       </button>
     </div>
   );
@@ -744,5 +753,5 @@ function ModelRow({
 
 function formatModelDate(value: string): string | null {
   const timestamp = Date.parse(value);
-  return Number.isFinite(timestamp) ? modelDate.format(timestamp) : null;
+  return Number.isFinite(timestamp) ? modelDate().format(timestamp) : null;
 }

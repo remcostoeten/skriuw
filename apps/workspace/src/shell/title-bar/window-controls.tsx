@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   closeWindow,
@@ -58,6 +59,7 @@ export function WindowControls({ className }: WindowControlsProps) {
 }
 
 function TauriWindowControls({ className }: WindowControlsProps) {
+  const t = useT();
   const [isMaximized, setIsMaximized] = useState(false);
 
   useEffect(() => {
@@ -82,17 +84,17 @@ function TauriWindowControls({ className }: WindowControlsProps) {
       data-tauri-drag-region
       className={cn("flex h-11 shrink-0 items-center gap-0.5 pl-3 pr-1", className)}
     >
-      <ControlButton label="Minimize" onClick={runWindowAction(minimizeWindow)}>
+      <ControlButton label={t("navigation.minimize")} onClick={runWindowAction(minimizeWindow)}>
         <MinusIcon size={14} />
       </ControlButton>
       <ControlButton
-        label={isMaximized ? "Restore" : "Maximize"}
+        label={isMaximized ? t("navigation.restore") : t("navigation.maximize")}
         onClick={runWindowAction(toggleMaximizeWindow)}
       >
         {isMaximized ? <RestoreIcon size={12} /> : <MaximizeIcon size={12} />}
       </ControlButton>
       <ControlButton
-        label="Close"
+        label={t("navigation.close")}
         onClick={runWindowAction(closeWindow)}
         className="hover:bg-red-500/85 hover:text-white"
       >

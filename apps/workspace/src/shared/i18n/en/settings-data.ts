@@ -1,0 +1,131 @@
+export const settingsData = {
+  importsStoragePortableArchivesBackupsAnd:
+    "Imports, storage, portable archives, backups, and recovery for this workspace.",
+  storedDurablyInThisBrowsersPrivate:
+    "Stored durably in this browser’s private site storage (OPFS) on this device. Clearing site data for this origin deletes it, so keep a recent exported archive outside the browser.",
+  addsSkriuwToYourHomeScreen:
+    "Adds Skriuw to your home screen or app list with its own window, and asks the browser to keep this storage.",
+  showInFileManager: "Show in file manager",
+  copiesTheDatabaseImagesHistoryAnd:
+    "Copies the database, images, history, and backups to a new folder, then restarts the app using it.",
+  importExport: "Import & export",
+  importNotesFromAFolder: "Import notes from a folder",
+  markdownTextObsidianVaultsExtractedNotion:
+    "Markdown, text, Obsidian vaults, extracted Notion exports, or TextBundles. Shows a preview before anything changes.",
+  importAProviderExport: "Import a provider export",
+  zipEvernoteEnexJoplinGoogleKeep:
+    "ZIP, Evernote ENEX, OneNote MHT, Joplin, Google Keep, Standard Notes, Bear .bear2bk, Simplenote JSON, Notion CSV, Markdown, or text files. Shows a preview before anything changes.",
+  remoteImagesInImports: "Remote images in imports",
+  imagesThatMarkdownLinksFromThe:
+    "Images that Markdown links from the web, such as README badges. Downloading fetches each one once during import and stores it in the workspace. Notes never load them from the web when opened.",
+  backupsRecovery: "Backups & recovery",
+  verifiedScheduledBackupsRunInThe:
+    "Verified scheduled backups run in the desktop app. In the browser, an exported archive is the backup: download one regularly and keep it outside this browser.",
+  theDesktopAppTakesAVerified:
+    "The desktop app takes a verified backup every six hours while it runs.",
+  replaceWorkspaceFromArchive: "Replace workspace from archive",
+  replacesEveryNoteInThisWorkspace:
+    "Replaces every note in this workspace with the contents of a previously exported archive file.",
+  clearAllData: "Clear all data",
+  couldNotClearAllData: "Could not clear all data: ",
+  clearAllData2: "Clear all data…",
+  backupsCouldNotBeListed: "Backups could not be listed.",
+  noBackupsYetUseBackUp: "No backups yet. Use “Back up now” or wait for the next scheduled backup.",
+  keptAfterRestores: "Kept after restores",
+  wasCancelledNothingChanged: " was cancelled. Nothing changed.",
+  backupNotDueYetNextScheduled: "Backup not due yet. Next scheduled backup",
+  backUpAnyway: "Back up anyway",
+  noNotesWithoutContentPinnedLocked:
+    "No notes without content. Pinned, locked and journal notes are never touched.",
+  importingReplacesEveryNoteFolderAnd:
+    "Importing replaces every note, folder, and setting in this workspace with the archive contents. A safety backup of the current database is created first.",
+  moveWorkspaceStorage: "Move workspace storage",
+  moveAndRestart: "Move and restart",
+  storagePathLookupRejected: "storage path lookup rejected",
+  chooseAWorkspaceArchive: "Choose a workspace archive",
+  archivePickRejected: "archive pick rejected",
+  chooseANewStorageFolder: "Choose a new storage folder",
+  storageFolderPickRejected: "storage folder pick rejected",
+  dataAndRecovery: "Data and recovery",
+  revealStorageRejected: "reveal storage rejected",
+  downloadsAPortableJsonArchiveOf: "Downloads a portable JSON archive of this workspace.",
+  writesAPortableJsonArchiveInto:
+    "Writes a portable JSON archive into the exports folder next to the database.",
+  backUpNow: "Back up now",
+  aSafetyCopyOfTheCurrent: " A safety copy of the current workspace is downloaded first.",
+  thisCannotBeUndoneExportAnything:
+    "This cannot be undone. Export anything you want to keep first.",
+  movedDescribedToTrash: "Moved {{description}} to trash",
+  emptyNotes: "Empty notes",
+  movesToTrash:
+    "Moves {{description}} to the trash. Pinned, locked and journal notes are left alone.",
+  cleanUp: "Clean up",
+  searchImageText: "Search text in images",
+  searchImageTextDetail:
+    "Finds notes by the words in their screenshots and photos. Images are read on this computer, after a one-time 12 MB model download. Latin script only. Locked notes are skipped.",
+  turningOff: "Turning off…",
+  downloading: "Downloading…",
+  turnOff: "Turn off",
+  turnOn: "Turn on",
+  oneImageLeft: "1 image left to read.",
+  imagesLeft: "{{pending}} images left to read.",
+  exportReport:
+    "Exported {{nodes}} item(s), {{documents}} document(s), and {{images}} image(s) to {{fileName}}.",
+  importReport:
+    "Imported {{nodes}} item(s), {{documents}} document(s), and {{images}} image(s). The previous workspace was kept as {{backupName}}.",
+  prunedBackups: " {{pruned}} old backup(s) were pruned.",
+  backupWritten: "Backup {{fileName}} was written and verified.{{pruned}}",
+  replacedKept: " The replaced database is kept as {{fileName}}.",
+  backupRestored: "Backup restored.{{rollback}}",
+  restoreVerifyFailed:
+    "Restore verification failed and the previous workspace was kept.{{failure}}",
+  replaceWorkspace: "Replace workspace",
+  relocateBody:
+    "The database, images, history, and backups are copied to {{targetDir}}, then the app restarts using the new location. The current folder is kept untouched as a fallback.",
+  restoreBackup: "Restore backup",
+  restoreBody:
+    "Restoring replaces the current workspace database with {{fileName}}. The replaced database is retained as a rollback file.",
+  exportingArchive: "Exporting archive…",
+  importingArchive: "Importing archive…",
+  backingUp: "Backing up…",
+  restoringBackup: "Restoring backup…",
+  movingWorkspace: "Moving workspace…",
+  storage: "Storage",
+  storageKeywords: "database sqlite local file manager workspace path move location install",
+  workspaceDatabase: "Workspace database",
+  installSkriuw: "Install Skriuw",
+  install: "Install",
+  locating: "Locating…",
+  moveWorkspace: "Move workspace",
+  changeLocation: "Change location…",
+  importKeywords: "import export archive markdown obsidian notion evernote provider",
+  chooseFolder: "Choose folder…",
+  chooseFile: "Choose file…",
+  exportWorkspace: "Export workspace",
+  exporting: "Exporting…",
+  exportArchive: "Export archive",
+  search: "Search",
+  searchKeywords: "ocr image text screenshot photo recognize search",
+  cleanUpKeywords: "empty notes trash",
+  backupKeywords: "backup restore recovery rollback safety snapshot",
+  scheduledBackups: "Scheduled backups",
+  dangerZone: "Danger zone",
+  dangerKeywords: "replace archive clear delete erase all data reset",
+  chooseArchive: "Choose archive…",
+  replaceEllipsis: "Replace…",
+  deleteEverything: "Delete everything",
+  retry: "Retry",
+  loadingBackups: "Loading backups…",
+  retainedBackups: "Retained backups",
+  unverified: " · unverified",
+  restoreEllipsis: "Restore…",
+  showFewer: "Show fewer",
+  rollbackDatabases: "Rollback databases",
+  cancelling: "Cancelling…",
+  clearDetailBrowser:
+    "Permanently deletes notes, settings, and browser-owned SQLite and media storage from this device, then reloads with a fresh workspace. You will also be signed out.",
+  clearDetailDesktop:
+    "Permanently deletes notes, settings, and SQLite data, Markdown history, media, backups, and generated exports from this device, then restarts into a fresh workspace. You will also be signed out.",
+  showMoreBackups: { one: "Show {{count}} more backup", other: "Show {{count}} more backups" },
+  unnamedBackup: "created",
+} as const;

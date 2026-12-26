@@ -1,3 +1,5 @@
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useState } from "react";
 import {
   agentServerStatus,
@@ -27,20 +29,23 @@ const codeBlock =
 function copy(text: string, what: string): void {
   void navigator.clipboard
     ?.writeText(text)
-    .then(() => showToast({ message: `Copied ${what}` }))
+    .then(() => showToast({ message: t("settingsAgents.copiedWhat", { what }) }))
     .catch((error: unknown) =>
       showToast({
-        message: `Could not copy ${what}: ${error instanceof Error ? error.message : String(error)}`,
+        message: t("settingsAgents.copyFailed", {
+          what,
+          error: error instanceof Error ? error.message : String(error),
+        }),
       }),
     );
 }
 
 function statusText(status: AgentServerStatus): string {
   if (status.error !== null) return status.error;
-  if (!status.enabled) return "Off. Agents cannot reach this workspace.";
+  if (!status.enabled) return t("settingsAgents.off");
   return status.running
-    ? `Listening on ${status.url}, reachable only from this computer.`
-    : "Starting…";
+    ? t("settingsAgents.listening", { url: status.url })
+    : t("settingsAgents.starting");
 }
 
 function masked(token: string): string {
@@ -48,6 +53,7 @@ function masked(token: string): string {
 }
 
 export function AgentsSection() {
+  const t = useT();
   const [status, setStatus] = useState<AgentServerStatus | null>(null);
   const [port, setPort] = useState("");
   const [busy, setBusy] = useState(false);
@@ -63,7 +69,7 @@ export function AgentsSection() {
         setPort(String(current.port));
       })
       .catch((error: unknown) =>
-        showToast({ message: `Agent access could not be read. ${String(error)}` }),
+        showToast({ message: t("settingsAgents.accessUnreadable", { error: String(error) }) }),
       );
     return () => {
       live = false;
@@ -85,7 +91,7 @@ export function AgentsSection() {
     if (status === null) return;
     const value = Number(port);
     if (!Number.isInteger(value) || value < 1024 || value > 65_535) {
-      showToast({ message: "Choose a port from 1024 to 65535." });
+      showToast({ message: t("settingsAgents.choosePort") });
       setPort(String(status.port));
       return;
     }
@@ -93,30 +99,30 @@ export function AgentsSection() {
   }
 
   if (status === null) {
-    return <p className="text-sm text-theme-secondary">Loading agent access…</p>;
+    return <p className="text-sm text-theme-secondary">{t("settingsAgents.loading")}</p>;
   }
 
   const token = revealed ? status.token : masked(status.token);
   const clipToken = clipRevealed ? status.clipToken : masked(status.clipToken);
 
   return (
-    <section aria-label="Agent access preferences" className={settingsSection}>
+    <section aria-label={t("settingsAgents.preferences")} className={settingsSection}>
       <SettingsGroup
         id="agent-access"
-        title="Agent access"
-        keywords="mcp model context protocol claude code codex cursor agent automation api local server"
+        title={t("settingsAgents.agentAccess")}
+        keywords={t("settingsAgents.accessKeywords")}
       >
         <SettingToggle
-          label="Let agents use this workspace"
-          detail="Runs a local MCP server that coding agents such as Claude Code connect to. They can read and organise notes, tasks and databases while Skriuw is open. Deleting only moves things to the trash, and locked notes stay closed to them."
+          label={t("settingsAgents.letAgents")}
+          detail={t("settingsAgents.letAgentsDetail")}
           checked={status.enabled}
           disabled={busy}
           onChange={(enabled) => apply(() => configureAgentServer(enabled, status.port))}
         />
-        <SettingsRow label="Status" detail={statusText(status)} />
-        <SettingsRow label="Port" detail="Agents connect to this port on 127.0.0.1.">
+        <SettingsRow label={t("settingsAgents.status")} detail={statusText(status)} />
+        <SettingsRow label={t("settingsAgents.port")} detail={t("settingsAgents.portDetail")}>
           <input
-            aria-label="Agent access port"
+            aria-label={t("settingsAgents.portLabel")}
             className={`${settingsTextInput} w-24`}
             inputMode="numeric"
             value={port}
@@ -132,40 +138,40 @@ export function AgentsSection() {
       {status.enabled && (
         <SettingsGroup
           id="agent-connect"
-          title="Connect an agent"
-          keywords="token bearer config json"
+          title={t("settingsAgents.connectAgent")}
+          keywords={t("settingsAgents.connectKeywords")}
         >
           <SettingsRow
-            label="Claude Code"
-            detail="Run this once in a terminal."
+            label={t("settingsAgents.claudeCode")}
+            detail={t("settingsAgents.runOnce")}
             stack
             notes={<pre className={codeBlock}>{claudeCodeCommand(status)}</pre>}
           >
             <button
               type="button"
               className={settingsButton}
-              onClick={() => copy(claudeCodeCommand(status), "the Claude Code command")}
+              onClick={() => copy(claudeCodeCommand(status), t("settingsAgents.claudeCommand"))}
             >
-              Copy command
+              {t("settingsAgents.copyCommand")}
             </button>
           </SettingsRow>
           <SettingsRow
-            label="Other MCP clients"
-            detail="Add this entry to the client's MCP configuration. It uses the Streamable HTTP transport with a bearer token."
+            label={t("settingsAgents.otherClients")}
+            detail={t("settingsAgents.otherClientsDetail")}
             stack
             notes={<pre className={codeBlock}>{mcpClientConfig(status)}</pre>}
           >
             <button
               type="button"
               className={settingsButton}
-              onClick={() => copy(mcpClientConfig(status), "the MCP configuration")}
+              onClick={() => copy(mcpClientConfig(status), t("settingsAgents.mcpConfiguration"))}
             >
-              Copy configuration
+              {t("settingsAgents.copyConfiguration")}
             </button>
           </SettingsRow>
           <SettingsRow
-            label="Access token"
-            detail="Anyone with this token and access to this computer can change your workspace. A new token disconnects every agent set up with the old one."
+            label={t("settingsAgents.accessToken")}
+            detail={t("settingsAgents.accessTokenDetail")}
             notes={<span className={`${settingsRowDescription} font-mono break-all`}>{token}</span>}
           >
             <span className="flex flex-wrap items-center justify-end gap-1.5">
@@ -174,22 +180,22 @@ export function AgentsSection() {
                 className={settingsButton}
                 onClick={() => setRevealed(!revealed)}
               >
-                {revealed ? "Hide" : "Show"}
+                {revealed ? t("settingsAgents.hide") : t("settingsAgents.show")}
               </button>
               <button
                 type="button"
                 className={settingsButton}
-                onClick={() => copy(status.token, "the token")}
+                onClick={() => copy(status.token, t("settingsAgents.theToken"))}
               >
-                Copy
+                {t("settingsAgents.copy")}
               </button>
               <InlineConfirm
-                confirmLabel="Replace token"
-                message="Connected agents stop working."
+                confirmLabel={t("settingsAgents.replaceToken")}
+                message={t("settingsAgents.agentsStop")}
                 onConfirm={() => apply(rotateAgentServerToken)}
                 renderIdle={(arm) => (
                   <button type="button" className={settingsButton} disabled={busy} onClick={arm}>
-                    New token
+                    {t("settingsAgents.newToken")}
                   </button>
                 )}
               />
@@ -199,20 +205,20 @@ export function AgentsSection() {
       )}
       <SettingsGroup
         id="web-clipper"
-        title="Web clipper"
-        keywords="browser extension clip save page chrome firefox"
+        title={t("settingsAgents.webClipper")}
+        keywords={t("settingsAgents.clipperKeywords")}
       >
         <SettingToggle
-          label="Let the web clipper add notes"
-          detail="The Skriuw Web Clipper browser extension sends pages to this computer on the same port, while Skriuw is open. It can only add notes. It cannot read or change anything."
+          label={t("settingsAgents.letClipper")}
+          detail={t("settingsAgents.letClipperDetail")}
           checked={status.clipperEnabled}
           disabled={busy}
           onChange={(enabled) => apply(() => configureWebClipper(enabled))}
         />
         {status.clipperEnabled && (
           <SettingsRow
-            label="Clipper token"
-            detail="Paste this into the extension's options, with the port above."
+            label={t("settingsAgents.clipperToken")}
+            detail={t("settingsAgents.clipperTokenDetail")}
             notes={
               <span className={`${settingsRowDescription} font-mono break-all`}>{clipToken}</span>
             }
@@ -223,22 +229,22 @@ export function AgentsSection() {
                 className={settingsButton}
                 onClick={() => setClipRevealed(!clipRevealed)}
               >
-                {clipRevealed ? "Hide" : "Show"}
+                {clipRevealed ? t("settingsAgents.hide") : t("settingsAgents.show")}
               </button>
               <button
                 type="button"
                 className={settingsButton}
-                onClick={() => copy(status.clipToken, "the clipper token")}
+                onClick={() => copy(status.clipToken, t("settingsAgents.theClipperToken"))}
               >
-                Copy
+                {t("settingsAgents.copy")}
               </button>
               <InlineConfirm
-                confirmLabel="Replace token"
-                message="The extension stops working until you paste the new one."
+                confirmLabel={t("settingsAgents.replaceToken")}
+                message={t("settingsAgents.extensionStops")}
                 onConfirm={() => apply(rotateWebClipToken)}
                 renderIdle={(arm) => (
                   <button type="button" className={settingsButton} disabled={busy} onClick={arm}>
-                    New token
+                    {t("settingsAgents.newToken")}
                   </button>
                 )}
               />

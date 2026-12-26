@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useContext, useLayoutEffect, useRef } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import { cn } from "@skriuw/shared/helpers/cn";
@@ -133,10 +134,11 @@ export function SettingsGroup({ id, title, hint, preview, tone, children }: Grou
 }
 
 function ChangedDot({ changed }: { changed: boolean }) {
+  const t = useT();
   return (
     <span
       aria-hidden="true"
-      title="Changed from default"
+      title={t("settings.changedFromDefault")}
       className={cn(
         "size-[5px] flex-none rounded-full bg-accent-ink transition-opacity duration-150",
         changed ? "opacity-100" : "opacity-0",

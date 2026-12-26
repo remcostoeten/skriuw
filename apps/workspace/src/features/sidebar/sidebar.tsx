@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { useMediaQuery } from "@/shared/viewport/use-media-query";
@@ -57,6 +58,7 @@ function selectShowTreeGuides(state: RendererState) {
 }
 
 export const Sidebar = memo(function Sidebar({ store, onOpenCommandPalette }: Props) {
+  const t = useT();
   const visibleIds = useRendererSelector(store, selectVisibleIds, sameIdList);
   const pinnedIds = useRendererSelector(store, selectPinnedIds, sameIdList);
   const compactSidebar = useRendererSelector(store, selectCompactSidebar);
@@ -120,7 +122,7 @@ export const Sidebar = memo(function Sidebar({ store, onOpenCommandPalette }: Pr
   return (
     <aside
       ref={asideRef}
-      aria-label="Sidebar"
+      aria-label={t("sidebar.sidebar")}
       className={`flex h-full min-w-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground${effectiveCompact ? " sidebar-compact" : ""}${touchRows ? " sidebar-touch" : ""}${showTreeGuides ? " sidebar-guides" : ""}`}
     >
       <div

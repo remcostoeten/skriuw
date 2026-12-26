@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useState } from "react";
 import {
   configureQuickAddShortcut,
@@ -13,6 +14,7 @@ import {
 } from "@/shared/ui/settings-controls";
 
 export function QuickAddShortcut() {
+  const t = useT();
   const [status, setStatus] = useState<QuickAddStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,13 +40,17 @@ export function QuickAddShortcut() {
   const problem = error ?? status?.problem ?? null;
 
   return (
-    <SettingsGroup id="quick-add" title="Quick add task" keywords="global shortcut hotkey capture">
+    <SettingsGroup
+      id="quick-add"
+      title={t("settingsAppearance.quickAddTask")}
+      keywords={t("settingsAppearance.quickAddKeywords")}
+    >
       {status?.available === true ? (
         <>
           <SettingsRow
             as="label"
-            label="System wide shortcut"
-            detail="Opens a small window for a new task without bringing Skriuw forward."
+            label={t("settingsAppearance.systemShortcut")}
+            detail={t("settingsAppearance.systemShortcutDetail")}
           >
             <input
               type="checkbox"
@@ -54,11 +60,14 @@ export function QuickAddShortcut() {
               onChange={(event) => configure(event.currentTarget.checked, status.accelerator)}
             />
           </SettingsRow>
-          <SettingsRow label="Keys" detail="For example CommandOrControl+Alt+T.">
+          <SettingsRow
+            label={t("settingsAppearance.keys")}
+            detail={t("settingsAppearance.keysExample")}
+          >
             <input
               key={status.accelerator}
               type="text"
-              aria-label="Quick add keys"
+              aria-label={t("settingsAppearance.quickAddKeys")}
               spellCheck={false}
               autoComplete="off"
               className={settingsTextInput}
@@ -75,8 +84,8 @@ export function QuickAddShortcut() {
         </>
       ) : null}
       <SettingsRow
-        label="Command line"
-        detail="Run this from your own system shortcut. Add the title after it to skip the window."
+        label={t("settingsAppearance.commandLine")}
+        detail={t("settingsAppearance.commandLineDetail")}
         stack
       >
         <code className={settingsRowDetail}>{status?.command ?? "skriuw --quick-add"}</code>

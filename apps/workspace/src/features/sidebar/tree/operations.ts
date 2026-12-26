@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { moveNode, restoreSubtree, trashSubtrees } from "@/features/notes/operations";
 import {
   formatFolderStructure,
@@ -113,13 +114,15 @@ export function trashSelectedNodes(store: RendererStore, id: string): void {
   if (first === undefined) {
     return;
   }
-  const title = store.getState().nodes.get(first)?.title ?? "Untitled";
+  const title = store.getState().nodes.get(first)?.title ?? t("shell.untitled");
   trashSubtrees(store, roots);
   showToast({
     message:
-      roots.length === 1 ? `Moved “${title}” to trash` : `Moved ${roots.length} items to trash`,
+      roots.length === 1
+        ? t("sidebar.movedToTrash", { title })
+        : t("sidebar.movedItemsToTrash", { count: roots.length }),
     action: {
-      label: "Undo",
+      label: t("sidebar.undo"),
       run: () => {
         for (const rootId of roots) {
           restoreSubtree(store, rootId);
@@ -139,13 +142,16 @@ export function copyFolderStructure(
   if (text === null) {
     return;
   }
-  const noun = format === "json" ? "JSON" : "file tree";
+  const noun = format === "json" ? "JSON" : t("sidebar.fileTree");
   void navigator.clipboard
     ?.writeText(text)
-    .then(() => showToast({ message: `Copied folder as ${noun}` }))
+    .then(() => showToast({ message: t("sidebar.copiedFolderAs", { noun }) }))
     .catch((error: unknown) =>
       showToast({
-        message: `Could not copy ${noun}: ${error instanceof Error ? error.message : String(error)}`,
+        message: t("sidebar.copyFailed", {
+          noun,
+          error: error instanceof Error ? error.message : String(error),
+        }),
       }),
     );
 }

@@ -1,9 +1,9 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useState } from "react";
 import { accountLifecycle } from "@/features/auth/account-lifecycle";
 import { exportWorkspaceArchive, pickDirectory } from "@/platform/runtime/commands";
 import { isBrowserRuntime } from "@/platform/runtime/runtime";
 import { SettingsRow, settingsButton, settingsRowDescription } from "@/shared/ui/settings-controls";
-import { settingsCopy } from "@/shared/ui/settings-copy";
 
 type Props = {
   disabled: boolean;
@@ -11,6 +11,7 @@ type Props = {
 
 /** A copy of the open workspace, offered where the account is about to be erased. */
 export function ExportBeforeDelete({ disabled }: Props) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -22,14 +23,16 @@ export function ExportBeforeDelete({ disabled }: Props) {
     setError(null);
     try {
       // The app's own export folder is erased with the account, so desktop asks for another.
-      const targetDir = browser ? null : await pickDirectory("Save a copy before deleting");
+      const targetDir = browser
+        ? null
+        : await pickDirectory(t("settingsAccount.saveCopyBeforeDelete"));
       if (!browser && targetDir === null) return;
       await accountLifecycle().flushPendingWork();
       const report = await exportWorkspaceArchive(targetDir ?? undefined);
       setSaved(
         targetDir === null
-          ? `Downloaded ${report.fileName}.`
-          : `Saved ${report.fileName} to ${targetDir}.`,
+          ? t("settingsAccount.downloadedFile", { fileName: report.fileName })
+          : t("settingsAccount.savedFile", { fileName: report.fileName, targetDir }),
       );
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
@@ -40,11 +43,11 @@ export function ExportBeforeDelete({ disabled }: Props) {
 
   return (
     <SettingsRow
-      label={settingsCopy.account.exportACopyFirst}
+      label={t("settingsAccount.exportACopyFirst")}
       detail={
         browser
-          ? settingsCopy.account.downloadsNotesAndSettingsWithout
-          : settingsCopy.account.savesTheOpenWorkspaceToAFolder
+          ? t("settingsAccount.downloadsNotesAndSettingsWithout")
+          : t("settingsAccount.savesTheOpenWorkspaceToAFolder")
       }
       notes={
         error ? (
@@ -65,7 +68,7 @@ export function ExportBeforeDelete({ disabled }: Props) {
         aria-busy={busy}
         onClick={() => void exportCopy()}
       >
-        {busy ? "Exporting…" : "Export…"}
+        {busy ? t("settingsAccount.exporting") : t("settingsAccount.export")}
       </button>
     </SettingsRow>
   );

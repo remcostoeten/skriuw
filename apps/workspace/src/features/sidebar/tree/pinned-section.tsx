@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { memo, useMemo } from "react";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { FolderIcon, PinIcon } from "@/shared/icons/static";
@@ -11,9 +12,10 @@ type PinnedSectionProps = {
 };
 
 export function PinnedSection({ store, ids, onSelect }: PinnedSectionProps) {
+  const t = useT();
   return (
-    <section className="shrink-0" aria-label="Pinned">
-      <SectionLabel label="Pinned" count={ids.length} />
+    <section className="shrink-0" aria-label={t("sidebar.pinned")}>
+      <SectionLabel label={t("sidebar.pinned")} count={ids.length} />
       <div className="max-h-[148px] overflow-y-auto px-1.5 pb-1" role="list">
         {ids.map((id) => (
           <PinnedRow key={id} store={store} id={id} onSelect={onSelect} />

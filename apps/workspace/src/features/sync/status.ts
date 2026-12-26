@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { BrowserSyncProgress } from "@/platform/browser/sync-events";
 import type { WorkspaceSyncStatus } from "@skriuw/renderer-core/bridge/port";
 import { formatByteSize } from "@/shared/format/bytes";
@@ -26,23 +27,23 @@ export function sameSyncStatus(left: WorkspaceSyncStatus, right: WorkspaceSyncSt
 export function syncDescription(status: WorkspaceSyncStatus, browser: boolean): string {
   switch (status.state) {
     case "localOnly":
-      return "Connecting to your cloud workspace. Sync retries automatically while you are signed in.";
+      return t("settingsAccount.syncConnecting");
     case "connecting":
-      return "Connecting this device…";
+      return t("settingsAccount.syncConnectingDevice");
     case "upToDate":
-      return "Up to date with your cloud workspace.";
+      return t("settingsAccount.syncUpToDate");
     case "pending":
-      return "Local changes are waiting to upload.";
+      return t("settingsAccount.syncPending");
     case "offline":
-      return "Offline. Changes stay on this device and sync retries automatically.";
+      return t("settingsAccount.syncOffline");
     case "authenticationRequired":
       return browser
-        ? "Your cloud session ended. You need to sign in again to reconnect."
-        : "Sign in again to reconnect this device.";
+        ? t("settingsAccount.syncSessionEnded")
+        : t("settingsAccount.syncSignInReconnect");
     case "rehydrating":
-      return "Rebuilding this device from your cloud workspace…";
+      return t("settingsAccount.syncRebuilding");
     case "retrying":
-      return "Cloud is temporarily unavailable. Sync retries automatically.";
+      return t("settingsAccount.syncUnavailable");
     case "blocked":
       return blockedStateText(status.reason);
   }
@@ -62,23 +63,23 @@ export function syncDetail(status: WorkspaceSyncStatus): string | null {
 export function syncSummary(status: WorkspaceSyncStatus): string {
   switch (status.state) {
     case "localOnly":
-      return "Sync not connected";
+      return t("settingsAccount.summaryNotConnected");
     case "connecting":
-      return "Connecting…";
+      return t("settingsAccount.summaryConnecting");
     case "upToDate":
-      return "All changes synced";
+      return t("settingsAccount.summarySynced");
     case "pending":
-      return "Uploading changes…";
+      return t("settingsAccount.summaryUploading");
     case "offline":
-      return "Offline, changes stay local";
+      return t("settingsAccount.summaryOffline");
     case "authenticationRequired":
-      return "Sign in again to sync";
+      return t("settingsAccount.summarySignIn");
     case "rehydrating":
-      return "Rebuilding from the cloud…";
+      return t("settingsAccount.summaryRebuilding");
     case "retrying":
-      return "Cloud unavailable, retrying…";
+      return t("settingsAccount.summaryUnavailable");
     case "blocked":
-      return "Sync stopped, changes blocked";
+      return t("settingsAccount.summaryBlocked");
   }
 }
 
@@ -97,20 +98,32 @@ export function syncProgressVisible(status: WorkspaceSyncStatus, connectPending:
 }
 
 const PROGRESS_PHASE_LABELS: Record<BrowserSyncProgress["phase"], string> = {
-  hydrating: "Setting up this device from your cloud workspace",
-  downloading: "Downloading changes",
-  uploading: "Uploading changes",
+  get hydrating() {
+    return t("settingsAccount.progressHydrating");
+  },
+  get downloading() {
+    return t("settingsAccount.progressDownloading");
+  },
+  get uploading() {
+    return t("settingsAccount.progressUploading");
+  },
 };
 
 /** Screen-reader-friendly text for one browser sync progress notification. */
 export function syncProgressText(progress: BrowserSyncProgress): string {
   const bytes =
     progress.expectedBytes !== null
-      ? `${formatByteSize(progress.transferredBytes)} of ${formatByteSize(progress.expectedBytes)}`
+      ? t("settingsAccount.progressBytes", {
+          transferred: formatByteSize(progress.transferredBytes),
+          expected: formatByteSize(progress.expectedBytes),
+        })
       : formatByteSize(progress.transferredBytes);
   const chunks =
     progress.expectedChunks !== null
-      ? `${progress.transferredChunks} of ${progress.expectedChunks} chunks`
-      : `${progress.transferredChunks} chunk${progress.transferredChunks === 1 ? "" : "s"}`;
+      ? t("settingsAccount.progressChunks", {
+          transferred: progress.transferredChunks,
+          expected: progress.expectedChunks,
+        })
+      : t("settingsAccount.chunkCount", { count: progress.transferredChunks });
   return `${PROGRESS_PHASE_LABELS[progress.phase]}: ${bytes} (${chunks}).`;
 }

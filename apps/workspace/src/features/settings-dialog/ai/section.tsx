@@ -1,4 +1,4 @@
-import { settingsCopy } from "@/shared/ui/settings-copy";
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { openExternalUrl } from "@/platform/runtime/external-links";
 import type { LocalAiModel, LocalAiProgress, LocalAiStatus } from "@/contracts/ai";
@@ -67,6 +67,7 @@ function selectWorkspaceSettings(state: RendererState) {
 }
 
 export function AiSection({ store, signal, onOpenPlayground }: Props) {
+  const t = useT();
   signal.throwIfAborted();
   const [status, setStatus] = useState<LocalAiStatus | null>(null);
   const [models, setModels] = useState<LocalAiModel[]>([]);
@@ -340,12 +341,12 @@ export function AiSection({ store, signal, onOpenPlayground }: Props) {
   }
 
   return (
-    <section aria-label="AI settings" className={settingsSection}>
+    <section aria-label={t("settingsAi.aiSettings")} className={settingsSection}>
       <SettingsGroup
         id="model"
-        title="Default model"
-        hint={settingsCopy.ai.noProcessOrNetworkWorkRuns}
-        keywords="model switcher playground prompt test"
+        title={t("settingsAi.defaultModel")}
+        hint={t("settingsAi.noProcessOrNetworkWorkRuns")}
+        keywords={t("settingsAi.defaultModelKeywords")}
       >
         <DefaultModelPicker
           groups={modelGroups}
@@ -353,23 +354,23 @@ export function AiSection({ store, signal, onOpenPlayground }: Props) {
           onSelect={(selection) => setAiModelSelection(store, selection)}
         />
         <SettingsRow
-          label={settingsCopy.ai.tryAPrompt}
-          detail={settingsCopy.ai.testTheSelectedModelWithoutChanging}
+          label={t("settingsAi.tryAPrompt")}
+          detail={t("settingsAi.testTheSelectedModelWithoutChanging")}
         >
           <button type="button" className={settingsButton} onClick={onOpenPlayground}>
-            Open playground
+            {t("settingsAi.openPlayground")}
           </button>
         </SettingsRow>
       </SettingsGroup>
       <SettingsGroup
         id="automation"
-        title="Automation"
-        hint={settingsCopy.ai.workTheDefaultModelDoesOn}
-        keywords="journal title titles automatic auto generate name entries background"
+        title={t("settingsAi.automation")}
+        hint={t("settingsAi.workTheDefaultModelDoesOn")}
+        keywords={t("settingsAi.automationKeywords")}
       >
         <SettingToggle
-          label={settingsCopy.ai.titleJournalEntriesAutomatically}
-          detail={settingsCopy.ai.namesPastEntriesThatHaveNo}
+          label={t("settingsAi.titleJournalEntriesAutomatically")}
+          detail={t("settingsAi.namesPastEntriesThatHaveNo")}
           checked={journalAutoTitles}
           onChange={(checked) =>
             updateSettings(store, {
@@ -381,9 +382,9 @@ export function AiSection({ store, signal, onOpenPlayground }: Props) {
       </SettingsGroup>
       <SettingsGroup
         id="local"
-        title="Local AI"
-        hint={settingsCopy.ai.runPrivateModelsOnThisDevice}
-        keywords="ollama local runtime models pull install"
+        title={t("settingsAi.localAi")}
+        hint={t("settingsAi.runPrivateModelsOnThisDevice")}
+        keywords={t("settingsAi.localAiKeywords")}
       >
         <OllamaRuntimeCard
           status={status}
@@ -430,9 +431,9 @@ export function AiSection({ store, signal, onOpenPlayground }: Props) {
       {remote.providers.length === 0 ? null : (
         <SettingsGroup
           id="remote"
-          title="Online providers"
-          hint={settingsCopy.ai.bringYourOwnApiKeyFor}
-          keywords="anthropic claude openai gpt chatgpt openrouter gemini groq deepseek kimi glm qwen remote api key provider"
+          title={t("settingsAi.onlineProviders")}
+          hint={t("settingsAi.bringYourOwnApiKeyFor")}
+          keywords={t("settingsAi.providersKeywords")}
         >
           <RemoteProvidersPanel
             providers={remote.providers}
@@ -458,9 +459,9 @@ export function AiSection({ store, signal, onOpenPlayground }: Props) {
       )}
       <SettingsGroup
         id="prompts"
-        title="Writing prompts"
-        hint={settingsCopy.ai.customizeTheInstructionsBehindEachWriting}
-        keywords="prompt library built-in custom system prompt rewrite improve grammar shorten lengthen tone simplify translate summarize title outline continue"
+        title={t("settingsAi.writingPrompts")}
+        hint={t("settingsAi.customizeTheInstructionsBehindEachWriting")}
+        keywords={t("settingsAi.promptsKeywords")}
       >
         <PromptLibraryPanel
           entries={promptEntries}
@@ -480,9 +481,9 @@ export function AiSection({ store, signal, onOpenPlayground }: Props) {
       </SettingsGroup>
       <SettingsGroup
         id="usage"
-        title={settingsCopy.ai.historyAndUsage}
-        hint={settingsCopy.ai.reviewLocalRunHistoryTokenCounts}
-        keywords="usage history runs tokens token count cost spend estimate retention prune clear"
+        title={t("settingsAi.historyAndUsage")}
+        hint={t("settingsAi.reviewLocalRunHistoryTokenCounts")}
+        keywords={t("settingsAi.usageKeywords")}
       >
         <AiUsagePanel signal={signal} />
       </SettingsGroup>

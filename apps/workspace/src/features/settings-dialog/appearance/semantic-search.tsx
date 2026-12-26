@@ -1,3 +1,5 @@
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useState } from "react";
 import {
   configureSemanticSearch,
@@ -16,11 +18,15 @@ import {
 const REFRESH_MS = 2_000;
 
 function progress(status: SemanticSearchStatus): string {
-  const counted = `${status.indexed} of ${status.total} notes indexed`;
-  return status.indexing ? `${counted}, working` : counted;
+  const counted = t("settingsAppearance.indexedNotes", {
+    indexed: status.indexed,
+    total: status.total,
+  });
+  return status.indexing ? t("settingsAppearance.indexingProgress", { counted }) : counted;
 }
 
 export function SemanticSearchSettings() {
+  const t = useT();
   const [status, setStatus] = useState<SemanticSearchStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const enabled = status?.enabled ?? false;
@@ -52,13 +58,13 @@ export function SemanticSearchSettings() {
   return (
     <SettingsGroup
       id="semantic-search"
-      title="Semantic search"
-      keywords="embeddings ollama meaning similar related local model"
+      title={t("settingsAppearance.semanticSearch")}
+      keywords={t("settingsAppearance.semanticKeywords")}
     >
       <SettingsRow
         as="label"
-        label="Search by meaning"
-        detail="Adds similar notes to the command palette. A local Ollama model reads your notes on this computer; locked notes are never read, and nothing is sent or synced."
+        label={t("settingsAppearance.searchByMeaning")}
+        detail={t("settingsAppearance.searchByMeaningDetail")}
       >
         <input
           type="checkbox"
@@ -73,13 +79,13 @@ export function SemanticSearchSettings() {
       </SettingsRow>
       {status !== null ? (
         <SettingsRow
-          label="Embedding model"
-          detail="An Ollama model that is already installed, such as nomic-embed-text."
+          label={t("settingsAppearance.embeddingModel")}
+          detail={t("settingsAppearance.embeddingModelDetail")}
         >
           <input
             key={status.model}
             type="text"
-            aria-label="Embedding model"
+            aria-label={t("settingsAppearance.embeddingModel")}
             spellCheck={false}
             autoComplete="off"
             className={settingsTextInput}
@@ -97,13 +103,13 @@ export function SemanticSearchSettings() {
         </SettingsRow>
       ) : null}
       {status?.enabled ? (
-        <SettingsRow label="Index" detail={progress(status)}>
+        <SettingsRow label={t("settingsAppearance.index")} detail={progress(status)}>
           <button
             type="button"
             className={settingsButton}
             onClick={() => apply(rebuildSemanticIndex())}
           >
-            Rebuild
+            {t("settingsAppearance.rebuild")}
           </button>
         </SettingsRow>
       ) : null}

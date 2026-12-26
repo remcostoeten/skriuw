@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { listenForSyncedWorkspaceChanges } from "@/features/sync/live-workspace";
 import { bindPropagationTriggers } from "@/features/sync/propagation-triggers";
 import { createSyncReconciler } from "@/features/sync/reconcile";
@@ -47,8 +48,8 @@ export async function listenForSyncChanges(): Promise<SyncStartup> {
         onError: (error) => console.error("synced workspace reconciliation failed", error),
         onRecoveryNeeded: () =>
           showToast({
-            message: "Synced changes could not refresh. Retry to update this view.",
-            action: { label: "Retry refresh", run: () => reconciler?.retry() },
+            message: t("shell.syncRefreshFailed"),
+            action: { label: t("shell.retryRefresh"), run: () => reconciler?.retry() },
             durationMs: 60_000,
           }),
       });

@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { UpdatePill } from "@/features/updates/update-pill";
 import {
   Suspense,
@@ -127,6 +128,7 @@ type DatabaseRouteProps = Props & {
  * view. Opening a note from the sidebar leaves the board for that note.
  */
 function DatabaseRoute({ store, sidebarOpen, onToggleSidebar }: DatabaseRouteProps) {
+  const t = useT();
   const folderId = useRouteFocus();
   const toggleHint = useShortcutHints(store, DATABASE_SHORTCUT_IDS).toggleSidebar;
   useEffect(
@@ -143,12 +145,12 @@ function DatabaseRoute({ store, sidebarOpen, onToggleSidebar }: DatabaseRoutePro
       folderId={folderId}
       windowControls={<WindowControls className="absolute right-0 top-0" />}
       sidebarToggle={
-        <Tooltip label="Toggle sidebar" side="bottom" shortcut={toggleHint}>
+        <Tooltip label={t("shell.toggleSidebar")} side="bottom" shortcut={toggleHint}>
           <button
             type="button"
             onClick={onToggleSidebar}
             className={toolbarIconButtonClass}
-            aria-label="Toggle sidebar"
+            aria-label={t("shell.toggleSidebar")}
             aria-expanded={sidebarOpen}
           >
             <PanelLeftIcon size={16} />
@@ -181,6 +183,7 @@ const TOOLBAR_SHORTCUT_IDS = [
 ] as const;
 
 function WorkspaceShell({ store }: Props) {
+  const t = useT();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SectionId>("appearance");
@@ -378,6 +381,7 @@ function WorkspaceShell({ store }: Props) {
       openSettingsAt,
       openSignIn,
       store,
+      t,
       toggleFocusMode,
       toggleMetadata,
       toggleOnScreenKeyboard,
@@ -567,7 +571,7 @@ function WorkspaceShell({ store }: Props) {
         {mode === "full" && !focusActive && routeHasSidebar(route) ? (
           <PanelResizeHandle
             side="left"
-            label="Resize sidebar"
+            label={t("shell.resizeSidebar")}
             bounds={SIDEBAR_RESIZE_BOUNDS}
             width={sidebarWidth}
             collapsed={!sidebarOpen}
@@ -582,7 +586,7 @@ function WorkspaceShell({ store }: Props) {
         {mode === "full" && !focusActive && route === "notes" ? (
           <PanelResizeHandle
             side="right"
-            label="Resize metadata panel"
+            label={t("shell.resizeMetadata")}
             bounds={METADATA_RESIZE_BOUNDS}
             width={metadataWidth}
             collapsed={!metadataOpen}
@@ -625,7 +629,7 @@ function WorkspaceShell({ store }: Props) {
             >
               <div data-tauri-drag-region className="flex min-w-0 items-center gap-1">
                 <Tooltip
-                  label="Toggle sidebar"
+                  label={t("shell.toggleSidebar")}
                   side="bottom"
                   shortcut={shortcutHints.toggleSidebar}
                 >
@@ -633,7 +637,7 @@ function WorkspaceShell({ store }: Props) {
                     type="button"
                     onClick={() => toggleSidebar(true)}
                     className={toolbarIconButtonClass}
-                    aria-label="Toggle sidebar"
+                    aria-label={t("shell.toggleSidebar")}
                     aria-expanded={sidebarOpen}
                   >
                     <AppIcon name="toggle-sidebar" size={16} />
@@ -641,7 +645,7 @@ function WorkspaceShell({ store }: Props) {
                 </Tooltip>
                 {mode === "compact" && (
                   <Tooltip
-                    label="Search"
+                    label={t("shell.search")}
                     side="bottom"
                     shortcut={shortcutHints.toggleCommandPalette}
                   >
@@ -649,7 +653,7 @@ function WorkspaceShell({ store }: Props) {
                       type="button"
                       onClick={openPalette}
                       className={toolbarIconButtonClass}
-                      aria-label="Search"
+                      aria-label={t("shell.search")}
                     >
                       <AppIcon name="search" size={16} />
                     </button>
@@ -670,19 +674,23 @@ function WorkspaceShell({ store }: Props) {
                 data-tauri-drag-region
                 className="flex min-w-0 items-center justify-end gap-1 has-[[data-update-pill]]:min-w-max"
               >
-                <Tooltip label="Find in note" side="bottom" shortcut={shortcutHints.findInNote}>
+                <Tooltip
+                  label={t("shell.findInNote")}
+                  side="bottom"
+                  shortcut={shortcutHints.findInNote}
+                >
                   <button
                     type="button"
                     onClick={openEditorSearch}
                     disabled={!hasActiveNote}
                     className={toolbarIconButtonClass}
-                    aria-label="Find in note"
+                    aria-label={t("shell.findInNote")}
                   >
                     <AppIcon name="find-in-note" size={16} />
                   </button>
                 </Tooltip>
                 <Tooltip
-                  label="Toggle metadata"
+                  label={t("shell.toggleMetadata")}
                   side="bottom"
                   shortcut={shortcutHints.toggleMetadata}
                 >
@@ -690,7 +698,7 @@ function WorkspaceShell({ store }: Props) {
                     type="button"
                     onClick={() => toggleMetadata(true)}
                     className={toolbarIconButtonClass}
-                    aria-label="Toggle metadata"
+                    aria-label={t("shell.toggleMetadata")}
                     aria-expanded={metadataOpen}
                   >
                     <AppIcon name="toggle-metadata" size={16} />
@@ -816,7 +824,7 @@ function WorkspaceShell({ store }: Props) {
         <MobileSheet
           side="left"
           open={sidebarSheetOpen}
-          label={route === "calendar" ? "Calendar" : "Notes"}
+          label={route === "calendar" ? t("navigation.calendar") : t("navigation.notes")}
           onClose={() => setSidebarOpen(false)}
         >
           {sidebarContent}
@@ -826,7 +834,7 @@ function WorkspaceShell({ store }: Props) {
         <MobileSheet
           side="right"
           open={metadataSheetOpen}
-          label="Note details"
+          label={t("shell.noteDetails")}
           onClose={() => setMetadataOpen(false)}
         >
           <MetadataPanel store={store} />

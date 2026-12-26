@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { WorkspaceEncryptionState } from "@/platform/runtime/commands";
 import type { WorkspaceSyncStatus } from "@skriuw/renderer-core/bridge/port";
 
@@ -44,15 +45,15 @@ export function encryptionKeyRequired(status: WorkspaceSyncStatus): boolean {
 export function encryptionDescription(stage: EncryptionStage): string {
   switch (stage) {
     case "unlinked":
-      return "Connect this workspace to Skriuw cloud to encrypt what it uploads.";
+      return t("settingsAccount.encryptionConnectFirst");
     case "off":
-      return "Your cloud copy is readable by the sync service. Encrypt it so that only your devices can open it.";
+      return t("settingsAccount.encryptionReadable");
     case "revealed":
-      return "Write this code down now. You need it to open your cloud copy on another device, and it is never shown again.";
+      return t("settingsAccount.encryptionWriteDown");
     case "on":
-      return "Note titles, bodies, tags, people and media are encrypted before they leave this device. If you lose the recovery code and every device that holds the key, the synced content cannot be recovered by anyone.";
+      return t("settingsAccount.encryptionActive");
     case "locked":
-      return "This workspace is encrypted with a key this device does not hold. Enter its recovery code to keep syncing here.";
+      return t("settingsAccount.encryptionLocked");
   }
 }
 

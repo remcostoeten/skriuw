@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { attachmentType } from "@/platform/browser/media-types";
 import type { MediaBlobPayload } from "@/platform/ports/media";
 import type { MediaMetadata, WorkspaceImage } from "@skriuw/renderer-core/contracts/workspace";
@@ -59,7 +60,7 @@ export function imageFormatLabel(mimeType: string): string {
   return (
     FORMAT_LABELS[mimeType] ??
     attachmentType(mimeType)?.label ??
-    (isVideoMime(mimeType) ? "Video" : "Image")
+    (isVideoMime(mimeType) ? t("settingsMedia.video") : t("settingsMedia.image"))
   );
 }
 
@@ -108,7 +109,7 @@ export function projectMediaLibrary(
     if (inlineCount > 0) {
       addUsage(perHash, {
         noteId: image.noteId,
-        title: node?.title ?? "Untitled note",
+        title: node?.title ?? t("settingsMedia.untitledNote"),
         count: inlineCount,
         surface,
         placement: "inline",
@@ -234,16 +235,20 @@ export function countUnusedMedia(entries: readonly MediaLibraryEntry[]): number 
 
 export function describeMediaUsage(entry: MediaLibraryEntry): string {
   if (entry.usages.length === 0) {
-    return "Not used in any note";
+    return t("settingsMedia.notUsed");
   }
   const references = entry.usages.reduce((total, usage) => total + usage.count, 0);
   const shown = entry.usages
     .slice(0, 3)
     .map((usage) => `${usage.title} (${usage.placement})`)
     .join(", ");
-  const more = entry.usages.length > 3 ? ` and ${entry.usages.length - 3} more` : "";
-  const times = references === 1 ? "once" : `${references} times`;
-  return `Used ${times} in ${shown}${more}`;
+  const more =
+    entry.usages.length > 3 ? t("settingsMedia.andMore", { count: entry.usages.length - 3 }) : "";
+  const times =
+    references === 1
+      ? t("settingsMedia.once")
+      : t("settingsMedia.timesUsed", { count: references });
+  return t("settingsMedia.usedIn", { times, shown, more });
 }
 
 /**

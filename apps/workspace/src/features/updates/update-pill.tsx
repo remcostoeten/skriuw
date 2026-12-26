@@ -1,26 +1,32 @@
+import { useT } from "@/shared/i18n/use-t";
 import { memo, useSyncExternalStore } from "react";
 import { updateState } from "@/features/updates/update-state";
 import { showToast } from "@/shared/ui/toast";
 
 export const UpdatePill = memo(function UpdatePill() {
+  const t = useT();
   const snapshot = useSyncExternalStore(updateState.subscribe, updateState.getSnapshot);
   if (!snapshot) return null;
   const { update, applying } = snapshot;
   const desktop = update.platform === "desktop";
-  const action = desktop ? "Restart to update" : "Reload to update";
-  const idleLabel = update.version ? `Update to ${update.version}` : action;
-  const label = applying ? (desktop ? "Restarting…" : "Reloading…") : idleLabel;
+  const action = desktop ? t("shell.restartToUpdate") : t("shell.reloadToUpdate");
+  const idleLabel = update.version ? t("shell.updateTo", { version: update.version }) : action;
+  const label = applying ? (desktop ? t("shell.restarting") : t("shell.reloading")) : idleLabel;
 
   return (
     <button
       type="button"
       data-update-pill
       disabled={applying}
-      aria-label={update.version && !applying ? `${action} to ${update.version}` : label}
+      aria-label={
+        update.version && !applying
+          ? t("shell.actionToVersion", { action, version: update.version })
+          : label
+      }
       onClick={() => {
         void updateState.apply().catch((error) => {
           showToast({
-            message: "Could not apply the update.",
+            message: t("shell.updateApplyFailed"),
             description: error instanceof Error ? error.message : String(error),
           });
         });

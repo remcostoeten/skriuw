@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { cn } from "@skriuw/shared/helpers/cn";
@@ -50,13 +51,14 @@ export function InlineConfirm({
   onConfirm,
   renderIdle,
   message,
-  cancelLabel = "Cancel",
+  cancelLabel,
   size = "md",
   className,
   armed: armedProp,
   onArmedChange,
   messagePlacement = "inline",
 }: Props) {
+  const t = useT();
   const [internalArmed, setInternalArmed] = useState(false);
   const armed = armedProp ?? internalArmed;
   const setArmed = onArmedChange ?? setInternalArmed;
@@ -123,7 +125,7 @@ export function InlineConfirm({
                 )}
                 onClick={() => setArmed(false)}
               >
-                {cancelLabel}
+                {cancelLabel ?? t("common.cancel")}
               </button>
               <button
                 ref={confirmRef}
