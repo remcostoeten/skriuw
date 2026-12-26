@@ -11,6 +11,7 @@ const ROUTE_NAMES: Record<AppRoute, string> = {
   tasks: "Tasks",
   database: "Database",
   media: "Media library",
+  graph: "Graph",
   "prompt-playground": "Prompt playground",
 };
 
