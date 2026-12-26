@@ -1,3 +1,4 @@
+import { appRouteHash } from "@skriuw/renderer-core/route/app-route";
 import { activateReference } from "../navigation/navigate";
 import type { RelationshipGraph } from "./model";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
@@ -197,6 +198,15 @@ export function RelationshipGraphView({ store, graph }: Props) {
           +{graph.hiddenCount} more relationships
         </p>
       )}
+      <button
+        type="button"
+        onClick={() => {
+          window.location.hash = appRouteHash("graph");
+        }}
+        className="mx-auto mt-1 block cursor-pointer rounded px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:text-foreground focus-visible:bg-muted focus-visible:outline-none"
+      >
+        Open full graph
+      </button>
     </section>
   );
 }

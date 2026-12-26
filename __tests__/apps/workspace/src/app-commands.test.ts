@@ -115,6 +115,7 @@ const REGISTERED_COMMAND_IDS = [
   "open-beside",
   "open-dictation-settings",
   "open-folder-database",
+  "open-graph-view",
   "open-settings",
   "open-space-0",
   "open-space-1",

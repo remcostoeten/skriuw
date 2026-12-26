@@ -60,6 +60,7 @@ import { useShortcutHints } from "@/commands/hints";
 import { replaceRouteHash, useAppRoute, useRouteFocus } from "@/shared/routing/app-route";
 import {
   CloudSignInDrawer,
+  GraphView,
   JournalAutoTitles,
   AiChatHost,
   RemoteSourceRefresher,
@@ -757,6 +758,11 @@ function WorkspaceShell({ store }: Props) {
         )}
         {route === "trash" && <TrashView store={store} />}
         {route === "media" && <MediaLibraryView store={store} />}
+        {route === "graph" && (
+          <Suspense fallback={null}>
+            <GraphView store={store} />
+          </Suspense>
+        )}
         {route === "prompt-playground" && (
           <AiOptInGate store={store}>
             {(signal) => (

@@ -25,6 +25,7 @@ const ROUTE_LABELS: Record<AppRoute, string> = {
   people: "People",
   database: "Database",
   media: "Media",
+  graph: "Graph",
   history: "History",
   trash: "Trash",
   "prompt-playground": "Prompt playground",

@@ -82,6 +82,7 @@ A rich text editor that saves plain Markdown, with a raw source view, Vim mode, 
   - Unlinked mentions list other notes that name the note's title as plain text, with the match highlighted in a snippet.
   - Enter opens the note at that spot. `L` or the Link button turns the mention into a note link by ID. "Link all" links every listed mention in one undoable step.
   - Matching is case-insensitive and whole-word. It skips code, links, URLs, and existing note links ([rules](specs/note-links.md#unlinked-mentions)).
+- **Workspace graph**: **Open graph view** in the command palette, or **Open full graph** under the local graph, draws every note with its links, tags and people at `#/graph`. It is laid out after the view opens, in short slices, and draws at most 500 items and 1,500 links, most connected first, with a notice when something is left out. Drag or use the arrow keys to move, scroll or use `+` and `-` to zoom, and open items from the filterable list beside it.
 
 ## Organizing
 

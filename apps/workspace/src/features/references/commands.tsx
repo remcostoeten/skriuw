@@ -18,6 +18,14 @@ export function referenceCommands(navigate: (route: AppRoute) => void): AppComma
       },
     },
     {
+      id: "open-graph-view",
+      label: "Open graph view",
+      group: "Actions",
+      keywords: ["graph", "links", "network", "map", "relationships"],
+      icon: <WaypointsIcon size={15} />,
+      run: () => navigate("graph"),
+    },
+    {
       id: "new-person",
       label: "New person",
       group: "Actions",

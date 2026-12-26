@@ -63,6 +63,12 @@ test("prompt playground has a dedicated hash route without sub-paths", () => {
   assert.equal(resolveRouteFocus("#/prompt-playground"), null);
 });
 
+test("the workspace graph has a dedicated hash route without sub-paths", () => {
+  assert.equal(resolveAppRoute("#/graph"), "graph");
+  assert.equal(resolveAppRoute("#/graph/extra"), "notes");
+  assert.equal(appRouteHash("graph"), "#/graph");
+});
+
 test("journal routes resolve with an optional day focus", () => {
   assert.equal(resolveAppRoute("#/journal"), "journal");
   assert.equal(resolveAppRoute("#/journal/2026-07-27"), "journal");

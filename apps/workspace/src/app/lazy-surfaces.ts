@@ -36,6 +36,11 @@ export const JournalAutoTitles = lazy(async () => {
   return { default: module.JournalAutoTitles };
 });
 
+export const GraphView = lazy(async () => {
+  const module = await import("@/features/graph/graph-view");
+  return { default: module.GraphView };
+});
+
 export const PromptPlaygroundView = lazy(async () => {
   const module = await loadPromptPlayground();
   return { default: module.PromptPlaygroundView };
