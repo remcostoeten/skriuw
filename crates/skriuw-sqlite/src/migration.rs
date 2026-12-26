@@ -566,7 +566,7 @@ mod tests {
             ),
             (
                 37,
-                "c720145ee4a0d55d4e47abc7897fd85ccee8d8a2aef050787e82fa9902acc0c9",
+                "9c80ce530734a0c42c5955d9ba951fadb9a0ea4ceeef6042e6d05678659106ff",
             ),
         ];
         assert_eq!(MIGRATIONS.len(), SHIPPED.len(), "append new checksums here");

@@ -1,4 +1,4 @@
-//! Storage for the semantic search projection (ADR-0092). Triggers from
+//! Storage for the semantic search projection (ADR-0091). Triggers from
 //! migration 0037 empty a note's rows when its text, title or seal changes.
 
 use std::collections::HashMap;

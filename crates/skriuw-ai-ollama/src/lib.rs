@@ -92,7 +92,7 @@ impl OllamaRuntime {
     }
 
     /// Embeds each input with a model on this machine, in order. Cloud models
-    /// are refused because they would send the text away. See ADR-0092.
+    /// are refused because they would send the text away. See ADR-0091.
     pub fn embed(&self, model: &str, inputs: &[String]) -> Result<Vec<Vec<f32>>, LocalAiError> {
         validate_model_name(model)?;
         if is_cloud_model(model) {

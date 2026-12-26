@@ -1,4 +1,4 @@
-# ADR-0091: A task reminder is a task record field that an older writer cannot clear
+# ADR-0090: A task reminder is a task record field that an older writer cannot clear
 
 - Status: accepted
 - Date: 2026-12-26

@@ -1,4 +1,4 @@
--- The semantic search projection (ADR-0092). Derived and local: it is never
+-- The semantic search projection (ADR-0091). Derived and local: it is never
 -- synced or exported, and it can be emptied and rebuilt at any time.
 CREATE TABLE note_embeddings (
     note_id TEXT NOT NULL REFERENCES workspace_nodes(id) ON DELETE CASCADE,

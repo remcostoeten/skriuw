@@ -1,4 +1,4 @@
-# ADR-0092: Semantic search is a local, opt-in projection built with Ollama
+# ADR-0091: Semantic search is a local, opt-in projection built with Ollama
 
 - Status: accepted
 - Date: 2026-12-26

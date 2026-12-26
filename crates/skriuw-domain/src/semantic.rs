@@ -1,5 +1,5 @@
 //! The semantic search projection: how a note's text is cut into pieces to
-//! embed and how two embeddings compare. See ADR-0092.
+//! embed and how two embeddings compare. See ADR-0091.
 
 /// Upper bound on the pieces embedded per note; the rest of a very long note is
 /// still found by full-text search.

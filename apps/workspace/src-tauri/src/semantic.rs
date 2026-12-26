@@ -1,4 +1,4 @@
-//! The background indexer and query path of semantic search (ADR-0092). Off
+//! The background indexer and query path of semantic search (ADR-0091). Off
 //! until a person turns it on, local to this machine, and never on a path a
 //! save or a navigation waits for.
 
