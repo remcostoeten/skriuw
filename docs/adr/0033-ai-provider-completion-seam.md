@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-08-16. Amended by [ADR-0087](0087-served-model-catalog.md): the
+Accepted, 2026-08-16. Amended by [ADR-0088](0088-served-model-catalog.md): the
 model catalog is also served, and model listings for consented providers refresh
 in the background while AI is on.
 

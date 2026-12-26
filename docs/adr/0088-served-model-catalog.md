@@ -1,4 +1,4 @@
-# ADR-0087: The model catalog is served and listings refresh themselves
+# ADR-0088: The model catalog is served and listings refresh themselves
 
 - Status: accepted
 - Date: 2026-12-26

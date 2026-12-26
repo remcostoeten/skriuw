@@ -1,4 +1,4 @@
-# ADR-0088: Chat over a note or folder, with full-text retrieval
+# ADR-0089: Chat over a note or folder, with full-text retrieval
 
 - Status: accepted
 - Date: 2026-12-26

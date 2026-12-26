@@ -40,7 +40,7 @@ export function refreshRemoteAiModels(providerId: string): Promise<RemoteAiModel
 
 /**
  * Fetches the served catalog and lists models for every provider that has a
- * key and current consent (ADR-0087). Only run while AI is on.
+ * key and current consent (ADR-0088). Only run while AI is on.
  */
 export function refreshRemoteAiSources(): Promise<RemoteAiSourceRefresh> {
   requireDesktop();

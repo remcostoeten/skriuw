@@ -380,7 +380,7 @@ pub struct RemoteAiSourceRefresh {
     provider_errors: Vec<AiProviderError>,
 }
 
-/// The background refresh (ADR-0087): the served catalog, then the listing of
+/// The background refresh (ADR-0088): the served catalog, then the listing of
 /// every provider that has a key and current consent. A failure is reported
 /// beside the directory and never blocks a run. The renderer only calls this
 /// while AI is on.
