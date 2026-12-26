@@ -1,5 +1,5 @@
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
-import { parseStoredDocument } from "@/features/editor/schema/stored-document";
+import { parseStoredDocument } from "@/features/editor/schema";
 import { saveBinaryFile, saveTextFile } from "@/platform/runtime/commands";
 import { showToast } from "@/shared/ui/toast";
 import { publishTransferReport, reportFailure } from "../dialogs/report";

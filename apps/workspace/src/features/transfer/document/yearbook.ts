@@ -7,7 +7,7 @@ import { selectJournalDays } from "@skriuw/renderer-core/journal/days";
 import { journalEntryMood } from "@skriuw/renderer-core/journal/entries";
 import { MOOD_LABELS, MOOD_LEVELS, type MoodLevel } from "@skriuw/renderer-core/journal/moods";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
-import { isReadableDocument, parseStoredDocument } from "@/features/editor/schema/stored-document";
+import { isReadableDocument, parseStoredDocument } from "@/features/editor/schema";
 import { showToast } from "@/shared/ui/toast";
 import { reportFailure } from "../dialogs/report";
 import { titleBlock, writeExport, type ExportFormat } from "./actions";

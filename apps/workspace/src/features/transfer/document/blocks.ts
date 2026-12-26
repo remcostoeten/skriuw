@@ -1,7 +1,6 @@
 import type { Mark, Node as ProseMirrorNode } from "prosemirror-model";
 import { isRenderableMermaidFence, serializeMermaidFlowchart } from "@/features/editor/diagrams";
-import { highlightColors } from "@/features/editor/schema";
-import { calloutLabel } from "@/features/editor/schema/callouts";
+import { highlightColors, calloutLabel } from "@/features/editor/schema";
 import { blockEmbedSyntax } from "@skriuw/renderer-core/references/block-anchors";
 
 /** A picture ready to embed: image bytes, or UTF-8 SVG source. */

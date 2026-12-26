@@ -1,4 +1,5 @@
 export { highlightColors, type HighlightColor, type TextAlignment } from "./schema/attributes";
+export { calloutLabel } from "./schema/callouts";
 export { toggleCheckItemAtSelection } from "./schema/check-items";
 export { wrapLineInCheckList } from "./schema/check-list";
 export { setLineBlockType } from "./schema/input-rules";
