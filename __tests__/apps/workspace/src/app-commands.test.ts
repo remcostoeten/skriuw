@@ -50,6 +50,8 @@ const REGISTERED_COMMAND_IDS = [
   "cycle-pane-next",
   "cycle-pane-previous",
   "duplicate-current-note",
+  "export-journal-year-html",
+  "export-journal-year-pdf",
   "export-note-docx",
   "export-note-html",
   "export-note-markdown",

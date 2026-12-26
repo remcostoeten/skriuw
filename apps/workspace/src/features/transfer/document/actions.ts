@@ -67,12 +67,16 @@ export async function exportNoteDocument(
   }
   try {
     const title = node.title || "Untitled";
-    const document = productSchema.nodeFromJSON(record.documentJson);
-    const body = await documentBlocks(document, exportResources(store));
+    const resources = exportResources(store);
+    const coverId = state.sourceNodes.get(noteId)?.coverImageId;
+    const cover = coverId ? await resources.image(coverId) : null;
+    const body = await documentBlocks(productSchema.nodeFromJSON(record.documentJson), resources);
     const first = body[0];
     const titled =
       first?.kind === "heading" && first.level === 1 ? body : [titleBlock(title), ...body];
-    await writeExport(title, titled, format);
+    const blocks: ExportBlock[] =
+      cover === null ? titled : [{ kind: "figure", asset: cover, alt: "Cover" }, ...titled];
+    await writeExport(title, blocks, format);
   } catch (error) {
     reportFailure("Export failed", error);
   }

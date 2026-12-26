@@ -1,4 +1,9 @@
-import type { AppRoute } from "@skriuw/renderer-core/route/app-route";
+import { isDateKey, todayKey } from "@skriuw/renderer-core/journal/dates";
+import {
+  resolveAppRoute,
+  resolveRouteFocus,
+  type AppRoute,
+} from "@skriuw/renderer-core/route/app-route";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { shortcutDefinition } from "@/commands/bindings";
 import type { AppCommand } from "@/commands/registry";
@@ -38,6 +43,23 @@ const DOCUMENT_EXPORTS = [
   { format: "html", label: "Export note as HTML…" },
   { format: "docx", label: "Export note as Word document…" },
 ] as const;
+
+const YEARBOOK_EXPORTS = [
+  { format: "pdf", label: "Export journal year book as PDF (print)…" },
+  { format: "html", label: "Export journal year book as HTML…" },
+] as const;
+
+/** The year of the journal day on screen, otherwise the current one. */
+function yearbookYear(): number {
+  const hash = window.location.hash;
+  const focus = resolveAppRoute(hash) === "journal" ? resolveRouteFocus(hash) : null;
+  return Number((focus !== null && isDateKey(focus) ? focus : todayKey()).slice(0, 4));
+}
+
+async function runYearbookExport(store: RendererStore, format: ExportFormat): Promise<void> {
+  const { exportJournalYear } = await import("./document/yearbook");
+  await exportJournalYear(store, yearbookYear(), format);
+}
 
 async function runDocumentExport(
   store: RendererStore,
@@ -80,6 +102,17 @@ export function transferCommands(
         if (noteId) {
           void runDocumentExport(store, noteId, format);
         }
+      },
+    })),
+    ...YEARBOOK_EXPORTS.map(({ format, label }): AppCommand => ({
+      id: `export-journal-year-${format}`,
+      label,
+      group: "Journal",
+      keywords: ["export", "journal", "year", "book", "print", format],
+      icon: <DownloadIcon size={15} />,
+      hint: "The year of the journal day on screen, otherwise this year",
+      run: () => {
+        void runYearbookExport(store, format);
       },
     })),
     {
