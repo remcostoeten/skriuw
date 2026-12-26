@@ -38,6 +38,7 @@ import { MediaLightbox } from "@/features/media/media-lightbox";
 import {
   countUnusedMedia,
   describeMediaUsage,
+  mediaPlacementLabel,
   imageFormatLabel,
   isUnusedMedia,
   isVideoMime,
@@ -51,6 +52,7 @@ import {
   type MediaLibraryEntry,
   type MediaUsage,
 } from "@/features/media/media-library-model";
+import { mediaUsageDetail } from "@/features/media/media-usage";
 import { formatSizeBytes } from "@/shared/format/bytes";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { moveMediaToFolder, setMediaMetadata } from "@/features/media/media-metadata";
@@ -1057,8 +1059,10 @@ function MediaCard({
                     {usage.title}
                     <span className="text-[9px] uppercase tracking-wide text-muted-foreground">
                       {usage.surface === "journal"
-                        ? t("settingsMedia.journalPlacement", { placement: usage.placement })
-                        : usage.placement}
+                        ? t("settingsMedia.journalPlacement", {
+                            placement: mediaPlacementLabel(usage.placement),
+                          })
+                        : mediaPlacementLabel(usage.placement)}
                     </span>
                     {usage.count > 1 && (
                       <span className="text-[9px] tabular-nums text-muted-foreground">
@@ -1345,7 +1349,6 @@ function MediaPreviewDialog({
   onClose: () => void;
   onOpenReference: (usage: MediaUsage) => void;
 }) {
-  const t = useT();
   const [url, setUrl] = useState<string | null>(null);
   const [useBlobFallback, setUseBlobFallback] = useState(false);
   useEffect(() => {
@@ -1376,7 +1379,7 @@ function MediaPreviewDialog({
       usages={entry.usages.map((usage) => ({
         id: `${usage.noteId}-${usage.surface}-${usage.placement}`,
         title: usage.title,
-        detail: `${usage.surface === "journal" ? t("settingsMedia.journalPrefix") : ""}${usage.placement}${usage.count > 1 ? ` ×${usage.count}` : ""}`,
+        detail: mediaUsageDetail(usage),
         onOpen: () => {
           onClose();
           onOpenReference(usage);

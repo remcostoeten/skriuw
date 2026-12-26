@@ -94,7 +94,7 @@ export const transfer = {
   },
   preservedRawNotes: {
     one: "Preserved {{count}} note with unsupported Markdown in raw mode",
-    other: "Preserved {{count}} note with unsupported Markdowns in raw mode",
+    other: "Preserved {{count}} notes with unsupported Markdown in raw mode",
   },
   createdTags: { one: "Created {{count}} tag", other: "Created {{count}} tags" },
   addedJournalDays: {
@@ -129,7 +129,7 @@ export const transfer = {
   skippedAttachment: "Skipped unsupported attachment {{path}}",
   duplicateTitlesReview: {
     one: "{{count}} duplicate title needs review",
-    other: "{{count}} duplicate titles needs review",
+    other: "{{count}} duplicate titles need review",
   },
   wikiLinksStaySource: {
     one: "{{count}} ambiguous or unresolved wiki-link will stay as source text",

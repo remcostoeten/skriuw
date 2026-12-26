@@ -1,6 +1,5 @@
 import { JOURNAL_ROOT_ID } from "@skriuw/renderer-core/journal/constants";
 import { journalEntryDateKey } from "@skriuw/renderer-core/journal/days";
-import { formatListDate } from "@skriuw/renderer-core/journal/dates";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
 import {
   projectBacklinks,
@@ -9,6 +8,7 @@ import {
 } from "../references/panel-model";
 import { referenceKey, type ReferenceKind } from "@skriuw/renderer-core/references/types";
 import { currentLanguage, t } from "@/shared/i18n/translate";
+import { listDate } from "@/features/journal/text";
 
 export type RelationshipNote = {
   noteId: string;
@@ -333,7 +333,7 @@ function journalDetail(state: RendererState, entry: RelatedJournalEntry): string
 function projectJournalRows(state: RendererState, noteId: string): JournalRow[] {
   return projectRelatedJournalEntries(state, noteId).map((entry) => ({
     noteId: entry.noteId,
-    title: formatListDate(entry.dateKey),
+    title: listDate(entry.dateKey),
     detail: journalDetail(state, entry),
     dateKey: entry.dateKey,
   }));

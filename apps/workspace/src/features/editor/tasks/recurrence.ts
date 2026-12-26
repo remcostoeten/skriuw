@@ -5,12 +5,12 @@ import type { EditorView } from "prosemirror-view";
 import { todayKey, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import { isDueDate } from "@skriuw/renderer-core/tasks/due-dates";
 import {
-  formatRecurrenceLabel,
   isRecurrence,
   nextOccurrence,
   resolveRecurrenceExpression,
 } from "@skriuw/renderer-core/tasks/recurrence";
 import { t } from "@/shared/i18n/translate";
+import { recurrenceLabel } from "@/features/tasks/text";
 
 const REPEAT_CHIP_CLASS = "check-item-repeat";
 
@@ -37,7 +37,7 @@ function checkItemAround(state: EditorState, position: number): CheckItemAt | nu
  * // ["span", { class: "check-item-repeat", ... }, "Weekly"]
  */
 export function recurrenceChipDom(recurrence: string): [string, Record<string, string>, string] {
-  const label = formatRecurrenceLabel(recurrence);
+  const label = recurrenceLabel(recurrence);
   return [
     "span",
     {

@@ -1,5 +1,6 @@
 import { Channel } from "@tauri-apps/api/core";
 import { invoke, requireDesktopRuntime } from "@/platform/runtime/runtime";
+import { t } from "@/shared/i18n/translate";
 import type { LocalAiModel, LocalAiProgress, LocalAiStatus } from "@/contracts/ai";
 import { noop } from "@skriuw/shared/helpers/noop";
 
@@ -86,5 +87,5 @@ async function runProgressOperation<T>(
 }
 
 function requireDesktop(): void {
-  requireDesktopRuntime("Local AI runtime management");
+  requireDesktopRuntime(t("shared.capabilityLocalAiRuntime"));
 }

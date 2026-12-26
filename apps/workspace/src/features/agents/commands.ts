@@ -1,4 +1,5 @@
 import { invoke, requireDesktopRuntime } from "@/platform/runtime/runtime";
+import { t } from "@/shared/i18n/translate";
 
 export const AGENT_REQUEST_EVENT = "agent-server-request";
 
@@ -22,7 +23,7 @@ export type AgentServerStatus = {
  * const status = await agentServerStatus();
  */
 export function agentServerStatus(): Promise<AgentServerStatus> {
-  requireDesktopRuntime("Agent access");
+  requireDesktopRuntime(t("shared.capabilityAgentAccess"));
   return invoke<AgentServerStatus>("agent_server_status");
 }
 
@@ -35,7 +36,7 @@ export function agentServerStatus(): Promise<AgentServerStatus> {
  * await configureAgentServer(true, 41783);
  */
 export function configureAgentServer(enabled: boolean, port: number): Promise<AgentServerStatus> {
-  requireDesktopRuntime("Agent access");
+  requireDesktopRuntime(t("shared.capabilityAgentAccess"));
   return invoke<AgentServerStatus>("configure_agent_server", { enabled, port });
 }
 
@@ -48,7 +49,7 @@ export function configureAgentServer(enabled: boolean, port: number): Promise<Ag
  * await rotateAgentServerToken();
  */
 export function rotateAgentServerToken(): Promise<AgentServerStatus> {
-  requireDesktopRuntime("Agent access");
+  requireDesktopRuntime(t("shared.capabilityAgentAccess"));
   return invoke<AgentServerStatus>("rotate_agent_server_token");
 }
 
@@ -60,7 +61,7 @@ export function rotateAgentServerToken(): Promise<AgentServerStatus> {
  * await configureWebClipper(true);
  */
 export function configureWebClipper(enabled: boolean): Promise<AgentServerStatus> {
-  requireDesktopRuntime("The web clipper");
+  requireDesktopRuntime(t("shared.capabilityWebClipper"));
   return invoke<AgentServerStatus>("configure_web_clipper", { enabled });
 }
 
@@ -73,7 +74,7 @@ export function configureWebClipper(enabled: boolean): Promise<AgentServerStatus
  * await rotateWebClipToken();
  */
 export function rotateWebClipToken(): Promise<AgentServerStatus> {
-  requireDesktopRuntime("The web clipper");
+  requireDesktopRuntime(t("shared.capabilityWebClipper"));
   return invoke<AgentServerStatus>("rotate_web_clip_token");
 }
 

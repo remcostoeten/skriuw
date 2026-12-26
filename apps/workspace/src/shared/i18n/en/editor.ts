@@ -308,7 +308,7 @@ export const editor = {
   insertImage: "Insert image",
   chooseImage: "Choose image",
   chooseVideo: "Choose video",
-  pickImage: "Pick a image already stored in this workspace.",
+  pickImage: "Pick an image already stored in this workspace.",
   pickVideo: "Pick a video already stored in this workspace.",
   arrowKeysHint: "Use arrow keys to move between assets.",
   embedUrlInstead: "Embed URL instead",

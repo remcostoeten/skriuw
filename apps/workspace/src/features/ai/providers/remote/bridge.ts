@@ -1,4 +1,5 @@
 import { invoke, requireDesktopRuntime } from "@/platform/runtime/runtime";
+import { t } from "@/shared/i18n/translate";
 import type {
   CredentialVaultDetection,
   RemoteAiKeyTier,
@@ -94,5 +95,5 @@ export function verifyRemoteAiKey(
 }
 
 function requireDesktop(): void {
-  requireDesktopRuntime("Remote AI provider keys");
+  requireDesktopRuntime(t("shared.capabilityRemoteAiKeys"));
 }

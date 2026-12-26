@@ -4,6 +4,7 @@ import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/t
 import { journalEntryDateKey } from "@skriuw/renderer-core/journal/days";
 import { openJournalDay } from "@/features/journal/navigation";
 import {
+  mediaPlacementLabel,
   projectMediaLibrary,
   type MediaLibraryEntry,
   type MediaUsage,
@@ -35,9 +36,7 @@ export function mediaEntryForContentHash(
 /** Short label for where a usage sits, e.g. `Journal cover ×2`. */
 export function mediaUsageDetail(usage: MediaUsage): string {
   const surface = usage.surface === "journal" ? t("settingsMedia.journalPrefix") : "";
-  const placement = t(
-    usage.placement === "cover" ? "media.placementCover" : "media.placementInline",
-  );
+  const placement = mediaPlacementLabel(usage.placement);
   const count = usage.count > 1 ? ` ×${usage.count}` : "";
   return `${surface}${placement}${count}`;
 }

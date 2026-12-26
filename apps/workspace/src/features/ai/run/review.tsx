@@ -3,7 +3,7 @@ import { useT } from "@/shared/i18n/use-t";
 import { useState, type ReactNode } from "react";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { todayKey } from "@skriuw/renderer-core/journal/dates";
-import { formatDueLabel } from "@skriuw/renderer-core/tasks/due-dates";
+import { dueLabel } from "@/features/tasks/text";
 import { showsToasts } from "@/features/settings/settings-model";
 import { trashSubtree } from "@/features/notes/operations";
 import type { NoteTarget } from "@/features/editor/note-target";
@@ -87,7 +87,7 @@ function eventReview(result: string): AiReview {
         <legend>{t("ai.eventToReview")}</legend>
         <p className="m-0 text-[13px] text-foreground">{draft.title}</p>
         <p className="m-0 text-[12px] text-theme-secondary">
-          {draft.day === null ? t("ai.dateToChoose") : formatDueLabel(draft.day, todayKey())}
+          {draft.day === null ? t("ai.dateToChoose") : dueLabel(draft.day, todayKey())}
           {`, ${eventTime(draft)}`}
           {draft.calendarName === null ? "" : `, ${draft.calendarName}`}
         </p>

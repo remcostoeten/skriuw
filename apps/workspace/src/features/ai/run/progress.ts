@@ -171,7 +171,10 @@ export function startErrorMessage(reason: unknown): AiStartFailure {
       recoveryAction: "check_provider_status",
     };
   }
-  if (text.includes("needs the desktop app")) {
+  const desktopRefusal = t("shared.needsDesktopApp", {
+    capability: t("shared.capabilityAiCompletion"),
+  });
+  if (text.includes("needs the desktop app") || text === desktopRefusal) {
     return {
       message: t("ai.desktopOnly"),
       recoveryAction: "none",

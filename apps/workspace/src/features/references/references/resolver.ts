@@ -1,8 +1,9 @@
 import type { RendererState } from "@skriuw/renderer-core/store/types";
-import { formatLongDate, isDateKey } from "@skriuw/renderer-core/journal/dates";
+import { isDateKey } from "@skriuw/renderer-core/journal/dates";
 import type { MentionKind } from "@skriuw/renderer-core/references/calendar-mentions";
 import { eventMentionSource } from "./event-source";
 import { t } from "@/shared/i18n/translate";
+import { longDate } from "@/features/journal/text";
 
 export type CalendarMentions = "open" | "inert";
 
@@ -84,5 +85,5 @@ export function referenceAriaLabel(kind: MentionKind, resolved: ResolvedReferenc
     return t("references.referenceMissing", { noun, label: resolved.label });
   }
   const isDay = kind === "day" && isDateKey(resolved.label);
-  return `${noun} ${isDay ? formatLongDate(resolved.label) : resolved.label}`;
+  return `${noun} ${isDay ? longDate(resolved.label) : resolved.label}`;
 }

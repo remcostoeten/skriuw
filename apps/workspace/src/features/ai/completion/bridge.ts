@@ -1,6 +1,7 @@
 import { Channel } from "@tauri-apps/api/core";
 import type { AiCompletionEvent, AiCompletionRequest } from "@/contracts/ai";
 import { invoke, requireDesktopRuntime } from "@/platform/runtime/runtime";
+import { t } from "@/shared/i18n/translate";
 import { noop } from "@skriuw/shared/helpers/noop";
 
 export type AiCompletionHandle = {
@@ -33,7 +34,7 @@ export async function startAiCompletion(
   onEvent: (event: AiCompletionEvent) => void,
   signal?: AbortSignal,
 ): Promise<AiCompletionHandle> {
-  requireDesktopRuntime("AI completion");
+  requireDesktopRuntime(t("shared.capabilityAiCompletion"));
   if (signal?.aborted) {
     throw new DOMException("AI completion was cancelled.", "AbortError");
   }

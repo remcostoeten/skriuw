@@ -3,14 +3,9 @@ import type { Node as ProseMirrorNode } from "prosemirror-model";
 import { type EditorState, Plugin, TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { todayKey, type DateKey } from "@skriuw/renderer-core/journal/dates";
-import {
-  describeDueDate,
-  dueBucket,
-  formatDueLabel,
-  isDueDate,
-  resolveDueExpression,
-} from "@skriuw/renderer-core/tasks/due-dates";
+import { dueBucket, isDueDate, resolveDueExpression } from "@skriuw/renderer-core/tasks/due-dates";
 import { t } from "@/shared/i18n/translate";
+import { dueDescription, dueLabel } from "@/features/tasks/text";
 
 const DUE_CHIP_CLASS = "check-item-due";
 
@@ -50,11 +45,11 @@ export function dueDateChipDom(
       tabindex: "0",
       "data-due-state": dueBucket(dueDate, checked, today),
       "aria-label": t("editor.dueChipLabel", {
-        description: describeDueDate(dueDate, checked, today),
+        description: dueDescription(dueDate, checked, today),
       }),
-      title: describeDueDate(dueDate, checked, today),
+      title: dueDescription(dueDate, checked, today),
     },
-    formatDueLabel(dueDate, today),
+    dueLabel(dueDate, today),
   ];
 }
 

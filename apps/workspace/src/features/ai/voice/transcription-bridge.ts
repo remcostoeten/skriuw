@@ -1,6 +1,7 @@
 import { Channel } from "@tauri-apps/api/core";
 import type { AiTranscriptionModel, AiTranscriptionResult, LocalAiProgress } from "@/contracts/ai";
 import { invoke, requireDesktopRuntime } from "@/platform/runtime/runtime";
+import { t } from "@/shared/i18n/translate";
 import { noop } from "@skriuw/shared/helpers/noop";
 
 export const LOCAL_SPEECH_PROVIDER_ID = "local";
@@ -14,7 +15,7 @@ type Props = {
 };
 
 export function aiTranscriptionCatalogue(): Promise<AiTranscriptionModel[]> {
-  requireDesktopRuntime("AI transcription");
+  requireDesktopRuntime(t("shared.capabilityAiTranscription"));
   return invoke<AiTranscriptionModel[]>("ai_transcription_catalogue");
 }
 
@@ -28,7 +29,7 @@ export async function transcribeAudio(
   audio: Uint8Array,
   call: Props,
 ): Promise<AiTranscriptionResult> {
-  requireDesktopRuntime("AI transcription");
+  requireDesktopRuntime(t("shared.capabilityAiTranscription"));
   const stagedId = await invoke<string>("stage_transcription_audio", audio);
   return invoke<AiTranscriptionResult>("transcribe_staged_audio", {
     stagedId,
@@ -41,12 +42,12 @@ export async function transcribeAudio(
 }
 
 export function installedSpeechModels(): Promise<string[]> {
-  requireDesktopRuntime("On-device transcription");
+  requireDesktopRuntime(t("shared.capabilityOnDeviceTranscription"));
   return invoke<string[]>("installed_speech_models");
 }
 
 export function deleteSpeechModel(modelId: string): Promise<void> {
-  requireDesktopRuntime("On-device transcription");
+  requireDesktopRuntime(t("shared.capabilityOnDeviceTranscription"));
   return invoke<void>("delete_speech_model", { modelId });
 }
 
@@ -55,7 +56,7 @@ export async function installSpeechModel(
   onProgress: (progress: LocalAiProgress) => void,
   signal: AbortSignal,
 ): Promise<void> {
-  requireDesktopRuntime("On-device transcription");
+  requireDesktopRuntime(t("shared.capabilityOnDeviceTranscription"));
   signal.throwIfAborted();
   const operationId = crypto.randomUUID();
   const channel = new Channel<LocalAiProgress>();

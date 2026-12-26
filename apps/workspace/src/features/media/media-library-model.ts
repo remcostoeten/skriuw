@@ -233,6 +233,11 @@ export function countUnusedMedia(entries: readonly MediaLibraryEntry[]): number 
   return entries.filter(isUnusedMedia).length;
 }
 
+/** Where a file sits in a note, in the active language. */
+export function mediaPlacementLabel(placement: MediaUsage["placement"]): string {
+  return t(placement === "cover" ? "media.placementCover" : "media.placementInline");
+}
+
 export function describeMediaUsage(entry: MediaLibraryEntry): string {
   if (entry.usages.length === 0) {
     return t("settingsMedia.notUsed");
@@ -240,7 +245,7 @@ export function describeMediaUsage(entry: MediaLibraryEntry): string {
   const references = entry.usages.reduce((total, usage) => total + usage.count, 0);
   const shown = entry.usages
     .slice(0, 3)
-    .map((usage) => `${usage.title} (${usage.placement})`)
+    .map((usage) => `${usage.title} (${mediaPlacementLabel(usage.placement)})`)
     .join(", ");
   const more =
     entry.usages.length > 3 ? t("settingsMedia.andMore", { count: entry.usages.length - 3 }) : "";

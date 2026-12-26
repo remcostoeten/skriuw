@@ -31,6 +31,14 @@ export const shared: Translation<typeof english> = {
   webmAudio: "WebM-audio",
   oggAudio: "Ogg-audio",
   needsDesktopApp: "Voor {{capability}} heb je de desktop-app nodig.",
+  capabilityAgentAccess: "agenttoegang",
+  capabilityWebClipper: "de webclipper",
+  capabilityAiCompletion: "AI-aanvulling",
+  capabilityAiUsageHistory: "de AI-gebruiksgeschiedenis",
+  capabilityLocalAiRuntime: "het beheer van de lokale AI-runtime",
+  capabilityRemoteAiKeys: "sleutels van externe AI-aanbieders",
+  capabilityAiTranscription: "AI-transcriptie",
+  capabilityOnDeviceTranscription: "transcriptie op het apparaat",
   downloadNeedsDesktopApp:
     "Voor het downloaden van een afbeelding van een webadres heb je de desktop-app nodig.",
   revealNeedsDesktopApp:
