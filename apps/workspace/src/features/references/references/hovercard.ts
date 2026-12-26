@@ -2,6 +2,7 @@ import { formatRelativeTime } from "@/shared/format/relative-time";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { projectReferencingNotes } from "./panel-model";
 import type { ReferenceKind } from "@skriuw/renderer-core/references/types";
+import { t } from "@/shared/i18n/translate";
 
 type HovercardContent = {
   title: string;
@@ -42,8 +43,11 @@ function describe(
     return {
       title: `#${tag.name}`,
       color: tag.color,
-      meta: `${noteCount} ${noteCount === 1 ? "note" : "notes"}`,
-      detail: tag.createdAt > 0 ? `created ${formatRelativeTime(tag.createdAt)}` : null,
+      meta: t("references.noteCount", { count: noteCount }),
+      detail:
+        tag.createdAt > 0
+          ? t("references.createdWhen", { when: formatRelativeTime(tag.createdAt) })
+          : null,
     };
   }
   if (kind === "person") {
@@ -55,10 +59,12 @@ function describe(
     return {
       title: `$${person.name}`,
       color: person.color,
-      meta: `${noteCount} ${noteCount === 1 ? "note" : "notes"}`,
+      meta: t("references.noteCount", { count: noteCount }),
       detail:
         person.note ??
-        (person.createdAt > 0 ? `created ${formatRelativeTime(person.createdAt)}` : null),
+        (person.createdAt > 0
+          ? t("references.createdWhen", { when: formatRelativeTime(person.createdAt) })
+          : null),
     };
   }
   const note = state.nodes.get(targetId);
@@ -69,7 +75,7 @@ function describe(
   return {
     title: `@${note.title}`,
     color: null,
-    meta: `${wordCount} ${wordCount === 1 ? "word" : "words"}`,
+    meta: t("references.wordCount", { count: wordCount }),
     detail: null,
   };
 }

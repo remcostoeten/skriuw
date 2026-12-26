@@ -12,6 +12,8 @@ import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { NOTE_TEMPLATES } from "../built-in";
 import { filterNoteTemplates, templatePropertyTemplate, type NoteTemplate } from "../model";
 import { registerTemplatePicker, type TemplatePickerRequest } from "./controller";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 
 type HostProps = {
   store: RendererStore;
@@ -27,7 +29,7 @@ async function createPickedTemplate(
     const current = personalTemplates(store.getState()).find(
       (entry) => entry.sourceNoteId === template.sourceNoteId,
     );
-    if (!current) throw new Error("The template source is no longer available.");
+    if (!current) throw new Error(t("templates.sourceUnavailable"));
     template = current;
   }
   await createNoteFromTemplate(store, template, parentId ?? template.defaultParentId ?? null);
@@ -70,15 +72,16 @@ function propertyHint(template: NoteTemplate): string | null {
     return null;
   }
   const count = propertyTemplate.properties.length;
-  return count === 0 ? null : `${count} ${count === 1 ? "field" : "fields"}`;
+  return count === 0 ? null : t("templates.fieldCount", { count });
 }
 
 function TemplatePickerDialog({ store, onClose, onPick }: DialogProps) {
+  const t = useT();
   return (
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title="New note from template"
+      title={t("templates.newFromTemplate")}
       showHeader={false}
       className="mx-auto mb-auto mt-[16dvh] max-h-[56dvh] w-[calc(100vw-1.5rem)] max-w-md overflow-hidden"
     >
@@ -93,6 +96,7 @@ type BodyProps = {
 };
 
 function TemplatePickerBody({ store, onPick }: BodyProps) {
+  const t = useT();
   const coarse = useMediaQuery(COARSE_POINTER_QUERY);
   const [personal, setPersonal] = useState(() => personalTemplates(store.getState()));
   const [query, setQuery] = useState("");
@@ -101,7 +105,7 @@ function TemplatePickerBody({ store, onPick }: BodyProps) {
 
   const templates = useMemo(
     () => filterNoteTemplates([...personal, ...NOTE_TEMPLATES], query),
-    [personal, query],
+    [personal, query, t],
   );
 
   const { activeIndex, listRef, onKeyDown, setActiveIndex } = useListboxNavigation({
@@ -137,9 +141,9 @@ function TemplatePickerBody({ store, onPick }: BodyProps) {
             setActiveIndex(0);
           }}
           onKeyDown={onKeyDown}
-          placeholder="Choose a template..."
+          placeholder={t("templates.choosePlaceholder")}
           role="combobox"
-          aria-label="Search templates"
+          aria-label={t("templates.searchTemplates")}
           aria-expanded="true"
           aria-controls={listboxId}
           aria-autocomplete="list"
@@ -151,18 +155,18 @@ function TemplatePickerBody({ store, onPick }: BodyProps) {
       </div>
 
       <p role="status" className="sr-only">
-        {`${templates.length} ${templates.length === 1 ? "template" : "templates"}`}
+        {t("templates.templateCount", { count: templates.length })}
       </p>
       <div
         ref={listRef}
         id={listboxId}
         role="listbox"
-        aria-label="Note templates"
+        aria-label={t("templates.noteTemplates")}
         className="min-h-0 flex-auto overflow-y-auto p-1.5"
       >
         {templates.length === 0 ? (
           <div className="px-4 py-10 text-center text-[13px] text-muted-foreground">
-            No templates for “{query}”
+            {t("templates.noMatches", { query })}
           </div>
         ) : (
           templates.map((template, index) => {
@@ -216,12 +220,12 @@ function TemplatePickerBody({ store, onPick }: BodyProps) {
                 .catch((error: unknown) => showToast({ message: String(error) }));
             }}
           >
-            Remove template
+            {t("templates.removeTemplate")}
           </button>
         )}
-        <span>↑↓ navigate</span>
-        <span>↵ create</span>
-        <span className="ml-auto">esc close</span>
+        <span>{t("templates.hintNavigate")}</span>
+        <span>{t("templates.hintCreate")}</span>
+        <span className="ml-auto">{t("templates.hintClose")}</span>
       </div>
     </div>
   );

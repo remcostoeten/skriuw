@@ -2,6 +2,7 @@ import type { RendererState } from "@skriuw/renderer-core/store/types";
 import { formatLongDate, isDateKey } from "@skriuw/renderer-core/journal/dates";
 import type { MentionKind } from "@skriuw/renderer-core/references/calendar-mentions";
 import { eventMentionSource } from "./event-source";
+import { t } from "@/shared/i18n/translate";
 
 export type CalendarMentions = "open" | "inert";
 
@@ -13,13 +14,13 @@ const PREFIXES: Record<MentionKind, string> = {
   event: "",
 };
 
-const NOUNS: Record<MentionKind, string> = {
-  tag: "Tag",
-  person: "Person",
-  note: "Note",
-  day: "Day",
-  event: "Event",
-};
+const NOUNS = {
+  tag: "references.nounTag",
+  person: "references.nounPerson",
+  note: "references.nounNote",
+  day: "references.nounDay",
+  event: "references.nounEvent",
+} as const satisfies Record<MentionKind, string>;
 
 export type ResolvedReference = {
   label: string;
@@ -75,12 +76,12 @@ export function referenceText(kind: MentionKind, resolved: ResolvedReference): s
 }
 
 export function referenceAriaLabel(kind: MentionKind, resolved: ResolvedReference): string {
-  const noun = NOUNS[kind];
+  const noun = t(NOUNS[kind]);
   if (resolved.availability === "unavailable") {
-    return `${noun} ${resolved.label}, unavailable`;
+    return t("references.referenceUnavailable", { noun, label: resolved.label });
   }
   if (resolved.availability === "unresolved") {
-    return `${noun} ${resolved.label}, no longer exists`;
+    return t("references.referenceMissing", { noun, label: resolved.label });
   }
   const isDay = kind === "day" && isDateKey(resolved.label);
   return `${noun} ${isDay ? formatLongDate(resolved.label) : resolved.label}`;

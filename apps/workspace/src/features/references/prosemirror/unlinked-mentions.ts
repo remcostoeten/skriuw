@@ -13,6 +13,7 @@ import {
   storedDocumentJson,
 } from "@/features/editor/schema";
 import { availableNote } from "../relationships/model";
+import { t } from "@/shared/i18n/translate";
 
 export const UNLINKED_MENTION_CANDIDATE_LIMIT = 100;
 export const UNLINKED_MENTIONS_PER_NOTE = 5;
@@ -298,7 +299,7 @@ export function projectUnlinkedMentions(
     if (!document) {
       continue;
     }
-    const title = state.metadata.get(candidateId)?.title ?? "Untitled";
+    const title = state.metadata.get(candidateId)?.title ?? t("references.untitled");
     const dateKey =
       state.sourceNodes.get(candidateId)?.parentId === JOURNAL_ROOT_ID
         ? journalEntryDateKey(state, candidateId)

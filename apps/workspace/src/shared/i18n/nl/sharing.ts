@@ -1,4 +1,81 @@
 import type { sharing as english } from "../en/sharing";
 import type { Translation } from "../translate";
 
-export const sharing: Translation<typeof english> = {};
+export const sharing: Translation<typeof english> = {
+  shareCommand: "Notitie delen als openbare link…",
+  updateFailed: 'Gedeelde kopie van "{{title}}" bijwerken is mislukt',
+  untitled: "Naamloos",
+  signInToShare: "Log in om notities te delen.",
+  sessionExpired: "Je sessie is verlopen. Log opnieuw in om notities te delen.",
+  sessionRevoked: "Je sessie is beëindigd. Log opnieuw in om notities te delen.",
+  sessionInvalid: "Je sessie is niet meer geldig. Log opnieuw in om notities te delen.",
+  noteTooLarge:
+    "Deze notitie is te groot om te delen. Gedeelde notities mogen maximaal 512 KB tekst bevatten.",
+  limitReached:
+    "Je hebt de limiet van 500 gedeelde notities bereikt. Stop eerst met het delen van een notitie.",
+  linkGone: "Deze link bestaat niet meer.",
+  invalidExpiry: "Kies een vervaldatum in de toekomst.",
+  linkDisabled:
+    "De openbare link van deze notitie is verwijderd omdat hij de voorwaarden schond. Zie skriuw.com/terms.",
+  imagesTooLarge:
+    "De afbeeldingen in deze notitie zijn te groot om te delen. Gedeelde afbeeldingen mogen maximaal 12 MB zijn.",
+  tooManyImages:
+    "Deze notitie heeft te veel afbeeldingen om te delen. Gedeelde notities bevatten maximaal 20 afbeeldingen.",
+  imageTooLarge:
+    "Een afbeelding in deze notitie is te groot om te delen. Elke afbeelding mag maximaal 4 MB zijn.",
+  invalidImage: "Een van de afbeeldingen in deze notitie kon niet als afbeelding worden gelezen.",
+  serverUnreachable: "De server van Skriuw is niet bereikbaar. Probeer het opnieuw.",
+  serverFailed: "Delen is op de server mislukt ({{status}}). Probeer het opnieuw.",
+  unexpectedShare: "De server stuurde een onverwacht antwoord op het delen.",
+  unexpectedList: "De server stuurde een onverwachte lijst met gedeelde links.",
+  noteGone: "Deze notitie bestaat niet meer.",
+  lockedNotShareable: "Vergrendelde notities kun je niet delen. Verwijder eerst de vergrendeling.",
+  never: "Nooit",
+  oneDay: "1 dag",
+  sevenDays: "7 dagen",
+  thirtyDays: "30 dagen",
+  loadFailed: "Gedeelde links konden niet worden geladen.",
+  stillPublic: '"{{title}}" is nog openbaar',
+  revokeFailedReason:
+    "De notitie staat in de prullenbak, maar de link kon niet worden verwijderd: {{error}} Skriuw blijft het proberen.",
+  revokeFailed:
+    "De notitie staat in de prullenbak, maar de link kon niet worden verwijderd. Skriuw blijft het proberen.",
+  shareNote: "Notitie delen",
+  keepUpToDate: "Link bijgewerkt houden",
+  keepUpToDateDescription: "Wijzigingen verschijnen een paar seconden nadat je stopt met typen.",
+  publicLink: "Openbare link",
+  signInRow: "Log in om te delen",
+  signInDescription:
+    "Openbare links staan op skriuw.com, dus voor delen heb je een Skriuw-account nodig. Inloggen zet synchronisatie niet aan.",
+  signIn: "Inloggen",
+  cannotShare: "Deze notitie kan niet worden gedeeld",
+  loadFailedRow: "Gedeelde links konden niet worden geladen",
+  tryAgain: "Opnieuw proberen",
+  checking: "Gedeelde links controleren…",
+  sharingFailed: "Delen is mislukt. Probeer het opnieuw.",
+  staysUp: "Blijft online tot je hem verwijdert.",
+  expired: "Verlopen op {{when}}.",
+  stopsWorking: "Werkt niet meer vanaf {{when}}.",
+  privacy: "Privacy",
+  readableOnServer: "Leesbaar op de server van Skriuw",
+  readableDescription:
+    "De tekst en afbeeldingen van de notitie worden zonder end-to-endversleuteling opgeslagen, ook als synchronisatie versleuteld is.",
+  leftOut: "Niet meegenomen",
+  leftOutDescription: "Tekeningen, video's en afbeeldingen groter dan 4 MB.",
+  notShared: "Niet gedeeld",
+  anyoneCanRead: "Iedereen met de link kan deze notitie op skriuw.com lezen.",
+  creating: "Link maken…",
+  createLink: "Link maken",
+  expires: "Verloopt",
+  linkCopied: "Link gekopieerd",
+  copyFailed: "De link kopiëren is mislukt",
+  copyLink: "Link kopiëren",
+  copy: "Kopiëren",
+  openLink: "Link openen",
+  lastPublished: "Laatst gepubliceerd",
+  publishing: "Publiceren…",
+  updateCopy: "Gedeelde kopie bijwerken",
+  stopSharing: "Delen stoppen",
+  removeLink: "Openbare link verwijderen",
+  removeLinkDescription: "De link werkt daarna voor niemand meer.",
+};

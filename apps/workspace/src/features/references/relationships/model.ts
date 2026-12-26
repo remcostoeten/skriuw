@@ -8,6 +8,7 @@ import {
   type BacklinkEntry,
 } from "../references/panel-model";
 import { referenceKey, type ReferenceKind } from "@skriuw/renderer-core/references/types";
+import { currentLanguage, t } from "@/shared/i18n/translate";
 
 export type RelationshipNote = {
   noteId: string;
@@ -209,7 +210,7 @@ function relationshipCandidates(state: RendererState, noteId: string): GraphCand
     if (availableNote(state, entry)) {
       add({
         id: entry,
-        label: state.metadata.get(entry)?.title ?? "Untitled",
+        label: state.metadata.get(entry)?.title ?? t("references.untitled"),
         kind: "note",
         from: entry,
         to: noteId,
@@ -220,7 +221,7 @@ function relationshipCandidates(state: RendererState, noteId: string): GraphCand
     if (availableNote(state, entry)) {
       add({
         id: entry,
-        label: state.metadata.get(entry)?.title ?? "Untitled",
+        label: state.metadata.get(entry)?.title ?? t("references.untitled"),
         kind: "note",
         from: noteId,
         to: entry,
@@ -279,7 +280,7 @@ export function projectRelationshipGraph(state: RendererState, noteId: string): 
     nodes: [
       {
         id: noteId,
-        label: state.metadata.get(noteId)?.title ?? "Current note",
+        label: state.metadata.get(noteId)?.title ?? t("references.currentNote"),
         kind: "current",
       },
       ...drawn.map(({ id, label, kind }) => ({ id, label, kind })),
@@ -316,10 +317,10 @@ function projectSharedEntityRows(
 
 function journalDetail(state: RendererState, entry: RelatedJournalEntry): string {
   if (entry.directIncoming) {
-    return "Mentioned this note";
+    return t("references.mentionedThisNote");
   }
   if (entry.directOutgoing) {
-    return "Linked from this note";
+    return t("references.linkedFromThisNote");
   }
   return [
     entityLabels(state, entry.sharedPersonIds, "person"),
@@ -356,18 +357,19 @@ const RELATIONSHIP_INPUTS = [
 ] as const satisfies readonly (keyof RendererState)[];
 
 function cachedPerNote<T>(project: (state: RendererState, noteId: string) => T) {
-  let last: { state: RendererState; noteId: string; value: T } | null = null;
+  let last: { state: RendererState; noteId: string; language: string; value: T } | null = null;
   return (state: RendererState, noteId: string): T => {
     const previous = last;
     if (
       previous !== null &&
       previous.noteId === noteId &&
+      previous.language === currentLanguage() &&
       RELATIONSHIP_INPUTS.every((input) => previous.state[input] === state[input])
     ) {
       return previous.value;
     }
     const value = project(state, noteId);
-    last = { state, noteId, value };
+    last = { state, noteId, language: currentLanguage(), value };
     return value;
   };
 }

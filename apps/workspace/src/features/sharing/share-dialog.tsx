@@ -31,13 +31,16 @@ import {
   useNoteShares,
 } from "./share-registry";
 import { startTrashedShareRevoker } from "./trashed-shares";
+import { localDateFormat } from "@/shared/i18n/format";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 
 type HostProps = {
   store: RendererStore;
   onRequestSignIn: () => void;
 };
 
-const updatedFormat = new Intl.DateTimeFormat(undefined, {
+const updatedFormat = localDateFormat({
   dateStyle: "medium",
   timeStyle: "short",
 });
@@ -48,6 +51,7 @@ const updatedFormat = new Intl.DateTimeFormat(undefined, {
  * and mounts the share dialog on request.
  */
 export function NoteShareHost({ store, onRequestSignIn }: HostProps) {
+  const t = useT();
   const { user } = useCloudSession();
   const userId = user?.id ?? null;
   const [noteId, setNoteId] = useState<string | null>(null);
@@ -72,7 +76,7 @@ export function NoteShareHost({ store, onRequestSignIn }: HostProps) {
     <Dialog
       open={noteId !== null}
       onOpenChange={(open) => !open && setNoteId(null)}
-      title="Share note"
+      title={t("sharing.shareNote")}
       className="mx-auto mb-auto mt-[14dvh] w-[calc(100vw-1.5rem)] max-w-[620px]"
     >
       {noteId !== null && (
@@ -95,21 +99,17 @@ type BodyProps = {
 };
 
 const ledgerBody = "px-5 pb-1.5";
-const liveLabel = "Keep the link up to date";
-const liveDetail = "Edits appear a few seconds after you stop typing.";
 
 function ShareBody({ store, noteId, signedIn, onRequestSignIn }: BodyProps) {
+  const t = useT();
   const closeDialog = useDialogClose();
   const shares = useNoteShares();
 
   if (!signedIn) {
     return (
       <div className={ledgerBody}>
-        <SettingsGroup id="link" title="Public link">
-          <SettingsRow
-            label="Sign in to share"
-            detail="Public links are served from skriuw.com, so sharing needs a Skriuw account. Signing in does not turn on sync."
-          >
+        <SettingsGroup id="link" title={t("sharing.publicLink")}>
+          <SettingsRow label={t("sharing.signInRow")} detail={t("sharing.signInDescription")}>
             <button
               type="button"
               className={cn(settingsButton, settingsButtonPrimary)}
@@ -118,7 +118,7 @@ function ShareBody({ store, noteId, signedIn, onRequestSignIn }: BodyProps) {
                 onRequestSignIn();
               }}
             >
-              Sign in
+              {t("sharing.signIn")}
             </button>
           </SettingsRow>
         </SettingsGroup>
@@ -130,8 +130,8 @@ function ShareBody({ store, noteId, signedIn, onRequestSignIn }: BodyProps) {
   if (!note.ok) {
     return (
       <div className={ledgerBody}>
-        <SettingsGroup id="link" title="Public link">
-          <SettingsRow label="This note can't be shared" detail={note.reason} />
+        <SettingsGroup id="link" title={t("sharing.publicLink")}>
+          <SettingsRow label={t("sharing.cannotShare")} detail={note.reason} />
         </SettingsGroup>
       </div>
     );
@@ -139,9 +139,13 @@ function ShareBody({ store, noteId, signedIn, onRequestSignIn }: BodyProps) {
   if (shares.status === "failed") {
     return (
       <div className={ledgerBody}>
-        <SettingsGroup id="link" title="Public link" hint={<NoteTitle title={note.title} />}>
+        <SettingsGroup
+          id="link"
+          title={t("sharing.publicLink")}
+          hint={<NoteTitle title={note.title} />}
+        >
           <SettingsRow
-            label="Shared links could not be loaded"
+            label={t("sharing.loadFailedRow")}
             detail={
               <span className="text-destructive" role="alert">
                 {shares.message}
@@ -149,7 +153,7 @@ function ShareBody({ store, noteId, signedIn, onRequestSignIn }: BodyProps) {
             }
           >
             <button type="button" className={settingsButton} onClick={() => void loadNoteShares()}>
-              Try again
+              {t("sharing.tryAgain")}
             </button>
           </SettingsRow>
         </SettingsGroup>
@@ -159,8 +163,12 @@ function ShareBody({ store, noteId, signedIn, onRequestSignIn }: BodyProps) {
   if (shares.status !== "ready") {
     return (
       <div className={ledgerBody}>
-        <SettingsGroup id="link" title="Public link" hint={<NoteTitle title={note.title} />}>
-          <SettingsRow label="Checking shared links…" />
+        <SettingsGroup
+          id="link"
+          title={t("sharing.publicLink")}
+          hint={<NoteTitle title={note.title} />}
+        >
+          <SettingsRow label={t("sharing.checking")} />
         </SettingsGroup>
       </div>
     );
@@ -204,7 +212,7 @@ function useShareAction() {
     try {
       await action();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Sharing failed. Try again.");
+      setError(failure instanceof Error ? failure.message : t("sharing.sharingFailed"));
     } finally {
       setBusy(false);
     }
@@ -246,9 +254,11 @@ async function publishCurrent(
 }
 
 function expiryDetail(expiresAt: number | null | undefined): string {
-  if (!expiresAt) return "Stays up until you remove it.";
-  const when = updatedFormat.format(new Date(expiresAt * 1_000));
-  return expiresAt * 1_000 <= Date.now() ? `Expired ${when}.` : `Stops working ${when}.`;
+  if (!expiresAt) return t("sharing.staysUp");
+  const when = updatedFormat().format(new Date(expiresAt * 1_000));
+  return expiresAt * 1_000 <= Date.now()
+    ? t("sharing.expired", { when })
+    : t("sharing.stopsWorking", { when });
 }
 
 type TitleProps = {
@@ -273,18 +283,20 @@ function ShareError({ message }: ErrorProps) {
 }
 
 function PrivacyGroup() {
+  const t = useT();
   return (
-    <SettingsGroup id="privacy" title="Privacy">
+    <SettingsGroup id="privacy" title={t("sharing.privacy")}>
       <SettingsRow
-        label="Readable on Skriuw's server"
-        detail="The note's text and images are stored without end-to-end encryption, even when sync is encrypted."
+        label={t("sharing.readableOnServer")}
+        detail={t("sharing.readableDescription")}
       />
-      <SettingsRow label="Left out" detail="Drawings, videos, and images over 4 MB." />
+      <SettingsRow label={t("sharing.leftOut")} detail={t("sharing.leftOutDescription")} />
     </SettingsGroup>
   );
 }
 
 function UnsharedState({ store, noteId, title }: StateProps) {
+  const t = useT();
   const [live, setLive] = useState(true);
   const [expiry, setExpiry] = useState<ShareExpiryChoice>("never");
   const { busy, error, run } = useShareAction();
@@ -292,10 +304,10 @@ function UnsharedState({ store, noteId, title }: StateProps) {
   return (
     <>
       <div ref={groupRef} tabIndex={-1} className="outline-none">
-        <SettingsGroup id="link" title="Public link" hint={<NoteTitle title={title} />}>
+        <SettingsGroup id="link" title={t("sharing.publicLink")} hint={<NoteTitle title={title} />}>
           <SettingsRow
-            label="Not shared"
-            detail="Anyone with the link can read this note on skriuw.com."
+            label={t("sharing.notShared")}
+            detail={t("sharing.anyoneCanRead")}
             notes={<ShareError message={error} />}
           >
             <button
@@ -308,13 +320,18 @@ function UnsharedState({ store, noteId, title }: StateProps) {
                 )
               }
             >
-              {busy ? "Creating link…" : "Create link"}
+              {busy ? t("sharing.creating") : t("sharing.createLink")}
             </button>
           </SettingsRow>
-          <SettingToggle label={liveLabel} detail={liveDetail} checked={live} onChange={setLive} />
-          <SettingsRow label="Expires">
+          <SettingToggle
+            label={t("sharing.keepUpToDate")}
+            detail={t("sharing.keepUpToDateDescription")}
+            checked={live}
+            onChange={setLive}
+          />
+          <SettingsRow label={t("sharing.expires")}>
             <SegmentedControl
-              label="Expires"
+              label={t("sharing.expires")}
               value={expiry}
               options={SHARE_EXPIRY_OPTIONS}
               onChange={setExpiry}
@@ -332,24 +349,25 @@ type SharedStateProps = StateProps & {
 };
 
 function SharedState({ store, noteId, title, share }: SharedStateProps) {
+  const t = useT();
   const { busy, error, run } = useShareAction();
   const copyRef = useReclaimedFocus<HTMLButtonElement>();
 
   function copyLink() {
     navigator.clipboard
       ?.writeText(share.url)
-      .then(() => showToast({ message: "Link copied" }))
-      .catch(() => showToast({ message: "Couldn't copy the link" }));
+      .then(() => showToast({ message: t("sharing.linkCopied") }))
+      .catch(() => showToast({ message: t("sharing.copyFailed") }));
   }
 
   return (
     <>
-      <SettingsGroup id="link" title="Public link" hint={<NoteTitle title={title} />}>
-        <SettingsRow label="Public link" hideLabel className="gap-2">
+      <SettingsGroup id="link" title={t("sharing.publicLink")} hint={<NoteTitle title={title} />}>
+        <SettingsRow label={t("sharing.publicLink")} hideLabel className="gap-2">
           <input
             readOnly
             value={share.url}
-            aria-label="Public link"
+            aria-label={t("sharing.publicLink")}
             onFocus={(event) => event.target.select()}
             className={cn(
               "min-h-[30px] min-w-0 flex-1 rounded-[7px] border border-border bg-background px-2.5 py-[5px] font-mono text-[11.5px] text-foreground",
@@ -361,29 +379,29 @@ function SharedState({ store, noteId, title, share }: SharedStateProps) {
             type="button"
             className={settingsButton}
             onClick={copyLink}
-            aria-label="Copy link"
+            aria-label={t("sharing.copyLink")}
           >
             <CopyIcon size={13} aria-hidden="true" />
-            Copy
+            {t("sharing.copy")}
           </button>
           <button
             type="button"
             className={cn(settingsButton, "w-[30px] justify-center px-0")}
             onClick={() => void openExternalUrl(share.url)}
-            aria-label="Open link"
-            title="Open link"
+            aria-label={t("sharing.openLink")}
+            title={t("sharing.openLink")}
           >
             <ExternalLinkIcon size={13} aria-hidden="true" />
           </button>
         </SettingsRow>
         <SettingToggle
-          label={liveLabel}
-          detail={liveDetail}
+          label={t("sharing.keepUpToDate")}
+          detail={t("sharing.keepUpToDateDescription")}
           checked={share.live}
           disabled={busy}
           onChange={(live) => void run(() => publishCurrent(store, noteId, live))}
         />
-        <SettingsRow label="Expires" detail={expiryDetail(share.expiresAt)}>
+        <SettingsRow label={t("sharing.expires")} detail={expiryDetail(share.expiresAt)}>
           {SHARE_EXPIRY_OPTIONS.map((option) => (
             <button
               key={option.value}
@@ -402,8 +420,8 @@ function SharedState({ store, noteId, title, share }: SharedStateProps) {
           ))}
         </SettingsRow>
         <SettingsRow
-          label="Last published"
-          detail={updatedFormat.format(new Date(share.updatedAt * 1_000))}
+          label={t("sharing.lastPublished")}
+          detail={updatedFormat().format(new Date(share.updatedAt * 1_000))}
           notes={<ShareError message={error} />}
         >
           {!share.live && (
@@ -413,17 +431,14 @@ function SharedState({ store, noteId, title, share }: SharedStateProps) {
               disabled={busy}
               onClick={() => void run(() => publishCurrent(store, noteId, false))}
             >
-              {busy ? "Publishing…" : "Update shared copy"}
+              {busy ? t("sharing.publishing") : t("sharing.updateCopy")}
             </button>
           )}
         </SettingsRow>
       </SettingsGroup>
       <PrivacyGroup />
-      <SettingsGroup id="stop" title="Stop sharing" tone="danger">
-        <SettingsRow
-          label="Remove the public link"
-          detail="The link stops working for everyone who has it."
-        >
+      <SettingsGroup id="stop" title={t("sharing.stopSharing")} tone="danger">
+        <SettingsRow label={t("sharing.removeLink")} detail={t("sharing.removeLinkDescription")}>
           <button
             type="button"
             className={cn(settingsButton, settingsButtonDanger)}
@@ -435,7 +450,7 @@ function SharedState({ store, noteId, title, share }: SharedStateProps) {
               })
             }
           >
-            Stop sharing
+            {t("sharing.stopSharing")}
           </button>
         </SettingsRow>
       </SettingsGroup>

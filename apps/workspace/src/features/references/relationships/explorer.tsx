@@ -17,6 +17,7 @@ import {
 } from "./model";
 import { RelationshipGraphView } from "./graph";
 import { UnlinkedMentions } from "../mentions/unlinked";
+import { useT } from "@/shared/i18n/use-t";
 
 const ROWS = 4;
 
@@ -64,6 +65,7 @@ function RelationshipSection({
 }) {
   const [open, setOpen] = useState(true);
   const [all, setAll] = useState(false);
+  const t = useT();
   const visible = all ? entries.length : Math.min(ROWS, entries.length);
   if (entries.length === 0) {
     return null;
@@ -93,7 +95,9 @@ function RelationshipSection({
               onClick={() => setAll((value) => !value)}
               className="mt-1 cursor-pointer px-2 text-[11px] text-muted-foreground/70 transition-colors hover:text-foreground"
             >
-              {all ? "Show less" : `Show all ${entries.length - ROWS} more`}
+              {all
+                ? t("references.showLess")
+                : t("references.showAllMore", { count: entries.length - ROWS })}
             </button>
           )}
         </div>
@@ -118,6 +122,7 @@ function NoteRow({ entry, onOpen }: { entry: DetailedNote; onOpen: () => void })
 }
 
 export function RelationshipExplorer({ store, noteId }: { store: RendererStore; noteId: string }) {
+  const t = useT();
   const backlinks = useRendererSelector(
     store,
     useCallback((state: RendererState) => selectBacklinkRows(state, noteId), [noteId]),
@@ -130,17 +135,17 @@ export function RelationshipExplorer({ store, noteId }: { store: RendererStore; 
   );
   const people = useRendererSelector(
     store,
-    useCallback((state: RendererState) => selectSharedPersonRows(state, noteId), [noteId]),
+    useCallback((state: RendererState) => selectSharedPersonRows(state, noteId), [noteId, t]),
     sameRows,
   );
   const tags = useRendererSelector(
     store,
-    useCallback((state: RendererState) => selectSharedTagRows(state, noteId), [noteId]),
+    useCallback((state: RendererState) => selectSharedTagRows(state, noteId), [noteId, t]),
     sameRows,
   );
   const journal = useRendererSelector(
     store,
-    useCallback((state: RendererState) => selectJournalRows(state, noteId), [noteId]),
+    useCallback((state: RendererState) => selectJournalRows(state, noteId), [noteId, t]),
     sameRows,
   );
   const coVisited = useRendererSelector(
@@ -150,14 +155,14 @@ export function RelationshipExplorer({ store, noteId }: { store: RendererStore; 
   );
   const graph = useRendererSelector(
     store,
-    useCallback((state: RendererState) => selectRelationshipGraph(state, noteId), [noteId]),
+    useCallback((state: RendererState) => selectRelationshipGraph(state, noteId), [noteId, t]),
     sameGraph,
   );
 
   return (
     <div className="space-y-1">
       <RelationshipSection
-        title="Referenced by"
+        title={t("references.referencedBy")}
         entries={backlinks}
         render={(index) => (
           <NoteRow
@@ -168,7 +173,7 @@ export function RelationshipExplorer({ store, noteId }: { store: RendererStore; 
       />
       <UnlinkedMentions store={store} noteId={noteId} />
       <RelationshipSection
-        title="Links to"
+        title={t("references.linksTo")}
         entries={outgoing}
         render={(index) => (
           <NoteRow
@@ -178,7 +183,7 @@ export function RelationshipExplorer({ store, noteId }: { store: RendererStore; 
         )}
       />
       <RelationshipSection
-        title="Shared people"
+        title={t("references.sharedPeople")}
         entries={people}
         render={(index) => (
           <NoteRow
@@ -188,14 +193,14 @@ export function RelationshipExplorer({ store, noteId }: { store: RendererStore; 
         )}
       />
       <RelationshipSection
-        title="Shared tags"
+        title={t("references.sharedTags")}
         entries={tags}
         render={(index) => (
           <NoteRow entry={tags[index]!} onOpen={() => activateNote(store, tags[index]!.noteId)} />
         )}
       />
       <RelationshipSection
-        title="Journal"
+        title={t("references.journal")}
         entries={journal}
         render={(index) => {
           const entry = journal[index]!;
@@ -208,7 +213,7 @@ export function RelationshipExplorer({ store, noteId }: { store: RendererStore; 
         }}
       />
       <RelationshipSection
-        title="Viewed together"
+        title={t("references.viewedTogether")}
         entries={coVisited}
         render={(index) => (
           <NoteRow

@@ -8,10 +8,11 @@ import type {
 import { createNoteProperty } from "@skriuw/renderer-core/properties/operations";
 import { instantiatePropertyTemplate } from "@skriuw/renderer-core/properties/templates";
 import type { PropertyIdFactory } from "@skriuw/renderer-core/properties/types";
+import { t } from "@/shared/i18n/translate";
 
 type NotePropertyType = NotePropertyValue["type"];
 
-export const PROPERTY_TYPE_LABELS: Readonly<Record<NotePropertyType, string>> = {
+const DEFAULT_PROPERTY_NAMES: Readonly<Record<NotePropertyType, string>> = {
   text: "Text",
   number: "Number",
   date: "Date",
@@ -26,15 +27,70 @@ export const PROPERTY_TYPE_LABELS: Readonly<Record<NotePropertyType, string>> = 
   phone: "Phone",
 };
 
+export const PROPERTY_TYPE_LABELS: Readonly<Record<NotePropertyType, string>> = {
+  get text() {
+    return t("noteChrome.typeText");
+  },
+  get number() {
+    return t("noteChrome.typeNumber");
+  },
+  get date() {
+    return t("noteChrome.typeDate");
+  },
+  get select() {
+    return t("noteChrome.typeSelect");
+  },
+  get "multi-select"() {
+    return t("noteChrome.typeMultiSelect");
+  },
+  get person() {
+    return t("noteChrome.typePerson");
+  },
+  get url() {
+    return t("noteChrome.typeUrl");
+  },
+  get checkbox() {
+    return t("noteChrome.typeCheckbox");
+  },
+  get rating() {
+    return t("noteChrome.typeRating");
+  },
+  get location() {
+    return t("noteChrome.typeLocation");
+  },
+  get email() {
+    return t("noteChrome.typeEmail");
+  },
+  get phone() {
+    return t("noteChrome.typePhone");
+  },
+};
+
 export const PROPERTY_COLOR_LABELS: Readonly<Record<NotePropertyColor, string>> = {
-  gray: "Gray",
-  stone: "Stone",
-  amber: "Amber",
-  green: "Green",
-  blue: "Blue",
-  teal: "Teal",
-  rose: "Rose",
-  red: "Red",
+  get gray() {
+    return t("noteChrome.colorGray");
+  },
+  get stone() {
+    return t("noteChrome.colorStone");
+  },
+  get amber() {
+    return t("noteChrome.colorAmber");
+  },
+  get green() {
+    return t("noteChrome.colorGreen");
+  },
+  get blue() {
+    return t("noteChrome.colorBlue");
+  },
+  get teal() {
+    return t("noteChrome.colorTeal");
+  },
+  get rose() {
+    return t("noteChrome.colorRose");
+  },
+  get red() {
+    return t("noteChrome.colorRed");
+  },
 };
 
 export function createBrowserPropertyIdFactory(): PropertyIdFactory {
@@ -53,7 +109,7 @@ export function addPropertyOperations(
     noteId,
     type,
     createId,
-    name.trim() || PROPERTY_TYPE_LABELS[type],
+    name.trim() || DEFAULT_PROPERTY_NAMES[type],
     properties.length,
   );
   return [{ type: "set_note_property", property, at }];
@@ -144,5 +200,5 @@ export function parseOptionalNumber(value: string): number | null | undefined {
 
 export function propertyErrorMessage(error: unknown): string {
   if (error instanceof Error && error.message.trim()) return error.message;
-  return "The property change could not be saved.";
+  return t("noteChrome.propertySaveFailed");
 }

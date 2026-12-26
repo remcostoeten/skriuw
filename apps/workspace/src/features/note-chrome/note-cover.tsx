@@ -48,6 +48,8 @@ import {
   type CoverTransform,
 } from "./cover/transform-model";
 import { COVER_GRADIENTS, coverGradientCss } from "./cover/gradient-model";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 
 type Props = {
   store: RendererStore;
@@ -112,7 +114,7 @@ function failureMessage(reason: unknown): string {
   if (reason instanceof Error && reason.message.length > 0) {
     return reason.message;
   }
-  return "Could not add that image.";
+  return t("noteChrome.coverAddFailed");
 }
 
 function useCoverUrl(contentHash: string | null, mimeType: string | null): string | null {
@@ -140,6 +142,7 @@ function useCoverUrl(contentHash: string | null, mimeType: string | null): strin
 }
 
 export function NoteCover({ store, selectNoteId }: Props) {
+  const t = useT();
   const noteId = useRendererSelector(store, selectNoteId);
   const selectCoverImageId = useMemo(
     () => (state: RendererState) => {
@@ -245,7 +248,7 @@ export function NoteCover({ store, selectNoteId }: Props) {
     ])
       .catch((reason) => {
         console.error("cover transform update rejected", reason);
-        setError("Could not save cover position.");
+        setError(t("noteChrome.coverPositionFailed"));
       })
       .finally(() => inFlightCoverWrites.delete(write));
     inFlightCoverWrites.add(write);
@@ -364,7 +367,7 @@ export function NoteCover({ store, selectNoteId }: Props) {
       })()
         .catch((reason) => {
           console.error("cover image update rejected", reason);
-          setError("Could not save cover image.");
+          setError(t("noteChrome.coverSaveFailed"));
         })
         .finally(() => {
           inFlightCoverWrites.delete(write);
@@ -425,7 +428,7 @@ export function NoteCover({ store, selectNoteId }: Props) {
       })
       .catch((reason) => {
         console.error("media cover selection rejected", reason);
-        setError("Could not use this media asset.");
+        setError(t("noteChrome.coverAssetFailed"));
       })
       .finally(() => {
         inFlightCoverWrites.delete(write);
@@ -470,7 +473,7 @@ export function NoteCover({ store, selectNoteId }: Props) {
     ])
       .catch((reason) => {
         console.error("gradient cover selection rejected", reason);
-        setError("Could not use this gradient.");
+        setError(t("noteChrome.coverGradientFailed"));
       })
       .finally(() => inFlightCoverWrites.delete(write));
     inFlightCoverWrites.add(write);
@@ -486,7 +489,7 @@ export function NoteCover({ store, selectNoteId }: Props) {
     ])
       .catch((reason) => {
         console.error("cover image removal rejected", reason);
-        setError("Could not remove cover image.");
+        setError(t("noteChrome.coverRemoveFailed"));
       })
       .finally(() => inFlightCoverWrites.delete(write));
     inFlightCoverWrites.add(write);
@@ -504,7 +507,7 @@ export function NoteCover({ store, selectNoteId }: Props) {
     ])
       .catch((reason) => {
         console.error("cover width update rejected", reason);
-        setError("Could not change cover width.");
+        setError(t("noteChrome.coverWidthFailed"));
       })
       .finally(() => inFlightCoverWrites.delete(write));
     inFlightCoverWrites.add(write);
@@ -597,7 +600,7 @@ export function NoteCover({ store, selectNoteId }: Props) {
                   onClick={openMediaPicker}
                 >
                   <ImageIcon size={12} />
-                  Change
+                  {t("noteChrome.change")}
                 </button>
                 <span className="mx-0.5 h-3.5 w-px bg-border" aria-hidden="true" />
                 <button
@@ -608,13 +611,13 @@ export function NoteCover({ store, selectNoteId }: Props) {
                   onClick={toggleFullWidth}
                 >
                   {fullWidth ? <RestoreIcon size={12} /> : <MaximizeIcon size={12} />}
-                  {fullWidth ? "Content width" : "Full width"}
+                  {fullWidth ? t("noteChrome.contentWidth") : t("noteChrome.fullWidth")}
                 </button>
                 <span className="mx-0.5 h-3.5 w-px bg-border" aria-hidden="true" />
-                <Tooltip label="Remove cover">
+                <Tooltip label={t("noteChrome.removeCover")}>
                   <button
                     type="button"
-                    aria-label="Remove cover"
+                    aria-label={t("noteChrome.removeCover")}
                     className="inline-flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
                     disabled={busy}
                     onClick={removeCover}
@@ -632,15 +635,17 @@ export function NoteCover({ store, selectNoteId }: Props) {
           </ContextMenuTrigger>
           <ContextMenuContent className="w-52">
             <ContextMenuItem onClick={toggleFullWidth}>
-              {fullWidth ? "Use content width" : "Use full width"}
+              {fullWidth ? t("noteChrome.useContentWidth") : t("noteChrome.useFullWidth")}
             </ContextMenuItem>
-            <ContextMenuItem onClick={openMediaPicker}>Choose another cover…</ContextMenuItem>
+            <ContextMenuItem onClick={openMediaPicker}>
+              {t("noteChrome.chooseAnotherCover")}
+            </ContextMenuItem>
             <ContextMenuSeparator />
             <ContextMenuItem
               className="text-destructive focus:text-destructive"
               onClick={removeCover}
             >
-              Remove cover
+              {t("noteChrome.removeCover")}
             </ContextMenuItem>
           </ContextMenuContent>
         </ContextMenu>
@@ -660,7 +665,7 @@ export function NoteCover({ store, selectNoteId }: Props) {
             onClick={openMediaPicker}
           >
             <ImageIcon size={12} />
-            {busy ? "Adding cover…" : "Add cover"}
+            {busy ? t("noteChrome.addingCover") : t("noteChrome.addCover")}
           </button>
           {error && (
             <span className="absolute right-0 top-6 whitespace-nowrap text-xs text-destructive">
@@ -680,7 +685,7 @@ export function NoteCover({ store, selectNoteId }: Props) {
           <div
             ref={coverRef}
             tabIndex={editing ? 0 : -1}
-            aria-label={editing ? "Adjust cover image" : undefined}
+            aria-label={editing ? t("noteChrome.adjustCoverImage") : undefined}
             className={cn(
               "group relative mb-5 h-52 overflow-hidden border border-border/40 bg-muted",
               editing && "cursor-grab select-none touch-none active:cursor-grabbing",
@@ -723,21 +728,24 @@ export function NoteCover({ store, selectNoteId }: Props) {
             ) : (
               <div
                 className="h-full w-full animate-pulse bg-muted"
-                aria-label="Loading cover image"
+                aria-label={t("noteChrome.loadingCover")}
               />
             )}
             {editing ? (
               <>
                 <div className="pointer-events-none absolute inset-x-0 top-3 text-center">
                   <span className="rounded bg-background/90 px-2 py-1 text-[11px] text-muted-foreground shadow-sm">
-                    Drag or arrows to position · scroll or +/− to zoom
+                    {t("noteChrome.adjustHint")}
                   </span>
                 </div>
                 <div
                   className="absolute bottom-2.5 left-1/2 flex -translate-x-1/2 items-center rounded-md border border-border/50 bg-background/95 p-0.5 shadow-sm"
                   onPointerDown={(event) => event.stopPropagation()}
                 >
-                  <span className="grid grid-cols-3 gap-0.5 px-1" aria-label="Focal point presets">
+                  <span
+                    className="grid grid-cols-3 gap-0.5 px-1"
+                    aria-label={t("noteChrome.focalPresets")}
+                  >
                     {COVER_FOCAL_PRESETS.map((preset) => (
                       <Tooltip key={preset.id} label={preset.label}>
                         <button
@@ -755,7 +763,7 @@ export function NoteCover({ store, selectNoteId }: Props) {
                   <span className="mx-0.5 h-3.5 w-px bg-border" aria-hidden="true" />
                   <button
                     type="button"
-                    aria-label="Zoom out"
+                    aria-label={t("noteChrome.zoomOut")}
                     className="h-7 w-7 rounded text-sm text-foreground hover:bg-muted disabled:opacity-40"
                     onClick={(event) => {
                       event.stopPropagation();
@@ -766,7 +774,7 @@ export function NoteCover({ store, selectNoteId }: Props) {
                   </button>
                   <button
                     type="button"
-                    aria-label="Zoom in"
+                    aria-label={t("noteChrome.zoomIn")}
                     className="h-7 w-7 rounded text-sm text-foreground hover:bg-muted disabled:opacity-40"
                     disabled={!canZoom}
                     onClick={(event) => {
@@ -785,7 +793,7 @@ export function NoteCover({ store, selectNoteId }: Props) {
                       resetTransform();
                     }}
                   >
-                    Reset
+                    {t("noteChrome.reset")}
                   </button>
                   <button
                     type="button"
@@ -795,7 +803,7 @@ export function NoteCover({ store, selectNoteId }: Props) {
                       finishEditing();
                     }}
                   >
-                    Done
+                    {t("noteChrome.done")}
                   </button>
                 </div>
               </>
@@ -811,7 +819,7 @@ export function NoteCover({ store, selectNoteId }: Props) {
                   onClick={openMediaPicker}
                 >
                   <ImageIcon size={12} />
-                  {busy ? "Saving…" : "Change"}
+                  {busy ? t("noteChrome.saving") : t("noteChrome.change")}
                 </button>
                 <span className="mx-0.5 h-3.5 w-px bg-border" aria-hidden="true" />
                 <button
@@ -822,13 +830,13 @@ export function NoteCover({ store, selectNoteId }: Props) {
                   onClick={toggleFullWidth}
                 >
                   {fullWidth ? <RestoreIcon size={12} /> : <MaximizeIcon size={12} />}
-                  {fullWidth ? "Content width" : "Full width"}
+                  {fullWidth ? t("noteChrome.contentWidth") : t("noteChrome.fullWidth")}
                 </button>
                 <span className="mx-0.5 h-3.5 w-px bg-border" aria-hidden="true" />
-                <Tooltip label="Remove cover">
+                <Tooltip label={t("noteChrome.removeCover")}>
                   <button
                     type="button"
-                    aria-label="Remove cover"
+                    aria-label={t("noteChrome.removeCover")}
                     className="inline-flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
                     disabled={busy}
                     onClick={removeCover}
@@ -846,15 +854,15 @@ export function NoteCover({ store, selectNoteId }: Props) {
           </div>
         </ContextMenuTrigger>
         <ContextMenuContent className="w-52">
-          <ContextMenuItem onClick={beginEditing}>Adjust cover</ContextMenuItem>
+          <ContextMenuItem onClick={beginEditing}>{t("noteChrome.adjustCover")}</ContextMenuItem>
           <ContextMenuItem disabled={!canZoom || zoom >= 3} onClick={() => changeZoom(0.1, true)}>
-            Zoom in
+            {t("noteChrome.zoomIn")}
           </ContextMenuItem>
           <ContextMenuItem disabled={zoom <= 1} onClick={() => changeZoom(-0.1, true)}>
-            Zoom out
+            {t("noteChrome.zoomOut")}
           </ContextMenuItem>
           <ContextMenuSub>
-            <ContextMenuSubTrigger>Focal point</ContextMenuSubTrigger>
+            <ContextMenuSubTrigger>{t("noteChrome.focalPoint")}</ContextMenuSubTrigger>
             <ContextMenuSubContent className="w-40">
               {COVER_FOCAL_PRESETS.map((preset) => (
                 <ContextMenuItem key={preset.id} onClick={() => setFocalPoint(preset.id, true)}>
@@ -863,18 +871,22 @@ export function NoteCover({ store, selectNoteId }: Props) {
               ))}
             </ContextMenuSubContent>
           </ContextMenuSub>
-          <ContextMenuItem onClick={resetTransform}>Reset position</ContextMenuItem>
+          <ContextMenuItem onClick={resetTransform}>
+            {t("noteChrome.resetPosition")}
+          </ContextMenuItem>
           <ContextMenuSeparator />
           <ContextMenuItem onClick={toggleFullWidth}>
-            {fullWidth ? "Use content width" : "Use full width"}
+            {fullWidth ? t("noteChrome.useContentWidth") : t("noteChrome.useFullWidth")}
           </ContextMenuItem>
-          <ContextMenuItem onClick={openMediaPicker}>Choose from media…</ContextMenuItem>
+          <ContextMenuItem onClick={openMediaPicker}>
+            {t("noteChrome.chooseFromMedia")}
+          </ContextMenuItem>
           <ContextMenuSeparator />
           <ContextMenuItem
             className="text-destructive focus:text-destructive"
             onClick={removeCover}
           >
-            Remove cover
+            {t("noteChrome.removeCover")}
           </ContextMenuItem>
         </ContextMenuContent>
       </ContextMenu>
@@ -912,6 +924,7 @@ function CoverMediaPicker({
   onUpload,
   onSubmitUrl,
 }: CoverMediaPickerProps) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [remoteUrl, setRemoteUrl] = useState("");
   const [remoteBusy, setRemoteBusy] = useState(false);
@@ -945,24 +958,29 @@ function CoverMediaPicker({
   return (
     <Dialog
       open={open}
-      title="Choose cover"
+      title={t("noteChrome.chooseCover")}
       className="w-[min(760px,calc(100vw-24px))]"
       onOpenChange={onOpenChange}
     >
       <div className="flex items-center justify-between gap-3 border-b border-border px-3.5 py-2.5">
-        <p className="text-xs text-muted-foreground">Pick any image stored in this workspace.</p>
+        <p className="text-xs text-muted-foreground">{t("noteChrome.pickStoredImage")}</p>
         <button
           type="button"
           className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
           onClick={onUpload}
         >
           <ImageIcon size={13} />
-          Upload new
+          {t("noteChrome.uploadNew")}
         </button>
       </div>
       <div className="border-b border-border px-3.5 py-2.5">
-        <p className="mb-2 text-[11px] uppercase tracking-wide text-muted-foreground">Gradients</p>
-        <ul className="flex list-none flex-wrap gap-1.5 p-0" aria-label="Cover gradients">
+        <p className="mb-2 text-[11px] uppercase tracking-wide text-muted-foreground">
+          {t("noteChrome.gradients")}
+        </p>
+        <ul
+          className="flex list-none flex-wrap gap-1.5 p-0"
+          aria-label={t("noteChrome.coverGradients")}
+        >
           {COVER_GRADIENTS.map((gradient) => (
             <li key={gradient.id}>
               <button
@@ -987,12 +1005,12 @@ function CoverMediaPicker({
           onSubmit={submitRemoteUrl}
         >
           <label className="min-w-48 flex-1">
-            <span className="sr-only">Image address</span>
+            <span className="sr-only">{t("noteChrome.imageAddress")}</span>
             <input
               type="url"
               inputMode="url"
               value={remoteUrl}
-              placeholder="Paste an image address (https://…)"
+              placeholder={t("noteChrome.imageAddressPlaceholder")}
               className="h-8 w-full rounded-md border border-border bg-background px-2.5 text-xs outline-none placeholder:text-muted-foreground transition-colors focus-visible:border-foreground/45"
               onChange={(event) => {
                 setRemoteUrl(event.currentTarget.value);
@@ -1006,13 +1024,13 @@ function CoverMediaPicker({
             disabled={remoteBusy || remoteUrl.trim().length === 0}
           >
             <DownloadIcon size={13} />
-            {remoteBusy ? "Downloading…" : "Download"}
+            {remoteBusy ? t("noteChrome.downloading") : t("noteChrome.download")}
           </button>
           <p className="w-full text-[11px] text-muted-foreground">
             {remoteError ? (
               <span className="text-destructive">{remoteError}</span>
             ) : (
-              "The image is downloaded once and stored in this workspace."
+              t("noteChrome.downloadOnce")
             )}
           </p>
         </form>
@@ -1023,57 +1041,59 @@ function CoverMediaPicker({
             size={13}
             className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
           />
-          <span className="sr-only">Search media</span>
+          <span className="sr-only">{t("noteChrome.searchMedia")}</span>
           <input
             type="search"
             value={query}
-            placeholder="Search media"
+            placeholder={t("noteChrome.searchMedia")}
             className="h-8 w-full rounded-md border border-border bg-background pl-8 pr-2 text-xs outline-none [&::-webkit-search-cancel-button]:hidden placeholder:text-muted-foreground transition-colors focus-visible:border-foreground/45"
             onChange={(event) => setQuery(event.currentTarget.value)}
           />
         </label>
         <Select
-          label="Filter media"
+          label={t("noteChrome.filterMedia")}
           value={filter}
           options={[
-            { value: "all", label: "All assets" },
-            { value: "used", label: "Used" },
-            { value: "unused", label: "Unused" },
-            { value: "duplicates", label: "Reused" },
+            { value: "all", label: t("noteChrome.allAssets") },
+            { value: "used", label: t("noteChrome.used") },
+            { value: "unused", label: t("noteChrome.unused") },
+            { value: "duplicates", label: t("noteChrome.reused") },
           ]}
           onChange={setFilter}
         />
         <Select
-          label="Sort media"
+          label={t("noteChrome.sortMedia")}
           value={sort}
           options={[
-            { value: "recent", label: "Recent" },
-            { value: "size", label: "Largest" },
-            { value: "usage", label: "Most used" },
+            { value: "recent", label: t("noteChrome.recent") },
+            { value: "size", label: t("noteChrome.largest") },
+            { value: "usage", label: t("noteChrome.mostUsed") },
           ]}
           onChange={setSort}
         />
       </div>
       {failed ? (
         <p className="p-6 text-center text-sm text-destructive">
-          Media could not be loaded. Close and try again.
+          {t("noteChrome.mediaLoadFailed")}
         </p>
       ) : blobs === null ? (
-        <p className="p-6 text-center text-sm text-muted-foreground">Loading media…</p>
+        <p className="p-6 text-center text-sm text-muted-foreground">
+          {t("noteChrome.loadingMedia")}
+        </p>
       ) : blobs.length === 0 ? (
         <EmptyState
           colors={EMPTY_STATE_COLORS}
           style={COMPACT_EMPTY_STATE_STYLE}
           illustration={<UploadIllustration />}
-          title="No media stored yet"
-          actions={[{ id: "upload", label: "Upload first image", onClick: onUpload }]}
+          title={t("noteChrome.noMedia")}
+          actions={[{ id: "upload", label: t("noteChrome.uploadFirst"), onClick: onUpload }]}
         />
       ) : items.length === 0 ? (
         <EmptyState
           colors={EMPTY_STATE_COLORS}
           style={COMPACT_EMPTY_STATE_STYLE}
           illustration={<SearchIllustration />}
-          title="No media matches search and filter"
+          title={t("noteChrome.noMediaMatch")}
         />
       ) : (
         <ul className="grid max-h-[52dvh] list-none grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2.5 overflow-y-auto p-3.5">
@@ -1093,12 +1113,13 @@ function CoverMediaPicker({
                   <span className="absolute left-1.5 top-1.5 flex flex-wrap gap-1">
                     {item.isCurrent && (
                       <span className="rounded bg-background/90 px-1.5 py-0.5 text-[9px] font-medium text-foreground shadow-sm">
-                        Current cover
+                        {t("noteChrome.currentCover")}
                       </span>
                     )}
                     {item.isUsed && (
                       <span className="rounded bg-background/90 px-1.5 py-0.5 text-[9px] text-muted-foreground shadow-sm">
-                        {item.isDuplicate ? "Reused" : "Used"} {item.usageCount}×
+                        {item.isDuplicate ? t("noteChrome.reused") : t("noteChrome.used")}{" "}
+                        {item.usageCount}×
                       </span>
                     )}
                   </span>

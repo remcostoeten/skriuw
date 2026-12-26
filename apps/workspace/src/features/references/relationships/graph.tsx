@@ -3,6 +3,7 @@ import { activateReference } from "../navigation/navigate";
 import type { RelationshipGraph } from "./model";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { Tooltip } from "@skriuw/shared/ui/tooltip";
+import { useT } from "@/shared/i18n/use-t";
 
 type Props = {
   store: RendererStore;
@@ -103,6 +104,7 @@ function nodeAction(
 
 /** A static, bounded local graph. Edges are SVG; every actionable node is a native button. */
 export function RelationshipGraphView({ store, graph }: Props) {
+  const t = useT();
   if (graph.nodes.length <= 1) {
     return null;
   }
@@ -116,11 +118,11 @@ export function RelationshipGraphView({ store, graph }: Props) {
         id="relationship-local-graph"
         className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70"
       >
-        Local graph
+        {t("references.localGraph")}
       </p>
       <div
         className="relative mx-auto aspect-square w-full max-w-[248px]"
-        aria-label="Direct relationships around the current note"
+        aria-label={t("references.directRelationships")}
       >
         <svg className="absolute inset-0 size-full" viewBox="0 0 100 100" aria-hidden="true">
           <circle
@@ -173,7 +175,7 @@ export function RelationshipGraphView({ store, graph }: Props) {
                 <Tooltip label={label}>
                   <button
                     type="button"
-                    aria-label={`Open ${label}`}
+                    aria-label={t("references.openNamed", { label })}
                     onClick={() => nodeAction(store, node.id, node.kind)}
                     className={`flex cursor-pointer items-center justify-center rounded-full text-center font-semibold outline-none transition-colors ${labeled ? "size-9 text-[11px]" : "size-7 text-[10px]"} ${graphNodeClass(node.kind)}`}
                   >
@@ -195,7 +197,7 @@ export function RelationshipGraphView({ store, graph }: Props) {
       </div>
       {graph.hiddenCount > 0 && (
         <p className="m-0 mt-1 text-center text-[10px] text-muted-foreground/80">
-          +{graph.hiddenCount} more relationships
+          {t("references.moreRelationships", { count: graph.hiddenCount })}
         </p>
       )}
       <button
@@ -205,7 +207,7 @@ export function RelationshipGraphView({ store, graph }: Props) {
         }}
         className="mx-auto mt-1 block cursor-pointer rounded px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:text-foreground focus-visible:bg-muted focus-visible:outline-none"
       >
-        Open full graph
+        {t("references.openFullGraph")}
       </button>
     </section>
   );

@@ -4,6 +4,7 @@ import { SectionChevron, SectionLabel } from "@/shared/ui/section-header";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { NotePropertiesPanel } from "./properties/panel";
+import { useT } from "@/shared/i18n/use-t";
 
 type Props = {
   store: RendererStore;
@@ -21,6 +22,7 @@ export function NotePropertiesShelf({ store, selectNoteId }: Props) {
 }
 
 const PropertiesShelf = memo(function PropertiesShelf({ store, noteId }: ShelfProps) {
+  const t = useT();
   const propertyCount = useRendererSelector(
     store,
     useCallback(
@@ -52,7 +54,10 @@ const PropertiesShelf = memo(function PropertiesShelf({ store, noteId }: ShelfPr
   }, [open]);
 
   return (
-    <section aria-label="Note properties" className="group/shelf relative mb-4 w-full">
+    <section
+      aria-label={t("noteChrome.noteProperties")}
+      className="group/shelf relative mb-4 w-full"
+    >
       <button
         type="button"
         onClick={() => {
@@ -64,7 +69,7 @@ const PropertiesShelf = memo(function PropertiesShelf({ store, noteId }: ShelfPr
         className="-ml-1 mb-0.5 inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-md px-1 py-0.5 outline-none transition-colors hover:bg-muted/50"
       >
         <SectionChevron open={open} />
-        <SectionLabel title="Properties" count={propertyCount} />
+        <SectionLabel title={t("noteChrome.properties")} count={propertyCount} />
       </button>
       <div
         id={bodyId}

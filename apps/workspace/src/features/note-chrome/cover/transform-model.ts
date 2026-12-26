@@ -1,4 +1,5 @@
 import { clamp } from "@skriuw/shared/helpers/clamp";
+import { t } from "@/shared/i18n/translate";
 export type CoverTransform = {
   positionX: number;
   positionY: number;
@@ -24,15 +25,78 @@ export type CoverFocalPreset = {
 };
 
 export const COVER_FOCAL_PRESETS = [
-  { id: "top-left", label: "Top left", positionX: 0, positionY: 0 },
-  { id: "top", label: "Top", positionX: 50, positionY: 0 },
-  { id: "top-right", label: "Top right", positionX: 100, positionY: 0 },
-  { id: "left", label: "Left", positionX: 0, positionY: 50 },
-  { id: "center", label: "Center", positionX: 50, positionY: 50 },
-  { id: "right", label: "Right", positionX: 100, positionY: 50 },
-  { id: "bottom-left", label: "Bottom left", positionX: 0, positionY: 100 },
-  { id: "bottom", label: "Bottom", positionX: 50, positionY: 100 },
-  { id: "bottom-right", label: "Bottom right", positionX: 100, positionY: 100 },
+  {
+    id: "top-left",
+    get label() {
+      return t("noteChrome.focalTopLeft");
+    },
+    positionX: 0,
+    positionY: 0,
+  },
+  {
+    id: "top",
+    get label() {
+      return t("noteChrome.focalTop");
+    },
+    positionX: 50,
+    positionY: 0,
+  },
+  {
+    id: "top-right",
+    get label() {
+      return t("noteChrome.focalTopRight");
+    },
+    positionX: 100,
+    positionY: 0,
+  },
+  {
+    id: "left",
+    get label() {
+      return t("noteChrome.focalLeft");
+    },
+    positionX: 0,
+    positionY: 50,
+  },
+  {
+    id: "center",
+    get label() {
+      return t("noteChrome.focalCenter");
+    },
+    positionX: 50,
+    positionY: 50,
+  },
+  {
+    id: "right",
+    get label() {
+      return t("noteChrome.focalRight");
+    },
+    positionX: 100,
+    positionY: 50,
+  },
+  {
+    id: "bottom-left",
+    get label() {
+      return t("noteChrome.focalBottomLeft");
+    },
+    positionX: 0,
+    positionY: 100,
+  },
+  {
+    id: "bottom",
+    get label() {
+      return t("noteChrome.focalBottom");
+    },
+    positionX: 50,
+    positionY: 100,
+  },
+  {
+    id: "bottom-right",
+    get label() {
+      return t("noteChrome.focalBottomRight");
+    },
+    positionX: 100,
+    positionY: 100,
+  },
 ] as const satisfies readonly CoverFocalPreset[];
 
 export type CoverKeyboardTransformOptions = {

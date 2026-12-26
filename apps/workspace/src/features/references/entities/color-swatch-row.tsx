@@ -3,6 +3,8 @@ import { motion, type Variants } from "motion/react";
 import { Tooltip } from "@skriuw/shared/ui/tooltip";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { ENTITY_COLOR_OPTIONS, type EntityColorOption } from "./manager-model";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 
 type Props = {
   value: string | null;
@@ -16,7 +18,12 @@ type Props = {
   ref?: React.Ref<HTMLDivElement>;
 };
 
-const NO_COLOR: EntityColorOption = { name: "None", value: "" };
+const NO_COLOR: EntityColorOption = {
+  get name() {
+    return t("references.colorNone");
+  },
+  value: "",
+};
 
 /**
  * The single color picker for tags and people: a contained row of small dots,
@@ -32,6 +39,7 @@ export function ColorSwatchRow({
   onKeyDown,
   ref,
 }: Props) {
+  const translate = useT();
   const options = useMemo(() => [NO_COLOR, ...ENTITY_COLOR_OPTIONS], []);
 
   return (
@@ -49,13 +57,13 @@ export function ColorSwatchRow({
         const color = option.value === "" ? null : option.value;
         const selected = value === color;
         return (
-          <Tooltip key={option.name} label={option.name} side="top">
+          <Tooltip key={option.value} label={option.name} side="top">
             <motion.button
               type="button"
               className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors duration-[160ms] hover:bg-theme-hover focus-visible:bg-theme-hover focus-visible:outline-none"
               variants={dotVariants}
               whileTap={{ scale: 0.86 }}
-              aria-label={color === null ? "No color" : option.name}
+              aria-label={color === null ? translate("references.noColor") : option.name}
               aria-pressed={selected}
               onClick={() => onChange(color)}
             >

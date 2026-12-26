@@ -1,4 +1,5 @@
 import type { NoteTemplate } from "./model";
+import { t } from "@/shared/i18n/translate";
 
 function isoDate(at: number): string {
   const date = new Date(at);
@@ -29,15 +30,23 @@ function isoWeekStamp(at: number): string {
 export const NOTE_TEMPLATES: readonly NoteTemplate[] = [
   {
     id: "blank",
-    name: "Blank note",
-    description: "An empty note.",
+    get name() {
+      return t("templates.blankName");
+    },
+    get description() {
+      return t("templates.blankDescription");
+    },
     propertyTemplateId: null,
     buildMarkdown: () => "# Untitled\n\n",
   },
   {
     id: "daily",
-    name: "Daily note",
-    description: "A date-stamped log for today's focus, tasks and notes.",
+    get name() {
+      return t("templates.dailyName");
+    },
+    get description() {
+      return t("templates.dailyDescription");
+    },
     propertyTemplateId: null,
     buildMarkdown: (at) => `# ${longDate(at)}
 
@@ -55,8 +64,12 @@ export const NOTE_TEMPLATES: readonly NoteTemplate[] = [
   },
   {
     id: "meeting",
-    name: "Meeting notes",
-    description: "Agenda, notes and action items, with meeting fields.",
+    get name() {
+      return t("templates.meetingName");
+    },
+    get description() {
+      return t("templates.meetingDescription");
+    },
     propertyTemplateId: "meeting",
     buildMarkdown: (at) => `# Meeting ${isoDate(at)}
 
@@ -73,8 +86,12 @@ export const NOTE_TEMPLATES: readonly NoteTemplate[] = [
   },
   {
     id: "project",
-    name: "Project",
-    description: "Overview, goals and tasks, with project fields.",
+    get name() {
+      return t("templates.projectName");
+    },
+    get description() {
+      return t("templates.projectDescription");
+    },
     propertyTemplateId: "project",
     buildMarkdown: () => `# Project
 
@@ -94,8 +111,12 @@ export const NOTE_TEMPLATES: readonly NoteTemplate[] = [
   },
   {
     id: "todo",
-    name: "To-do list",
-    description: "A checklist for tracking tasks.",
+    get name() {
+      return t("templates.todoName");
+    },
+    get description() {
+      return t("templates.todoDescription");
+    },
     propertyTemplateId: null,
     buildMarkdown: () => `# To-do
 
@@ -106,8 +127,12 @@ export const NOTE_TEMPLATES: readonly NoteTemplate[] = [
   },
   {
     id: "weekly-review",
-    name: "Weekly review",
-    description: "Wins, blockers and next week's priorities.",
+    get name() {
+      return t("templates.weeklyReviewName");
+    },
+    get description() {
+      return t("templates.weeklyReviewDescription");
+    },
     propertyTemplateId: null,
     buildMarkdown: (at) => `# Weekly review ${isoWeekStamp(at)}
 
@@ -126,8 +151,12 @@ export const NOTE_TEMPLATES: readonly NoteTemplate[] = [
   },
   {
     id: "daily-reflection",
-    name: "Daily reflection",
-    description: "Three questions to close the day.",
+    get name() {
+      return t("templates.dailyReflectionName");
+    },
+    get description() {
+      return t("templates.dailyReflectionDescription");
+    },
     propertyTemplateId: null,
     buildMarkdown: (at) => `# ${longDate(at)}
 
@@ -141,8 +170,12 @@ export const NOTE_TEMPLATES: readonly NoteTemplate[] = [
   },
   {
     id: "journal-prompts",
-    name: "Journal prompts",
-    description: "A few openings for when the page stays empty.",
+    get name() {
+      return t("templates.journalPromptsName");
+    },
+    get description() {
+      return t("templates.journalPromptsDescription");
+    },
     propertyTemplateId: null,
     buildMarkdown: (at) => `# ${longDate(at)}
 
@@ -156,8 +189,12 @@ export const NOTE_TEMPLATES: readonly NoteTemplate[] = [
   },
   {
     id: "idea",
-    name: "Idea",
-    description: "Capture a pitch and next steps, with idea fields.",
+    get name() {
+      return t("templates.ideaName");
+    },
+    get description() {
+      return t("templates.ideaDescription");
+    },
     propertyTemplateId: "idea",
     buildMarkdown: () => `# Idea
 
@@ -172,8 +209,12 @@ export const NOTE_TEMPLATES: readonly NoteTemplate[] = [
   },
   {
     id: "reading",
-    name: "Reading notes",
-    description: "Summary, highlights and takeaways, with reading fields.",
+    get name() {
+      return t("templates.readingName");
+    },
+    get description() {
+      return t("templates.readingDescription");
+    },
     propertyTemplateId: "reading",
     buildMarkdown: () => `# Reading notes
 

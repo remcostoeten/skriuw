@@ -1,6 +1,7 @@
 import { authConfiguration } from "@/features/auth/config";
 import { currentSessionToken } from "@/features/auth/session";
 import type { ShareImageUpload } from "./share-images";
+import { t } from "@/shared/i18n/translate";
 
 export type NoteShare = {
   id: string;
@@ -32,24 +33,25 @@ export class ShareRequestError extends Error {
   }
 }
 
-const SHARE_ERROR_MESSAGES: Record<string, string> = {
-  credential_missing: "Sign in to share notes.",
-  credential_expired: "Your session expired. Sign in again to share notes.",
-  credential_revoked: "Your session ended. Sign in again to share notes.",
-  credential_invalid: "Your session is no longer valid. Sign in again to share notes.",
-  note_too_large: "This note is too large to share. Shared notes are limited to 512 KB of text.",
-  share_limit_reached: "You have reached the limit of 500 shared notes. Stop sharing one first.",
-  share_not_found: "This link no longer exists.",
-  invalid_expiry: "Pick an expiry date in the future.",
-  share_disabled:
-    "This note's public link was removed for breaking the terms. See skriuw.com/terms.",
-  images_too_large:
-    "This note's images are too large to share. Shared images are limited to 12 MB.",
-  too_many_images: "This note has too many images to share. Shared notes hold up to 20 images.",
-  image_too_large:
-    "One of this note's images is too large to share. Each image is limited to 4 MB.",
-  invalid_image: "One of this note's images could not be read as an image.",
-};
+const SHARE_ERROR_MESSAGES = {
+  credential_missing: "sharing.signInToShare",
+  credential_expired: "sharing.sessionExpired",
+  credential_revoked: "sharing.sessionRevoked",
+  credential_invalid: "sharing.sessionInvalid",
+  note_too_large: "sharing.noteTooLarge",
+  share_limit_reached: "sharing.limitReached",
+  share_not_found: "sharing.linkGone",
+  invalid_expiry: "sharing.invalidExpiry",
+  share_disabled: "sharing.linkDisabled",
+  images_too_large: "sharing.imagesTooLarge",
+  too_many_images: "sharing.tooManyImages",
+  image_too_large: "sharing.imageTooLarge",
+  invalid_image: "sharing.invalidImage",
+} as const;
+
+function isKnownShareError(code: string): code is keyof typeof SHARE_ERROR_MESSAGES {
+  return Object.hasOwn(SHARE_ERROR_MESSAGES, code);
+}
 
 async function shareRequest(path: string, init: RequestInit = {}): Promise<Response> {
   if (!authConfiguration.available) {
@@ -57,7 +59,7 @@ async function shareRequest(path: string, init: RequestInit = {}): Promise<Respo
   }
   const token = await currentSessionToken();
   if (!token) {
-    throw new ShareRequestError("credential_missing", "Sign in to share notes.");
+    throw new ShareRequestError("credential_missing", t("sharing.signInToShare"));
   }
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${token}`);
@@ -65,13 +67,15 @@ async function shareRequest(path: string, init: RequestInit = {}): Promise<Respo
   try {
     response = await fetch(`${authConfiguration.baseUrl}${path}`, { ...init, headers });
   } catch {
-    throw new ShareRequestError("network", "Skriuw's server could not be reached. Try again.");
+    throw new ShareRequestError("network", t("sharing.serverUnreachable"));
   }
   if (response.ok) return response;
   const code = await errorCode(response);
   throw new ShareRequestError(
     code,
-    SHARE_ERROR_MESSAGES[code] ?? `Sharing failed on the server (${response.status}). Try again.`,
+    isKnownShareError(code)
+      ? t(SHARE_ERROR_MESSAGES[code])
+      : t("sharing.serverFailed", { status: response.status }),
   );
 }
 
@@ -118,7 +122,7 @@ function parseShare(value: unknown): NoteShare {
     }
     return share;
   }
-  throw new ShareRequestError("invalid_response", "The server sent an unexpected share response.");
+  throw new ShareRequestError("invalid_response", t("sharing.unexpectedShare"));
 }
 
 export async function listNoteShares(): Promise<NoteShare[]> {
@@ -129,7 +133,7 @@ export async function listNoteShares(): Promise<NoteShare[]> {
     !("shares" in body) ||
     !Array.isArray(body.shares)
   ) {
-    throw new ShareRequestError("invalid_response", "The server sent an unexpected share list.");
+    throw new ShareRequestError("invalid_response", t("sharing.unexpectedList"));
   }
   return body.shares.map(parseShare);
 }
