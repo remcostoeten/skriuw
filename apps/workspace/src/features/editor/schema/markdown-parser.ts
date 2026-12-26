@@ -4,6 +4,7 @@ import {
   parseEventMentionHref,
 } from "@skriuw/renderer-core/references/calendar-mentions";
 import { extractDrawingFence } from "@/features/drawing/layer";
+import { blockEmbedSyntax } from "@skriuw/renderer-core/references/block-anchors";
 import { isDueDate } from "@skriuw/renderer-core/tasks/due-dates";
 import { normalizeRecurrence } from "@skriuw/renderer-core/tasks/recurrence";
 import { findBareDomain } from "@skriuw/shared/helpers/bare-domain";
@@ -17,6 +18,7 @@ import {
 } from "../diagrams/model";
 import { inlineMathRule, mathBlockRule } from "../math/markdown";
 import { isHighlightColor } from "./attributes";
+import { convertBlockEmbeds } from "./block-embed-markdown";
 import { convertCallouts } from "./callout-markdown";
 import { footnoteDefinitionRule, footnoteReferenceRule } from "./footnote-markdown";
 import { DATABASE_FENCE_LANGUAGE, databaseFolderFromSource } from "./database";
@@ -225,6 +227,10 @@ if (!hasMarkdownRule(defaultMarkdownParser.tokenizer.core.ruler, "skriuw_callout
   defaultMarkdownParser.tokenizer.core.ruler.push("skriuw_callouts", convertCallouts);
 }
 
+if (!hasMarkdownRule(defaultMarkdownParser.tokenizer.core.ruler, "skriuw_block_embeds")) {
+  defaultMarkdownParser.tokenizer.core.ruler.push("skriuw_block_embeds", convertBlockEmbeds);
+}
+
 function applyTextAlignmentMarkers(state: CoreRuleState): boolean {
   const tokens = state.tokens;
   for (let index = 0; index < tokens.length - 1; index += 1) {
@@ -414,6 +420,10 @@ const productMarkdownParser = new MarkdownParser(productSchema, defaultMarkdownP
   skriuw_diagram: {
     node: "diagram",
     getAttrs: (tok) => ({ model: tok.meta?.diagramModel ?? createDefaultDiagram() }),
+  },
+  skriuw_block_embed: {
+    node: "block_embed",
+    getAttrs: (tok) => ({ target: tok.meta?.target ?? "", anchor: tok.meta?.anchor ?? "" }),
   },
   skriuw_database: {
     node: "database_view",
@@ -891,11 +901,23 @@ export function parseProductMarkdownWithImages(
       if (node.type.name === "diagram") previousDiagrams.push(node);
       return true;
     });
+    const embedNotes = new Map<string, unknown>();
+    previous?.descendants((node) => {
+      if (node.type.name === "block_embed" && node.attrs.noteId) {
+        embedNotes.set(node.textContent, node.attrs.noteId);
+      }
+      return true;
+    });
     let diagramIndex = 0;
     const relinked = relinkImageNode(parsed.toJSON(), knownImageIds);
-    function preserveDiagramLayouts(value: unknown): unknown {
+    function preserveStoredAttributes(value: unknown): unknown {
       if (value === null || typeof value !== "object") return value;
       const record = value as Record<string, unknown>;
+      if (record.type === "block_embed") {
+        const attrs = Object(record.attrs);
+        const noteId = embedNotes.get(blockEmbedSyntax(String(attrs.target), String(attrs.anchor)));
+        return noteId ? { ...record, attrs: { ...attrs, noteId } } : record;
+      }
       if (record.type === "diagram") {
         const previousDiagram = previousDiagrams[diagramIndex];
         diagramIndex += 1;
@@ -912,10 +934,10 @@ export function parseProductMarkdownWithImages(
         return reconciled.ok ? { ...record, attrs: { ...attrs, model: reconciled.model } } : record;
       }
       return Array.isArray(record.content)
-        ? { ...record, content: record.content.map(preserveDiagramLayouts) }
+        ? { ...record, content: record.content.map(preserveStoredAttributes) }
         : record;
     }
-    return productSchema.nodeFromJSON(preserveDiagramLayouts(relinked));
+    return productSchema.nodeFromJSON(preserveStoredAttributes(relinked));
   } catch {
     return parsed;
   }

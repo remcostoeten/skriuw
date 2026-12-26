@@ -35,6 +35,7 @@ import {
 } from "./document/cached-note";
 import { captureViewport } from "./document/window-growth";
 import { drawingDocumentFor } from "./drawing-integration";
+import { copyBlockReference } from "./embeds/copy";
 import { providedAssistant } from "./extensions";
 import { refreshFocusDim } from "./focus/dim";
 import { refreshLineNumbers } from "./line-numbers/gutter";
@@ -549,7 +550,15 @@ export function NoteEditor({
         attachSelected={slash.attachSelected}
         getView={getView}
       />
-      <BlockContextMenu menu={blockMenu} getView={getView} />
+      <BlockContextMenu
+        menu={blockMenu}
+        getView={getView}
+        onCopyReference={(position) => {
+          const view = session.view;
+          const noteId = session.activeNoteId;
+          if (view && noteId !== null) copyBlockReference(store, view, noteId, position);
+        }}
+      />
       <ImageContextMenu menu={imageMenu} session={session} />
       {slash.mediaKind !== null && (
         <LibraryInsert session={session} kind={slash.mediaKind} onClose={slash.closeMediaLibrary} />

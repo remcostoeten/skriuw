@@ -2,6 +2,7 @@ import { type NodeSpec, Schema } from "prosemirror-model";
 import { schema as basicSchema } from "prosemirror-schema-basic";
 import { addListNodes } from "prosemirror-schema-list";
 import { tableNodes } from "prosemirror-tables";
+import { blockEmbedSpec } from "./block-embeds";
 import { calloutSpec } from "./callouts";
 import { databaseViewSpec } from "./database";
 import { diagramSpec } from "./diagrams";
@@ -46,6 +47,7 @@ const nodes = addListNodes(basicSchema.spec.nodes, "paragraph block*", "block")
   .addToEnd("raw_markdown", rawMarkdownSpec)
   .addToEnd("diagram", diagramSpec)
   .addToEnd("database_view", databaseViewSpec)
+  .addToEnd("block_embed", blockEmbedSpec)
   .addToEnd("excalidraw", excalidrawSpec)
   .addToEnd("check_list", checkListSpec)
   .addToEnd("check_item", checkItemSpec)

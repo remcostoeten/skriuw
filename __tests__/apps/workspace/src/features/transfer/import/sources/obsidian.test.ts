@@ -187,6 +187,13 @@ test("unresolved image embeds stay as text and note embeds become links", () => 
   assert.ok(bundle.warnings.some((warning) => warning.message.includes("note embed")));
 });
 
+test("block embeds stay embeds", () => {
+  const bundle = obsidianSource.parse(
+    tree({ files: [{ relativePath: "Note.md", content: "![[Other Note#^a1b2c3|alias]]" }] }),
+  );
+  assert.equal(bundle.notes[0].markdown, "![[Other Note#^a1b2c3]]");
+});
+
 test("wikilinks pass through untouched for the planner", () => {
   const bundle = obsidianSource.parse(
     tree({ files: [{ relativePath: "Note.md", content: "See [[Projects]]" }] }),

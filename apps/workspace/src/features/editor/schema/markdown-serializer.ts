@@ -3,6 +3,7 @@ import {
   parseEventMentionId,
 } from "@skriuw/renderer-core/references/calendar-mentions";
 import { drawingFence, isEmptyDrawingLayer, readDrawingPayload } from "@/features/drawing/layer";
+import { blockEmbedSyntax } from "@skriuw/renderer-core/references/block-anchors";
 import { DUE_DATE_SIGNIFIER, isDueDate } from "@skriuw/renderer-core/tasks/due-dates";
 import { RECURRENCE_SIGNIFIER, isRecurrence } from "@skriuw/renderer-core/tasks/recurrence";
 import { isBareDomain, matchBareDomain } from "@skriuw/shared/helpers/bare-domain";
@@ -272,6 +273,10 @@ const productNodeSerializers: MarkdownSerializer["nodes"] = {
     state.text(serializeMermaidFlowchart(node.attrs.model), false);
     state.ensureNewLine();
     state.write("```");
+    state.closeBlock(node);
+  },
+  block_embed(state, node) {
+    state.write(blockEmbedSyntax(String(node.attrs.target), String(node.attrs.anchor)));
     state.closeBlock(node);
   },
   database_view(state, node) {

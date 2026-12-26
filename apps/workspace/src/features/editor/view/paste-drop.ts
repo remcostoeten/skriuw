@@ -1,6 +1,7 @@
 import { showToast } from "@/shared/ui/toast";
 import type { Slice } from "prosemirror-model";
 import type { EditorView } from "prosemirror-view";
+import { pasteBlockReference } from "../embeds/copy";
 import { excalidrawSceneFiles, readExcalidrawImport } from "../excalidraw/files";
 import { insertExcalidrawScene } from "../excalidraw/insert";
 import { pasteMarkdown } from "../markdown/paste";
@@ -62,6 +63,10 @@ export function createPasteDropHandlers(session: EditorSession) {
       return true;
     }
     const html = event.clipboardData?.getData("text/html") ?? "";
+    if (!html.includes("data-pm-slice") && pasteBlockReference(store, view, text)) {
+      event.preventDefault();
+      return true;
+    }
     if (pasteMarkdown(view, html, text, noteImageIds(store.getState(), noteId))) {
       event.preventDefault();
       return true;

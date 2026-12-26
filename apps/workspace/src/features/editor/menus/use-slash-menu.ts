@@ -1,6 +1,7 @@
 import type { EditorState } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { type RefObject, useCallback, useLayoutEffect, useRef, useState } from "react";
+import { copyBlockReference } from "../embeds/copy";
 import { pickExcalidrawFile } from "../excalidraw/files";
 import { insertExcalidrawScene } from "../excalidraw/insert";
 import type { EditorAssistant } from "../extensions";
@@ -68,6 +69,12 @@ function createSlashMenuController({
     }
     if (action === "dictate") {
       assistant?.dictate?.();
+      return;
+    }
+    if (action === "copy-block-reference") {
+      const { store, activeNoteId } = runtime.session;
+      if (activeNoteId !== null) copyBlockReference(store, view, activeNoteId, null);
+      view.focus();
       return;
     }
     if (action === "import-excalidraw") {

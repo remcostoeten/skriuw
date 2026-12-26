@@ -1,4 +1,5 @@
 import type { Node as ProseMirrorNode } from "prosemirror-model";
+import { isAnchorMarker, nodeAnchor } from "../schema/block-anchors";
 
 export type BlockLocation = {
   /** Absolute document position of the node carrying the id. */
@@ -35,6 +36,34 @@ export function findBlockLocation(
       }
       return true;
     });
+  });
+  return found;
+}
+
+/**
+ * @name findAnchorLocation
+ * @description Locates the block named `^anchor`. A line holding only the id
+ * names the block before it.
+ *
+ * @example
+ * const location = findAnchorLocation(view.state.doc, "a1b2c3");
+ */
+export function findAnchorLocation(
+  document: ProseMirrorNode,
+  anchor: string,
+): BlockLocation | null {
+  let found: BlockLocation | null = null;
+  let blockIndex = 0;
+  document.descendants((node, position, parent, index) => {
+    if (parent === document) blockIndex = index;
+    if (found) return false;
+    if (nodeAnchor(node)?.id !== anchor) return true;
+    const previous = isAnchorMarker(node) && index > 0 ? parent?.child(index - 1) : null;
+    found = {
+      position: previous ? position - previous.nodeSize : position,
+      blockIndex: previous && parent === document ? blockIndex - 1 : blockIndex,
+    };
+    return false;
   });
   return found;
 }

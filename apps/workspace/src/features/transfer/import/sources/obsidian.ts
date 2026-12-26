@@ -16,6 +16,8 @@ import {
 
 const FRONTMATTER_PATTERN = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 const EMBED_PATTERN = /!\[\[([^\][\n]+)\]\]/g;
+// A block embed target such as `Note#^id`, which the editor renders itself.
+const BLOCK_EMBED_TARGET = /[^#]#\^[A-Za-z0-9-]+$/;
 const EMBED_SIGNAL_PATTERN = /!\[\[[^\][\n]+\]\]/;
 const WIKILINK_PATTERN = /(^|[^!])\[\[[^\][\n]+\]\]/;
 const IMAGE_EXTENSION_PATTERN = /\.(png|jpe?g|gif|webp|svg)$/i;
@@ -211,6 +213,7 @@ function convertEmbeds(markdown: string, notePath: string, assets: AssetIndex): 
     const [rawTarget = "", ...labelParts] = inner.split("|");
     const target = rawTarget.trim();
     if (!IMAGE_EXTENSION_PATTERN.test(target)) {
+      if (BLOCK_EMBED_TARGET.test(target)) return `![[${target}]]`;
       noteEmbeds += 1;
       return `[[${target}]]`;
     }

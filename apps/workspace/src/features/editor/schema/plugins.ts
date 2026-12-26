@@ -19,6 +19,7 @@ import { type EditorState, Plugin, TextSelection } from "prosemirror-state";
 import { TableView, columnResizing, goToNextCell, tableEditing } from "prosemirror-tables";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { createAnnotationDecorationPlugin } from "../annotations/decorations";
+import { createBlockAnchorPlugin } from "./block-anchor-plugin";
 import { moveSelectedBlock, selectBlockThenDocument } from "../blocks/commands";
 import { createCodeHighlightPlugin } from "../code-blocks/highlight";
 import { indentInCodeBlock } from "../code-blocks/indent";
@@ -59,6 +60,7 @@ import {
   returnFromFootnote,
 } from "./footnotes";
 import {
+  blockEmbedInputRule,
   codeFenceOnEnter,
   diagramInputRule,
   horizontalRuleInputRule,
@@ -210,6 +212,7 @@ export function createProductPlugins(): Plugin[] {
     createToggleListPlugin(),
     createCalloutPlugin(),
     createFootnotePlugin(),
+    createBlockAnchorPlugin(),
     inputRules({
       rules: [
         ...smartQuotes,
@@ -237,6 +240,7 @@ export function createProductPlugins(): Plugin[] {
           label: match[1],
         })),
         diagramInputRule(),
+        blockEmbedInputRule(),
         lineTextblockInputRule(/```([\w+#.-]*)\s$/, codeBlock, (match) => ({
           params: match[1] ?? "",
         })),

@@ -173,7 +173,7 @@ export function referenceSafeMarkdown(
     }
     const node = value as {
       type?: unknown;
-      attrs?: { kind?: unknown; id?: unknown; label?: unknown };
+      attrs?: { kind?: unknown; id?: unknown; label?: unknown; noteId?: unknown };
       content?: unknown[];
     };
     if (
@@ -183,6 +183,11 @@ export function referenceSafeMarkdown(
     ) {
       const target = nodes.get(node.attrs.id);
       return target ? { ...node, attrs: { ...node.attrs, label: target.title } } : node;
+    }
+    if (node.type === "block_embed") {
+      const noteId = node.attrs?.noteId;
+      const target = nodes.get(String(noteId));
+      return target ? { ...node, attrs: { ...node.attrs, target: target.title } } : node;
     }
     if (
       calendarMentions === "text" &&

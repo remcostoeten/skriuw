@@ -3065,3 +3065,17 @@ dialog.mermaid-expand .mermaid-expand-canvas svg {
   color: revert-layer;
   text-decoration: revert-layer;
 }
+
+.prosemirror-host .ProseMirror .block-anchor {
+  font-size: 0.75em;
+  color: hsl(var(--muted-foreground));
+}
+
+.prosemirror-host .ProseMirror .block-embed {
+  white-space: normal;
+}
+
+.prosemirror-host .ProseMirror .block-embed.ProseMirror-selectednode {
+  border-color: hsl(var(--ring));
+  outline: none;
+}

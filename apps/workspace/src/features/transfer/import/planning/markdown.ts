@@ -208,9 +208,13 @@ function resolveImportedNoteReferences(
     }
     const node = value as {
       type?: unknown;
-      attrs?: { kind?: unknown; label?: unknown };
+      attrs?: { kind?: unknown; label?: unknown; target?: unknown };
       content?: unknown[];
     };
+    if (node.type === "block_embed") {
+      const ids = idsByTitle.get(String(node.attrs?.target)) ?? [];
+      return ids.length === 1 ? { ...node, attrs: { ...node.attrs, noteId: ids[0] } } : node;
+    }
     if (
       node.type === "mention_ref" &&
       node.attrs?.kind === "day" &&

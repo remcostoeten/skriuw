@@ -50,9 +50,10 @@ export function useBlockMenu(): BlockMenu {
 type Props = {
   menu: BlockMenu;
   getView: () => EditorView | null;
+  onCopyReference: (position: number) => void;
 };
 
-export function BlockContextMenu({ menu, getView }: Props) {
+export function BlockContextMenu({ menu, getView, onCopyReference }: Props) {
   const { position, triggerRef } = menu;
   const isTable = position !== null && getView()?.state.doc.nodeAt(position)?.type.name === "table";
 
@@ -105,6 +106,15 @@ export function BlockContextMenu({ menu, getView }: Props) {
             <ContextMenuSeparator />
           </>
         ) : null}
+        <ContextMenuItem
+          className="gap-2"
+          onSelect={() => {
+            if (position !== null) onCopyReference(position);
+          }}
+        >
+          <CopyIcon size={14} />
+          Copy block reference
+        </ContextMenuItem>
         <ContextMenuItem className="gap-2" onSelect={() => runBlockCommand(duplicateBlock)}>
           <CopyIcon size={14} />
           Duplicate

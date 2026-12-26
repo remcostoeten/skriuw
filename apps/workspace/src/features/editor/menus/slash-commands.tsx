@@ -7,6 +7,7 @@ import { findWrapping } from "prosemirror-transform";
 import type { EditorView } from "prosemirror-view";
 import {
   ChevronRightIcon,
+  CopyIcon,
   DatabaseIcon,
   HashIcon,
   Heading1Icon,
@@ -58,7 +59,8 @@ export type SlashAction =
   | "open-emoji"
   | "import-excalidraw"
   | "dictate"
-  | "record-audio";
+  | "record-audio"
+  | "copy-block-reference";
 
 export type SlashCommand = {
   id: string;
@@ -361,6 +363,16 @@ export const slashCommands: SlashCommand[] = [
     aliases: ["database", "board", "kanban", "folder", "properties"],
     icon: <DatabaseIcon size={16} />,
     command: insertBlockNode(() => requiredNode("database_view").create()),
+  },
+  {
+    id: "block-reference",
+    label: "Copy block reference",
+    subtext: "Embed this block in another note by pasting",
+    group: "Blocks",
+    aliases: ["embed", "transclude", "anchor", "link to block"],
+    icon: <CopyIcon size={16} />,
+    command: () => true,
+    action: "copy-block-reference",
   },
   {
     id: "math-block",

@@ -4,6 +4,7 @@ import type { AnnotationController } from "../annotations/controller";
 import { annotationAtCursor } from "../annotations/menu";
 import {
   blockRangePositions,
+  findAnchorLocation,
   findAnnotationLocation,
   findBlockLocation,
 } from "../blocks/locations";
@@ -75,7 +76,7 @@ export function useEditorReveal(runtime: EditorRuntime, annotation: AnnotationCo
     const document = entry.bounded?.fullDocument() ?? entry.state.doc;
     const blockId = takePendingBlockReveal(noteId);
     if (blockId === null) return;
-    const location = findBlockLocation(document, blockId);
+    const location = findBlockLocation(document, blockId) ?? findAnchorLocation(document, blockId);
     if (!location) return;
     const bounded = entry.bounded;
     if (bounded) {
