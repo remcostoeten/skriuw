@@ -15,10 +15,19 @@ import { Fragment, type RefObject, useCallback, useRef, useState } from "react";
 import { deleteBlock, duplicateBlock, moveBlock } from "../blocks/commands";
 import {
   type TableCommand,
+  type TableCommandId,
   firstTableCellTextPosition,
   isTableCommandAvailable,
   tableCommands,
 } from "../blocks/table-commands";
+
+// The table commands that open a new group in the menu.
+const SEPARATED: ReadonlySet<TableCommandId> = new Set([
+  "add-column-before",
+  "toggle-header-row",
+  "sort-ascending",
+  "delete-table",
+]);
 
 export type BlockMenu = {
   position: number | null;
@@ -83,9 +92,9 @@ export function BlockContextMenu({ menu, getView }: Props) {
             <ContextMenuSub>
               <ContextMenuSubTrigger>Table</ContextMenuSubTrigger>
               <ContextMenuSubContent className="w-48">
-                {tableCommands.map((entry, index) => (
+                {tableCommands.map((entry) => (
                   <Fragment key={entry.id}>
-                    {index === 3 || index === 6 || index === 7 ? <ContextMenuSeparator /> : null}
+                    {SEPARATED.has(entry.id) ? <ContextMenuSeparator /> : null}
                     <ContextMenuItem onSelect={() => runTableCommand(entry)}>
                       {entry.label}
                     </ContextMenuItem>

@@ -10,6 +10,7 @@ import {
   toggleHeaderRow as toggleHeaderRowCommand,
 } from "prosemirror-tables";
 import type { Command, EditorState } from "prosemirror-state";
+import { sortTableByColumn } from "./table-sort";
 
 export type TableCommandId =
   | "add-row-before"
@@ -19,6 +20,8 @@ export type TableCommandId =
   | "add-column-after"
   | "delete-column"
   | "toggle-header-row"
+  | "sort-ascending"
+  | "sort-descending"
   | "delete-table";
 
 export type TableCommand = {
@@ -75,6 +78,16 @@ export const tableCommands: readonly TableCommand[] = [
   { id: "add-column-after", label: "Add column right", command: addColumnAfter },
   { id: "delete-column", label: "Delete column", command: deleteColumn },
   { id: "toggle-header-row", label: "Toggle header row", command: toggleHeaderRow },
+  {
+    id: "sort-ascending",
+    label: "Sort by column, A to Z",
+    command: sortTableByColumn("ascending"),
+  },
+  {
+    id: "sort-descending",
+    label: "Sort by column, Z to A",
+    command: sortTableByColumn("descending"),
+  },
   { id: "delete-table", label: "Delete table", command: deleteTable },
 ];
 
