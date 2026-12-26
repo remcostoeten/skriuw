@@ -265,7 +265,9 @@ function toggleCalloutAtDom(view: EditorView, target: HTMLElement): boolean {
 }
 
 function foldButton(target: EventTarget | null): HTMLElement | null {
-  return target instanceof HTMLElement && target.matches("button.callout-marker") ? target : null;
+  return target && target instanceof HTMLElement && target.matches("button.callout-marker")
+    ? target
+    : null;
 }
 
 export function createCalloutPlugin(): Plugin {

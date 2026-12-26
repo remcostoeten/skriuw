@@ -178,7 +178,7 @@ export function footnoteRefInputRule(): InputRule {
 }
 
 function footnoteTarget(target: EventTarget | null, selector: string): HTMLElement | null {
-  return target instanceof HTMLElement && target.matches(selector) ? target : null;
+  return target && target instanceof HTMLElement && target.matches(selector) ? target : null;
 }
 
 function followFromDom(view: EditorView, target: EventTarget | null): boolean {
