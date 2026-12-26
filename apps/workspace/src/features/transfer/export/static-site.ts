@@ -2,7 +2,9 @@ import { escapeHtml } from "@skriuw/shared/helpers/escape-html";
 import type { Mark, Node as ProseMirrorNode } from "prosemirror-model";
 import type { DocumentRecord, RendererState } from "@skriuw/renderer-core/store/types";
 import { serializeMermaidFlowchart } from "@/features/editor/diagrams";
-import { highlightColors, productSchema } from "@/features/editor/schema";
+import { highlightColors } from "@/features/editor/schema";
+import { calloutLabel } from "@/features/editor/schema/callouts";
+import { parseStoredDocument } from "@/features/editor/schema/stored-document";
 import {
   buildImageExportEntries,
   collectImageRefIds,
@@ -213,6 +215,22 @@ function renderToggleItem(node: ProseMirrorNode, context: RenderContext): string
   return `<li><details${open}><summary>${label}</summary>\n${rest}</details></li>\n`;
 }
 
+function renderCallout(node: ProseMirrorNode, context: RenderContext): string {
+  const [title, ...body] = node.content.content;
+  const written = title ? renderChildren(title, context) : "";
+  const label = written || escapeHtml(calloutLabel(stringAttribute(node, "kind")));
+  const rest = body.map((child) => renderNode(child, context)).join("");
+  return `<blockquote>\n<p><strong>${label}</strong></p>\n${rest}</blockquote>\n`;
+}
+
+function renderEmbed(node: ProseMirrorNode, context: RenderContext): string {
+  const noteId = stringAttribute(node, "noteId");
+  const path = context.paths.get(noteId);
+  if (path === undefined) return `<p>${placeholder("Embedded block not included")}</p>\n`;
+  const title = displayTitle(context.source.nodes.get(noteId)?.title ?? "");
+  return `<p><a class="mention" href="${escapeHtml(relativeHref(context.root, path))}">${escapeHtml(title)}</a></p>\n`;
+}
+
 function renderNode(node: ProseMirrorNode, context: RenderContext): string {
   if (node.isText) return node.marks.reduceRight(applyMark, escapeHtml(node.text ?? ""));
   switch (node.type.name) {
@@ -226,6 +244,14 @@ function renderNode(node: ProseMirrorNode, context: RenderContext): string {
       return `<blockquote>\n${renderChildren(node, context)}</blockquote>\n`;
     case "horizontal_rule":
       return "<hr>\n";
+    case "callout":
+      return renderCallout(node, context);
+    case "footnote_ref":
+      return `<sup>${escapeHtml(stringAttribute(node, "label"))}</sup>`;
+    case "footnote_def":
+      return `<div class="footnote">\n<sup>${escapeHtml(stringAttribute(node, "label"))}</sup>\n${renderChildren(node, context)}</div>\n`;
+    case "block_embed":
+      return renderEmbed(node, context);
     case "hard_break":
       return "<br>";
     case "bullet_list":
@@ -291,7 +317,7 @@ function renderChildren(node: ProseMirrorNode, context: RenderContext): string {
 
 function parseDocument(record: DocumentRecord | undefined): ProseMirrorNode | null {
   try {
-    return productSchema.nodeFromJSON(record?.documentJson);
+    return parseStoredDocument(record?.documentJson);
   } catch {
     return null;
   }
