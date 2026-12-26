@@ -2,9 +2,7 @@ import { escapeHtml } from "@skriuw/shared/helpers/escape-html";
 import type { Mark, Node as ProseMirrorNode } from "prosemirror-model";
 import type { DocumentRecord, RendererState } from "@skriuw/renderer-core/store/types";
 import { serializeMermaidFlowchart } from "@/features/editor/diagrams";
-import { highlightColors } from "@/features/editor/schema";
-import { calloutLabel } from "@/features/editor/schema/callouts";
-import { parseStoredDocument } from "@/features/editor/schema/stored-document";
+import { highlightColors, calloutLabel, parseStoredDocument } from "@/features/editor/schema";
 import {
   buildImageExportEntries,
   collectImageRefIds,
