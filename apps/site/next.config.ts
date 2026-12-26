@@ -1,3 +1,4 @@
+import { execSync } from "node:child_process";
 import type { NextConfig } from "next";
 
 const canonicalHost = "https://skriuw.com";
@@ -8,7 +9,18 @@ function onHost(value: string) {
   return [{ type: "host" as const, value }];
 }
 
+function releaseName() {
+  try {
+    return execSync("git rev-parse --short=7 HEAD").toString().trim();
+  } catch {
+    return "";
+  }
+}
+
 const config: NextConfig = {
+  env: {
+    NEXT_PUBLIC_SPOAR_RELEASE: process.env.NEXT_PUBLIC_SPOAR_RELEASE || releaseName(),
+  },
   trailingSlash: true,
   images: { unoptimized: true },
   cacheComponents: true,
