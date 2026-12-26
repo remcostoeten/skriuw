@@ -33,6 +33,34 @@ The release builds (`.deb` / `.rpm` / `.AppImage` / `.dmg` per architecture /
 NSIS `-setup.exe` / `.msi`) are produced and published by
 [`release-v2.yml`](../../.github/workflows/release-v2.yml).
 
+## Channel decision
+
+Decided 2026-12-26 ([#614](https://github.com/remcostoeten/skriuw/issues/614),
+[#517](https://github.com/remcostoeten/skriuw/issues/517)). A channel is carried
+only if the release tag publishes it without manual steps and one person owns its
+failures. The maintainer owns all twelve wired channels. The order is a
+judgement of reach per hour of upkeep, not a measurement.
+
+| Rank | Channel                    | Decision | Why                                                    |
+| ---- | -------------------------- | -------- | ------------------------------------------------------ |
+| 1    | winget                     | keep     | Ships with Windows.                                    |
+| 2    | Homebrew cask              | keep     | The usual package manager on macOS.                    |
+| 3    | AUR                        | keep     | One manifest per release.                              |
+| 4    | apt repo                   | keep     | Debian and Ubuntu get updates through the system.      |
+| 5    | dnf repo                   | keep     | Same pipeline as apt, for Fedora and RHEL.             |
+| 6    | AppImage release asset     | keep     | No repository to maintain.                             |
+| 7    | Flatpak repo               | keep     | Any Linux distribution, from the released `.deb`.      |
+| 8    | Scoop bucket               | keep     | One manifest per release.                              |
+| 9    | Snap                       | keep     | Wired; publishes once its credentials exist.           |
+| 10   | Chocolatey                 | keep     | Wired; every version passes their moderation queue.    |
+| 11   | Nix flake                  | keep     | One file rewritten per release.                        |
+| 12   | Container image            | keep     | Self-hosting of the browser app.                       |
+| n/a  | Flathub                    | later    | Needs an offline build from source and a named owner.  |
+| n/a  | MacPorts                   | no       | Homebrew covers macOS, and its review cannot be automated from a tag. |
+
+The installers attached to each GitHub release are the fallback for every
+platform and need no decision of their own.
+
 ## Release flow
 
 The steps, supported platforms and hotfix path are in
