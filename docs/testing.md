@@ -54,6 +54,20 @@ Use the owning app's `@/` alias to import its source from a workspace or mobile 
 - Suites run in Node. Workspace suites that need browser or Tauri globals install them with `__tests__/apps/workspace/src/shared/dom-stub.ts` and `tauri-stub.ts`.
 - The mobile project aliases `react-native` and `react-native-safe-area-context` to `__tests__/apps/mobile/src/shell/react-native-stub.ts`. Suites that render shell components replace provider-bound modules with `vi.mock`. See `native-host.ts`.
 
+## No DOM test environment
+
+Decided 2026-12-26 ([#653](https://github.com/remcostoeten/skriuw/issues/653)): do not add jsdom, happy-dom or a component testing library now. Vitest keeps running in Node.
+
+Component behaviour is covered at three levels:
+
+- Rules live in store, model and domain code, and are tested there. A component that holds a decision worth testing moves it into such a module first.
+- The performance harness in `apps/workspace/performance` renders the real workspace in a browser and catches render and interaction regressions.
+- The native end-to-end flows (`bun --cwd apps/workspace run e2e:native`) drive the packaged window through the journeys that have to work.
+
+A simulated DOM would add a second place where components behave differently from the three browser engines Skriuw ships in, and it has no layout, focus or selection behaviour close enough to trust for an editor.
+
+Revisit this when one kind of component bug comes back after being fixed, and none of the three levels could have caught it. Add the environment for that kind of bug only, as its own Vitest project.
+
 ## Type checking
 
 Suites for mobile, icons, and sync are type-checked through tsconfigs under `__tests__/`. Each package's `typecheck` or `verify` script runs them. `__tests__/support/tsconfig.json` checks the shared support code and both Vitest configs, and runs as part of the workspace `typecheck`.
