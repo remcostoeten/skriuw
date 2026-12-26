@@ -14,5 +14,10 @@ export { isMediaKind, mediaTitleFromSource, type MediaKind } from "./schema/medi
 export { createProductPlugins, isDocEmpty } from "./schema/plugins";
 export { productSchema } from "./schema/product-schema";
 export { slashMenuState, type SlashTrigger } from "./schema/slash-menu";
+export {
+  isReadableDocument,
+  parseStoredDocument,
+  storedDocumentJson,
+} from "./schema/stored-document";
 export { toggleItemAtSelection } from "./schema/toggle-items";
 export { countWords } from "./schema/word-count";

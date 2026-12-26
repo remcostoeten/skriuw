@@ -10,9 +10,11 @@ import {
   isReadableDocument,
   parseStoredDocument,
   storedDocumentJson,
-  UnreadableDocumentError,
 } from "@/features/editor/schema/stored-document";
-import { encodeStoredDocument } from "@skriuw/renderer-core/store/stored-document";
+import {
+  encodeStoredDocument,
+  UnreadableDocumentError,
+} from "@skriuw/renderer-core/store/stored-document";
 
 const releasedSchema = new Schema({
   nodes: productSchema.spec.nodes

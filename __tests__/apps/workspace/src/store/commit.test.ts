@@ -12,6 +12,7 @@ import { createCommitGate } from "@skriuw/renderer-core/store/commit-gate";
 import { createInitialState, createRendererStore } from "@skriuw/renderer-core/store/store";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { saveWithConflictRetry } from "@/features/editor/persistence/save-retry";
+import { isReadableDocument } from "@/features/editor/schema";
 import { createCommitter, isRevisionConflict } from "@/store/commit";
 
 function deferred<T>() {
@@ -371,6 +372,7 @@ test("nothing is saved over a note this build cannot read", async () => {
   );
   let applied = 0;
   const committer = createCommitter({
+    isReadable: isReadableDocument,
     gate: createCommitGate(),
     apply: () => {
       applied += 1;

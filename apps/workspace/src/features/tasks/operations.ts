@@ -5,7 +5,11 @@ import type {
   WorkspaceOperation,
   WorkspaceTask,
 } from "@skriuw/renderer-core/contracts/workspace";
-import { countWords, serializeProductMarkdown } from "@/features/editor/schema";
+import {
+  countWords,
+  serializeProductMarkdown,
+  parseStoredDocument,
+} from "@/features/editor/schema";
 import { nextOccurrenceAttrs, promotedChecklistTaskLinks } from "@/features/editor/tasks";
 import { todayKey, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
@@ -18,7 +22,6 @@ import {
   type JsonNode,
   type SubtaskPath,
 } from "@skriuw/renderer-core/tasks/task-document";
-import { parseStoredDocument } from "@/features/editor/schema/stored-document";
 
 export type TaskWriteRefusal =
   | "unknown-task"

@@ -3,10 +3,6 @@ import {
   bootstrapWorkspace,
   readWorkspaceDelta,
 } from "@/platform/runtime/commands";
-import {
-  isReadableDocument,
-  UnreadableDocumentError,
-} from "@/features/editor/schema/stored-document";
 import { envelope } from "@skriuw/renderer-core/contracts/workspace";
 import type {
   OperationAck,
@@ -18,8 +14,11 @@ import type {
 } from "@skriuw/renderer-core/contracts/workspace";
 import { commitGate } from "@skriuw/renderer-core/store/commit-gate";
 import type { CommitGate } from "@skriuw/renderer-core/store/commit-gate";
-import { encodeStoredDocument } from "@skriuw/renderer-core/store/stored-document";
-import type { RendererStore } from "@skriuw/renderer-core/store/types";
+import {
+  encodeStoredDocument,
+  UnreadableDocumentError,
+} from "@skriuw/renderer-core/store/stored-document";
+import type { DocumentRecord, RendererStore } from "@skriuw/renderer-core/store/types";
 import type { ReferenceOperation } from "@skriuw/renderer-core/references/types";
 
 type CommitDependencies = {
@@ -28,6 +27,7 @@ type CommitDependencies = {
   bootstrap: () => Promise<WorkspaceSnapshot>;
   readDelta: (ids: readonly string[]) => Promise<WorkspaceDelta>;
   reportRejection: (action: string, error: unknown) => void;
+  isReadable?: ReadableCheck;
 };
 
 export type Committer = {
@@ -37,6 +37,8 @@ export type Committer = {
     operations: readonly ReferenceOperation[],
   ) => void;
 };
+
+export type ReadableCheck = (documentJson: DocumentRecord["documentJson"]) => boolean;
 
 function replacedNoteId(operation: WorkspaceOperation): string | null {
   switch (operation.type) {
@@ -52,11 +54,15 @@ function replacedNoteId(operation: WorkspaceOperation): string | null {
   }
 }
 
-function assertReplaceable(store: RendererStore, operations: readonly WorkspaceOperation[]): void {
+function assertReplaceable(
+  store: RendererStore,
+  operations: readonly WorkspaceOperation[],
+  isReadable: ReadableCheck,
+): void {
   for (const operation of operations) {
     const noteId = replacedNoteId(operation);
     const record = noteId === null ? undefined : store.getState().documents.get(noteId);
-    if (record && !isReadableDocument(record.documentJson)) throw new UnreadableDocumentError();
+    if (record && !isReadable(record.documentJson)) throw new UnreadableDocumentError();
   }
 }
 
@@ -150,7 +156,7 @@ export function createCommitter(dependencies: CommitDependencies): Committer {
     store: RendererStore,
     requested: WorkspaceOperation[],
   ): Promise<void> {
-    assertReplaceable(store, requested);
+    assertReplaceable(store, requested, dependencies.isReadable ?? (() => true));
     const operations = requested.map(inStoredForm);
     store.applyOperations(operations);
     gate.noteLocalCommit();
@@ -174,7 +180,22 @@ export function createCommitter(dependencies: CommitDependencies): Committer {
   return { commitOperations, commitReferenceOperations };
 }
 
+let readableCheck: ReadableCheck = () => true;
+
+/**
+ * @name rejectUnreadableCommits
+ * @description Installs the check behind the read-only guard. The app registers
+ * it at startup because only the editor knows the schema.
+ *
+ * @example
+ * rejectUnreadableCommits(isReadableDocument);
+ */
+export function rejectUnreadableCommits(check: ReadableCheck): void {
+  readableCheck = check;
+}
+
 const committer = createCommitter({
+  isReadable: (documentJson) => readableCheck(documentJson),
   gate: commitGate,
   apply: applyWorkspaceOperations,
   bootstrap: bootstrapWorkspace,

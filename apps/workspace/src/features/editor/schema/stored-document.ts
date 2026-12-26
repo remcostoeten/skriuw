@@ -2,6 +2,7 @@ import {
   decodeStoredDocument,
   encodeStoredDocument,
   isStoredNode,
+  UnreadableDocumentError,
   type StoredMark,
   type StoredNode,
 } from "@skriuw/renderer-core/store/stored-document";
@@ -13,13 +14,6 @@ const NODE_KEYS = new Set(["type", "attrs", "content", "marks", "text"]);
 const MARK_KEYS = new Set(["type", "attrs"]);
 
 const readability = new WeakMap<object, boolean>();
-
-export class UnreadableDocumentError extends Error {
-  constructor() {
-    super("This note needs a newer version of Skriuw, so it was not changed.");
-    this.name = "UnreadableDocumentError";
-  }
-}
 
 function readsAttributes(
   specs: Readonly<Record<string, AttributeSpec>> | undefined,

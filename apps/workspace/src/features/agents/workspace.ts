@@ -11,11 +11,12 @@ import {
   countWords,
   parseProductMarkdown,
   serializeProductMarkdown,
+  isReadableDocument,
+  parseStoredDocument,
 } from "@/features/editor/schema";
 import { documentSaveOperations } from "@/features/editor/tasks";
 import { boundTitle } from "@/features/notes/title";
 import { refuse } from "./protocol/input";
-import { isReadableDocument, parseStoredDocument } from "@/features/editor/schema/stored-document";
 
 export const POSITIONS = ["first", "last"] as const;
 

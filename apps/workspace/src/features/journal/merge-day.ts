@@ -9,12 +9,17 @@ import type {
   RendererState,
   RendererStore,
 } from "@skriuw/renderer-core/store/types";
-import { countWords, productSchema, serializeProductMarkdown } from "@/features/editor/schema";
+import {
+  countWords,
+  productSchema,
+  serializeProductMarkdown,
+  isReadableDocument,
+  parseStoredDocument,
+} from "@/features/editor/schema";
 import { documentSaveOperations, withFreshPastedTaskIdentities } from "@/features/editor/tasks";
 import { isNodeLocked, isNoteSealed } from "@/features/lock/lock";
 import { commitOperations, isRevisionConflict } from "@/store/commit";
 import { flushPendingWork } from "@/store/pending-work";
-import { isReadableDocument, parseStoredDocument } from "@/features/editor/schema/stored-document";
 
 export type MergeRefusal = "locked" | "ink" | "changed" | "unreadable";
 

@@ -5,9 +5,14 @@ import type { DateKey } from "@skriuw/renderer-core/journal/dates";
 import type { DocumentRecord, RendererState } from "@skriuw/renderer-core/store/types";
 import { JOURNAL_ROOT_ID } from "@skriuw/renderer-core/journal/constants";
 import { journalEntryDateKey } from "@skriuw/renderer-core/journal/days";
-import { countWords, productSchema, serializeProductMarkdown } from "@/features/editor/schema";
+import {
+  countWords,
+  productSchema,
+  serializeProductMarkdown,
+  parseStoredDocument,
+  storedDocumentJson,
+} from "@/features/editor/schema";
 import { availableNote } from "../relationships/model";
-import { parseStoredDocument, storedDocumentJson } from "@/features/editor/schema/stored-document";
 
 export const UNLINKED_MENTION_CANDIDATE_LIMIT = 100;
 export const UNLINKED_MENTIONS_PER_NOTE = 5;

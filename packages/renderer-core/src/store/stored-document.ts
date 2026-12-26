@@ -45,6 +45,13 @@ const DEFINITION_MARKER = /^\[\^([^\s\][]{1,64})\]:$/;
 
 const PARAGRAPH_LED = new Set(["list_item", "check_item", "toggle_item", "callout"]);
 
+export class UnreadableDocumentError extends Error {
+  constructor() {
+    super("This note needs a newer version of Skriuw, so it was not changed.");
+    this.name = "UnreadableDocumentError";
+  }
+}
+
 /**
  * @name isStoredNode
  * @description Whether a stored value has the outline of a document node.

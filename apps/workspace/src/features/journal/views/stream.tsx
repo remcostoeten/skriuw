@@ -10,7 +10,7 @@ import {
 } from "@skriuw/renderer-core/journal/dates";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
-import { productSchema } from "@/features/editor/schema";
+import { productSchema, isReadableDocument, parseStoredDocument } from "@/features/editor/schema";
 import { isNoteSealed } from "@/features/lock/lock";
 import { useToday } from "@/shared/format/use-today";
 import { cn } from "@skriuw/shared/helpers/cn";
@@ -34,7 +34,6 @@ import { useEntries, useRecalled, useTotals } from "./hooks";
 import { MoodDot, count, quietButton, shortDate, type JournalViewProps } from "./parts";
 import { STREAM_STEP, rangeShowing, streamItems, type StreamRange } from "./stream-items";
 import { TrendStrip } from "./trend-strip";
-import { isReadableDocument, parseStoredDocument } from "@/features/editor/schema/stored-document";
 
 const serializer = DOMSerializer.fromSchema(productSchema);
 const readingFragments = new WeakMap<object, DocumentFragment>();

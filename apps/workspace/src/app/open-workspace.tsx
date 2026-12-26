@@ -20,6 +20,7 @@ import { seedRelationshipFixture } from "@/features/onboarding/debug-seed";
 import { bindStarterReclaim } from "@/features/onboarding/reclaim";
 import { seedStarterWorkspace } from "@/features/onboarding/seed";
 import { rendersRawEditor } from "@/features/editor/editor-mode";
+import { isReadableDocument } from "@/features/editor/schema";
 import { preloadRawMarkdownEditor } from "@/features/editor/raw-markdown-editor-loader";
 import { bindSettingsToRoot } from "@/features/settings/apply-settings";
 import { projectSettings } from "@/features/settings/settings-model";
@@ -28,8 +29,11 @@ import { installEditorExtensions } from "@/app/editor-extensions";
 import { isBrowserRuntime } from "@/platform/runtime/runtime";
 import { showToast } from "@/shared/ui/toast";
 import { bindThemeColor } from "@/shell/theme-color";
+import { rejectUnreadableCommits } from "@/store/commit";
 import { flushPendingWork } from "@/store/pending-work";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
+
+rejectUnreadableCommits(isReadableDocument);
 
 async function seedWorkspace(store: RendererStore): Promise<void> {
   bindStarterReclaim(store);

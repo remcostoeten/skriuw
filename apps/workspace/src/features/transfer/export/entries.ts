@@ -5,9 +5,9 @@ import {
   hasLosslessMarkdownDocument,
   productSchema,
   serializeProductMarkdown,
+  isReadableDocument,
 } from "@/features/editor/schema";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
-import { isReadableDocument } from "@/features/editor/schema/stored-document";
 import { decodeStoredDocument } from "@skriuw/renderer-core/store/stored-document";
 
 export type MarkdownExportEntry = {

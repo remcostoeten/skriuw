@@ -4,7 +4,7 @@ import { commitOperations } from "@/store/commit";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { flushPendingWork } from "@/store/pending-work";
 import type { NoteTemplate } from "./model";
-import { parseStoredDocument } from "@/features/editor/schema/stored-document";
+import { parseStoredDocument } from "@/features/editor/schema";
 
 /** Source notes remain canonical; this preference only records picker membership. */
 export function personalTemplateIds(settings: WorkspaceSettings): readonly string[] {
