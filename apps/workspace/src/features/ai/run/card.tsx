@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { EditorView } from "prosemirror-view";
@@ -85,7 +86,6 @@ function createHost(): HTMLDivElement {
   const host = document.createElement("div");
   host.className = "skriuw-suggestion";
   host.setAttribute("role", "group");
-  host.setAttribute("aria-label", "AI run");
   return host;
 }
 
@@ -147,6 +147,7 @@ export function AiRunCard({
   onLiveChange,
   onClose,
 }: Props) {
+  const t = useT();
   const run = useRunSession(session);
   const { retry, cancel, reply } = session;
   const [replyText, setReplyText] = useState("");
@@ -181,6 +182,9 @@ export function AiRunCard({
   hostRef.current ??= createHost();
   const host = hostRef.current;
   usePaneHost(host, getView);
+  useLayoutEffect(() => {
+    host.setAttribute("aria-label", t("ai.runLabel"));
+  }, [host, t]);
   const sessionKey = useMemo(() => crypto.randomUUID(), []);
   const copiedTimerRef = useRef<number | null>(null);
   const closedRef = useRef(false);
@@ -195,7 +199,7 @@ export function AiRunCard({
   const now = useRunClock(streaming);
   const elapsed = aiRunElapsedLabel(run.startedAt, now);
   const stall = aiRunStallNote(run, now);
-  const steps = useMemo(() => aiRunSteps(run, modelLabel), [modelLabel, run]);
+  const steps = useMemo(() => aiRunSteps(run, modelLabel), [modelLabel, run, t]);
   const failure =
     run.phase === "error" || run.phase === "timeout" || run.phase === "cancelled"
       ? aiActionStatusLine(run, action)
@@ -330,7 +334,7 @@ export function AiRunCard({
   function withLiveEditor(apply: (editor: NoteTarget) => string | null): void {
     const editor = liveTarget();
     if (editor === null) {
-      setApplyError("The editor is not available. Run the action again.");
+      setApplyError(t("ai.editorUnavailable"));
       return;
     }
     const refusal = liveEditorRefusal(editor.state, target, action.scope, getNoteId());
@@ -382,7 +386,7 @@ export function AiRunCard({
   function renameFromResult(): void {
     const title = run.preview.trim().split("\n")[0]?.trim() ?? "";
     if (title.length === 0) {
-      setApplyError("The model returned an empty title.");
+      setApplyError(t("ai.emptyTitle"));
       return;
     }
     withLiveEditor(() => {
@@ -400,7 +404,7 @@ export function AiRunCard({
     withLiveEditor((editor) => {
       const transaction = appendTaskPlanTransaction(editor.state, chosen);
       if (transaction === null) {
-        return "Those tasks could not be added to this note.";
+        return t("ai.tasksNotAdded");
       }
       editor.dispatch(transaction);
       return null;
@@ -443,7 +447,7 @@ export function AiRunCard({
     withLiveEditor((editor) => {
       const transaction = appendTagPlanTransaction(editor.state, references);
       if (transaction === null) {
-        return "Those tags could not be added to this note.";
+        return t("ai.tagsNotAdded");
       }
       if (creations.length > 0) {
         commitReferenceOperations(store, creations);
@@ -558,18 +562,21 @@ export function AiRunCard({
         <span className="skriuw-suggestion-count">
           {streaming
             ? `${elapsed ?? ""}${elapsed !== null && run.preview.length > 0 ? " · " : ""}${
-                run.preview.length > 0 ? `${run.preview.length} chars` : ""
+                run.preview.length > 0 ? t("ai.charCount", { count: run.preview.length }) : ""
               }`
             : noteDiff !== null
-              ? `+${noteDiff.stats.added} −${noteDiff.stats.removed} lines`
+              ? t("ai.lineDelta", {
+                  added: noteDiff.stats.added,
+                  removed: noteDiff.stats.removed,
+                })
               : showResult && isReplacement
-                ? `${addedWords >= 0 ? "+" : ""}${addedWords} words`
+                ? t("ai.wordDelta", { delta: `${addedWords >= 0 ? "+" : ""}${addedWords}` })
                 : ""}
         </span>
       </div>
 
       {(streaming || failure !== null) && (
-        <ol className="skriuw-run-steps" aria-label="Run progress">
+        <ol className="skriuw-run-steps" aria-label={t("ai.runProgress")}>
           {steps.map((step) => (
             <li key={step.id} className="skriuw-run-step" data-state={step.state}>
               <span className="skriuw-run-step-dot" aria-hidden="true" />
@@ -588,9 +595,9 @@ export function AiRunCard({
       )}
 
       {noteDiff !== null && (
-        <div className="skriuw-suggestion-diff" aria-label="Changes to the note">
+        <div className="skriuw-suggestion-diff" aria-label={t("ai.noteChanges")}>
           {noteDiff.hunks.length === 0 ? (
-            <p className="skriuw-suggestion-diff-empty">The result matches the note.</p>
+            <p className="skriuw-suggestion-diff-empty">{t("ai.resultMatches")}</p>
           ) : (
             <MarkdownDiffHunks diff={noteDiff} />
           )}
@@ -601,7 +608,7 @@ export function AiRunCard({
 
       {review !== null && settled && !showResult && failure === null && (
         <div className="skriuw-suggestion-text" data-empty="">
-          <span className="text-theme-dim">Nothing was produced.</span>
+          <span className="text-theme-dim">{t("ai.nothingProduced")}</span>
         </div>
       )}
 
@@ -626,7 +633,7 @@ export function AiRunCard({
                 {streaming ? run.preview : <AiRunResultBody text={run.preview.trim()} />}
                 {streaming && <span className="skriuw-suggestion-caret" aria-hidden="true" />}
                 {!streaming && run.preview.length === 0 && (
-                  <span className="text-theme-dim">Nothing was produced.</span>
+                  <span className="text-theme-dim">{t("ai.nothingProduced")}</span>
                 )}
               </>
             )}
@@ -635,7 +642,7 @@ export function AiRunCard({
 
       {showResult && isPlan && plan !== null && plan.ok && (
         <fieldset className="skriuw-run-plan">
-          <legend>{action.outcome === "tasks" ? "Tasks to add" : "Tags to add"}</legend>
+          <legend>{action.outcome === "tasks" ? t("ai.tasksToAdd") : t("ai.tagsToAdd")}</legend>
           <ul>
             {plan.items.map((item) => (
               <li key={item.key}>
@@ -685,8 +692,8 @@ export function AiRunCard({
         >
           <input
             className="w-full rounded-md border border-border bg-transparent px-2 py-1 text-[12px] text-foreground placeholder:text-theme-secondary focus-visible:border-accent-ink focus-visible:outline-none"
-            aria-label="Reply to adjust the result"
-            placeholder="Reply to adjust, for example: less formal"
+            aria-label={t("ai.replyLabel")}
+            placeholder={t("ai.replyPlaceholder")}
             value={replyText}
             onChange={(event) => setReplyText(event.currentTarget.value)}
           />
@@ -697,23 +704,23 @@ export function AiRunCard({
         {showResult && isReplacement && (
           <>
             <Button className={PRIMARY_ACTION} onClick={accept}>
-              {action.scope === "selection" ? "Replace selection" : "Replace note"}
+              {action.scope === "selection" ? t("ai.replaceSelection") : t("ai.replaceNote")}
               <KeyCaps keys={applyKeys()} />
             </Button>
             <Button className={QUIET_ACTION} onClick={insertBelow}>
-              Insert below
+              {t("ai.insertBelow")}
             </Button>
           </>
         )}
         {showResult && action.outcome === "diagram" && (
           <Button className={PRIMARY_ACTION} onClick={insertDiagram}>
-            Insert diagram
+            {t("ai.insertDiagram")}
             <KeyCaps keys={applyKeys()} />
           </Button>
         )}
         {showResult && action.outcome === "title" && (
           <Button className={PRIMARY_ACTION} onClick={renameFromResult}>
-            Rename note
+            {t("ai.renameNote")}
             <KeyCaps keys={applyKeys()} />
           </Button>
         )}
@@ -723,8 +730,8 @@ export function AiRunCard({
             onClick={action.outcome === "tasks" ? applyTaskPlan : applyTagPlan}
           >
             {action.outcome === "tasks"
-              ? `Add ${chosen.length} task${chosen.length === 1 ? "" : "s"}`
-              : `Add ${chosen.length} tag${chosen.length === 1 ? "" : "s"}`}
+              ? t("ai.addTasks", { count: chosen.length })
+              : t("ai.addTags", { count: chosen.length })}
             <KeyCaps keys={applyKeys()} />
           </Button>
         )}
@@ -736,21 +743,21 @@ export function AiRunCard({
         )}
         {aiRunIsAbortable(run) && (
           <Button className={QUIET_ACTION} onClick={cancel}>
-            Stop
+            {t("ai.stop")}
           </Button>
         )}
         {!streaming && run.preview.length > 0 && (
           <Button className={QUIET_ACTION} onClick={copyResult}>
-            {copied ? "Copied" : "Copy"}
+            {copied ? t("ai.copied") : t("ai.copy")}
           </Button>
         )}
         {canRetryRun(run) && (
           <Button className={QUIET_ACTION} onClick={retry}>
-            Retry
+            {t("ai.retry")}
           </Button>
         )}
         <Button className={`${QUIET_ACTION} skriuw-suggestion-discard`} onClick={discard}>
-          Discard
+          {t("ai.discard")}
           <KeyCaps keys={["esc"]} />
         </Button>
       </div>

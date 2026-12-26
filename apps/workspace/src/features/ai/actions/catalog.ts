@@ -1,3 +1,5 @@
+import { t } from "@/shared/i18n/translate";
+import { formatLocale } from "@/shared/i18n/format";
 import type { AiCompletionRequest } from "@/contracts/ai";
 import type {
   PromptParameters,
@@ -5,7 +7,7 @@ import type {
 } from "@skriuw/renderer-core/contracts/workspace";
 import type { AiModelSelection } from "@/features/ai/models/selection";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
-import { LOCKED_NOTE_AI_REFUSAL, isWithheldFromAi } from "@/features/ai/locked-note";
+import { lockedNoteAiRefusal, isWithheldFromAi } from "@/features/ai/locked-note";
 import { showsCalendar } from "@/features/settings/settings-model";
 
 /**
@@ -37,6 +39,7 @@ export type AiActionOutcome =
 
 type AiActionInstruction = {
   label: string;
+  promptLabel: string;
   placeholder: string;
   /** A blank instruction is allowed when the prompt names its own default. */
   required: boolean;
@@ -62,7 +65,9 @@ export const AI_EDITOR_ACTIONS: readonly AiEditorAction[] = [
   {
     id: "rewrite",
     promptId: "rewrite",
-    label: "Rewrite",
+    get label() {
+      return t("ai.actionRewrite");
+    },
     scope: "selection",
     outcome: "text",
     instruction: null,
@@ -71,7 +76,9 @@ export const AI_EDITOR_ACTIONS: readonly AiEditorAction[] = [
   {
     id: "improve",
     promptId: "improve",
-    label: "Improve writing",
+    get label() {
+      return t("ai.actionImprove");
+    },
     scope: "selection",
     outcome: "text",
     instruction: null,
@@ -80,7 +87,9 @@ export const AI_EDITOR_ACTIONS: readonly AiEditorAction[] = [
   {
     id: "fix-grammar",
     promptId: "fix-grammar",
-    label: "Fix spelling and grammar",
+    get label() {
+      return t("ai.actionFixGrammar");
+    },
     scope: "selection",
     outcome: "text",
     instruction: null,
@@ -89,7 +98,9 @@ export const AI_EDITOR_ACTIONS: readonly AiEditorAction[] = [
   {
     id: "shorten",
     promptId: "shorten",
-    label: "Make shorter",
+    get label() {
+      return t("ai.actionShorten");
+    },
     scope: "selection",
     outcome: "text",
     instruction: null,
@@ -98,7 +109,9 @@ export const AI_EDITOR_ACTIONS: readonly AiEditorAction[] = [
   {
     id: "lengthen",
     promptId: "lengthen",
-    label: "Make longer",
+    get label() {
+      return t("ai.actionLengthen");
+    },
     scope: "selection",
     outcome: "text",
     instruction: null,
@@ -107,7 +120,9 @@ export const AI_EDITOR_ACTIONS: readonly AiEditorAction[] = [
   {
     id: "simplify",
     promptId: "simplify",
-    label: "Simplify",
+    get label() {
+      return t("ai.actionSimplify");
+    },
     scope: "selection",
     outcome: "text",
     instruction: null,
@@ -116,12 +131,19 @@ export const AI_EDITOR_ACTIONS: readonly AiEditorAction[] = [
   {
     id: "change-tone",
     promptId: "change-tone",
-    label: "Change tone",
+    get label() {
+      return t("ai.actionChangeTone");
+    },
     scope: "selection",
     outcome: "text",
     instruction: {
-      label: "Tone",
-      placeholder: "friendly, formal, direct…",
+      get label() {
+        return t("ai.inputTone");
+      },
+      promptLabel: "Tone",
+      get placeholder() {
+        return t("ai.inputTonePlaceholder");
+      },
       required: false,
     },
     keywords: ["voice", "formal", "casual", "friendly"],
@@ -129,12 +151,19 @@ export const AI_EDITOR_ACTIONS: readonly AiEditorAction[] = [
   {
     id: "translate",
     promptId: "translate",
-    label: "Translate",
+    get label() {
+      return t("ai.actionTranslate");
+    },
     scope: "selection",
     outcome: "text",
     instruction: {
-      label: "Target language",
-      placeholder: "Dutch, Frysk, Japanese…",
+      get label() {
+        return t("ai.inputLanguage");
+      },
+      promptLabel: "Target language",
+      get placeholder() {
+        return t("ai.inputLanguagePlaceholder");
+      },
       required: false,
     },
     keywords: ["language", "localise", "localize"],
@@ -142,12 +171,19 @@ export const AI_EDITOR_ACTIONS: readonly AiEditorAction[] = [
   {
     id: "diagram",
     promptId: "diagram",
-    label: "Diagram",
+    get label() {
+      return t("ai.actionDiagram");
+    },
     scope: "selection",
     outcome: "diagram",
     instruction: {
-      label: "Diagram",
-      placeholder: "sequence diagram of the login flow…",
+      get label() {
+        return t("ai.inputDiagram");
+      },
+      promptLabel: "Diagram",
+      get placeholder() {
+        return t("ai.inputDiagramPlaceholder");
+      },
       required: false,
     },
     keywords: ["mermaid", "flowchart", "sequence", "chart", "visualize", "visualise"],
@@ -155,12 +191,19 @@ export const AI_EDITOR_ACTIONS: readonly AiEditorAction[] = [
   {
     id: "custom",
     promptId: "custom",
-    label: "Custom instruction",
+    get label() {
+      return t("ai.actionCustom");
+    },
     scope: "selection",
     outcome: "text",
     instruction: {
-      label: "Instruction",
-      placeholder: "Turn this into a bulleted checklist…",
+      get label() {
+        return t("ai.inputInstruction");
+      },
+      promptLabel: "Instruction",
+      get placeholder() {
+        return t("ai.inputCustomPlaceholder");
+      },
       required: true,
     },
     keywords: ["ask", "prompt", "instruct", "freeform"],
@@ -168,12 +211,19 @@ export const AI_EDITOR_ACTIONS: readonly AiEditorAction[] = [
   {
     id: "custom-note",
     promptId: "custom",
-    label: "Custom instruction on note",
+    get label() {
+      return t("ai.actionCustomNote");
+    },
     scope: "note",
     outcome: "text",
     instruction: {
-      label: "Instruction",
-      placeholder: "Put every inline code snippet in its own code block…",
+      get label() {
+        return t("ai.inputInstruction");
+      },
+      promptLabel: "Instruction",
+      get placeholder() {
+        return t("ai.inputCustomNotePlaceholder");
+      },
       required: true,
     },
     keywords: ["ask", "prompt", "instruct", "freeform", "whole note", "edit note"],
@@ -181,7 +231,9 @@ export const AI_EDITOR_ACTIONS: readonly AiEditorAction[] = [
   {
     id: "continue",
     promptId: "continue",
-    label: "Continue writing",
+    get label() {
+      return t("ai.actionContinue");
+    },
     scope: "caret",
     outcome: "text",
     instruction: null,
@@ -190,7 +242,9 @@ export const AI_EDITOR_ACTIONS: readonly AiEditorAction[] = [
   {
     id: "summarize",
     promptId: "summarize",
-    label: "Summarize note",
+    get label() {
+      return t("ai.actionSummarize");
+    },
     scope: "note",
     outcome: "text",
     instruction: null,
@@ -199,7 +253,9 @@ export const AI_EDITOR_ACTIONS: readonly AiEditorAction[] = [
   {
     id: "outline",
     promptId: "outline",
-    label: "Outline note",
+    get label() {
+      return t("ai.actionOutline");
+    },
     scope: "note",
     outcome: "text",
     instruction: null,
@@ -208,7 +264,9 @@ export const AI_EDITOR_ACTIONS: readonly AiEditorAction[] = [
   {
     id: "title",
     promptId: "title",
-    label: "Suggest a title",
+    get label() {
+      return t("ai.actionTitle");
+    },
     scope: "note",
     outcome: "title",
     instruction: null,
@@ -217,7 +275,9 @@ export const AI_EDITOR_ACTIONS: readonly AiEditorAction[] = [
   {
     id: "extract-tasks",
     promptId: "extract-tasks",
-    label: "Extract tasks",
+    get label() {
+      return t("ai.actionExtractTasks");
+    },
     scope: "note",
     outcome: "tasks",
     instruction: null,
@@ -226,7 +286,9 @@ export const AI_EDITOR_ACTIONS: readonly AiEditorAction[] = [
   {
     id: "suggest-tags",
     promptId: "suggest-tags",
-    label: "Suggest tags",
+    get label() {
+      return t("ai.actionSuggestTags");
+    },
     scope: "note",
     outcome: "tags",
     instruction: null,
@@ -235,12 +297,19 @@ export const AI_EDITOR_ACTIONS: readonly AiEditorAction[] = [
   {
     id: "suggest-links",
     promptId: "suggest-links",
-    label: "Suggest links",
+    get label() {
+      return t("ai.actionSuggestLinks");
+    },
     scope: "note",
     outcome: "links",
     instruction: {
-      label: "Focus",
-      placeholder: "Only people and projects…",
+      get label() {
+        return t("ai.inputFocus");
+      },
+      promptLabel: "Focus",
+      get placeholder() {
+        return t("ai.inputFocusPlaceholder");
+      },
       required: false,
     },
     keywords: ["link", "related", "backlinks", "connect", "wikilink"],
@@ -248,12 +317,19 @@ export const AI_EDITOR_ACTIONS: readonly AiEditorAction[] = [
   {
     id: "board",
     promptId: "board",
-    label: "Create database board",
+    get label() {
+      return t("ai.actionBoard");
+    },
     scope: "note",
     outcome: "board",
     instruction: {
-      label: "Board",
-      placeholder: "Launch work with lanes for to do, doing and done…",
+      get label() {
+        return t("ai.inputBoard");
+      },
+      promptLabel: "Board",
+      get placeholder() {
+        return t("ai.inputBoardPlaceholder");
+      },
       required: false,
     },
     keywords: ["kanban", "board", "database", "lanes", "cards"],
@@ -262,7 +338,9 @@ export const AI_EDITOR_ACTIONS: readonly AiEditorAction[] = [
   {
     id: "calendar-event",
     promptId: "calendar-event",
-    label: "Create calendar event",
+    get label() {
+      return t("ai.actionCalendarEvent");
+    },
     scope: "selection",
     outcome: "event",
     instruction: null,
@@ -322,21 +400,22 @@ function byteLength(value: string): number {
 export function aiActionInputError(action: AiEditorAction, input: string): string | null {
   if (input.trim().length === 0) {
     if (action.scope === "selection") {
-      return "Select some text first.";
+      return t("ai.selectTextFirstDot");
     }
     if (action.scope === "caret") {
-      return "Write something before asking for a continuation.";
+      return t("ai.writeBeforeContinuing");
     }
     if (action.emptyInputAllowed === true) {
-      return "Say what it is for, or write it in the note first.";
+      return t("ai.sayWhatFor");
     }
-    return "This note is empty.";
+    return t("ai.noteEmpty");
   }
   const size = byteLength(input);
   if (size > MAX_AI_ACTION_INPUT_BYTES) {
-    return `That is ${size.toLocaleString()} bytes and the limit is ${MAX_AI_ACTION_INPUT_BYTES.toLocaleString()} bytes. Send a smaller ${
-      action.scope === "selection" ? "selection" : "note"
-    }. Skriuw doesn't truncate it.`;
+    return t(action.scope === "selection" ? "ai.selectionTooLarge" : "ai.noteTooLarge", {
+      size: size.toLocaleString(formatLocale()),
+      limit: MAX_AI_ACTION_INPUT_BYTES.toLocaleString(formatLocale()),
+    });
   }
   return null;
 }
@@ -351,11 +430,15 @@ export function aiActionInstructionError(
   }
   const trimmed = instruction.trim();
   if (shape.required && trimmed.length === 0) {
-    return `${shape.label} is required.`;
+    return t("ai.inputRequired", { label: shape.label });
   }
   const size = byteLength(trimmed);
   if (size > MAX_AI_ACTION_INSTRUCTION_BYTES) {
-    return `${shape.label} is ${size.toLocaleString()} bytes and the limit is ${MAX_AI_ACTION_INSTRUCTION_BYTES.toLocaleString()} bytes.`;
+    return t("ai.inputTooLarge", {
+      label: shape.label,
+      size: size.toLocaleString(formatLocale()),
+      limit: MAX_AI_ACTION_INSTRUCTION_BYTES.toLocaleString(formatLocale()),
+    });
   }
   return null;
 }
@@ -386,17 +469,17 @@ export function aiActionRefusal({
   hasModel,
 }: RefusalInput): string | null {
   if (isWithheldFromAi(state, noteId)) {
-    return LOCKED_NOTE_AI_REFUSAL;
+    return lockedNoteAiRefusal();
   }
   if (!aiActionOffered(action, state.settings)) {
-    return "The calendar is turned off.";
+    return t("ai.calendarOff");
   }
   const instructionIsEnough =
     action.emptyInputAllowed === true && input.trim().length === 0 && instruction.trim().length > 0;
   return (
     (instructionIsEnough ? null : aiActionInputError(action, input)) ??
     aiActionInstructionError(action, instruction) ??
-    (hasModel ? null : "Choose an AI model first.")
+    (hasModel ? null : t("ai.chooseModelFirst"))
   );
 }
 
@@ -414,7 +497,7 @@ export function aiActionUserPrompt(
   if (trimmedInstruction.length === 0) {
     return `${input}${context}`;
   }
-  return `${action.instruction?.label}: ${trimmedInstruction}\n\n---\n\n${input}${context}`;
+  return `${action.instruction?.promptLabel}: ${trimmedInstruction}\n\n---\n\n${input}${context}`;
 }
 
 type AiActionRequestInput = {

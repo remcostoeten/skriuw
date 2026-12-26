@@ -1,7 +1,8 @@
+import { t } from "@/shared/i18n/translate";
 import type { SearchHit } from "@skriuw/renderer-core/contracts/workspace";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
 import { MAX_AI_ACTION_INPUT_BYTES } from "@/features/ai/actions/catalog";
-import { LOCKED_NOTE_AI_REFUSAL, isWithheldFromAi } from "@/features/ai/locked-note";
+import { lockedNoteAiRefusal, isWithheldFromAi } from "@/features/ai/locked-note";
 
 export const MAX_CHAT_NOTES = 8;
 export const MAX_CHAT_EXCERPT_CHARS = 4_000;
@@ -140,7 +141,7 @@ export function chatMaterial(
   question: string,
 ): ChatMaterial {
   if (scope.kind === "note" && isWithheldFromAi(state, scope.noteId)) {
-    return { ok: false, message: LOCKED_NOTE_AI_REFUSAL };
+    return { ok: false, message: lockedNoteAiRefusal() };
   }
   const terms = chatTerms(question);
   const sources: ChatSource[] = [];
@@ -154,11 +155,11 @@ export function chatMaterial(
     blocks.push(`[${title}]\n${scope.kind === "note" ? body : excerpt(body, terms)}`);
   }
   if (sources.length === 0) {
-    return { ok: false, message: "There is no note text to answer from." };
+    return { ok: false, message: t("ai.noTextToAnswer") };
   }
   const text = blocks.join("\n\n---\n\n");
   if (new TextEncoder().encode(text).length > MAX_AI_ACTION_INPUT_BYTES) {
-    return { ok: false, message: "This note is too large to chat about." };
+    return { ok: false, message: t("ai.tooLargeToChat") };
   }
   return { ok: true, text, sources };
 }

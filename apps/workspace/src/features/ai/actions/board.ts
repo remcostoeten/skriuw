@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { EditorState, Transaction } from "prosemirror-state";
 import type { WorkspaceOperation } from "@skriuw/renderer-core/contracts/workspace";
 import { foldOptionLabel } from "@skriuw/renderer-core/database/columns";
@@ -40,8 +41,6 @@ export type AiBoardWrite =
     }
   | { status: "refused"; message: string };
 
-const UNUSABLE = "The model did not return a usable board. Try again, or pick a different model.";
-
 function byteLength(value: string): number {
   return new TextEncoder().encode(value).length;
 }
@@ -60,34 +59,42 @@ function refusedParse(message: string): AiBoardParse {
  */
 export function parseBoardPlan(output: string): AiBoardParse {
   if (byteLength(output) > MAX_BOARD_REPLY_BYTES) {
-    return refusedParse("The proposed board is too large. Ask for a smaller one.");
+    return refusedParse(t("ai.boardTooLarge"));
   }
   const reply = parseReplyJson(output);
   if (!isReplyObject(reply) || !Array.isArray(reply.lanes) || !Array.isArray(reply.cards)) {
-    return refusedParse(UNUSABLE);
+    return refusedParse(t("ai.boardUnusable"));
   }
   const name = replyLine(reply.name).replaceAll("/", "-");
-  if (name.length === 0 || name.length > MAX_BOARD_NAME_LENGTH) return refusedParse(UNUSABLE);
-  if (reply.lanes.length === 0 || reply.cards.length === 0) return refusedParse(UNUSABLE);
+  if (name.length === 0 || name.length > MAX_BOARD_NAME_LENGTH)
+    return refusedParse(t("ai.boardUnusable"));
+  if (reply.lanes.length === 0 || reply.cards.length === 0)
+    return refusedParse(t("ai.boardUnusable"));
   if (reply.lanes.length > MAX_BOARD_LANES || reply.cards.length > MAX_BOARD_CARDS) {
     return refusedParse(
-      `The proposed board has ${reply.lanes.length} lanes and ${reply.cards.length} cards. The limit is ${MAX_BOARD_LANES} lanes and ${MAX_BOARD_CARDS} cards.`,
+      t("ai.boardOverLimit", {
+        lanes: reply.lanes.length,
+        cards: reply.cards.length,
+        maxLanes: MAX_BOARD_LANES,
+        maxCards: MAX_BOARD_CARDS,
+      }),
     );
   }
   const lanes = new Map<string, string>();
   for (const entry of reply.lanes) {
     const lane = replyLine(entry);
-    if (lane.length === 0 || byteLength(lane) > MAX_BOARD_LANE_BYTES) return refusedParse(UNUSABLE);
-    if (lanes.has(foldOptionLabel(lane))) return refusedParse(UNUSABLE);
+    if (lane.length === 0 || byteLength(lane) > MAX_BOARD_LANE_BYTES)
+      return refusedParse(t("ai.boardUnusable"));
+    if (lanes.has(foldOptionLabel(lane))) return refusedParse(t("ai.boardUnusable"));
     lanes.set(foldOptionLabel(lane), lane);
   }
   const cards: AiBoardCard[] = [];
   for (const [index, entry] of reply.cards.entries()) {
-    if (!isReplyObject(entry)) return refusedParse(UNUSABLE);
+    if (!isReplyObject(entry)) return refusedParse(t("ai.boardUnusable"));
     const title = replyLine(entry.title);
     const lane = lanes.get(foldOptionLabel(replyLine(entry.lane)));
     if (title.length === 0 || title.length > TITLE_MAX_LENGTH || lane === undefined) {
-      return refusedParse(UNUSABLE);
+      return refusedParse(t("ai.boardUnusable"));
     }
     cards.push({ key: String(index), title, lane });
   }
@@ -168,7 +175,7 @@ export function planBoard(
   createId: () => string,
 ): AiBoardWrite {
   const cards = plan.cards.filter((card) => !excluded.has(card.key));
-  if (cards.length === 0) return { status: "refused", message: "Choose at least one card." };
+  if (cards.length === 0) return { status: "refused", message: t("ai.chooseCard") };
   const destination = boardDestination(state, noteId, plan.name);
   const lanes = declaredColumn(BOARD_LANE_COLUMN, "select", plan.lanes);
   const folderId = createId();

@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { AiCompletionEvent, AiProviderError, AiRecoveryAction } from "@/contracts/ai";
 import { diffMarkdown, type DiffLine, type MarkdownDiff } from "@/features/history/diff";
 import type { AiEditorAction } from "./catalog";
@@ -167,29 +168,32 @@ export function canRetryRun(run: AiActionRun): boolean {
  */
 export function aiActionStatusLine(run: AiActionRun, action: AiEditorAction): string {
   if (run.phase === "composing") {
-    return `${action.label} is ready to run.`;
+    return t("ai.statusReady", { action: action.label });
   }
   if (run.phase === "streaming") {
     if (run.stage === "sending") {
-      return `${action.label} is running. Sending the request.`;
+      return t("ai.statusSending", { action: action.label });
     }
     return run.preview.length === 0
-      ? `${action.label} is running. Waiting for the first words.`
-      : `${action.label} is streaming: ${run.preview.length} characters so far.`;
+      ? t("ai.statusWaiting", { action: action.label })
+      : t("ai.statusStreaming", { action: action.label, count: run.preview.length });
   }
   if (run.phase === "cancelled") {
-    return `${action.label} was cancelled. The note is unchanged.`;
+    return t("ai.statusCancelled", { action: action.label });
   }
   if (run.phase === "timeout") {
-    return `${action.label} timed out. The note is unchanged.`;
+    return t("ai.statusTimeout", { action: action.label });
   }
   if (run.phase === "error") {
-    return `${action.label} failed: ${run.error?.message ?? "the provider stopped."}`;
+    return t("ai.statusFailed", {
+      action: action.label,
+      error: run.error?.message ?? t("ai.providerStoppedShort"),
+    });
   }
   if (run.preview.trim().length === 0) {
-    return `${action.label} finished without producing any text.`;
+    return t("ai.statusEmpty", { action: action.label });
   }
-  return `${action.label} finished: ${run.preview.length} characters ready to review.`;
+  return t("ai.statusDone", { action: action.label, count: run.preview.length });
 }
 
 /**
@@ -202,16 +206,16 @@ export function applyRefusal(
   currentInput: string | null,
 ): string | null {
   if (currentNoteId === null) {
-    return "No note is open. Open the note again and re-run the action.";
+    return t("ai.noNoteOpen");
   }
   if (currentNoteId !== target.noteId) {
-    return "This ran on a different note. Go back to that note, or run the action again here.";
+    return t("ai.differentNote");
   }
   if (currentInput === null) {
-    return "That part of the note is gone. Run the action again.";
+    return t("ai.partGone");
   }
   if (currentInput !== target.input) {
-    return "The note changed while this ran. Run the action again so it works on the current text.";
+    return t("ai.noteChanged");
   }
   return null;
 }

@@ -1,3 +1,5 @@
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { useState, type ReactNode } from "react";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { todayKey } from "@skriuw/renderer-core/journal/dates";
@@ -21,7 +23,7 @@ import {
 } from "@/features/ai/actions/links";
 import type { AiActionTarget } from "@/features/ai/actions/model";
 import { openCalendarDraft, type AiEventDraft } from "@/features/ai/calendar-handoff";
-import { LOCKED_NOTE_AI_REFUSAL, isWithheldFromAi } from "@/features/ai/locked-note";
+import { lockedNoteAiRefusal, isWithheldFromAi } from "@/features/ai/locked-note";
 import { commitOperations } from "@/store/commit";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { showToast } from "@/shared/ui/toast";
@@ -67,8 +69,10 @@ function clock(minute: number): string {
 }
 
 function eventTime({ startMinute, endMinute }: AiEventDraft): string {
-  if (startMinute === null) return "All day";
-  return endMinute === null ? clock(startMinute) : `${clock(startMinute)} to ${clock(endMinute)}`;
+  if (startMinute === null) return t("ai.allDay");
+  return endMinute === null
+    ? clock(startMinute)
+    : t("ai.timeRange", { start: clock(startMinute), end: clock(endMinute) });
 }
 
 function eventReview(result: string): AiReview {
@@ -80,20 +84,18 @@ function eventReview(result: string): AiReview {
   return {
     body: (
       <fieldset className="skriuw-run-plan">
-        <legend>Event to review</legend>
+        <legend>{t("ai.eventToReview")}</legend>
         <p className="m-0 text-[13px] text-foreground">{draft.title}</p>
         <p className="m-0 text-[12px] text-theme-secondary">
-          {draft.day === null
-            ? "Date left for you to choose"
-            : formatDueLabel(draft.day, todayKey())}
+          {draft.day === null ? t("ai.dateToChoose") : formatDueLabel(draft.day, todayKey())}
           {`, ${eventTime(draft)}`}
           {draft.calendarName === null ? "" : `, ${draft.calendarName}`}
         </p>
       </fieldset>
     ),
     error: null,
-    primaryLabel: "Review event",
-    apply: () => (openCalendarDraft(draft) ? null : "The calendar is not available."),
+    primaryLabel: t("ai.reviewEvent"),
+    apply: () => (openCalendarDraft(draft) ? null : t("ai.calendarUnavailable")),
   };
 }
 
@@ -104,16 +106,17 @@ type BoardProps = {
 };
 
 function BoardProposal({ plan, excluded, onToggle }: BoardProps) {
+  const t = useT();
   return (
     <fieldset className="skriuw-run-plan">
-      <legend>Board “{plan.name}”</legend>
+      <legend>{t("ai.boardName", { name: plan.name })}</legend>
       {plan.lanes.map((lane) => {
         const cards = plan.cards.filter((card) => card.lane === lane);
         return (
           <div key={lane} role="group" aria-label={lane} className="py-1">
             <p className="m-0 pb-1 text-[11px] font-medium text-theme-secondary">{lane}</p>
             {cards.length === 0 ? (
-              <p className="m-0 text-[12px] text-theme-dim">No cards</p>
+              <p className="m-0 text-[12px] text-theme-dim">{t("ai.noCards")}</p>
             ) : (
               <ul>
                 {cards.map((card) => (
@@ -170,20 +173,20 @@ export function useAiReview({
 
   function createBoard(plan: AiBoardPlan, editor: NoteTarget): string | null {
     const state = store.getState();
-    if (isWithheldFromAi(state, target.noteId)) return LOCKED_NOTE_AI_REFUSAL;
+    if (isWithheldFromAi(state, target.noteId)) return lockedNoteAiRefusal();
     const write = planBoard(state, plan, excluded, target.noteId, Date.now(), () =>
       crypto.randomUUID(),
     );
     if (write.status === "refused") return write.message;
     void commitOperations(store, write.operations).catch((error) => {
       console.error("board creation rejected", error);
-      showToast({ message: "The board could not be saved." });
+      showToast({ message: t("ai.boardSaveFailed") });
     });
     editor.dispatch(appendBoardTransaction(editor.state, write.path));
     if (showsToasts(store.getState().settings)) {
       showToast({
-        message: `Board “${write.title}” created`,
-        action: { label: "Undo", run: () => undoBoard(write.folderId, write.path) },
+        message: t("ai.boardCreated", { title: write.title }),
+        action: { label: t("ai.undo"), run: () => undoBoard(write.folderId, write.path) },
       });
     }
     return null;
@@ -200,7 +203,7 @@ export function useAiReview({
     return {
       body: (
         <fieldset className="skriuw-run-plan">
-          <legend>Links to add, from {candidates.length} note titles</legend>
+          <legend>{t("ai.linksFrom", { count: candidates.length })}</legend>
           <ul>
             {parsed.links.map((note) => (
               <li key={note.noteId}>
@@ -217,9 +220,9 @@ export function useAiReview({
         </fieldset>
       ),
       error: null,
-      primaryLabel: `Add ${chosen.length} link${chosen.length === 1 ? "" : "s"}`,
+      primaryLabel: t("ai.addLinks", { count: chosen.length }),
       apply: (editor) => {
-        if (chosen.length === 0) return "Choose at least one link to add.";
+        if (chosen.length === 0) return t("ai.chooseLink");
         editor.dispatch(appendLinkPlanTransaction(editor.state, chosen));
         return null;
       },
@@ -234,7 +237,7 @@ export function useAiReview({
   return {
     body: <BoardProposal plan={parsed.plan} excluded={excluded} onToggle={toggle} />,
     error: null,
-    primaryLabel: `Create board with ${count} card${count === 1 ? "" : "s"}`,
+    primaryLabel: t("ai.createBoard", { count }),
     apply: (editor) => createBoard(parsed.plan, editor),
   };
 }

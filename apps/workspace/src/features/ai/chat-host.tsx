@@ -1,3 +1,5 @@
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { noop } from "@skriuw/shared/helpers/noop";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
@@ -14,7 +16,7 @@ import {
   type ChatSource,
   type ChatTurn,
 } from "@/features/ai/chat/retrieval";
-import { LOCKED_NOTE_AI_REFUSAL, isWithheldFromAi } from "@/features/ai/locked-note";
+import { lockedNoteAiRefusal, isWithheldFromAi } from "@/features/ai/locked-note";
 import {
   OLLAMA_PROVIDER_ID,
   parseAiModelSelection,
@@ -52,9 +54,9 @@ function scopeFor(state: RendererState, kind: AiChatKind): ChatScope | null {
 }
 
 function scopeLabel(state: RendererState, scope: ChatScope): string {
-  if (scope.kind === "note") return state.nodes.get(scope.noteId)?.title || "Untitled";
-  if (scope.folderId === null) return "all notes";
-  return state.nodes.get(scope.folderId)?.title || "Untitled";
+  if (scope.kind === "note") return state.nodes.get(scope.noteId)?.title || t("ai.untitled");
+  if (scope.folderId === null) return t("ai.allNotes");
+  return state.nodes.get(scope.folderId)?.title || t("ai.untitled");
 }
 
 function selectSourceNodes(state: RendererState): RendererState["sourceNodes"] {
@@ -69,6 +71,7 @@ type AnswerProps = {
 };
 
 function Answer({ question, answer, sources, onOpenNote }: AnswerProps) {
+  const t = useT();
   return (
     <li className="flex flex-col gap-1.5">
       <p className="m-0 self-end rounded-lg bg-foreground/10 px-2.5 py-1.5 text-[13px] text-foreground">
@@ -80,7 +83,7 @@ function Answer({ question, answer, sources, onOpenNote }: AnswerProps) {
         </p>
       )}
       <div className="flex flex-wrap items-center gap-1 text-[11px] text-theme-secondary">
-        <span>From</span>
+        <span>{t("ai.chatFrom")}</span>
         {sources.map((source) => (
           <button
             key={source.noteId}
@@ -97,7 +100,7 @@ function Answer({ question, answer, sources, onOpenNote }: AnswerProps) {
             className="ml-auto cursor-pointer rounded-md px-1.5 py-0.5 outline-none transition-colors hover:bg-foreground/12 hover:text-foreground focus-visible:bg-foreground/16 focus-visible:text-foreground"
             onClick={() => void navigator.clipboard?.writeText(answer).catch(noop)}
           >
-            Copy
+            {t("ai.copy")}
           </button>
         )}
       </div>
@@ -111,6 +114,7 @@ type PanelProps = Props & {
 };
 
 function ChatPanel({ store, signal, scope, onOpenNote, onClose }: PanelProps) {
+  const t = useT();
   const rawModel = useRendererSelector(store, selectRawAiModelSetting);
   const model = useMemo(() => parseAiModelSelection(rawModel), [rawModel]);
   useRendererSelector(store, selectSourceNodes);
@@ -144,7 +148,7 @@ function ChatPanel({ store, signal, scope, onOpenNote, onClose }: PanelProps) {
       (entry) => entry.builtInId === "ask-notes",
     );
     if (prompt === undefined) {
-      setProblem("That prompt is missing from the library.");
+      setProblem(t("ai.promptMissing"));
       return;
     }
     const history =
@@ -192,7 +196,7 @@ function ChatPanel({ store, signal, scope, onOpenNote, onClose }: PanelProps) {
       fire(request);
     } catch (error) {
       console.error("chat retrieval failed", error);
-      if (own === attempt.current) setProblem("The notes could not be searched.");
+      if (own === attempt.current) setProblem(t("ai.chatSearchFailed"));
     } finally {
       if (own === attempt.current) setSearching(false);
     }
@@ -214,16 +218,16 @@ function ChatPanel({ store, signal, scope, onOpenNote, onClose }: PanelProps) {
     asked === null
       ? null
       : run.phase === "error"
-        ? (run.error?.message ?? "The provider stopped.")
+        ? (run.error?.message ?? t("ai.providerStopped"))
         : run.phase === "timeout"
-          ? "The request timed out."
+          ? t("ai.requestTimedOut")
           : run.phase === "cancelled"
-            ? "Stopped."
+            ? t("ai.stopped")
             : null;
 
   return (
     <aside
-      aria-label={`Chat about ${label}`}
+      aria-label={t("ai.chatAbout", { scope: label })}
       className="fixed top-3 right-3 bottom-3 z-40 flex w-[min(380px,calc(100vw-24px))] flex-col overflow-hidden rounded-[calc(var(--radius)+3px)] border border-border bg-popover font-sans text-popover-foreground shadow-[0_14px_40px_hsl(var(--scrim)/0.3)]"
       onKeyDown={(event) => {
         if (event.key === "Escape") {
@@ -235,11 +239,11 @@ function ChatPanel({ store, signal, scope, onOpenNote, onClose }: PanelProps) {
     >
       <header className="flex items-center gap-2 border-b border-border px-3 py-2">
         <h2 className="m-0 min-w-0 flex-1 truncate text-[13px] font-[560] text-foreground">
-          Chat about {label}
+          {t("ai.chatAbout", { scope: label })}
         </h2>
         <button
           type="button"
-          aria-label="Close chat"
+          aria-label={t("ai.closeChat")}
           className="flex size-7 cursor-pointer items-center justify-center rounded-md text-theme-secondary outline-none hover:bg-theme-hover hover:text-foreground focus-visible:bg-theme-hover focus-visible:text-foreground"
           onClick={onClose}
         >
@@ -252,7 +256,7 @@ function ChatPanel({ store, signal, scope, onOpenNote, onClose }: PanelProps) {
             <Answer key={index} {...turn} onOpenNote={onOpenNote} />
           ) : (
             <li key={index} className="text-[12px] text-theme-dim">
-              {LOCKED_NOTE_AI_REFUSAL}
+              {lockedNoteAiRefusal()}
             </li>
           ),
         )}
@@ -272,7 +276,7 @@ function ChatPanel({ store, signal, scope, onOpenNote, onClose }: PanelProps) {
               className="cursor-pointer rounded-[3px] px-1 py-0.5 text-[11px] text-theme-secondary underline underline-offset-2 outline-none hover:text-foreground focus-visible:bg-foreground/14 focus-visible:text-foreground"
               onClick={() => setShowPayload((open) => !open)}
             >
-              {showPayload ? "Hide" : "Show"} exactly what was sent
+              {showPayload ? t("ai.hideSent") : t("ai.showSent")}
             </button>
             {showPayload && (
               <pre className="m-0 mt-1 max-h-48 overflow-y-auto whitespace-pre-wrap rounded-lg border border-border bg-background px-2.5 py-2 font-mono text-[11.5px] text-foreground/85 [overflow-wrap:anywhere]">
@@ -283,7 +287,7 @@ function ChatPanel({ store, signal, scope, onOpenNote, onClose }: PanelProps) {
         )}
       </ul>
       <p role="status" aria-live="polite" className="m-0 px-3 text-[11.5px] text-theme-secondary">
-        {searching ? "Searching notes…" : run.phase === "streaming" ? "Answering…" : ""}
+        {searching ? t("ai.searchingNotes") : run.phase === "streaming" ? t("ai.answering") : ""}
       </p>
       {(problem ?? failure) !== null && (
         <p role="alert" className="m-0 px-3 py-1 text-[11.5px] text-destructive">
@@ -294,8 +298,8 @@ function ChatPanel({ store, signal, scope, onOpenNote, onClose }: PanelProps) {
         <textarea
           autoFocus
           rows={2}
-          aria-label="Question"
-          placeholder={`Ask about ${label}…`}
+          aria-label={t("ai.question")}
+          placeholder={t("ai.askAbout", { scope: label })}
           className="w-full resize-none rounded-lg border border-border bg-background px-2.5 py-1.5 text-[13px] text-foreground outline-none placeholder:text-theme-dim focus-visible:border-ring"
           value={question}
           onChange={(event) => setQuestion(event.target.value)}
@@ -307,10 +311,10 @@ function ChatPanel({ store, signal, scope, onOpenNote, onClose }: PanelProps) {
         />
         <div className="flex items-center gap-2">
           {busy ? (
-            <Button onClick={stop}>Stop</Button>
+            <Button onClick={stop}>{t("ai.stop")}</Button>
           ) : (
             <Button type="submit" variant="primary" disabled={model === null || !question.trim()}>
-              Ask
+              {t("ai.ask")}
             </Button>
           )}
           <button
@@ -318,15 +322,17 @@ function ChatPanel({ store, signal, scope, onOpenNote, onClose }: PanelProps) {
             className="ml-auto cursor-pointer rounded-lg bg-foreground/7 px-2 py-[3px] text-[11px] text-foreground/85 outline-none hover:bg-foreground/12 hover:text-foreground focus-visible:bg-foreground/16"
             onClick={requestModelSwitcher}
           >
-            {model === null ? "Choose a model" : "Change model"}
+            {model === null ? t("ai.chooseModel") : t("ai.changeModel")}
           </button>
         </div>
         {model !== null && (
           <p className="m-0 text-[11px] text-muted-foreground">
-            Your question and text from {label} go to {model.providerId} · {model.modelId}
-            {LOCAL_PROVIDER_IDS.includes(model.providerId)
-              ? ", on your device."
-              : ", which leaves your device."}
+            {t(
+              LOCAL_PROVIDER_IDS.includes(model.providerId)
+                ? "ai.chatGoesLocal"
+                : "ai.chatGoesRemote",
+              { scope: label, provider: model.providerId, model: model.modelId },
+            )}
           </p>
         )}
       </form>

@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useState } from "react";
 import { diagramResultParts } from "@/features/ai/actions/diagram-repair";
 import {
@@ -35,6 +36,7 @@ function renderForDocument(source: string): Promise<MermaidRenderResult> {
 }
 
 function AiRunDiagram({ source }: { source: string }) {
+  const t = useT();
   const [result, setResult] = useState<MermaidRenderResult | null>(null);
 
   useEffect(() => {
@@ -63,7 +65,7 @@ function AiRunDiagram({ source }: { source: string }) {
     <div
       className="skriuw-suggestion-diagram"
       role="img"
-      aria-label="Diagram preview"
+      aria-label={t("ai.diagramPreview")}
       style={{ maxWidth: result.width }}
       dangerouslySetInnerHTML={{ __html: result.svg }}
     />

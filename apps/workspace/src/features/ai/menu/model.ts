@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import {
   aiNoteActions,
   aiSelectionActions,
@@ -22,16 +23,16 @@ export function aiMenuRows(
   hasSelection: boolean,
   offered: (action: AiEditorAction) => boolean = () => true,
 ): readonly AiMenuRow[] {
-  const reason = hasSelection ? null : "Select some text first";
+  const reason = hasSelection ? null : t("ai.selectTextFirst");
   const rows: AiMenuRow[] = aiSelectionActions()
     .filter(offered)
     .map((action, index) => ({
       action,
-      heading: index === 0 ? "Selection" : null,
+      heading: index === 0 ? t("ai.headingSelection") : null,
       reason,
     }));
   for (const [index, action] of aiNoteActions().filter(offered).entries()) {
-    rows.push({ action, heading: index === 0 ? "This note" : null, reason: null });
+    rows.push({ action, heading: index === 0 ? t("ai.headingNote") : null, reason: null });
   }
   return rows;
 }
@@ -50,7 +51,7 @@ export function filterAiMenuRows(rows: readonly AiMenuRow[], query: string): rea
     .filter((row) =>
       `${row.action.label} ${row.action.keywords.join(" ")}`.toLowerCase().includes(needle),
     )
-    .map((row, index) => ({ ...row, heading: index === 0 ? "Matches" : null }));
+    .map((row, index) => ({ ...row, heading: index === 0 ? t("ai.headingMatches") : null }));
 }
 
 /**

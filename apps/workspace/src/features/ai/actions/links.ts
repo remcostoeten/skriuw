@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { Node as ProseMirrorNode } from "prosemirror-model";
 import type { EditorState, Transaction } from "prosemirror-state";
 import { JOURNAL_ROOT_ID } from "@skriuw/renderer-core/journal/constants";
@@ -114,7 +115,7 @@ export function parseLinkPlan(output: string, candidates: readonly LinkCandidate
     if (note !== undefined) links.set(note.noteId, note);
   }
   if (links.size === 0) {
-    return { ok: false, message: "The model did not name any note that can be linked." };
+    return { ok: false, message: t("ai.noLinkableNote") };
   }
   return { ok: true, links: [...links.values()].slice(0, MAX_LINK_SUGGESTIONS) };
 }

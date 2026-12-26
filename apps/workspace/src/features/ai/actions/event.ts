@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { DateKey } from "@skriuw/renderer-core/journal/dates";
 import { resolveDueExpression } from "@skriuw/renderer-core/tasks/due-dates";
 import type { AiEventDraft } from "@/features/ai/calendar-handoff";
@@ -5,7 +6,6 @@ import { isReplyObject, parseReplyJson, replyLine, type JsonValue } from "@/feat
 
 const MAX_EVENT_TITLE_LENGTH = 200;
 const CLOCK = /^([01]?\d|2[0-3]):([0-5]\d)$/;
-const UNUSABLE = "The model did not return a usable event. Try again, or pick a different model.";
 
 type AiEventParse = { ok: true; draft: AiEventDraft } | { ok: false; message: string };
 
@@ -24,10 +24,10 @@ function minuteOf(value: JsonValue | undefined): number | null {
  */
 export function parseEventPlan(output: string, today: DateKey): AiEventParse {
   const reply = parseReplyJson(output);
-  if (!isReplyObject(reply)) return { ok: false, message: UNUSABLE };
+  if (!isReplyObject(reply)) return { ok: false, message: t("ai.eventUnusable") };
   const title = replyLine(reply.title);
   if (title.length === 0 || title.length > MAX_EVENT_TITLE_LENGTH) {
-    return { ok: false, message: UNUSABLE };
+    return { ok: false, message: t("ai.eventUnusable") };
   }
   const startMinute = minuteOf(reply.start);
   const endMinute = startMinute === null ? null : minuteOf(reply.end);

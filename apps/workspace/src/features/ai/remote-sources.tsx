@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { useEffect, useSyncExternalStore } from "react";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import type { RemoteAiModelDirectory, RemoteAiSourceRefresh } from "@/contracts/ai";
@@ -87,8 +88,8 @@ function apply(store: RendererStore, result: RemoteAiSourceRefresh): void {
   if (selection === null || fallback === null) return;
   setAiModelSelection(store, fallback);
   showToast({
-    message: `${selection.modelId} is no longer available`,
-    description: `AI now uses ${fallback.modelId}. You can choose another model in settings.`,
+    message: t("ai.modelRemoved", { model: selection.modelId }),
+    description: t("ai.modelFallback", { model: fallback.modelId }),
   });
 }
 

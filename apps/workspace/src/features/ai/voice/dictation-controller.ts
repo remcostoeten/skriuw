@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { AppCommand } from "@/commands/registry";
 import { hasTauriRuntime } from "@/platform/runtime/runtime";
 
@@ -65,7 +66,7 @@ export function voiceDictationCommands(): readonly AppCommand[] {
   return [
     {
       id: "voice-dictate",
-      label: "Dictate (speech to text)",
+      label: t("ai.commandDictate"),
       group: "Editor",
       keywords: [
         "voice",

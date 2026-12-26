@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { useLayoutEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
@@ -31,14 +32,14 @@ export function aiSettingsCommands(
   return guardAiRegistrations(enabled, () => [
     {
       id: "open-ai-settings",
-      label: "Open AI settings",
+      label: t("ai.openAiSettings"),
       group: "General",
       keywords: ["artificial intelligence", "provider", "model"],
       run: openSettings,
     },
     {
       id: "switch-ai-model",
-      label: "Switch AI model",
+      label: t("ai.switchModel"),
       group: "General",
       keywords: [
         "default",
@@ -57,7 +58,7 @@ export function aiSettingsCommands(
     },
     {
       id: "open-prompt-playground",
-      label: "Open prompt playground",
+      label: t("ai.openPlayground"),
       group: "Navigation",
       keywords: ["playground", "prompt", "ai", "test", "model", "completion", "stream"],
       visible: (_state, ui) => ui.route !== "prompt-playground",

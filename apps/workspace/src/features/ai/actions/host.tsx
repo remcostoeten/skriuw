@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { useEffect, useMemo, useState } from "react";
 import type { EditorState } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
@@ -18,7 +19,7 @@ import { actionInputRange, actionInputText } from "./apply";
 import { linkCandidates, linkContext } from "./links";
 import { registerAiActionListener, rememberAiAction } from "./controller";
 import { aiModelLabel } from "@/features/ai/menu/model";
-import { LOCKED_NOTE_AI_REFUSAL, isWithheldFromAi } from "@/features/ai/locked-note";
+import { lockedNoteAiRefusal, isWithheldFromAi } from "@/features/ai/locked-note";
 import { AiLauncher } from "@/features/ai/menu/launcher";
 import { AiMenu } from "@/features/ai/menu/menu";
 import { AiRunCard } from "@/features/ai/run/card";
@@ -126,7 +127,7 @@ export function AiEditorActionHost({
     if (capture === null) {
       return;
     }
-    setBlocked(isWithheldFromAi(store.getState(), capture.noteId) ? LOCKED_NOTE_AI_REFUSAL : null);
+    setBlocked(isWithheldFromAi(store.getState(), capture.noteId) ? lockedNoteAiRefusal() : null);
     setStage({
       kind: "menu",
       capture,
@@ -193,7 +194,7 @@ export function AiEditorActionHost({
       (entry) => entry.builtInId === action.promptId,
     );
     if (prompt === undefined) {
-      setBlocked("That prompt is missing from the library.");
+      setBlocked(t("ai.promptMissing"));
       return false;
     }
     const range = actionInputRange(source, action.scope);
@@ -224,7 +225,7 @@ export function AiEditorActionHost({
         signal,
         onStopped: (entry) => {
           if (selectToastsOn(store.getState())) {
-            showToast({ message: `${entry.action.label} stopped because you left the note.` });
+            showToast({ message: t("ai.stoppedOnLeave", { action: entry.action.label }) });
           }
         },
       },

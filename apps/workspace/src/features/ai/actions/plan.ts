@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { todayKey, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import { resolveDueExpression } from "@skriuw/renderer-core/tasks/due-dates";
 import {
@@ -65,17 +66,20 @@ function collect(
   return items;
 }
 
-function parsed(items: readonly AiPlanItem[], noun: string): AiPlanParse {
+function parsed(items: readonly AiPlanItem[], outcome: "tasks" | "tags"): AiPlanParse {
   if (items.length === 0) {
     return {
       ok: false,
-      message: `The model did not return a usable list of ${noun}. Try again, or pick a different model.`,
+      message: t(outcome === "tasks" ? "ai.noTaskList" : "ai.noTagList"),
     };
   }
   if (items.length > MAX_PLAN_ITEMS) {
     return {
       ok: false,
-      message: `The model proposed ${items.length} ${noun}, but the limit is ${MAX_PLAN_ITEMS}. Run it on a smaller note.`,
+      message: t(outcome === "tasks" ? "ai.tooManyTasks" : "ai.tooManyTags", {
+        count: items.length,
+        limit: MAX_PLAN_ITEMS,
+      }),
     };
   }
   return { ok: true, items };
@@ -168,5 +172,5 @@ export function planApplyError(
   if (selected.length > 0) {
     return null;
   }
-  return `Choose at least one ${outcome === "tasks" ? "task" : "tag"} to add.`;
+  return t(outcome === "tasks" ? "ai.chooseTask" : "ai.chooseTag");
 }

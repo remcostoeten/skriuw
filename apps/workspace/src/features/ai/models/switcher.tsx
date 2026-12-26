@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import { useMediaQuery } from "@/shared/viewport/use-media-query";
 import { COARSE_POINTER_QUERY } from "@/shared/viewport/queries";
 import { useEffect, useId, useMemo, useState } from "react";
@@ -54,11 +55,12 @@ type DialogProps = {
 };
 
 function ModelSwitcherDialog({ store, onClose, openAiSettings }: DialogProps) {
+  const t = useT();
   return (
     <Dialog
       open
       onOpenChange={(next) => !next && onClose()}
-      title="Switch AI model"
+      title={t("ai.switchModel")}
       showHeader={false}
       className="mx-auto mb-auto mt-[16dvh] max-h-[56dvh] w-[calc(100vw-1.5rem)] max-w-md overflow-hidden"
     >
@@ -89,6 +91,7 @@ type BodyProps = {
 };
 
 function ModelSwitcherBody({ store, openAiSettings }: BodyProps) {
+  const t = useT();
   const coarse = useMediaQuery(COARSE_POINTER_QUERY);
   const [query, setQuery] = useState("");
   const [inventory, setInventory] = useState<AiModelInventory | null>(null);
@@ -125,7 +128,10 @@ function ModelSwitcherBody({ store, openAiSettings }: BodyProps) {
     };
   }, []);
 
-  const groups = useMemo(() => (inventory === null ? [] : aiModelGroups(inventory)), [inventory]);
+  const groups = useMemo(
+    () => (inventory === null ? [] : aiModelGroups(inventory)),
+    [inventory, t],
+  );
   const rows = useMemo(() => switcherRows(groups, query), [groups, query]);
 
   const { activeIndex, listRef, onKeyDown, setActiveIndex } = useListboxNavigation({
@@ -176,9 +182,9 @@ function ModelSwitcherBody({ store, openAiSettings }: BodyProps) {
             setActiveIndex(0);
           }}
           onKeyDown={onKeyDown}
-          placeholder="Choose a default model..."
+          placeholder={t("ai.chooseDefaultModel")}
           role="combobox"
-          aria-label="Search models"
+          aria-label={t("ai.searchModels")}
           aria-expanded="true"
           aria-controls={listboxId}
           aria-autocomplete="list"
@@ -190,22 +196,22 @@ function ModelSwitcherBody({ store, openAiSettings }: BodyProps) {
       </div>
 
       <p role="status" className="sr-only">
-        {loaded ? `${rows.length} ${rows.length === 1 ? "model" : "models"}` : ""}
+        {loaded ? t("ai.modelCount", { count: rows.length }) : ""}
       </p>
       <div
         ref={listRef}
         id={listboxId}
         role="listbox"
-        aria-label="AI models"
+        aria-label={t("ai.models")}
         className="min-h-0 flex-auto overflow-y-auto p-1.5"
       >
         {!loaded ? (
           <div role="status" className="px-4 py-10 text-center text-[13px] text-muted-foreground">
-            {loadError ?? "Checking providers…"}
+            {loadError ?? t("ai.checkingProviders")}
           </div>
         ) : rows.length === 0 ? (
           <div className="px-4 py-10 text-center text-[13px] text-muted-foreground">
-            No models for “{query}”
+            {t("ai.noModelsFor", { query })}
           </div>
         ) : (
           rows.map((row, index) => {
@@ -246,7 +252,9 @@ function ModelSwitcherBody({ store, openAiSettings }: BodyProps) {
                     <span className="truncate text-[11px] text-muted-foreground">
                       {row.option.available
                         ? (row.option.detail ?? row.option.modelId)
-                        : `${row.option.disabledReason ?? "Unavailable"} · fix in AI settings`}
+                        : t("ai.fixInSettings", {
+                            reason: row.option.disabledReason ?? t("ai.unavailable"),
+                          })}
                     </span>
                   </span>
                   {row.option.available && row.option.detail !== null && (
@@ -261,22 +269,22 @@ function ModelSwitcherBody({ store, openAiSettings }: BodyProps) {
         )}
         {nothingAvailable && (
           <div className="border-t border-border/60 px-3 py-3 text-[12px] text-muted-foreground">
-            No model is ready. Install Ollama or add a provider key.{" "}
+            {t("ai.noModelReady")}{" "}
             <button
               type="button"
               className="cursor-pointer border-none bg-transparent p-0 text-[12px] text-foreground underline underline-offset-2"
               onClick={jumpToSettings}
             >
-              Open AI settings
+              {t("ai.openAiSettings")}
             </button>
           </div>
         )}
       </div>
 
       <div className="flex flex-none items-center gap-4 border-t border-border px-3.5 py-2 text-[11px] text-muted-foreground">
-        <span>↑↓ navigate</span>
-        <span>↵ set default</span>
-        <span className="ml-auto">esc close</span>
+        <span>{t("ai.keyNavigate")}</span>
+        <span>{t("ai.keySetDefault")}</span>
+        <span className="ml-auto">{t("ai.keyClose")}</span>
       </div>
     </div>
   );

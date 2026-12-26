@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { WorkspaceSettings } from "@skriuw/renderer-core/contracts/workspace";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import type { AiUsageAggregate } from "@/contracts/ai";
@@ -61,8 +62,11 @@ export function spendWarning(
     aggregates.filter((bucket) => bucket.providerId === providerId),
   );
   if (costMicros < limitDollars * 1_000_000) return null;
-  const spent = `${estimated ? "about " : ""}${formatCostMicros(costMicros)}`;
-  return `${spent} spent on ${providerId} in 30 days, over your $${limitDollars} warning`;
+  return t(estimated ? "ai.spendWarningEstimated" : "ai.spendWarning", {
+    spent: formatCostMicros(costMicros),
+    provider: providerId,
+    limit: limitDollars,
+  });
 }
 
 /** Warns before a run once the provider's limit is reached. The run still goes ahead. */

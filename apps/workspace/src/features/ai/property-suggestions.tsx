@@ -1,3 +1,5 @@
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { useMemo, useState } from "react";
 import type { DatabaseColumn, PropertyColumn } from "@skriuw/renderer-core/database/columns";
 import type { DatabaseRow } from "@skriuw/renderer-core/database/rows";
@@ -87,7 +89,13 @@ function createPropertyId(): PropertyIdFactory {
   return (kind) => `${kind}_${crypto.randomUUID()}`;
 }
 
+function shownValue(column: PropertyColumn, value: string): string {
+  if (column.type !== "checkbox" || value === "") return value;
+  return value === "Yes" ? t("ai.yes") : t("ai.no");
+}
+
 function SuggestionReview({ store, suggestions, skipped }: ReviewProps) {
+  const t = useT();
   const [decisions, setDecisions] = useState<ReadonlyMap<string, Decision>>(() => new Map());
   const [failures, setFailures] = useState<ReadonlyMap<string, string>>(() => new Map());
 
@@ -103,7 +111,7 @@ function SuggestionReview({ store, suggestions, skipped }: ReviewProps) {
     }
     void commitOperations(store, write.operations).catch((error) => {
       console.error("suggested value rejected", error);
-      setFailures((current) => new Map(current).set(suggestion.key, "That could not be saved."));
+      setFailures((current) => new Map(current).set(suggestion.key, t("ai.valueSaveFailed")));
     });
     decide(suggestion.key, "accepted");
   }
@@ -114,9 +122,9 @@ function SuggestionReview({ store, suggestions, skipped }: ReviewProps) {
     <div className="flex flex-col gap-2">
       <p role="status" className="m-0 text-xs text-theme-secondary">
         {suggestions.length === 0
-          ? "No changes were suggested."
-          : `${open.length} of ${suggestions.length} suggestions left to review.`}
-        {skipped > 0 && ` ${skipped} did not fit their property and were skipped.`}
+          ? t("ai.noChangesSuggested")
+          : t("ai.suggestionsLeft", { open: open.length, total: suggestions.length })}
+        {skipped > 0 && ` ${t("ai.suggestionsSkipped", { count: skipped })}`}
       </p>
       <ul className="m-0 flex max-h-[50dvh] list-none flex-col gap-1.5 overflow-y-auto p-0">
         {suggestions.map((suggestion) => {
@@ -128,29 +136,38 @@ function SuggestionReview({ store, suggestions, skipped }: ReviewProps) {
                 <div className="min-w-0 flex-1 text-[13px]">
                   <p className="m-0 truncate text-foreground">{suggestion.title}</p>
                   <p className="m-0 text-xs text-theme-secondary">
-                    {suggestion.column.name}: {suggestion.current || "empty"} →{" "}
-                    <span className="text-foreground">{suggestion.proposed}</span>
+                    {suggestion.column.name}:{" "}
+                    {shownValue(suggestion.column, suggestion.current) || t("ai.emptyValue")} →{" "}
+                    <span className="text-foreground">
+                      {shownValue(suggestion.column, suggestion.proposed)}
+                    </span>
                   </p>
                 </div>
                 {decision === undefined ? (
                   <>
                     <Button
                       variant="primary"
-                      aria-label={`Accept ${suggestion.column.name} for ${suggestion.title}`}
+                      aria-label={t("ai.acceptFor", {
+                        property: suggestion.column.name,
+                        title: suggestion.title,
+                      })}
                       onClick={() => accept(suggestion)}
                     >
-                      Accept
+                      {t("ai.accept")}
                     </Button>
                     <Button
-                      aria-label={`Reject ${suggestion.column.name} for ${suggestion.title}`}
+                      aria-label={t("ai.rejectFor", {
+                        property: suggestion.column.name,
+                        title: suggestion.title,
+                      })}
                       onClick={() => decide(suggestion.key, "rejected")}
                     >
-                      Reject
+                      {t("ai.reject")}
                     </Button>
                   </>
                 ) : (
                   <span className="text-xs text-theme-secondary">
-                    {decision === "accepted" ? "Accepted" : "Rejected"}
+                    {decision === "accepted" ? t("ai.accepted") : t("ai.rejected")}
                   </span>
                 )}
               </div>
@@ -165,7 +182,7 @@ function SuggestionReview({ store, suggestions, skipped }: ReviewProps) {
       </ul>
       {open.length > 1 && (
         <Button className="self-start" onClick={() => open.forEach(accept)}>
-          Accept all {open.length}
+          {t("ai.acceptAll", { count: open.length })}
         </Button>
       )}
     </div>
@@ -175,6 +192,7 @@ function SuggestionReview({ store, suggestions, skipped }: ReviewProps) {
 type FlowProps = Omit<Props, "onClose"> & { signal: AbortSignal };
 
 function SuggestionFlow({ store, rows, columns, signal }: FlowProps) {
+  const t = useT();
   const rawModel = useRendererSelector(store, selectRawAiModelSetting);
   const model = useMemo(() => parseAiModelSelection(rawModel), [rawModel]);
   const { run, fire, cancel } = useAiRun(signal, { origin: "database:suggest-properties" });
@@ -207,12 +225,7 @@ function SuggestionFlow({ store, rows, columns, signal }: FlowProps) {
   }
 
   if (choices.length === 0) {
-    return (
-      <p className="m-0 text-[13px] text-theme-secondary">
-        This database has no property the model can fill. Add a select, number, date, text or
-        checkbox property first.
-      </p>
-    );
+    return <p className="m-0 text-[13px] text-theme-secondary">{t("ai.noFillableProperty")}</p>;
   }
 
   if (sent !== null) {
@@ -220,8 +233,12 @@ function SuggestionFlow({ store, rows, columns, signal }: FlowProps) {
       return (
         <div className="flex flex-col items-start gap-2">
           <p role="status" className="m-0 text-[13px] text-theme-secondary">
-            Reading {sent.cards.length} {sent.cards.length === 1 ? "note" : "notes"}
-            {run.preview.length > 0 ? `, ${run.preview.length} characters so far` : ""}…
+            {run.preview.length > 0
+              ? t("ai.readingNotesProgress", {
+                  count: sent.cards.length,
+                  characters: run.preview.length,
+                })
+              : t("ai.readingNotes", { count: sent.cards.length })}
           </p>
           <Button
             onClick={() => {
@@ -229,18 +246,18 @@ function SuggestionFlow({ store, rows, columns, signal }: FlowProps) {
               setSent(null);
             }}
           >
-            Stop
+            {t("ai.stop")}
           </Button>
         </div>
       );
     }
     const failure =
       run.phase === "error"
-        ? (run.error?.message ?? "The provider stopped.")
+        ? (run.error?.message ?? t("ai.providerStopped"))
         : run.phase === "timeout"
-          ? "The request timed out."
+          ? t("ai.requestTimedOut")
           : run.phase === "cancelled"
-            ? "The request was stopped."
+            ? t("ai.requestStopped")
             : parsed !== null && !parsed.ok
               ? parsed.message
               : null;
@@ -260,7 +277,7 @@ function SuggestionFlow({ store, rows, columns, signal }: FlowProps) {
             />
           </div>
         )}
-        <Button onClick={() => setSent(null)}>Choose again</Button>
+        <Button onClick={() => setSent(null)}>{t("ai.chooseAgain")}</Button>
       </div>
     );
   }
@@ -271,7 +288,7 @@ function SuggestionFlow({ store, rows, columns, signal }: FlowProps) {
   return (
     <div className="flex flex-col gap-3">
       <fieldset className={fieldsetClass}>
-        <legend className={legendClass}>Properties to fill</legend>
+        <legend className={legendClass}>{t("ai.propertiesToFill")}</legend>
         <ul className={listClass}>
           {choices.map((column) => (
             <li key={column.key}>
@@ -287,7 +304,7 @@ function SuggestionFlow({ store, rows, columns, signal }: FlowProps) {
         </ul>
       </fieldset>
       <fieldset className={fieldsetClass}>
-        <legend className={legendClass}>Notes, at most {MAX_SUGGEST_CARDS}</legend>
+        <legend className={legendClass}>{t("ai.notesAtMost", { max: MAX_SUGGEST_CARDS })}</legend>
         {openRows.length <= MAX_SUGGEST_CARDS && openRows.length > 1 && (
           <label className={`${labelClass} pb-1`}>
             <Checkbox
@@ -296,7 +313,7 @@ function SuggestionFlow({ store, rows, columns, signal }: FlowProps) {
                 setChosenNotes(allChosen ? new Set() : new Set(openRows.map((row) => row.noteId)))
               }
             />
-            <span>All {openRows.length}</span>
+            <span>{t("ai.allCount", { count: openRows.length })}</span>
           </label>
         )}
         <ul className={listClass}>
@@ -313,10 +330,12 @@ function SuggestionFlow({ store, rows, columns, signal }: FlowProps) {
           ))}
         </ul>
         {openRows.length < rows.length && (
-          <p className="m-0 pt-1 text-[11px] text-theme-dim">Locked notes stay out of AI.</p>
+          <p className="m-0 pt-1 text-[11px] text-theme-dim">{t("ai.lockedStayOut")}</p>
         )}
       </fieldset>
-      {sentNames !== null && <p className="m-0 text-xs text-theme-secondary">Sends: {sentNames}</p>}
+      {sentNames !== null && (
+        <p className="m-0 text-xs text-theme-secondary">{t("ai.sends", { names: sentNames })}</p>
+      )}
       {built.ok && (
         <button
           type="button"
@@ -324,12 +343,12 @@ function SuggestionFlow({ store, rows, columns, signal }: FlowProps) {
           className="self-start rounded-[3px] px-1 py-0.5 text-[11px] text-theme-secondary underline underline-offset-2 hover:text-foreground focus-visible:bg-foreground/14 focus-visible:text-foreground"
           onClick={() => setShowPayload((open) => !open)}
         >
-          {showPayload ? "Hide" : "Show"} exactly what is sent
+          {showPayload ? t("ai.hideSending") : t("ai.showSending")}
         </button>
       )}
       {built.ok && showPayload && (
         <pre
-          aria-label="Request preview"
+          aria-label={t("ai.requestPreview")}
           className="m-0 max-h-40 overflow-y-auto whitespace-pre-wrap rounded-lg border border-border bg-background px-2.5 py-2 font-mono text-[11.5px] text-foreground/85 [overflow-wrap:anywhere]"
         >
           {built.request.payload}
@@ -338,12 +357,14 @@ function SuggestionFlow({ store, rows, columns, signal }: FlowProps) {
       {!built.ok && <p className="m-0 text-xs text-theme-secondary">{built.message}</p>}
       <div className="flex items-center gap-2">
         <Button variant="primary" disabled={!built.ok || model === null} onClick={start}>
-          Suggest values
+          {t("ai.suggestValues")}
         </Button>
         <span className="min-w-0 truncate text-[11px] text-muted-foreground">
           {model === null
-            ? "No model chosen"
-            : `${model.providerId} · ${model.modelId}${LOCAL_PROVIDER_IDS.includes(model.providerId) ? " · on your device" : " · leaves your device"}`}
+            ? t("ai.noModelChosen")
+            : t(LOCAL_PROVIDER_IDS.includes(model.providerId) ? "ai.onDevice" : "ai.leavesDevice", {
+                model: `${model.providerId} · ${model.modelId}`,
+              })}
         </span>
       </div>
     </div>
@@ -351,10 +372,11 @@ function SuggestionFlow({ store, rows, columns, signal }: FlowProps) {
 }
 
 export function PropertySuggestionsDialog({ store, rows, columns, onClose }: Props) {
+  const t = useT();
   return (
     <Dialog
       open
-      title="Suggest property values"
+      title={t("ai.suggestTitle")}
       className="w-[min(520px,calc(100vw-24px))]"
       onOpenChange={(open) => {
         if (!open) onClose();

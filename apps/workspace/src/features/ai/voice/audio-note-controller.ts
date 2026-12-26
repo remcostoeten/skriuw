@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { EditorView } from "prosemirror-view";
 import type { AppCommand } from "@/commands/registry";
 import type { StoredRecording } from "@/features/editor/extensions";
@@ -38,7 +39,7 @@ export function audioNoteCommands(): readonly AppCommand[] {
   return [
     {
       id: "record-audio",
-      label: "Record audio in note",
+      label: t("ai.commandRecord"),
       group: "Editor",
       keywords: ["voice memo", "recording", "microphone", "mic", "audio", "record"],
       enabled: (state, ui) => ui.route === "notes" && state.activeNoteId !== null,

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
 import { AI_EDITOR_ACTIONS, aiActionRefusal } from "@/features/ai/actions/catalog";
-import { LOCKED_NOTE_AI_REFUSAL, transcriptionRefusal } from "@/features/ai/locked-note";
+import { lockedNoteAiRefusal, transcriptionRefusal } from "@/features/ai/locked-note";
 
 function stateWith(lockedAt: number | null): RendererState {
   return {
@@ -22,7 +22,7 @@ test("no editor action runs on a locked note, even while unlocked", () => {
       instruction: "Dutch",
       hasModel: true,
     });
-    assert.equal(refusal, LOCKED_NOTE_AI_REFUSAL, action.id);
+    assert.equal(refusal, lockedNoteAiRefusal(), action.id);
   }
 });
 

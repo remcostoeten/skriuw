@@ -1,3 +1,5 @@
+import { t } from "@/shared/i18n/translate";
+import { formatLocale } from "@/shared/i18n/format";
 import {
   foldOptionLabel,
   propertyColumnKey,
@@ -12,7 +14,7 @@ import {
 } from "@skriuw/renderer-core/database/writes";
 import type { PropertyIdFactory, NotePropertyType } from "@skriuw/renderer-core/properties/types";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
-import { LOCKED_NOTE_AI_REFUSAL, isWithheldFromAi } from "@/features/ai/locked-note";
+import { lockedNoteAiRefusal, isWithheldFromAi } from "@/features/ai/locked-note";
 import { isReplyObject, parseReplyJson, replyLine, type JsonValue } from "@/features/ai/reply-json";
 
 export const MAX_SUGGEST_CARDS = 30;
@@ -55,9 +57,6 @@ type SuggestParse =
   | { ok: false; message: string };
 
 type Proposal = { proposed: string; input: CellInput };
-
-const UNUSABLE =
-  "The model did not return usable suggestions. Try again, or pick a different model.";
 
 function byteLength(value: string): number {
   return new TextEncoder().encode(value).length;
@@ -124,10 +123,10 @@ export function buildSuggestRequest(
   columns: readonly PropertyColumn[],
 ): SuggestBuild {
   const open = rows.filter((row) => !row.locked && !isWithheldFromAi(state, row.noteId));
-  if (open.length === 0) return { ok: false, message: "Choose at least one note." };
-  if (columns.length === 0) return { ok: false, message: "Choose at least one property." };
+  if (open.length === 0) return { ok: false, message: t("ai.chooseNote") };
+  if (columns.length === 0) return { ok: false, message: t("ai.chooseProperty") };
   if (open.length > MAX_SUGGEST_CARDS) {
-    return { ok: false, message: `Choose at most ${MAX_SUGGEST_CARDS} notes at a time.` };
+    return { ok: false, message: t("ai.tooManyNotes", { count: MAX_SUGGEST_CARDS }) };
   }
   const notes = open.map((row, index) => {
     const current = columns
@@ -140,7 +139,10 @@ export function buildSuggestRequest(
   if (byteLength(payload) > MAX_SUGGEST_BYTES) {
     return {
       ok: false,
-      message: `These notes are ${byteLength(payload).toLocaleString()} bytes and the limit is ${MAX_SUGGEST_BYTES.toLocaleString()} bytes. Choose fewer notes. Skriuw doesn't truncate them.`,
+      message: t("ai.notesTooLarge", {
+        size: byteLength(payload).toLocaleString(formatLocale()),
+        limit: MAX_SUGGEST_BYTES.toLocaleString(formatLocale()),
+      }),
     };
   }
   return {
@@ -235,7 +237,7 @@ export function parseSuggestions(
 ): SuggestParse {
   const reply = parseReplyJson(output);
   if (!isReplyObject(reply) || !Array.isArray(reply.suggestions)) {
-    return { ok: false, message: UNUSABLE };
+    return { ok: false, message: t("ai.suggestionsUnusable") };
   }
   const suggestions = new Map<string, PropertySuggestion>();
   let skipped = 0;
@@ -276,10 +278,10 @@ export function planSuggestion(
 ): DatabaseWrite {
   const { noteId, column, current, input } = suggestion;
   if (isWithheldFromAi(state, noteId)) {
-    return { status: "refused", message: LOCKED_NOTE_AI_REFUSAL };
+    return { status: "refused", message: lockedNoteAiRefusal() };
   }
   if (propertyText(state, noteId, column) !== current) {
-    return { status: "refused", message: "This value changed since the suggestion was made." };
+    return { status: "refused", message: t("ai.valueChanged") };
   }
   return planCellWrite(state, noteId, column, input, at, createId);
 }

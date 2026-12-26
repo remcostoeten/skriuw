@@ -1,3 +1,4 @@
+import { useT } from "@/shared/i18n/use-t";
 import type { EditorView } from "prosemirror-view";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
@@ -10,9 +11,6 @@ import { recordingFileName } from "./audio-note";
 import { formatRecordingClock } from "./dictation";
 import { useVoiceRecorder, type VoiceRecording } from "./use-recorder";
 
-const LOCKED_RECORDING_REFUSAL =
-  "Locked notes can’t hold recordings, because attached audio is not encrypted.";
-
 type Props = {
   store: RendererStore;
   getView: () => EditorView | null;
@@ -21,6 +19,7 @@ type Props = {
 };
 
 export function RecordBar({ store, getView, getNoteId, onClose }: Props) {
+  const t = useT();
   const [noteId] = useState(getNoteId);
   const locked = useRendererSelector(
     store,
@@ -78,37 +77,39 @@ export function RecordBar({ store, getView, getNoteId, onClose }: Props) {
   const { recording, paused, seconds, error } = recorder.state;
 
   return (
-    <AudioNotePanel label="Audio recording" onKeyDown={onKeyDown}>
+    <AudioNotePanel label={t("ai.audioRecording")} onKeyDown={onKeyDown}>
       <div className="flex flex-wrap items-center gap-2">
         <p className="m-0 mr-auto min-w-0" role="status" aria-live="polite">
           {locked
-            ? LOCKED_RECORDING_REFUSAL
+            ? t("ai.lockedRecording")
             : (error ??
               (held
-                ? "Open the note you recorded in, then add the recording."
+                ? t("ai.returnToNote")
                 : paused
-                  ? "Paused"
+                  ? t("ai.paused")
                   : recording
-                    ? "Recording"
-                    : "Getting the microphone ready…"))}
+                    ? t("ai.recording")
+                    : t("ai.micStarting")))}
         </p>
         {recording && (
           <>
             <span className="font-mono text-[12px] tabular-nums text-muted-foreground">
               {formatRecordingClock(seconds)}
             </span>
-            <Button onClick={recorder.togglePause}>{paused ? "Resume" : "Pause"}</Button>
+            <Button onClick={recorder.togglePause}>
+              {paused ? t("ai.resume") : t("ai.pause")}
+            </Button>
             <Button variant="primary" onClick={stop}>
-              Add to note
+              {t("ai.addToNote")}
             </Button>
           </>
         )}
         {held && (
           <Button variant="primary" onClick={() => add(held)}>
-            Add to note
+            {t("ai.addToNote")}
           </Button>
         )}
-        <Button onClick={close}>{locked || error ? "Close" : "Discard"}</Button>
+        <Button onClick={close}>{locked || error ? t("ai.close") : t("ai.discard")}</Button>
       </div>
     </AudioNotePanel>
   );

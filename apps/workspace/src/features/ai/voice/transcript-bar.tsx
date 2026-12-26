@@ -1,3 +1,5 @@
+import { t as translate } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import type { EditorView } from "prosemirror-view";
 import { type KeyboardEvent, useEffect, useState } from "react";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
@@ -34,9 +36,13 @@ type Props = {
 };
 
 export function TranscriptBar({ store, recording, getView, getNoteId, onClose }: Props) {
+  const t = useT();
   const [noteId] = useState(getNoteId);
   const [attempt, setAttempt] = useState(0);
-  const [phase, setPhase] = useState<Phase>({ kind: "working", label: "Preparing…" });
+  const [phase, setPhase] = useState<Phase>(() => ({
+    kind: "working",
+    label: translate("ai.preparing"),
+  }));
   const [transcript, setTranscript] = useState("");
   const rawVoiceModel = useRendererSelector(store, selectRawVoiceModelSetting);
   const [storedModel] = useState(rawVoiceModel);
@@ -52,7 +58,7 @@ export function TranscriptBar({ store, recording, getView, getNoteId, onClose }:
       if (!live) return;
       const model = resolveVoiceModel(parseAiModelSelection(storedModel), catalogue);
       if (model === null) {
-        setPhase({ kind: "failed", message: "No transcription model is available." });
+        setPhase({ kind: "failed", message: translate("ai.noTranscriptionModel") });
         return;
       }
       const refusal = transcriptionRefusal(store.getState(), noteId, model.providerId);
@@ -65,13 +71,16 @@ export function TranscriptBar({ store, recording, getView, getNoteId, onClose }:
         setPhase({ kind: "missing-model", label: model.label });
         return;
       }
-      setPhase({ kind: "working", label: `Transcribing with ${model.label}…` });
+      setPhase({
+        kind: "working",
+        label: translate("ai.transcribingWith", { model: model.label }),
+      });
       const stored = new Uint8Array(
         await readNoteImageBlob(recording.contentHash, recording.mimeType),
       );
       const audio = local ? await recordingToSpeechWav(stored) : stored;
       if (audio.byteLength > MAX_RECORDING_BYTES) {
-        setPhase({ kind: "failed", message: "This recording is too long to transcribe." });
+        setPhase({ kind: "failed", message: translate("ai.recordingTooLong") });
         return;
       }
       if (!live) return;
@@ -85,7 +94,7 @@ export function TranscriptBar({ store, recording, getView, getNoteId, onClose }:
       if (!live) return;
       const text = result.transcript.trim();
       if (text.length === 0) {
-        setPhase({ kind: "failed", message: "Nothing was heard in this recording." });
+        setPhase({ kind: "failed", message: translate("ai.nothingInRecording") });
         return;
       }
       setTranscript(text);
@@ -111,7 +120,7 @@ export function TranscriptBar({ store, recording, getView, getNoteId, onClose }:
         ? insertTranscript(view.state, recording.refId, transcript)
         : null;
     if (!view || !tr) {
-      setPhase({ kind: "failed", message: "Scroll to the recording in its note, then retry." });
+      setPhase({ kind: "failed", message: t("ai.scrollToRecording") });
       return;
     }
     view.dispatch(tr);
@@ -123,7 +132,7 @@ export function TranscriptBar({ store, recording, getView, getNoteId, onClose }:
       setPhase({ kind: "review" });
       return;
     }
-    setPhase({ kind: "working", label: "Preparing…" });
+    setPhase({ kind: "working", label: t("ai.preparing") });
     setAttempt((current) => current + 1);
   }
 
@@ -138,10 +147,10 @@ export function TranscriptBar({ store, recording, getView, getNoteId, onClose }:
   }
 
   return (
-    <AudioNotePanel label="Transcript" onKeyDown={onKeyDown}>
+    <AudioNotePanel label={t("ai.transcript")} onKeyDown={onKeyDown}>
       {phase.kind === "review" && (
         <textarea
-          aria-label="Transcript to insert"
+          aria-label={t("ai.transcriptToInsert")}
           className="max-h-48 min-h-24 w-full resize-y rounded-md border border-border bg-background p-2 text-[13px] text-foreground"
           value={transcript}
           onChange={(event) => setTranscript(event.target.value)}
@@ -150,13 +159,13 @@ export function TranscriptBar({ store, recording, getView, getNoteId, onClose }:
       <div className="flex flex-wrap items-center gap-2">
         <p className="m-0 mr-auto min-w-0" role="status" aria-live="polite">
           {phase.kind === "working" && phase.label}
-          {phase.kind === "review" && "Check the text before it goes into the note."}
-          {phase.kind === "missing-model" && `${phase.label} is not downloaded yet.`}
+          {phase.kind === "review" && t("ai.checkTranscript")}
+          {phase.kind === "missing-model" && t("ai.notDownloaded", { model: phase.label })}
           {phase.kind === "failed" && phase.message}
         </p>
         {phase.kind === "review" && (
           <Button variant="primary" onClick={insert}>
-            Insert
+            {t("ai.insert")}
           </Button>
         )}
         {phase.kind === "missing-model" && (
@@ -167,11 +176,11 @@ export function TranscriptBar({ store, recording, getView, getNoteId, onClose }:
               openDictationSettings();
             }}
           >
-            Download in settings
+            {t("ai.downloadInSettings")}
           </Button>
         )}
-        {phase.kind === "failed" && <Button onClick={retry}>Retry</Button>}
-        <Button onClick={close}>Cancel</Button>
+        {phase.kind === "failed" && <Button onClick={retry}>{t("ai.retry")}</Button>}
+        <Button onClick={close}>{t("common.cancel")}</Button>
       </div>
     </AudioNotePanel>
   );
