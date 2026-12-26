@@ -168,6 +168,11 @@ export const settingsCopy = {
     signInForCloudCapabilitiesYour:
       "Sign in to use Skriuw cloud, including sync. Your local workspace works without an account.",
     notesOnThisDevice: "Notes on this device",
+    exportACopyFirst: "Export a copy first",
+    savesTheOpenWorkspaceToAFolder:
+      "Saves an archive of the workspace open now, with its images, to a folder you choose. Other workspaces on this device are not included.",
+    downloadsNotesAndSettingsWithout:
+      "Downloads an archive of the notes and settings in this browser. Images and other attachments are not included.",
     deleteAccountAndAllData: "Delete account and all data",
     permanentlyDeletesYourCloudAccountSynced:
       "Permanently deletes your cloud account, synced workspace, shared notes, and all Skriuw workspaces and recovery files on this device. This cannot be undone.",
@@ -176,7 +181,7 @@ export const settingsCopy = {
     ItNeverUploadedAndOther: ". It was never uploaded and other devices will not receive it.",
     showMyRecoveryCode: "Show my recovery code",
     theCodeIsShownOnceWithout:
-      "The code is shown once. Without it, the cloud copy cannot be opened again.",
+      "The code is shown once. If you lose it and every device that holds the key, the synced content cannot be recovered by anyone.",
     workspaceRecoveryCode: "Workspace recovery code",
     couldNotReadTheActiveWorkspace: "could not read the active workspace",
     notSignedIn: "Not signed in",

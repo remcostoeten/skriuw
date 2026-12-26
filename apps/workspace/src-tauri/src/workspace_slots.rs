@@ -196,8 +196,13 @@ pub(crate) fn active_workspace_id(data_dir: &Path) -> Option<String> {
     read(data_dir).active
 }
 
+/// Where the per-account workspaces live, all of which clearing data removes.
+pub(crate) fn slots_directory(base: &Path) -> PathBuf {
+    base.join(SLOT_PARENT)
+}
+
 pub(crate) fn clear_all(data_dir: &Path, base: &Path) -> Result<(), String> {
-    let workspaces = base.join(SLOT_PARENT);
+    let workspaces = slots_directory(base);
     match fs::remove_dir_all(&workspaces) {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}

@@ -375,8 +375,16 @@ export type DatabaseSwapReport = {
   failure: string | null;
 };
 
-export function exportWorkspaceArchive(): Promise<ArchiveExportReport> {
-  return invoke<ArchiveExportReport>("export_workspace_archive");
+/**
+ * @name exportWorkspaceArchive
+ * @description Writes the portable archive, into the app's own export folder
+ * unless the desktop is given another. The browser downloads it.
+ *
+ * @example
+ * await exportWorkspaceArchive("/home/ada/Documents");
+ */
+export function exportWorkspaceArchive(targetDir?: string): Promise<ArchiveExportReport> {
+  return invoke<ArchiveExportReport>("export_workspace_archive", { targetDir });
 }
 
 export function importWorkspaceArchive(archivePath: string): Promise<ArchiveImportReport> {

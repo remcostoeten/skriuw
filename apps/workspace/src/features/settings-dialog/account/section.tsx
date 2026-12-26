@@ -34,6 +34,7 @@ import {
   blockedItemRetryable,
 } from "@/features/sync/blocked-operations";
 import { Devices } from "./devices";
+import { ExportBeforeDelete } from "./export-before-delete";
 import { revokeAllNoteShares } from "@/features/sharing/share-api";
 import {
   forgetAllNoteShares,
@@ -244,6 +245,7 @@ export function AccountSection({ store, onRequestSignIn }: AccountSectionProps) 
       {user ? <PublicLinks /> : null}
       {user ? (
         <SettingsGroup id="delete" title="Delete account" tone="danger">
+          <ExportBeforeDelete disabled={deleteBusy} />
           <SettingsRow
             label={settingsCopy.account.deleteAccountAndAllData}
             detail={settingsCopy.account.permanentlyDeletesYourCloudAccountSynced}

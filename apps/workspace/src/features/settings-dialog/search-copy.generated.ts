@@ -295,6 +295,8 @@ export const SETTINGS_SEARCH_COPY = {
     "XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX",
     "Unlocking…",
     "Unlock",
+    "Exporting…",
+    "Export…",
     "Account",
     "Skriuw cloud",
     "Checking…",
@@ -760,6 +762,7 @@ export const SETTINGS_SEARCH_GROUPS = {
       hint: "",
       keywords: "",
       rows: [
+        { label: "Export a copy first", detail: "Downloads an archive of the notes and settings in this browser. Images and other attachments are not included. Saves an archive of the workspace open now, with its images, to a folder you choose. Other workspaces on this device are not included." },
         { label: "Delete account and all data", detail: "Permanently deletes your cloud account, synced workspace, shared notes, and all Skriuw workspaces and recovery files on this device. This cannot be undone." },
       ],
     },

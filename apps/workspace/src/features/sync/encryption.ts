@@ -50,7 +50,7 @@ export function encryptionDescription(stage: EncryptionStage): string {
     case "revealed":
       return "Write this code down now. You need it to open your cloud copy on another device, and it is never shown again.";
     case "on":
-      return "Note titles, bodies, tags, people and media are encrypted before they leave this device.";
+      return "Note titles, bodies, tags, people and media are encrypted before they leave this device. If you lose the recovery code and every device that holds the key, the synced content cannot be recovered by anyone.";
     case "locked":
       return "This workspace is encrypted with a key this device does not hold. Enter its recovery code to keep syncing here.";
   }
