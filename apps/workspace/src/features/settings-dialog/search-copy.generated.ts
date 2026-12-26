@@ -89,6 +89,8 @@ export const SETTINGS_SEARCH_COPY = {
     "Temperature",
     "default",
     "Save",
+    "Catalog last updated",
+    "Couldn't refresh:",
     "Revoke",
     "Save key",
     "Test with",
