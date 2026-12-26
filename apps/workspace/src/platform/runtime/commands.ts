@@ -484,6 +484,32 @@ export function takeOpenedFiles(): Promise<string[]> {
   return invoke<string[]>("take_opened_files");
 }
 
+/** Task titles captured by the desktop quick add shortcut or command line. */
+export function takeQuickAddTasks(): Promise<string[]> {
+  return invoke<string[]>("take_quick_add_tasks");
+}
+
+export type QuickAddStatus = {
+  enabled: boolean;
+  accelerator: string;
+  /** False when this session cannot register a system wide shortcut at all. */
+  available: boolean;
+  problem: string | null;
+  /** The command a desktop's own shortcut settings can run instead. */
+  command: string;
+};
+
+export function quickAddShortcutStatus(): Promise<QuickAddStatus> {
+  return invoke<QuickAddStatus>("quick_add_shortcut_status");
+}
+
+export function configureQuickAddShortcut(
+  enabled: boolean,
+  accelerator: string,
+): Promise<QuickAddStatus> {
+  return invoke<QuickAddStatus>("configure_quick_add_shortcut", { enabled, accelerator });
+}
+
 export function cleanupImportSource(rootPath: string): Promise<void> {
   return invoke<void>("cleanup_import_source", { rootPath });
 }

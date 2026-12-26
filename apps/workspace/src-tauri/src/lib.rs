@@ -10,6 +10,7 @@ mod commands;
 mod maintenance;
 mod ollama;
 mod opened_files;
+mod quick_add;
 mod remote_media;
 #[cfg(test)]
 mod smoke_tests;
@@ -73,6 +74,10 @@ pub fn run() {
     // database (e2e harnesses), so it may run beside the real app.
     let builder = if std::env::var_os("SKRIUW_DB").is_none() {
         builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            if let Some(request) = quick_add::request_from_args(&args) {
+                quick_add::handle(app, request);
+                return;
+            }
             opened_files::enqueue(
                 app,
                 opened_files::openable_paths_from_args(&args, std::path::Path::new(&cwd)),
@@ -84,6 +89,7 @@ pub fn run() {
     };
     builder
         .manage(opened_files::OpenedFiles::default())
+        .manage(quick_add::QuickAdds::default())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
@@ -93,6 +99,7 @@ pub fn run() {
         .plugin(
             tauri_plugin_window_state::Builder::new()
                 .with_state_flags(WINDOW_STATE_FLAGS)
+                .with_denylist(&[quick_add::QUICK_ADD_WINDOW])
                 .build(),
         )
         .setup(|app| {
@@ -254,6 +261,13 @@ pub fn run() {
                 workspace_events,
                 calendars: Arc::clone(&calendars),
             });
+            quick_add::setup(app.handle());
+            let launch_arguments: Vec<String> = std::env::args_os()
+                .filter_map(|argument| argument.into_string().ok())
+                .collect();
+            if let Some(request) = quick_add::request_from_args(&launch_arguments) {
+                quick_add::handle(app.handle(), request);
+            }
             {
                 let maintenance = Arc::clone(&app.state::<AppState>().maintenance);
                 let app_handle = app.handle().clone();
@@ -403,9 +417,23 @@ pub fn run() {
             commands::sync::adopt_workspace_slot,
             commands::sync::leave_account_workspace,
             commands::sync::active_workspace_slot,
-            opened_files::take_opened_files
+            opened_files::take_opened_files,
+            quick_add::quick_add_shortcut_status,
+            quick_add::configure_quick_add_shortcut,
+            quick_add::take_quick_add_tasks,
+            quick_add::submit_quick_add_task,
+            quick_add::close_quick_add_window
         ])
         .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Destroyed = event
+                && window.label() == "main"
+                && let Some(capture) = window
+                    .app_handle()
+                    .get_webview_window(quick_add::QUICK_ADD_WINDOW)
+                && let Err(error) = capture.close()
+            {
+                eprintln!("quick add window close failed: {error}");
+            }
             if let tauri::WindowEvent::Focused(true) = event
                 && let Some(state) = window.app_handle().try_state::<AppState>()
             {

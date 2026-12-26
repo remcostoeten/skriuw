@@ -25,6 +25,7 @@ import { preloadRawMarkdownEditor } from "@/features/editor/raw-markdown-editor-
 import { bindSettingsToRoot } from "@/features/settings/apply-settings";
 import { projectSettings } from "@/features/settings/settings-model";
 import { bindOpenedFiles } from "@/features/transfer/opened-files";
+import { bindQuickAddTasks } from "@/features/capture/quick-add";
 import { installEditorExtensions } from "@/app/editor-extensions";
 import { isBrowserRuntime } from "@/platform/runtime/runtime";
 import { showToast } from "@/shared/ui/toast";
@@ -109,6 +110,7 @@ export async function openWorkspace(root: Root): Promise<() => Promise<void>> {
   let unlistenSessionExpiry: UnlistenFn | null = null;
   let unlistenOpenedFiles: UnlistenFn | null = null;
   let unbindAgentBridge: (() => void) | null = null;
+  let unlistenQuickAdd: UnlistenFn | null = null;
   try {
     ({ sync, unlistenSessionExpiry, history } = await listenBeforeBootstrap());
     const store = await loadWorkspaceStore();
@@ -123,6 +125,7 @@ export async function openWorkspace(root: Root): Promise<() => Promise<void>> {
       liveHistory.dispose();
       unlistenSessionExpiry?.();
       unlistenOpenedFiles?.();
+      unlistenQuickAdd?.();
       unbindAgentBridge?.();
       unbindWindowClosePersistence();
       unbindLockSession();
@@ -148,6 +151,13 @@ export async function openWorkspace(root: Root): Promise<() => Promise<void>> {
     );
     if (openedFiles) {
       unlistenOpenedFiles = await openedFiles;
+    }
+    if (!isBrowserRuntime()) {
+      bindQuickAddTasks(store)
+        .then((unlisten) => {
+          unlistenQuickAdd = unlisten;
+        })
+        .catch((error) => console.error("quick add could not attach", error));
     }
     bindAgentBridge(store)
       .then((unbind) => {

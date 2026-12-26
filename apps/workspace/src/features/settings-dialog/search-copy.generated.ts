@@ -8,6 +8,15 @@ export const SETTINGS_SEARCH_COPY = {
     "Research",
     "Meeting notes",
     "Ideas",
+    "Quick add task",
+    "System wide shortcut",
+    "Opens a small window for a new task without bringing Skriuw forward.",
+    "Keys",
+    "For example CommandOrControl+Alt+T.",
+    "Quick add keys",
+    "Command line",
+    "Run this from your own system shortcut. Add the title after it to skip the window.",
+    "skriuw --quick-add",
     "General preferences",
     "Theme",
     "Color theme",
@@ -394,6 +403,17 @@ export const SETTINGS_SEARCH_GROUPS = {
       keywords: "",
       rows: [
         { label: "AI features", detail: "Add AI provider settings and writing tools to the workspace. Enabling this does not install or connect anything." },
+      ],
+    },
+    {
+      id: "quick-add",
+      title: "Quick add task",
+      hint: "",
+      keywords: "global shortcut hotkey capture",
+      rows: [
+        { label: "System wide shortcut", detail: "Opens a small window for a new task without bringing Skriuw forward." },
+        { label: "Keys", detail: "For example CommandOrControl+Alt+T." },
+        { label: "Command line", detail: "Run this from your own system shortcut. Add the title after it to skip the window." },
       ],
     },
     {

@@ -2,6 +2,7 @@ import { settingsCopy } from "@/shared/ui/settings-copy";
 import { useState } from "react";
 import { isBrowserRuntime } from "@/platform/runtime/runtime";
 import { ThemePicker } from "@/features/settings-dialog/appearance/theme-picker";
+import { QuickAddShortcut } from "./quick-add-shortcut";
 import { resetAllSettings } from "../reset-settings";
 import { Button } from "@/shared/ui/button";
 import { InlineConfirm } from "@/shared/ui/inline-confirm";
@@ -134,6 +135,7 @@ export function AppearanceSection({ store }: SectionProps) {
           />
         </SettingsGroup>
       )}
+      {!BROWSER_RUNTIME && <QuickAddShortcut />}
       <SettingsGroup
         id="preferences"
         title="Preferences"
