@@ -83,6 +83,33 @@ export function planDatabaseNote(
   if (databaseScopeStatus(state, folderId) !== "ready") {
     return refused("This folder is in the trash or no longer exists.");
   }
+  const row = planRowNote(state, folderId, title, document, presets, at, noteId, createId);
+  if (row.status === "refused") return row;
+  return {
+    status: "ready",
+    operations: [...row.operations, { type: "set_active_note", noteId: state.activeNoteId }],
+  };
+}
+
+/**
+ * @name planRowNote
+ * @description The note and property operations of one new row. The caller
+ * answers for `folderId` existing by the time they apply, which lets a whole
+ * database be created in one batch.
+ *
+ * @example
+ * planRowNote(state, folderId, "Write copy", document, presets, at, noteId, createId);
+ */
+export function planRowNote(
+  state: RendererState,
+  folderId: string | null,
+  title: string,
+  document: NoteDocument,
+  presets: readonly CellPreset[],
+  at: number,
+  noteId: string,
+  createId: PropertyIdFactory,
+): DatabaseWrite {
   const operations: WorkspaceOperation[] = [
     {
       type: "create_note",
@@ -104,7 +131,6 @@ export function planDatabaseNote(
     properties = upsertNoteProperty(properties, built.property, personContext(state));
     operations.push({ type: "set_note_property", property: built.property, at });
   }
-  operations.push({ type: "set_active_note", noteId: state.activeNoteId });
   return { status: "ready", operations };
 }
 

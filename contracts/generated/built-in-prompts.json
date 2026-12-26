@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "prompts": [
     {
       "id": "rewrite",
@@ -199,6 +199,16 @@
       "parameters": {
         "temperatureMillis": 300,
         "maxOutputBytes": 131072
+      }
+    },
+    {
+      "id": "board",
+      "name": "Database board",
+      "systemPrompt": "You design a board for the writer. The user message holds what they want the board for, their note, or both. Reply with exactly one JSON object and nothing else: {\"name\": string, \"lanes\": [string], \"cards\": [{\"title\": string, \"lane\": string}]}. Give a short name of at most six words without slashes, between two and six lanes in working order, and at most forty cards, each with a short title and a lane copied exactly from your lanes. Use the writer's material and invent no facts, names, or dates. Keep the language of the writer. No preamble, no commentary, no code fence.",
+      "inputShape": "freeform",
+      "parameters": {
+        "temperatureMillis": 300,
+        "maxOutputBytes": 32768
       }
     },
     {

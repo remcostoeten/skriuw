@@ -16,9 +16,10 @@ export type AiActionScope = "selection" | "note" | "caret";
  * one editor transaction; `tasks` and `tags` land in a reviewable plan and are
  * applied through the ordinary task and reference operations after
  * confirmation. `diagram` is a Mermaid fence that joins the text it was drawn
- * from instead of replacing it.
+ * from instead of replacing it. `board` is a proposed database board that is
+ * only created once the writer accepts it.
  */
-type AiActionOutcome = "text" | "title" | "tasks" | "tags" | "diagram";
+export type AiActionOutcome = "text" | "title" | "tasks" | "tags" | "diagram" | "board";
 
 type AiActionInstruction = {
   label: string;
@@ -35,6 +36,7 @@ export type AiEditorAction = {
   outcome: AiActionOutcome;
   instruction: AiActionInstruction | null;
   keywords: readonly string[];
+  emptyInputAllowed?: boolean;
 };
 
 /**
@@ -216,6 +218,20 @@ export const AI_EDITOR_ACTIONS: readonly AiEditorAction[] = [
     instruction: null,
     keywords: ["tag", "topics", "labels", "categorise", "categorize"],
   },
+  {
+    id: "board",
+    promptId: "board",
+    label: "Create database board",
+    scope: "note",
+    outcome: "board",
+    instruction: {
+      label: "Board",
+      placeholder: "Launch work with lanes for to do, doing and done…",
+      required: false,
+    },
+    keywords: ["kanban", "board", "database", "lanes", "cards"],
+    emptyInputAllowed: true,
+  },
 ];
 
 export function aiEditorAction(id: string): AiEditorAction | null {
@@ -262,6 +278,9 @@ export function aiActionInputError(action: AiEditorAction, input: string): strin
     }
     if (action.scope === "caret") {
       return "Write something before asking for a continuation.";
+    }
+    if (action.emptyInputAllowed === true) {
+      return "Say what it is for, or write it in the note first.";
     }
     return "This note is empty.";
   }
@@ -321,8 +340,10 @@ export function aiActionRefusal({
   if (isWithheldFromAi(state, noteId)) {
     return LOCKED_NOTE_AI_REFUSAL;
   }
+  const instructionIsEnough =
+    action.emptyInputAllowed === true && input.trim().length === 0 && instruction.trim().length > 0;
   return (
-    aiActionInputError(action, input) ??
+    (instructionIsEnough ? null : aiActionInputError(action, input)) ??
     aiActionInstructionError(action, instruction) ??
     (hasModel ? null : "Choose an AI model first.")
   );

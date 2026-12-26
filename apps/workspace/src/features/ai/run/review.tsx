@@ -1,0 +1,157 @@
+import { useState, type ReactNode } from "react";
+import type { RendererStore } from "@skriuw/renderer-core/store/types";
+import { showsToasts } from "@/features/settings/settings-model";
+import { trashSubtree } from "@/features/notes/operations";
+import type { NoteTarget } from "@/features/editor/note-target";
+import {
+  appendBoardTransaction,
+  parseBoardPlan,
+  planBoard,
+  removeBoardTransaction,
+  type AiBoardPlan,
+} from "@/features/ai/actions/board";
+import type { AiActionOutcome } from "@/features/ai/actions/catalog";
+import type { AiActionTarget } from "@/features/ai/actions/model";
+import { LOCKED_NOTE_AI_REFUSAL, isWithheldFromAi } from "@/features/ai/locked-note";
+import { commitOperations } from "@/store/commit";
+import { Checkbox } from "@/shared/ui/checkbox";
+import { showToast } from "@/shared/ui/toast";
+
+export type AiReview = {
+  body: ReactNode;
+  error: string | null;
+  primaryLabel: string | null;
+  apply: (editor: NoteTarget) => string | null;
+};
+
+type Props = {
+  store: RendererStore;
+  outcome: AiActionOutcome;
+  requestId: string | null;
+  result: string | null;
+  target: AiActionTarget;
+  getNoteId: () => string | null;
+  getNoteTarget: () => NoteTarget | null;
+};
+
+/**
+ * @name isReviewOutcome
+ * @description Whether a reply is structured data shown as a proposal instead
+ * of as the text the model sent.
+ *
+ * @example
+ * isReviewOutcome(action.outcome);
+ */
+export function isReviewOutcome(outcome: AiActionOutcome): boolean {
+  return outcome === "board";
+}
+
+function toggled(current: ReadonlySet<string>, key: string): ReadonlySet<string> {
+  const next = new Set(current);
+  if (next.has(key)) next.delete(key);
+  else next.add(key);
+  return next;
+}
+
+type BoardProps = {
+  plan: AiBoardPlan;
+  excluded: ReadonlySet<string>;
+  onToggle: (key: string) => void;
+};
+
+function BoardProposal({ plan, excluded, onToggle }: BoardProps) {
+  return (
+    <fieldset className="skriuw-run-plan">
+      <legend>Board “{plan.name}”</legend>
+      {plan.lanes.map((lane) => {
+        const cards = plan.cards.filter((card) => card.lane === lane);
+        return (
+          <div key={lane} role="group" aria-label={lane} className="py-1">
+            <p className="m-0 pb-1 text-[11px] font-medium text-theme-secondary">{lane}</p>
+            {cards.length === 0 ? (
+              <p className="m-0 text-[12px] text-theme-dim">No cards</p>
+            ) : (
+              <ul>
+                {cards.map((card) => (
+                  <li key={card.key}>
+                    <label>
+                      <Checkbox
+                        checked={!excluded.has(card.key)}
+                        onChange={() => onToggle(card.key)}
+                      />
+                      <span>{card.title}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      })}
+    </fieldset>
+  );
+}
+
+export function useAiReview({
+  store,
+  outcome,
+  requestId,
+  result,
+  target,
+  getNoteId,
+  getNoteTarget,
+}: Props): AiReview | null {
+  const [excluded, setExcluded] = useState<ReadonlySet<string>>(() => new Set());
+  const [seenRequestId, setSeenRequestId] = useState(requestId);
+  if (seenRequestId !== requestId) {
+    setSeenRequestId(requestId);
+    setExcluded(new Set());
+  }
+
+  if (!isReviewOutcome(outcome)) return null;
+  if (result === null) return { body: null, error: null, primaryLabel: null, apply: () => null };
+
+  function toggle(key: string): void {
+    setExcluded((current) => toggled(current, key));
+  }
+
+  function undoBoard(folderId: string, path: string): void {
+    if (store.getState().nodes.has(folderId)) trashSubtree(store, folderId);
+    const editor = getNoteId() === target.noteId ? getNoteTarget() : null;
+    const transaction = editor === null ? null : removeBoardTransaction(editor.state, path);
+    if (editor !== null && transaction !== null) editor.dispatch(transaction);
+  }
+
+  function createBoard(plan: AiBoardPlan, editor: NoteTarget): string | null {
+    const state = store.getState();
+    if (isWithheldFromAi(state, target.noteId)) return LOCKED_NOTE_AI_REFUSAL;
+    const write = planBoard(state, plan, excluded, target.noteId, Date.now(), () =>
+      crypto.randomUUID(),
+    );
+    if (write.status === "refused") return write.message;
+    void commitOperations(store, write.operations).catch((error) => {
+      console.error("board creation rejected", error);
+      showToast({ message: "The board could not be saved." });
+    });
+    editor.dispatch(appendBoardTransaction(editor.state, write.path));
+    if (showsToasts(store.getState().settings)) {
+      showToast({
+        message: `Board “${write.title}” created`,
+        action: { label: "Undo", run: () => undoBoard(write.folderId, write.path) },
+      });
+    }
+    return null;
+  }
+
+  const parsed = parseBoardPlan(result);
+  if (!parsed.ok) {
+    return { body: null, error: parsed.message, primaryLabel: null, apply: () => parsed.message };
+  }
+  const count = parsed.plan.cards.filter((card) => !excluded.has(card.key)).length;
+  return {
+    body: <BoardProposal plan={parsed.plan} excluded={excluded} onToggle={toggle} />,
+    error: null,
+    primaryLabel: `Create board with ${count} card${count === 1 ? "" : "s"}`,
+    apply: (editor) => createBoard(parsed.plan, editor),
+  };
+}

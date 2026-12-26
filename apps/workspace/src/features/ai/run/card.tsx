@@ -52,6 +52,7 @@ import {
 import type { RunSession } from "./session";
 import { useRunSession } from "./use-run";
 import { AiRunResultBody } from "./result-body";
+import { useAiReview } from "./review";
 
 type Props = {
   store: RendererStore;
@@ -311,6 +312,15 @@ export function AiRunCard({
     return parseActionPlan(outcome, run.preview);
   }, [action.outcome, isPlan, run.phase, run.preview]);
   const planItems: readonly AiPlanItem[] = plan !== null && plan.ok ? plan.items : [];
+  const review = useAiReview({
+    store,
+    outcome: action.outcome,
+    requestId: run.requestId,
+    result: showResult ? run.preview : null,
+    target,
+    getNoteId,
+    getNoteTarget,
+  });
   const chosen = useMemo(() => keptPlanItems(planItems, excluded), [excluded, planItems]);
 
   /**
@@ -443,6 +453,12 @@ export function AiRunCard({
     });
   }
 
+  function applyReview(): void {
+    if (review !== null) {
+      withLiveEditor(review.apply);
+    }
+  }
+
   function discard(): void {
     if (aiRunIsAbortable(run)) {
       cancel();
@@ -509,7 +525,9 @@ export function AiRunCard({
       }
       if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && showResult) {
         event.preventDefault();
-        if (isReplacement) {
+        if (review !== null) {
+          applyReview();
+        } else if (isReplacement) {
           accept();
         } else if (action.outcome === "diagram") {
           insertDiagram();
@@ -526,7 +544,7 @@ export function AiRunCard({
     return () => host.removeEventListener("keydown", handleKeyDown);
   });
 
-  const planMessage = plan !== null && !plan.ok ? plan.message : null;
+  const planMessage = plan !== null && !plan.ok ? plan.message : (review?.error ?? null);
 
   return createPortal(
     <>
@@ -579,31 +597,41 @@ export function AiRunCard({
         </div>
       )}
 
-      {noteDiff === null && (run.preview.length > 0 || (settled && failure === null)) && (
-        <div
-          className="skriuw-suggestion-text"
-          data-empty={!streaming && run.preview.length === 0 ? "" : undefined}
-        >
-          {showResult && isReplacement && !isRewrite ? (
-            segments.map((segment, index) => (
-              <span
-                key={`${index}-${segment.changed}`}
-                className={segment.changed ? "skriuw-suggestion-word" : undefined}
-              >
-                {segment.text}
-              </span>
-            ))
-          ) : (
-            <>
-              {streaming ? run.preview : <AiRunResultBody text={run.preview.trim()} />}
-              {streaming && <span className="skriuw-suggestion-caret" aria-hidden="true" />}
-              {!streaming && run.preview.length === 0 && (
-                <span className="text-theme-dim">Nothing was produced.</span>
-              )}
-            </>
-          )}
+      {review !== null && showResult && review.body}
+
+      {review !== null && settled && !showResult && failure === null && (
+        <div className="skriuw-suggestion-text" data-empty="">
+          <span className="text-theme-dim">Nothing was produced.</span>
         </div>
       )}
+
+      {review === null &&
+        noteDiff === null &&
+        (run.preview.length > 0 || (settled && failure === null)) && (
+          <div
+            className="skriuw-suggestion-text"
+            data-empty={!streaming && run.preview.length === 0 ? "" : undefined}
+          >
+            {showResult && isReplacement && !isRewrite ? (
+              segments.map((segment, index) => (
+                <span
+                  key={`${index}-${segment.changed}`}
+                  className={segment.changed ? "skriuw-suggestion-word" : undefined}
+                >
+                  {segment.text}
+                </span>
+              ))
+            ) : (
+              <>
+                {streaming ? run.preview : <AiRunResultBody text={run.preview.trim()} />}
+                {streaming && <span className="skriuw-suggestion-caret" aria-hidden="true" />}
+                {!streaming && run.preview.length === 0 && (
+                  <span className="text-theme-dim">Nothing was produced.</span>
+                )}
+              </>
+            )}
+          </div>
+        )}
 
       {showResult && isPlan && plan !== null && plan.ok && (
         <fieldset className="skriuw-run-plan">
@@ -697,6 +725,12 @@ export function AiRunCard({
             {action.outcome === "tasks"
               ? `Add ${chosen.length} task${chosen.length === 1 ? "" : "s"}`
               : `Add ${chosen.length} tag${chosen.length === 1 ? "" : "s"}`}
+            <KeyCaps keys={applyKeys()} />
+          </Button>
+        )}
+        {showResult && review !== null && review.primaryLabel !== null && (
+          <Button className={PRIMARY_ACTION} onClick={applyReview}>
+            {review.primaryLabel}
             <KeyCaps keys={applyKeys()} />
           </Button>
         )}

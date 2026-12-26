@@ -38,6 +38,7 @@ copy of a built-in shadows it through `promptLibraryEntries`, so editing
 | Suggest a title | `title` | note | title |
 | Extract tasks | `extract-tasks` | note | tasks |
 | Suggest tags | `suggest-tags` | note | tags |
+| Create database board | `board` | note | board |
 
 `extract-tasks` and `suggest-tags` were added to the shipped library for this
 feature, taking `BUILT_IN_PROMPT_LIBRARY_VERSION` to 2. Both ask for one item
@@ -162,6 +163,31 @@ On confirmation the plan is applied through the ordinary domain operations:
   path owns them. An extracted task is the same object as a hand-typed one.
 - Tags reuse an existing tag by name when there is one and otherwise submit a
   `create_tag` reference operation, then append ordinary `tag_ref` chips.
+
+## Database boards
+
+`board` asks for one JSON object naming the board, its lanes and its cards
+(`actions/board.ts`). It reads the note, and an optional brief is enough on its
+own, so it also works on an empty note. A reply that is not that shape, names a
+lane it did not declare, or exceeds 8 lanes, 50 cards or 32 KiB is refused
+whole. The card shows the name, lanes and cards, and single cards can be left
+out. Discarding writes nothing.
+
+Accepting commits one batch through `planDatabase`, the planner the MCP tool
+`create_database` also uses: a folder beside the note (at the root when the
+note's folder cannot be written as a path, such as in the journal), its board
+layout grouped by a `Status` select column, and one note per kept card. A
+`database_view` block ([ADR-0058](../adr/0058-database-board-blocks.md)) is then
+added at the end of the note. The folder's title gets a number when a sibling
+already has that name, so the block's path leads to the new folder.
+
+Undo has two levels:
+
+- Editor undo takes back the block only. The folder and its notes stay, as they
+  would for a block inserted from the `/` menu.
+- **Undo** on the confirmation toast moves the board folder and its notes to the
+  trash, and removes the block when the note is still open. Otherwise the block
+  stays and reports that its folder is gone.
 
 ## Late results and stale ranges
 

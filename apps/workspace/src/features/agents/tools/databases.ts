@@ -20,10 +20,14 @@ import {
   MAX_DATABASE_FILTERS,
   MAX_DATABASE_SORTS,
   databaseViewOperation,
-  defaultDatabaseView,
   readDatabaseView,
   type DatabaseView,
 } from "@skriuw/renderer-core/database/config";
+import {
+  declaredColumn,
+  planDatabase,
+  type NewDatabaseRow,
+} from "@skriuw/renderer-core/database/create";
 import {
   createDatabaseRowsSelector,
   databaseScopeStatus,
@@ -49,7 +53,6 @@ import {
   PROPERTY_TYPES,
   PROPERTY_VALUE_SCHEMA,
   cellInput,
-  declaredColumn,
   propertyIdFactory,
   readableProperties,
   resolveColumn,
@@ -324,39 +327,37 @@ export const databaseTools: readonly AgentTool<ToolContext>[] = [
         (groupColumn === null ? "table" : "board");
       const folderId = context.createId();
       const at = context.now();
-      await context.commit([
+      const rows = (input.optionalObjectList("rows") ?? []).map((row) =>
+        newRow(context, row, columns),
+      );
+      const write = planDatabase(
+        initial,
         {
-          type: "create_folder",
-          id: folderId,
+          folderId,
           title: boundTitle(input.text("title")),
           placement: placement(initial, parentId, {
             position: input.optionalChoice("position", POSITIONS),
           }),
+          columns,
+          layout,
+          groupBy: groupColumn?.key ?? null,
+          rows,
           at,
         },
-      ]);
-      const created = context.store.getState();
-      const view: DatabaseView = {
-        ...defaultDatabaseView(folderId),
-        layout,
-        groupBy:
-          groupColumn?.key ??
-          (layout === "board" ? (defaultGroupColumn(columns)?.key ?? null) : null),
-        updatedAt: at,
-      };
-      await context.commit([layoutOperation(created, folderId, view)]);
-      const rows = input.optionalObjectList("rows") ?? [];
-      const noteIds =
-        rows.length === 0 ? [] : await addRows(context, folderId, rows, columns, true);
+        propertyIdFactory(context.createId),
+      );
+      if (write.status === "refused") refuse(write.message);
+      await context.commit(write.operations);
+      const groupBy = storedView(context.store.getState(), folderId).groupBy;
       return {
         folderId,
         path: nodePath(context.store.getState(), folderId),
         layout,
         groupBy:
-          view.groupBy === null
+          groupBy === null
             ? null
-            : (columns.find((column) => column.key === view.groupBy)?.name ?? null),
-        noteIds,
+            : (columns.find((column) => column.key === groupBy)?.name ?? null),
+        noteIds: rows.map((row) => row.noteId),
       };
     },
   },
@@ -389,7 +390,6 @@ export const databaseTools: readonly AgentTool<ToolContext>[] = [
         folderId,
         input.objectList("rows"),
         columns.filter((column): column is PropertyColumn => column.kind === "property"),
-        false,
         groupColumn,
       );
       return { folderId, noteIds };
@@ -484,56 +484,68 @@ function layoutOperation(
   }
 }
 
+function newRow(
+  context: ToolContext,
+  row: ToolInput,
+  columns: readonly PropertyColumn[],
+): NewDatabaseRow {
+  const state = context.store.getState();
+  const title = boundTitle(row.text("title"));
+  const document = markdownDocument(titledMarkdown(title, row.optionalString("markdown") ?? ""));
+  const cells: CellPreset[] = [];
+  for (const [name, value] of row.optionalEntries("cells") ?? []) {
+    if (value === null) continue;
+    const column = resolveColumn(name, value, { note: [], database: columns });
+    cells.push({ column, input: cellInput(column, value, state) });
+  }
+  return {
+    noteId: context.createId(),
+    title,
+    document: { documentJson: document.toJSON(), markdown: serializeProductMarkdown(document) },
+    cells,
+  };
+}
+
 async function addRows(
   context: ToolContext,
   folderId: string,
   rows: readonly ToolInput[],
   columns: readonly PropertyColumn[],
-  fillDeclared: boolean,
-  groupColumn: PropertyColumn | null = null,
+  groupColumn: PropertyColumn | null,
 ): Promise<string[]> {
   const createId = propertyIdFactory(context.createId);
   const state = context.store.getState();
   const at = context.now();
   const operations: WorkspaceOperation[] = [];
   const noteIds: string[] = [];
-  for (const row of rows) {
-    const title = boundTitle(row.text("title"));
-    const document = markdownDocument(titledMarkdown(title, row.optionalString("markdown") ?? ""));
-    const cells = row.optionalEntries("cells") ?? [];
+  for (const input of rows) {
+    const row = newRow(context, input, columns);
     const presets = new Map<string, CellPreset>();
-    for (const column of columns) {
-      if (fillDeclared || column.key === groupColumn?.key) {
-        presets.set(column.key, {
-          column,
-          input:
-            column.type === "select" || column.type === "multi-select"
-              ? { kind: "labels", labels: [] }
-              : { kind: "value", value: emptyNotePropertyValue(column.type) },
-        });
-      }
+    if (groupColumn !== null) {
+      presets.set(groupColumn.key, {
+        column: groupColumn,
+        input:
+          groupColumn.type === "select" || groupColumn.type === "multi-select"
+            ? { kind: "labels", labels: [] }
+            : { kind: "value", value: emptyNotePropertyValue(groupColumn.type) },
+      });
     }
-    for (const [name, value] of cells) {
-      if (value === null) continue;
-      const column = resolveColumn(name, value, { note: [], database: columns });
-      presets.set(column.key, { column, input: cellInput(column, value, state) });
-    }
-    const noteId = context.createId();
+    for (const cell of row.cells) presets.set(cell.column.key, cell);
     const write = planDatabaseNote(
       state,
       folderId,
-      title,
-      { documentJson: document.toJSON(), markdown: serializeProductMarkdown(document) },
+      row.title,
+      row.document,
       [...presets.values()],
       at,
-      noteId,
+      row.noteId,
       createId,
     );
-    if (write.status === "refused") refuse(`${title}: ${write.message}`);
+    if (write.status === "refused") refuse(`${row.title}: ${write.message}`);
     operations.push(
       ...write.operations.filter((operation) => operation.type !== "set_active_note"),
     );
-    noteIds.push(noteId);
+    noteIds.push(row.noteId);
   }
   operations.push({ type: "set_active_note", noteId: state.activeNoteId });
   await context.commit(operations);
