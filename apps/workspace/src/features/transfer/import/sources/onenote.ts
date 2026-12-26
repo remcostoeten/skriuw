@@ -11,7 +11,7 @@ import { md5Hex } from "@/features/transfer/import/parsing/md5";
 import { parseMht, type MhtPart } from "@/features/transfer/import/parsing/mht";
 import { decodeXmlEntities, enmlToMarkdown } from "./enml-to-markdown";
 
-const MHT_FILE = /\.mhtml?$/i;
+const MHT_FILE = /\.mht(?:ml)?$/i;
 // `<meta name=Generator content="Microsoft OneNote 15">` and `<meta name=ProgId content=OneNote.File>`.
 const ONENOTE_META = /<meta[^>]*\b(?:Generator|ProgId)\b[^>]*OneNote/i;
 const IMAGE_TAG = /<img\b[^>]*>/gi;
