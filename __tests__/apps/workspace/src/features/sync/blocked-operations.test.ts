@@ -29,9 +29,12 @@ test("labels a blocked change with its action and note title", () => {
 test("explains every known blocked cause and falls back safely", () => {
   const fallback = blockedCauseText("something_new");
   assert.ok(fallback.length > 0);
-  const known = ["asset_content_missing", "operation_too_large", "unsupported_operation"].map(
-    blockedCauseText,
-  );
+  const known = [
+    "asset_content_missing",
+    "operation_too_large",
+    "unsupported_operation",
+    "restored_backup",
+  ].map(blockedCauseText);
   for (const text of known) {
     assert.notEqual(text, fallback);
   }
@@ -55,6 +58,7 @@ test("maps whole-queue blocked reasons to actionable copy", () => {
     "rejected_acknowledgement",
     "rejected_checkpoint",
     "storage_failure",
+    "quota_exceeded",
   ].map(blockedStateText);
   for (const text of known) {
     assert.notEqual(text, fallback);

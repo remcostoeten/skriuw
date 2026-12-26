@@ -84,6 +84,7 @@ jobs:
                   if (-not $found) { throw "Skriuw is not installed under Program Files" }
                   choco uninstall skriuw --yes --no-progress
                   if ($LASTEXITCODE -ne 0) { throw "uninstall failed" }
+                  if (Test-Path 'C:\Program Files\Skriuw*\*.exe') { throw "Skriuw is still installed" }
 
             - uses: actions/upload-artifact@v7
               with:

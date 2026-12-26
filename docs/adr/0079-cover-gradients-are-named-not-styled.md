@@ -1,4 +1,4 @@
-# 0041 — Cover gradients are named, not styled
+# 0079 — Cover gradients are named, not styled
 
 ## Status
 

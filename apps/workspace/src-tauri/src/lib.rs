@@ -49,10 +49,10 @@ fn register_sign_in_scheme(app: &tauri::AppHandle) {
     #[cfg(any(target_os = "linux", all(debug_assertions, windows)))]
     {
         use tauri_plugin_deep_link::DeepLinkExt;
-        if cfg!(debug_assertions) || std::env::var_os("APPIMAGE").is_some() {
-            if let Err(error) = app.deep_link().register("skriuw") {
-                eprintln!("skriuw:// scheme registration failed: {error}");
-            }
+        if (cfg!(debug_assertions) || std::env::var_os("APPIMAGE").is_some())
+            && let Err(error) = app.deep_link().register("skriuw")
+        {
+            eprintln!("skriuw:// scheme registration failed: {error}");
         }
     }
     #[cfg(not(any(target_os = "linux", all(debug_assertions, windows))))]
@@ -63,6 +63,8 @@ fn register_sign_in_scheme(app: &tauri::AppHandle) {
 pub fn run() {
     // reqwest and tungstenite enable both ring and aws-lc-rs, so rustls cannot
     // pick a process-wide provider on its own and panics on the first handshake.
+    // TODO: move to aws_lc_rs; ring is deprecated but switching changes the TLS stack.
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let builder = tauri::Builder::default();
     // Two processes on one workspace would race the serialized SQLite writer,

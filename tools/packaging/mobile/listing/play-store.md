@@ -55,7 +55,7 @@ LOCKED NOTES
 Lock a note behind a PIN or passphrase. The body is encrypted on disk with a key that only your secret or a one-time recovery code can open. A locked note stays out of search and links until you unlock it. Fingerprint unlock releases the stored PIN, not the key.
 
 SYNC
-Nothing leaves your phone until you sign in and turn sync on. Sync is end-to-end encrypted. A recovery code shown once derives the key on your devices and is never sent to the server. The server stores your notes, media, and checkpoints as opaque bytes. If you lose the code, you lose the cloud copy only. The notes on your devices are unchanged.
+Nothing leaves your phone until you sign in and turn sync on. Synced content is encrypted in transit and stored on Skriuw's server.
 
 OTHER PLATFORMS
 Skriuw also runs on macOS, Windows, and Linux, and in a browser. All versions use the same Rust core and document format.
@@ -69,7 +69,7 @@ Skriuw is open source: github.com/remcostoeten/skriuw
 ## Release notes (500 max per release)
 
 ```
-First release for Android. It includes the notes tree, the journal with a mood trend and share-to-Skriuw capture, the tasks view, locked notes with fingerprint unlock, and optional end-to-end encrypted sync with the desktop and browser apps. It uses the same Rust core and editor as those apps.
+First release for Android. It includes the notes tree, the journal with a mood trend and share-to-Skriuw capture, the tasks view, locked notes with fingerprint unlock, and optional sync with the desktop and browser apps. It uses the same Rust core and editor as those apps.
 ```
 
 ## Declared permissions

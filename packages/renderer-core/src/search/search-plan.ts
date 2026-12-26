@@ -42,7 +42,11 @@ function intersectReferencedNotes(
   resolution: SearchFilterResolution,
 ): ReadonlySet<string> | null {
   if (resolution.resolved.length === 0) {
-    return null;
+    if (resolution.conditions.length === 0) {
+      return null;
+    }
+    const notes = [...state.metadata.keys()].filter((noteId) => state.nodes.has(noteId));
+    return matching(notes, resolution);
   }
   const sourceLists = resolution.resolved.map(
     (filter) => state.incomingReferences.get(referenceKey(filter.kind, filter.targetId)) ?? [],
@@ -58,7 +62,16 @@ function intersectReferencedNotes(
       allowed.add(noteId);
     }
   }
-  return allowed;
+  return matching(allowed, resolution);
+}
+
+function matching(
+  noteIds: Iterable<string>,
+  resolution: SearchFilterResolution,
+): ReadonlySet<string> {
+  return new Set(
+    [...noteIds].filter((noteId) => resolution.conditions.every((condition) => condition(noteId))),
+  );
 }
 
 /** Parses `query` and resolves its filters against `state` into a plan a search surface can run. */

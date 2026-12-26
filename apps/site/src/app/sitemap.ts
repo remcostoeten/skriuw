@@ -9,6 +9,8 @@ const routes = [
   "/markdown-notes/",
   "/import/",
   "/changelog/",
+  "/privacy/",
+  "/terms/",
   "/docs/",
   ...docPages.flatMap((page) => (page.detail ? [page, page.detail] : [page]).map(docHref)),
   "/docs/adr/",

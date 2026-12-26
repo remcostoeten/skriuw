@@ -1,6 +1,7 @@
 import type { ImportSourceAdapter } from "@/features/transfer/import/parsing/bundle";
 import { appleNotesSource } from "./apple-notes";
 import { bearSource } from "./bear";
+import { dayOneSource } from "./day-one";
 import { evernoteSource } from "./evernote";
 import { joplinSource } from "./joplin";
 import { keepSource } from "./keep";
@@ -17,6 +18,7 @@ export const importSources: readonly ImportSourceAdapter[] = [
   evernoteSource,
   joplinSource,
   keepSource,
+  dayOneSource,
   standardNotesSource,
   simplenoteSource,
   bearSource,

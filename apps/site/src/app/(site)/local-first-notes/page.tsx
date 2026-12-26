@@ -113,14 +113,14 @@ export default function LocalFirstNotesPage() {
               title: "After you opt in",
               items: [
                 "Signing in can enable multi-device sync",
-                "Sync is end-to-end encrypted with a key from your recovery code",
+                "You can turn on end-to-end encryption with a recovery code",
                 "Remote AI uses only the provider you configure",
                 "Local Ollama keeps prompts on your machine",
                 "You can switch back to local-only",
               ],
             },
           ]}
-          note="The sync server stores your notes as encrypted bytes and sees only identifiers, sequences, sizes and timing. Public note links are different: shared text and images are stored on Skriuw's server without end-to-end encryption. If you lose the recovery code, you lose the cloud copy, not the notes on your devices."
+          note="With end-to-end encryption on, the sync server stores your notes as encrypted bytes and sees only identifiers, sequences, sizes and timing. Public note links are different: shared text and images are stored on Skriuw's server without end-to-end encryption. If you lose the recovery code, you lose the cloud copy, not the notes on your devices."
         />
       </PageSection>
 

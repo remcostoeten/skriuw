@@ -75,3 +75,23 @@ describe("v2 auth boundary", () => {
     expect(await response.json()).toEqual({ error: "auth_not_configured" });
   });
 });
+
+describe("sign-in rate limit", () => {
+  it("refuses further attempts from one address and keeps the CORS headers", async () => {
+    const response = await handleAuthRequest(
+      new Request("http://localhost:8787/api/auth/sign-in/email", {
+        method: "POST",
+        headers: { Origin: "https://skriuw.com", "CF-Connecting-IP": "203.0.113.7" },
+      }),
+      {
+        ...env,
+        BETTER_AUTH_SECRET: "x".repeat(32),
+        AUTH_RATE_LIMIT: { limit: async () => ({ success: false }) },
+      },
+    );
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("60");
+    expect(response.headers.get("Access-Control-Allow-Origin")).toBe("https://skriuw.com");
+  });
+});

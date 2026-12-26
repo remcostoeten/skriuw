@@ -68,6 +68,7 @@ import type {
   RendererStore,
   Selector,
   TreeSelectionMode,
+  ReplaceOptions,
 } from "./types";
 
 type Subscriber<T = unknown> = {
@@ -586,6 +587,22 @@ function detachTasksForNotes(
   const next = new Map(tasks);
   for (const task of orphaned) {
     next.set(task.id, { ...task, source: null, detachedAt: at, updatedAt: at });
+  }
+  return next;
+}
+
+function unlinkFromTasks(
+  tasks: ReadonlyMap<string, WorkspaceTask>,
+  field: "tagIds" | "assigneeIds",
+  id: string,
+): ReadonlyMap<string, WorkspaceTask> {
+  const linked = [...tasks.values()].filter((task) => task[field].includes(id));
+  if (linked.length === 0) {
+    return tasks;
+  }
+  const next = new Map(tasks);
+  for (const task of linked) {
+    next.set(task.id, { ...task, [field]: task[field].filter((entry) => entry !== id) });
   }
   return next;
 }
@@ -1168,6 +1185,7 @@ function reduceReferenceOperation(
     return {
       ...current,
       tags,
+      tasks: unlinkFromTasks(current.tasks, "tagIds", operation.id),
       incomingReferences: removeTarget(
         current.incomingReferences,
         referenceKey("tag", operation.id),
@@ -1208,6 +1226,7 @@ function reduceReferenceOperation(
   return {
     ...current,
     people,
+    tasks: unlinkFromTasks(current.tasks, "assigneeIds", operation.id),
     incomingReferences: removeTarget(
       current.incomingReferences,
       referenceKey("person", operation.id),
@@ -1555,7 +1574,10 @@ export function createRendererStore(initialState: RendererState): RendererStore 
     });
   }
 
-  function replaceFromSnapshot(snapshot: WorkspaceSnapshot): boolean {
+  function replaceFromSnapshot(
+    snapshot: WorkspaceSnapshot,
+    { keepNewerDocuments = true }: ReplaceOptions = {},
+  ): boolean {
     return update((current) => {
       const fresh = createInitialState(snapshot, undefined, {
         tags: snapshot.tags ?? [...current.tags.values()],
@@ -1570,7 +1592,9 @@ export function createRendererStore(initialState: RendererState): RendererStore 
       let documentsChanged = fresh.documents.size !== current.documents.size;
       const documents = new Map<string, DocumentRecord>();
       for (const document of snapshot.documents) {
-        const retained = retainedDocument(current.documents.get(document.noteId), document);
+        const retained = keepNewerDocuments
+          ? retainedDocument(current.documents.get(document.noteId), document)
+          : null;
         if (retained) {
           documents.set(document.noteId, retained);
         } else {

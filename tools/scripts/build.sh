@@ -79,11 +79,11 @@ case "$mode" in
 esac
 
 case "$mode" in
-  check) total_steps=19 ;;
-  ci) total_steps=21 ;;
+  check) total_steps=22 ;;
+  ci) total_steps=24 ;;
   ci:rust) total_steps=4 ;;
-  ci:desktop) total_steps=1 ;;
-  ci:renderer) total_steps=14 ;;
+  ci:desktop) total_steps=2 ;;
+  ci:renderer) total_steps=16 ;;
   ci:release) total_steps=3 ;;
   *) total_steps=20 ;;
 esac
@@ -405,11 +405,14 @@ if gate_includes rust; then
   fi
 fi
 if gate_includes desktop; then
+  run_step "Desktop bridge lint" "desktop-clippy" cargo clippy --manifest-path apps/workspace/src-tauri/Cargo.toml --all-targets --all-features --locked -- -D warnings
   run_step "Desktop bridge test suite" "desktop-tests" cargo test --manifest-path apps/workspace/src-tauri/Cargo.toml --locked --no-fail-fast
   print_metric "$(rust_test_summary "$last_log")"
 fi
 if gate_includes renderer; then
   run_step "Test layout" "test-layout" "$repo_dir/tools/scripts/check-test-layout.sh"
+  run_step "Decision record index" "adr-index" "$repo_dir/tools/scripts/check-adr-index.sh"
+  run_step "Sync guarantee tests" "sync-guarantees" "$repo_dir/tools/scripts/check-sync-guarantees.sh"
   run_step "UI architecture regression suite" "ui-architecture-tests" bun --cwd="$repo_dir/apps/workspace/harnesses/ui-architecture" run test
   print_metric "$(vitest_summary "$last_log")"
   run_step "Renderer-store regression suite" "renderer-store-tests" bun --cwd="$repo_dir/apps/workspace/harnesses/renderer-store" run test

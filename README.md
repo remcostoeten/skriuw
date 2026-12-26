@@ -143,7 +143,7 @@ Sync stays off until you sign in, and sign-in talks to the hosted Skriuw cloud.
 The mobile client is not published yet. A native client exists in
 [`apps/mobile/`](apps/mobile). It uses the same Rust core, editor, and
 workspace as the desktop app, and has notes, journal, tasks, locked notes, and
-end-to-end encrypted sync. It has never been submitted to either store, and iOS
+sync. It has never been submitted to either store, and iOS
 has never been launched on a device. What is built, what is measured, and what
 blocks a first TestFlight and Play internal-track build are in
 [`tools/packaging/mobile`](tools/packaging/mobile/README.md).
@@ -162,8 +162,9 @@ Skriuw's server without end-to-end encryption.
 
 The standalone app does not send workspace content or telemetry. The marketing
 site uses Spoar for page views and a few click events.
-The desktop app's network code is limited to the sync Worker, which runs only
-while you are signed in, and the updater's version check.
+The desktop app talks to the sync Worker while you are signed in and to GitHub
+for updates. It also contacts the AI providers, calendar accounts, speech model
+hosts and image addresses that you set up or use.
 
 The AI features are off until you enable them in settings. They can run against
 a local Ollama model, so prompts stay on your machine. Remote providers
@@ -177,10 +178,14 @@ bodies are encrypted on disk and stay out of search, links, and history until
 you unlock them for the session. A one-time recovery code covers a forgotten
 secret ([details](docs/adr/0044-locked-notes.md)).
 
-Sync is end-to-end encrypted. Notes, media, and archives are sealed on your
-devices with a key derived from a recovery code the server never sees. The
-service orders and stores opaque bytes, plus identifiers, sequences, sizes, and
-timing ([details](docs/adr/0043-end-to-end-encrypted-sync.md)).
+End-to-end encrypted sync is a setting under Account & sync. With it on, notes,
+media, and archives are sealed on your devices with a key derived from a
+recovery code the server never sees, and the service orders and stores opaque
+bytes, plus identifiers, sequences, sizes, and timing
+([details](docs/adr/0043-end-to-end-encrypted-sync.md)). With it off, synced
+content is encrypted in transit and readable by the server. The mobile app
+cannot unlock an encrypted workspace yet. The full policy is on
+[skriuw.com/privacy](https://skriuw.com/privacy/).
 
 ## Development
 

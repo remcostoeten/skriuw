@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+days=7
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --days)
+      days="${2:?--days needs a number}"
+      shift 2
+      ;;
+    -h | --help)
+      printf 'Usage: bin/clean-targets [--days N]\nLists the cargo target directories of every worktree and offers to remove those\nnot written to in the last N days (default 7).\n'
+      exit 0
+      ;;
+    *)
+      printf 'Unknown argument: %s. Run bin/clean-targets --help.\n' "$1" >&2
+      exit 2
+      ;;
+  esac
+done
+
+stale=()
+while IFS= read -r worktree; do
+  for target in "$worktree/target" "$worktree/apps/workspace/src-tauri/target"; do
+    [[ -d "$target" ]] || continue
+    state=recent
+    if [[ -z "$(find "$target" -maxdepth 3 -mtime "-$days" -print -quit)" ]]; then
+      state=stale
+      stale+=("$target")
+    fi
+    printf '%-7s %-7s %s\n' "$(du -sh "$target" | cut -f1)" "$state" "$target"
+  done
+done < <(git -C "$repo_dir" worktree list --porcelain | sed -n 's/^worktree //p')
+
+if [[ ${#stale[@]} -eq 0 ]]; then
+  printf 'No target is older than %s days.\n' "$days"
+  exit 0
+fi
+
+if pgrep -x 'cargo|rustc' >/dev/null; then
+  printf 'A cargo build is running. Try again when it has finished.\n' >&2
+  exit 1
+fi
+
+read -r -p "Remove ${#stale[@]} stale target directories? [y/N] " answer || answer=n
+if [[ "$answer" != [yY] ]]; then
+  printf 'Nothing removed.\n'
+  exit 0
+fi
+rm -rf -- "${stale[@]}"
+printf 'Removed %s target directories.\n' "${#stale[@]}"

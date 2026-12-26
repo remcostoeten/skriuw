@@ -55,3 +55,47 @@ test("merge leaves unrelated references in the document untouched", () => {
   assert.ok(references.some((reference) => reference.targetId === "note-a"));
   assert.ok(references.some((reference) => reference.targetId === "person-ada"));
 });
+
+test("merge moves tasks onto the target tag without duplicating it", () => {
+  const base = fixtureState();
+  const task = {
+    id: "task-1",
+    title: "Tagged",
+    status: "todo" as const,
+    priority: "medium" as const,
+    dueDate: null,
+    description: "",
+    tagIds: ["tag-alpha", "tag-beta"],
+    assigneeIds: [],
+    source: null,
+    detachedAt: null,
+    createdAt: 1,
+    updatedAt: 1,
+  };
+  const state = { ...base, tasks: new Map([[task.id, task]]) };
+  const update = buildMergeSaveDocuments(state, "tag", "tag-alpha", "tag-beta").find(
+    (operation) => operation.type === "update_task",
+  );
+  assert.ok(update && update.type === "update_task");
+  assert.deepEqual(update.task.tagIds, ["tag-beta"]);
+});
+
+test("merge moves person properties so the old person can be deleted", () => {
+  const base = fixtureState();
+  const [sourceId, targetId] = [...base.people.keys()];
+  assert.ok(sourceId && targetId);
+  const property = {
+    id: "property-1",
+    noteId: "note-b",
+    name: "Owner",
+    position: 0,
+    options: [],
+    value: { type: "person" as const, valueVersion: 1 as const, value: [sourceId, targetId] },
+  };
+  const state = { ...base, propertiesByNoteId: new Map([["note-b", [property]]]) };
+  const update = buildMergeSaveDocuments(state, "person", sourceId, targetId).find(
+    (operation) => operation.type === "set_note_property",
+  );
+  assert.ok(update && update.type === "set_note_property");
+  assert.deepEqual(update.property.value.value, [targetId]);
+});

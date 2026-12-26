@@ -1,6 +1,8 @@
 import type { AiCompletionRequest } from "@/contracts/ai";
 import type { PromptParameters } from "@skriuw/renderer-core/contracts/workspace";
 import type { AiModelSelection } from "@/features/ai/models/selection";
+import type { RendererState } from "@skriuw/renderer-core/store/types";
+import { LOCKED_NOTE_AI_REFUSAL, isWithheldFromAi } from "@/features/ai/locked-note";
 
 /**
  * Where an action reads its input from. `caret` is `note` truncated at the
@@ -289,6 +291,41 @@ export function aiActionInstructionError(
     return `${shape.label} is ${size.toLocaleString()} bytes and the limit is ${MAX_AI_ACTION_INSTRUCTION_BYTES.toLocaleString()} bytes.`;
   }
   return null;
+}
+
+type RefusalInput = {
+  state: RendererState;
+  noteId: string;
+  action: AiEditorAction;
+  input: string;
+  instruction: string;
+  hasModel: boolean;
+};
+
+/**
+ * @name aiActionRefusal
+ * @description Why an editor action may not start, or null when it may. Every
+ * run, including a repeat, is checked here against the live state.
+ *
+ * @example
+ * const failure = aiActionRefusal({ state, noteId, action, input, instruction, hasModel });
+ */
+export function aiActionRefusal({
+  state,
+  noteId,
+  action,
+  input,
+  instruction,
+  hasModel,
+}: RefusalInput): string | null {
+  if (isWithheldFromAi(state, noteId)) {
+    return LOCKED_NOTE_AI_REFUSAL;
+  }
+  return (
+    aiActionInputError(action, input) ??
+    aiActionInstructionError(action, instruction) ??
+    (hasModel ? null : "Choose an AI model first.")
+  );
 }
 
 /**

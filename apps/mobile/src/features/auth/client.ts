@@ -35,7 +35,9 @@ export type AuthFailureCode =
   | "challenge-required"
   | "unavailable"
   | "network"
-  | "invalid-response";
+  | "invalid-response"
+  | "recent-sign-in-required"
+  | "deletion-failed";
 
 export type AuthFailure = {
   code: AuthFailureCode;
@@ -65,6 +67,8 @@ export type AuthClient = {
    * the user believes they signed out of.
    */
   signOut: () => Promise<AuthOutcome<{ revoked: boolean }>>;
+  /** Permanently deletes the cloud account, its synced workspace and links. */
+  deleteAccount: () => Promise<AuthOutcome<null>>;
 };
 
 export type AuthClientOptions = {
@@ -85,6 +89,8 @@ const FAILURE_MESSAGES: Record<AuthFailureCode, string> = {
   unavailable: "Skriuw cloud is unavailable right now. Try again shortly.",
   network: "Skriuw cloud could not be reached. Check your connection and try again.",
   "invalid-response": "Skriuw cloud sent a response this app cannot read.",
+  "recent-sign-in-required": "Sign out and sign back in, then delete the account.",
+  "deletion-failed": "The cloud account could not be fully deleted. Try again.",
 };
 
 export function createAuthClient(options: AuthClientOptions): AuthClient {
@@ -161,6 +167,29 @@ export function createAuthClient(options: AuthClientOptions): AuthClient {
           : await call("/sign-out", { method: "POST", body: {}, bearer });
       await session.forget();
       return { ok: true, value: { revoked: result.ok } };
+    },
+
+    async deleteAccount() {
+      const bearer = await session.current();
+      if (bearer === null) return failure("invalid-credentials");
+      let response: Response;
+      try {
+        response = await options.fetch(`${baseUrl}/v1/account`, {
+          method: "DELETE",
+          headers: { Accept: "application/json", Authorization: `Bearer ${bearer}` },
+        });
+      } catch {
+        return failure("network");
+      }
+      if (!response.ok) {
+        const body = await readBody(response);
+        const code = (body as { error?: unknown } | null | undefined)?.error;
+        return failure(
+          code === "recent_sign_in_required" ? "recent-sign-in-required" : "deletion-failed",
+        );
+      }
+      await session.forget();
+      return { ok: true, value: null };
     },
   };
 }

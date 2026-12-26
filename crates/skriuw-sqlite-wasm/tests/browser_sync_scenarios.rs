@@ -605,6 +605,43 @@ fn missing_local_asset_bytes_block_the_operation_visibly() {
     assert_eq!(blocked.len(), 1);
     assert_eq!(blocked[0].reason_code, "asset_content_missing");
     assert_eq!(server.operation_ids().len(), 1, "the note still replicated");
+
+    let BrowserWorkerValue::SyncRecovery(view) =
+        browser.expect_value(BrowserWorkerCommand::ListBlockedSyncOperations)
+    else {
+        panic!("expected the recovery view");
+    };
+    assert_eq!(view.blocked.len(), 1);
+    assert_eq!(view.blocked[0].reason_code, "asset_content_missing");
+
+    let blocked_id = view.blocked[0].blocked_id.clone();
+    let BrowserWorkerValue::SyncRecovery(view) =
+        browser.expect_value(BrowserWorkerCommand::RetryBlockedSyncOperation {
+            blocked_id,
+            now_ms: 500,
+        })
+    else {
+        panic!("expected the recovery view");
+    };
+    assert!(view.blocked.is_empty(), "a retried change leaves the list");
+
+    browser.settle();
+    let BrowserWorkerValue::SyncRecovery(view) =
+        browser.expect_value(BrowserWorkerCommand::ListBlockedSyncOperations)
+    else {
+        panic!("expected the recovery view");
+    };
+    let blocked_id = view.blocked[0].blocked_id.clone();
+    let BrowserWorkerValue::SyncRecovery(view) =
+        browser.expect_value(BrowserWorkerCommand::DiscardBlockedSyncOperation {
+            blocked_id,
+            now_ms: 600,
+        })
+    else {
+        panic!("expected the recovery view");
+    };
+    assert!(view.blocked.is_empty());
+    assert_eq!(view.discarded.len(), 1);
 }
 
 #[test]

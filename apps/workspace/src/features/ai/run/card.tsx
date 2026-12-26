@@ -22,6 +22,9 @@ import {
 } from "@/features/ai/actions/plan";
 import { diagramResultParts, diagramResultText } from "@/features/ai/actions/diagram-repair";
 import type { AiEditorAction } from "@/features/ai/actions/catalog";
+import { todayKey } from "@skriuw/renderer-core/journal/dates";
+import { formatDueLabel } from "@skriuw/renderer-core/tasks/due-dates";
+import { formatRecurrenceLabel } from "@skriuw/renderer-core/tasks/recurrence";
 import {
   appendTagPlanTransaction,
   appendTaskPlanTransaction,
@@ -114,6 +117,15 @@ function useRunClock(active: boolean): number {
     return () => window.clearInterval(timer);
   }, [active]);
   return now;
+}
+
+function taskMarkers({ dueDate, recurrence }: AiPlanItem): string {
+  return [
+    dueDate ? formatDueLabel(dueDate, todayKey()) : "",
+    recurrence ? formatRecurrenceLabel(recurrence) : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
 /**
@@ -609,6 +621,9 @@ export function AiRunCard({
                     }
                   />
                   <span>{action.outcome === "tags" ? `#${item.text}` : item.text}</span>
+                  {taskMarkers(item) !== "" && (
+                    <span className="ml-2 text-theme-secondary">{taskMarkers(item)}</span>
+                  )}
                 </label>
               </li>
             ))}

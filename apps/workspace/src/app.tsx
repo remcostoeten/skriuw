@@ -101,7 +101,7 @@ import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-se
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { startCalendarReminders } from "@/features/calendar/reminders";
 import { AiOptInGate, selectAiEnabled } from "@/features/ai/opt-in-gate";
-import { registerDictationSettingsOpener } from "@/features/ai/voice/dictation-controller";
+import { registerDictationSettingsOpener } from "@/features/ai/voice-dictation";
 
 type Props = {
   store: RendererStore;

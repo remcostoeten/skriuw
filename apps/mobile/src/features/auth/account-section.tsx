@@ -243,6 +243,62 @@ function SignedIn({ runtime, summary, connection, warning }: SignedInProps) {
           Sign out
         </Text>
       </PressableScale>
+      <DeleteAccount runtime={runtime} />
+    </View>
+  );
+}
+
+function DeleteAccount({ runtime }: BodyProps) {
+  const theme = useTheme();
+  const [armed, setArmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  if (!armed) {
+    return (
+      <PressableDim accessibilityRole="button" onPress={() => setArmed(true)} style={styles.link}>
+        <Text style={[styles.linkLabel, { color: theme.color("destructive") }]}>
+          Delete account
+        </Text>
+      </PressableDim>
+    );
+  }
+  return (
+    <View style={styles.field}>
+      <Text style={[styles.detail, { color: theme.color("sidebar-foreground", 0.6) }]}>
+        This permanently deletes your cloud account, synced workspace and public links. Notes on
+        this device are kept.
+      </Text>
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityState={{ disabled: busy, busy }}
+        disabled={busy}
+        onPress={() => {
+          setBusy(true);
+          runtime
+            .deleteAccount()
+            .catch((error: unknown) => console.error(error))
+            .finally(() => setBusy(false));
+        }}
+        style={[styles.button, styles.outline, { borderColor: theme.color("destructive") }]}
+      >
+        {busy ? (
+          <ActivityIndicator color={theme.color("destructive")} />
+        ) : (
+          <Text style={[styles.buttonLabel, { color: theme.color("destructive") }]}>
+            Delete account permanently
+          </Text>
+        )}
+      </PressableScale>
+      <PressableDim
+        accessibilityRole="button"
+        disabled={busy}
+        onPress={() => setArmed(false)}
+        style={styles.link}
+      >
+        <Text style={[styles.linkLabel, { color: theme.color("theme-accent-blue") }]}>
+          Keep account
+        </Text>
+      </PressableDim>
     </View>
   );
 }

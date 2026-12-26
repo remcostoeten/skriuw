@@ -115,3 +115,20 @@ test("a colon inside free text is not mistaken for an operator", () => {
   assert.deepEqual(parsed.terms, ["note:taking", "https://example.com"]);
   assert.deepEqual(parsed.filters, []);
 });
+
+test("date and property operators parse, and a half-typed property waits", () => {
+  const parsed = parseSearchQuery('created:2026-10 updated:>today prop:"due date"=x prop:status=');
+  assert.deepEqual(
+    parsed.filters.map((filter) => [filter.kind, filter.name, filter.value]),
+    [
+      ["created", "2026-10", undefined],
+      ["updated", ">today", undefined],
+      ["prop", "due date", "x"],
+    ],
+  );
+  assert.deepEqual(
+    parsed.incomplete.map((entry) => entry.raw),
+    ["prop:status="],
+  );
+  assert.equal(parsed.text, "");
+});

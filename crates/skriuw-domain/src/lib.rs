@@ -424,7 +424,10 @@ impl WorkspaceSettings {
         validate_id("editor line height", &self.editor_line_height)?;
         validate_setting_text("editor placeholder", &self.editor_placeholder)?;
         for (key, value) in &self.extensions {
-            if key == "noteTemplateIds" || key == "savedSearches" {
+            if matches!(
+                key.as_str(),
+                "noteTemplateIds" | "savedSearches" | "savedTaskFilters"
+            ) {
                 let maximum = if key == "noteTemplateIds" { 200 } else { 100 };
                 let entries = value
                     .as_array()

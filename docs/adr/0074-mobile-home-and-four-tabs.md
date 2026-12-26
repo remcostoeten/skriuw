@@ -37,4 +37,4 @@ one that starts on an overview was chosen, with a fixed tab bar added to it.
 - Tags, people and the trash take two taps instead of one.
 - The tree sheet remains the place to rename, move, reorder and lock.
 - `rememberLastNote` has no effect on the mobile app's first screen.
-- The compact browser shell keeps its own tab bar (ADR-0041).
+- The compact browser shell keeps its own tab bar (ADR-0080).

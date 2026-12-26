@@ -34,7 +34,7 @@ Local-first notes and journal
 ## Promotional text (170 max) [132]
 
 ```
-Your notes are stored in a SQLite database on your phone. Sync is off until you sign in, and synced content is end-to-end encrypted.
+Your notes are stored in a SQLite database on your phone. Sync is off until you sign in, and synced content is encrypted in transit.
 ```
 
 ## Keywords (100 max, comma-separated, no spaces) [100]
@@ -64,7 +64,7 @@ LOCKED NOTES
 Lock a note behind a PIN or passphrase. The body is encrypted on disk with a key that only your secret or a one-time recovery code can open. A locked note stays out of search and links until you unlock it. Biometric unlock releases the stored PIN, not the key.
 
 SYNC
-Nothing leaves your phone until you sign in and turn sync on. Sync is end-to-end encrypted. A recovery code shown once derives the key on your devices and is never sent to the server. The server stores your notes, media, and checkpoints as opaque bytes. If you lose the code, you lose the cloud copy only. The notes on your devices are unchanged.
+Nothing leaves your phone until you sign in and turn sync on. Synced content is encrypted in transit and stored on Skriuw's server.
 
 OTHER PLATFORMS
 Skriuw also runs on macOS, Windows, and Linux, and in a browser. All versions use the same Rust core and document format.
@@ -78,7 +78,7 @@ Skriuw is open source: github.com/remcostoeten/skriuw
 ## What's New in This Version (4000 max)
 
 ```
-First release for iPhone. It includes the notes tree, the journal with a mood trend and quick capture, the tasks view, locked notes with biometric unlock, and optional end-to-end encrypted sync with the desktop and browser apps. It uses the same Rust core and editor as those apps.
+First release for iPhone. It includes the notes tree, the journal with a mood trend and quick capture, the tasks view, locked notes with biometric unlock, and optional sync with the desktop and browser apps. It uses the same Rust core and editor as those apps.
 ```
 
 ## App Review information
@@ -87,7 +87,7 @@ First release for iPhone. It includes the notes tree, the journal with a mood tr
 | --- | --- |
 | Sign-in required | No. The app is fully usable with no account; sync is opt-in. |
 | Demo account | Not needed. To review sync, create an account from Account & sync inside the app. |
-| Notes | Skriuw is local-first. All features except multi-device sync work offline with no account. Notes are stored in an on-device SQLite database. Locked notes are encrypted on the device and synced content is end-to-end encrypted. See the export compliance answers. |
+| Notes | Skriuw is local-first. All features except multi-device sync work offline with no account. Notes are stored in an on-device SQLite database. Locked notes are encrypted on the device and synced content is encrypted in transit. See the export compliance answers. |
 
 ## Screenshots
 

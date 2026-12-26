@@ -122,6 +122,25 @@ export function failedBudgets(budgets: BudgetStatus): string[] {
 }
 
 /**
+ * @name gateFailures
+ * @description The budgets that do not depend on how fast the machine is, so a
+ * shared CI runner can fail on them: the editor working set stays bounded, and
+ * neither it nor reference suggestions reaches over the bridge.
+ * @example
+ * const failures = gateFailures(record);
+ */
+export function gateFailures(record: BudgetRecord): string[] {
+  const failures: string[] = [];
+  if (!budgetStatus(record).boundedEditorWorkingSet) {
+    failures.push("boundedEditorWorkingSet");
+  }
+  if (record.referenceSuggestions.bridgeCalls.length > 0) {
+    failures.push("referenceSuggestionsBridgeCalls");
+  }
+  return failures;
+}
+
+/**
  * @name framesOver
  * @description Counts frame gaps longer than one and a half frames at the given frame duration.
  * @example

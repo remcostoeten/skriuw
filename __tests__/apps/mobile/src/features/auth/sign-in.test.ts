@@ -338,6 +338,7 @@ function stubClient(overrides: Partial<AuthClient> = {}): AuthClient {
     }),
     currentAccount: async () => ({ ok: true, value: null }),
     signOut: async () => ({ ok: true, value: { revoked: true } }),
+    deleteAccount: async () => ({ ok: true, value: null }),
     ...overrides,
   };
 }
@@ -501,4 +502,47 @@ test("restoring at startup connects a stored session and stays quiet without one
   });
   await withoutSession.restore();
   assert.deepEqual(views, [{ kind: "signed-out", failure: null, busy: false }]);
+});
+
+test("deleting the account calls the cloud and then forgets the credential", async () => {
+  const session = createSessionStore(createKeystore(fakeSecureStore()));
+  await session.remember("token-1");
+  const { fetch, exchanges } = fakeFetch([{ status: 200 }]);
+  const client = createAuthClient({ baseUrl: BASE_URL, session, fetch });
+
+  assert.deepEqual(await client.deleteAccount(), { ok: true, value: null });
+  assert.equal(exchanges[0]?.url, `${BASE_URL}/v1/account`);
+  assert.equal(exchanges[0]?.method, "DELETE");
+  assert.equal(await session.current(), null);
+});
+
+test("a refused deletion keeps the credential and says what to do", async () => {
+  const session = createSessionStore(createKeystore(fakeSecureStore()));
+  await session.remember("token-1");
+  const { fetch } = fakeFetch([{ status: 403, body: { error: "recent_sign_in_required" } }]);
+  const client = createAuthClient({ baseUrl: BASE_URL, session, fetch });
+
+  const result = await client.deleteAccount();
+  assert.ok(!result.ok && result.error.code === "recent-sign-in-required");
+  assert.equal(await session.current(), "token-1");
+});
+
+test("a refused deletion leaves the account signed in with the reason", async () => {
+  const { views, controller } = controllerViews(
+    async (): Promise<ConnectOutcome> => ({
+      kind: "connected",
+      status: { state: "upToDate" },
+      workspaceId: null,
+    }),
+    stubClient({
+      deleteAccount: async () => ({
+        ok: false,
+        error: { code: "deletion-failed", message: "Try again." },
+      }),
+    }),
+  );
+  await controller.signIn({ email: "writer@example.com", password: "secret-password" });
+  await controller.deleteAccount();
+  const last = views.at(-1);
+  assert.ok(last?.kind === "signed-in" && last.warning === "Try again.");
 });

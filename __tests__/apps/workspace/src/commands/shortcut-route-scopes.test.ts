@@ -9,6 +9,9 @@ import { activeShortcutScopes } from "@/commands/shortcut-scopes";
 import type { AppRoute } from "@skriuw/renderer-core/route/app-route";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { rememberAiAction } from "@/features/ai/actions/controller";
+import { setupTauriInvokeStub } from "../shared/tauri-stub";
+
+setupTauriInvokeStub();
 
 const ROUTES: readonly AppRoute[] = [
   "notes",

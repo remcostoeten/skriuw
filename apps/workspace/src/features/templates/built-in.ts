@@ -125,6 +125,36 @@ export const NOTE_TEMPLATES: readonly NoteTemplate[] = [
 `,
   },
   {
+    id: "daily-reflection",
+    name: "Daily reflection",
+    description: "Three questions to close the day.",
+    propertyTemplateId: null,
+    buildMarkdown: (at) => `# ${longDate(at)}
+
+## What went well?
+
+## What was hard?
+
+## What do I want to do differently tomorrow?
+
+`,
+  },
+  {
+    id: "journal-prompts",
+    name: "Journal prompts",
+    description: "A few openings for when the page stays empty.",
+    propertyTemplateId: null,
+    buildMarkdown: (at) => `# ${longDate(at)}
+
+## What is on my mind right now?
+
+## What am I grateful for today?
+
+## What am I avoiding, and why?
+
+`,
+  },
+  {
     id: "idea",
     name: "Idea",
     description: "Capture a pitch and next steps, with idea fields.",
