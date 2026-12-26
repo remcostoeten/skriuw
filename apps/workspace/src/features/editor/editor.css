@@ -1365,6 +1365,46 @@ dialog.mermaid-expand .mermaid-expand-canvas svg {
   display: none;
 }
 
+.prosemirror-host .ProseMirror .footnote-ref {
+  padding: 0 2px;
+  border-radius: 3px;
+  color: hsl(var(--info));
+  cursor: pointer;
+}
+
+.prosemirror-host .ProseMirror .footnote-ref.ProseMirror-selectednode {
+  background: hsl(var(--info) / 0.2);
+}
+
+.prosemirror-host .ProseMirror .footnote-def {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
+  color: hsl(var(--theme-text-secondary));
+  font-size: 0.9em;
+}
+
+.prosemirror-host .ProseMirror .footnote-back {
+  align-self: start;
+  min-width: 18px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: hsl(var(--info));
+  font: inherit;
+  cursor: pointer;
+}
+
+.prosemirror-host .ProseMirror .footnote-back:hover,
+.prosemirror-host .ProseMirror .footnote-back:focus-visible {
+  background: hsl(var(--info) / 0.2);
+}
+
+.prosemirror-host .ProseMirror .footnote-content {
+  min-width: 0;
+}
+
 .prosemirror-host .ProseMirror code {
   padding: 1px 4px;
   border-radius: calc(var(--radius) - 2px);

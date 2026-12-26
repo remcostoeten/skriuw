@@ -53,6 +53,12 @@ import {
 } from "./check-items";
 import { checkListInputRule } from "./check-list";
 import {
+  createFootnotePlugin,
+  followFootnote,
+  footnoteRefInputRule,
+  returnFromFootnote,
+} from "./footnotes";
+import {
   codeFenceOnEnter,
   diagramInputRule,
   horizontalRuleInputRule,
@@ -165,6 +171,7 @@ export function createProductPlugins(): Plugin[] {
   const checkItem = productSchema.nodes.check_item;
   const toggleItem = productSchema.nodes.toggle_item;
   const diagram = productSchema.nodes.diagram;
+  const footnoteDefinition = productSchema.nodes.footnote_def;
   if (
     !blockquote ||
     !codeBlock ||
@@ -174,7 +181,8 @@ export function createProductPlugins(): Plugin[] {
     !listItem ||
     !checkItem ||
     !toggleItem ||
-    !diagram
+    !diagram ||
+    !footnoteDefinition
   ) {
     throw new Error("product schema is missing a required block node");
   }
@@ -201,6 +209,7 @@ export function createProductPlugins(): Plugin[] {
     createRecurrenceChipPlugin(),
     createToggleListPlugin(),
     createCalloutPlugin(),
+    createFootnotePlugin(),
     inputRules({
       rules: [
         ...smartQuotes,
@@ -223,6 +232,10 @@ export function createProductPlugins(): Plugin[] {
         ),
         lineWrappingInputRule(/\s*>\s$/, blockquote),
         calloutInputRule(),
+        footnoteRefInputRule(),
+        lineWrappingInputRule(/\[\^([^\s\][]{1,64})\]:\s$/, footnoteDefinition, (match) => ({
+          label: match[1],
+        })),
         diagramInputRule(),
         lineTextblockInputRule(/```([\w+#.-]*)\s$/, codeBlock, (match) => ({
           params: match[1] ?? "",
@@ -254,11 +267,12 @@ export function createProductPlugins(): Plugin[] {
       ArrowUp: enterAdjacentMathBlock("up"),
       ArrowLeft: enterAdjacentMathBlock("left"),
       ArrowRight: enterAdjacentMathBlock("right"),
-      "Alt-Enter": chainCommands(toggleItemAtSelection, toggleCalloutFold),
+      "Alt-Enter": chainCommands(returnFromFootnote, toggleItemAtSelection, toggleCalloutFold),
       Backspace: unwrapCalloutOnBackspace,
       "Alt-Shift-Enter": toggleCheckItemAtSelection,
       Escape: chainCommands(exitMermaidSource, exitMathBlock),
       Enter: chainCommands(
+        followFootnote,
         enterMermaidSource,
         newlineInCode,
         editSelectedInlineMath,

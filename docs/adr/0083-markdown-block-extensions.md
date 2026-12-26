@@ -25,9 +25,23 @@ name and use the info tone.
 The marker is recognised on the raw source, so an escaped `\[!note]` remains an
 ordinary quote.
 
+### Footnotes
+
+References are `[^label]` and definitions `[^label]: text`, with further blocks
+of a definition indented by four spaces. A reference is an inline atom and a
+definition is a block that stays where the source put it. This replaces the
+part of [ADR-0023](0023-lossless-markdown-transfer.md) that kept notes with
+footnotes as raw source. Frontmatter still selects raw source.
+
+A `[^label]` with no definition also becomes a reference, so it is written back
+without the escapes plain text would need.
+
 ## Consequences
 
 - Notes with these lines that an older build saved as quotes become callouts the
   next time their Markdown is parsed. Their Markdown does not change.
+- Notes already stored as raw source because of footnotes stay that way until
+  their source is edited or imported again.
+- Definitions are written with a blank line between them.
 - The fold sign is document data, so folding a callout saves the note, as
   collapsible lists do.

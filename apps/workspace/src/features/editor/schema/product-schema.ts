@@ -6,6 +6,7 @@ import { calloutSpec } from "./callouts";
 import { databaseViewSpec } from "./database";
 import { diagramSpec } from "./diagrams";
 import { excalidrawSpec } from "./excalidraw";
+import { footnoteDefSpec, footnoteRefSpec } from "./footnotes";
 import { blockedImageSpec, imageRefSpec } from "./images";
 import { annotationSpec, highlightSpec, strikethroughSpec, underlineSpec } from "./marks";
 import { mathBlockSpec, mathInlineSpec } from "./math";
@@ -51,6 +52,8 @@ const nodes = addListNodes(basicSchema.spec.nodes, "paragraph block*", "block")
   .addToEnd("toggle_list", toggleListSpec)
   .addToEnd("toggle_item", toggleItemSpec)
   .addToEnd("callout", calloutSpec)
+  .addToEnd("footnote_ref", footnoteRefSpec)
+  .addToEnd("footnote_def", footnoteDefSpec)
   .addToEnd("tag_ref", tagRefSpec)
   .addToEnd("mention_ref", mentionRefSpec)
   .addToEnd("image_ref", imageRefSpec)

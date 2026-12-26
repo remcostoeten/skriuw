@@ -18,6 +18,7 @@ import {
 import { inlineMathRule, mathBlockRule } from "../math/markdown";
 import { isHighlightColor } from "./attributes";
 import { convertCallouts } from "./callout-markdown";
+import { footnoteDefinitionRule, footnoteReferenceRule } from "./footnote-markdown";
 import { DATABASE_FENCE_LANGUAGE, databaseFolderFromSource } from "./database";
 import { excalidrawSceneFromFence } from "./excalidraw";
 import { EMPTY_EXCALIDRAW_SCENE_SOURCE, EXCALIDRAW_FENCE_LANGUAGE } from "../excalidraw/scene";
@@ -153,6 +154,23 @@ if (!hasMarkdownRule(defaultMarkdownParser.tokenizer.block.ruler, "math_block"))
   defaultMarkdownParser.tokenizer.block.ruler.before("fence", "math_block", mathBlockRule, {
     alt: ["paragraph", "reference", "blockquote", "list"],
   });
+}
+
+if (!hasMarkdownRule(defaultMarkdownParser.tokenizer.inline.ruler, "footnote_reference")) {
+  defaultMarkdownParser.tokenizer.inline.ruler.before(
+    "link",
+    "footnote_reference",
+    footnoteReferenceRule,
+  );
+}
+
+if (!hasMarkdownRule(defaultMarkdownParser.tokenizer.block.ruler, "footnote_definition")) {
+  defaultMarkdownParser.tokenizer.block.ruler.before(
+    "reference",
+    "footnote_definition",
+    footnoteDefinitionRule,
+    { alt: ["paragraph", "reference", "blockquote", "list"] },
+  );
 }
 
 if (!hasMarkdownRule(defaultMarkdownParser.tokenizer.inline.ruler, "skriuw_rich_formatting")) {
@@ -404,6 +422,14 @@ const productMarkdownParser = new MarkdownParser(productSchema, defaultMarkdownP
   skriuw_excalidraw: {
     node: "excalidraw",
     getAttrs: (tok) => ({ scene: tok.meta?.excalidrawScene ?? EMPTY_EXCALIDRAW_SCENE_SOURCE }),
+  },
+  footnote_definition: {
+    block: "footnote_def",
+    getAttrs: (tok) => ({ label: tok.meta?.label ?? "1" }),
+  },
+  footnote_reference: {
+    node: "footnote_ref",
+    getAttrs: (tok) => ({ label: tok.meta?.label ?? "1" }),
   },
   math_block: { block: "math_block", noCloseToken: true },
   math_inline: {
@@ -798,8 +824,7 @@ function parseMarkdownBody(markdown: string): ProseMirrorNode {
 
 export function requiresLosslessMarkdownSource(markdown: string): boolean {
   const frontmatter = /^(?:\uFEFF)?---[ \t]*\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/;
-  const footnote = /(?:^|[^\\])\[\^[^\]\r\n]+\]/m;
-  return frontmatter.test(markdown) || footnote.test(markdown);
+  return frontmatter.test(markdown);
 }
 
 export function hasLosslessMarkdownDocument(documentJson: unknown): boolean {

@@ -8,6 +8,7 @@ import type { EditorView } from "prosemirror-view";
 import {
   ChevronRightIcon,
   DatabaseIcon,
+  HashIcon,
   Heading1Icon,
   Heading2Icon,
   Heading3Icon,
@@ -38,6 +39,7 @@ import { createDefaultDiagram, diagramTemplates, type DiagramModel } from "../di
 import { mermaidTemplates, type MermaidTemplate } from "../diagrams/mermaid-render";
 import { emojiEntries } from "./emoji";
 import { insertCallout } from "../schema/callouts";
+import { insertFootnote } from "../schema/footnotes";
 import {
   productSchema,
   setLineBlockType,
@@ -275,6 +277,15 @@ export const slashCommands: SlashCommand[] = [
     command: wrapIn(requiredNode("blockquote")),
   },
   ...calloutCommands(),
+  {
+    id: "footnote",
+    label: "Footnote",
+    subtext: "Reference here, text at the end of the note",
+    group: "Blocks",
+    aliases: ["fn", "endnote"],
+    icon: <HashIcon size={16} />,
+    command: insertFootnote,
+  },
   {
     id: "code",
     label: "Code block",

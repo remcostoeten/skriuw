@@ -76,6 +76,11 @@ function serializeCalloutTitle(title: ProseMirrorNode): string {
     .trim();
 }
 
+function opensLineWithFootnote(parent: ProseMirrorNode, index: number): boolean {
+  if (index === 0 || parent.child(index - 1).type.name !== "footnote_ref") return false;
+  return index === 1 || parent.child(index - 2).type.name === "hard_break";
+}
+
 function textAlignmentMarker(node: ProseMirrorNode): string {
   const textAlign = isTextAlignment(node.attrs.textAlign) ? node.attrs.textAlign : "left";
   return textAlign === "left" ? "" : `<!--skriuw-align:${textAlign}-->`;
@@ -249,6 +254,16 @@ const productNodeSerializers: MarkdownSerializer["nodes"] = {
       state.text(`[[${node.attrs.kind === "day" ? node.attrs.id : node.attrs.label}]]`, false);
     }
   },
+  footnote_ref(state, node) {
+    state.write(`[^${node.attrs.label}]`);
+  },
+  footnote_def(state, node) {
+    const marker = `[^${node.attrs.label}]:`;
+    const inline = node.firstChild?.type.name === "paragraph";
+    state.wrapBlock("    ", inline ? `${marker} ` : `${marker}\n    `, node, () =>
+      state.renderContent(node),
+    );
+  },
   image_ref(state, node) {
     state.write(`![${state.esc(String(node.attrs.alt))}](images/${node.attrs.id})`);
   },
@@ -288,6 +303,12 @@ const productNodeSerializers: MarkdownSerializer["nodes"] = {
     const text = node.text ?? "";
     if (bareDomainLinkStates.has(state)) {
       state.text(text, false);
+      return;
+    }
+    // A colon right after a line-leading reference would turn the line into a definition.
+    if (text.startsWith(":") && opensLineWithFootnote(parent, index)) {
+      state.write("\\:");
+      state.text(text.slice(1));
       return;
     }
     const escapes = isPlainAutolinkText(node) ? [] : mathDollarEscapes(parent, index);
