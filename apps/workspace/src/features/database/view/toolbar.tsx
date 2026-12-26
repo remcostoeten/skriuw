@@ -26,6 +26,7 @@ import {
   ListIcon,
   PlusIcon,
   SearchIcon,
+  SparklesIcon,
   TableIcon,
 } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
@@ -52,6 +53,7 @@ type Props = {
   folderScoped: boolean;
   onNewNote: () => void;
   onLeaveSearch: () => void;
+  onSuggest?: () => void;
 };
 
 type MenuProps = { model: DatabaseModel };
@@ -118,7 +120,13 @@ function MenuTrigger({
  * subfolders, the quick title search and New. Every change except the search
  * is saved to this device's layout for the scope.
  */
-export function DatabaseToolbar({ model, folderScoped, onNewNote, onLeaveSearch }: Props) {
+export function DatabaseToolbar({
+  model,
+  folderScoped,
+  onNewNote,
+  onLeaveSearch,
+  onSuggest,
+}: Props) {
   const { view, columns } = model;
   const groupable = columns.filter(isGroupableColumn);
   return (
@@ -200,6 +208,12 @@ export function DatabaseToolbar({ model, folderScoped, onNewNote, onLeaveSearch 
               className={cn(panelInputClass, "w-44 pl-7 [&::-webkit-search-cancel-button]:hidden")}
             />
           </label>
+          {onSuggest !== undefined && (
+            <button type="button" className={quietActionClass} onClick={onSuggest}>
+              <SparklesIcon size={12} />
+              Suggest values
+            </button>
+          )}
           <button
             type="button"
             className={outlineButtonClass}

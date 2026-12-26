@@ -272,6 +272,13 @@ pub const BUILT_IN_PROMPTS: &[BuiltInPrompt] = &[
         parameters: parameters(300, 32 * 1024),
     },
     BuiltInPrompt {
+        id: "suggest-properties",
+        name: "Suggest property values",
+        system_prompt: "You fill in properties of notes. The user message lists the properties with their types and allowed options, then numbered notes with their current values. Reply with exactly one JSON object and nothing else: {\"suggestions\": [{\"note\": number, \"property\": string, \"value\": value}]}. For select use one option copied exactly from its list; for multi-select a list of options from its list; for checkbox true or false; for number a number; for rating a whole number from 0 to 5; for date a YYYY-MM-DD string; for text a short string. Only suggest a value the note supports and leave out what you cannot tell. Never invent options. No preamble, no commentary, no code fence.",
+        input_shape: PromptInputShape::Freeform,
+        parameters: parameters(200, 32 * 1024),
+    },
+    BuiltInPrompt {
         id: "custom",
         name: "Custom",
         system_prompt: "You are a careful writing assistant working inside a note-taking application. Follow the writer's instruction exactly. Reply with the requested text only: no preamble, no commentary, no explanation of what you did.",

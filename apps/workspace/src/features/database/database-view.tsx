@@ -1,8 +1,9 @@
 import "./database.css";
-import { useCallback, useRef } from "react";
+import { Suspense, lazy, useCallback, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { DatabaseScopeStatus } from "@skriuw/renderer-core/database/rows";
-import type { RendererStore } from "@skriuw/renderer-core/store/types";
+import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
+import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { renameNode } from "@/features/notes/operations";
 import { activateReference } from "@/features/references/shell";
 import { COMPACT_EMPTY_STATE_STYLE, EMPTY_STATE_COLORS } from "@/shared/empty-state/app-theme";
@@ -13,6 +14,14 @@ import { DatabaseBoard } from "./view/board";
 import { DatabaseTable } from "./view/table";
 import { DatabaseToolbar } from "./view/toolbar";
 import { useDatabase } from "./view/use-database";
+
+const PropertySuggestions = lazy(async () => ({
+  default: (await import("@/features/ai/property-suggestions")).PropertySuggestionsDialog,
+}));
+
+function selectAiEnabled(state: RendererState): boolean {
+  return state.settings.aiEnabled === true;
+}
 
 type Props = {
   store: RendererStore;
@@ -47,6 +56,8 @@ function summaryText(status: DatabaseScopeStatus, shown: number, total: number):
  */
 export function DatabaseView({ store, folderId, windowControls, sidebarToggle }: Props) {
   const model = useDatabase(store, folderId);
+  const aiEnabled = useRendererSelector(store, selectAiEnabled);
+  const [suggesting, setSuggesting] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
   const openNote = useCallback(
     (noteId: string) => activateReference(store, "note", noteId),
@@ -120,6 +131,7 @@ export function DatabaseView({ store, folderId, windowControls, sidebarToggle }:
               folderScoped={folderId !== null}
               onNewNote={newNote}
               onLeaveSearch={focusFirstRow}
+              onSuggest={aiEnabled && shown > 0 ? () => setSuggesting(true) : undefined}
             />
           </div>
         )}
@@ -195,6 +207,17 @@ export function DatabaseView({ store, folderId, windowControls, sidebarToggle }:
         <DatabaseBoard model={model} onOpenNote={openNote} />
       ) : (
         <DatabaseTable model={model} onOpenNote={openNote} onRename={rename} />
+      )}
+
+      {suggesting && aiEnabled && (
+        <Suspense fallback={null}>
+          <PropertySuggestions
+            store={store}
+            rows={model.arranged.rows}
+            columns={model.columns}
+            onClose={() => setSuggesting(false)}
+          />
+        </Suspense>
       )}
 
       {ready && shown > 0 && (
