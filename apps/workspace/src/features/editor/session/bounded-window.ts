@@ -12,6 +12,7 @@ import { readSelection } from "../navigation/jump-target";
 import { followSearchDocument, getSearchState, searchPluginKey, setSearch } from "../search/plugin";
 import { carryVimState } from "../vim/plugin";
 import type { EditorSession } from "./session";
+import { t } from "@/shared/i18n/translate";
 
 export const VIRTUAL_BLOCK_HEIGHT = 32;
 
@@ -79,7 +80,11 @@ export function createBoundedWindow(session: EditorSession) {
     );
     view.dom.setAttribute(
       "aria-label",
-      `Note editor, blocks ${bounded.targetStart() + 1} through ${bounded.targetEnd()} of ${bounded.blockCount()}. Tab to read the full note.`,
+      t("editor.windowedEditor", {
+        start: bounded.targetStart() + 1,
+        end: bounded.targetEnd(),
+        total: bounded.blockCount(),
+      }),
     );
   }
 

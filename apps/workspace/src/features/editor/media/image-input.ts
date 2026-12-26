@@ -15,6 +15,7 @@ import {
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { productSchema } from "../schema";
 import { setMediaUploadState } from "./upload-state";
+import { t } from "@/shared/i18n/translate";
 
 type ImageDimensions = {
   width: number;
@@ -296,11 +297,15 @@ function formatMegabytes(bytes: number): string {
 
 function mediaLimit(file: File) {
   if (file.type.startsWith("video/") || /\.mov$/i.test(file.name)) {
-    return { noun: "video", limit: MAX_VIDEO_BYTES };
+    return { tooLarge: "editor.videoTooLarge", limit: MAX_VIDEO_BYTES } as const;
   }
-  if (file.type.startsWith("audio/")) return { noun: "recording", limit: MAX_AUDIO_BYTES };
-  if (isDocumentFile(file)) return { noun: "file", limit: MAX_DOCUMENT_BYTES };
-  return { noun: "image", limit: MAX_IMAGE_BYTES };
+  if (file.type.startsWith("audio/")) {
+    return { tooLarge: "editor.recordingTooLarge", limit: MAX_AUDIO_BYTES } as const;
+  }
+  if (isDocumentFile(file)) {
+    return { tooLarge: "editor.fileTooLarge", limit: MAX_DOCUMENT_BYTES } as const;
+  }
+  return { tooLarge: "editor.imageTooLarge", limit: MAX_IMAGE_BYTES } as const;
 }
 
 /**
@@ -309,11 +314,11 @@ function mediaLimit(file: File) {
  */
 export function mediaFileProblem(file: File): string | null {
   if (isHeicFile(file)) {
-    return "HEIC photos aren’t supported yet. Convert to JPEG and retry.";
+    return t("editor.heicUnsupported");
   }
-  const { noun, limit } = mediaLimit(file);
+  const { tooLarge, limit } = mediaLimit(file);
   if (file.size > limit) {
-    return `This ${noun} is ${formatMegabytes(file.size)}; the limit is ${formatMegabytes(limit)}.`;
+    return t(tooLarge, { size: formatMegabytes(file.size), limit: formatMegabytes(limit) });
   }
   return null;
 }
@@ -329,17 +334,17 @@ function isQuotaError(error: unknown): boolean {
 export function describeMediaFailure(error: unknown): { title: string; message: string } {
   if (isQuotaError(error)) {
     return {
-      title: "Storage full",
-      message: "Free up space on this device, then retry.",
+      title: t("editor.storageFull"),
+      message: t("editor.freeSpace"),
     };
   }
   if (error instanceof UnsupportedMediaError) {
-    return { title: "Unsupported file", message: error.message };
+    return { title: t("editor.unsupportedFile"), message: error.message };
   }
   const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
   return {
-    title: "Couldn’t save media",
-    message: `This file could not be saved. (${detail})`,
+    title: t("editor.mediaSaveFailed"),
+    message: t("editor.fileSaveFailed", { detail }),
   };
 }
 
@@ -352,10 +357,13 @@ async function persistImage(
   const problem = mediaFileProblem(file);
   if (problem) {
     setMediaUploadState(id, { status: "failed", message: problem, retry: null });
-    showToast({ message: "Can’t add this file", description: problem });
+    showToast({ message: t("editor.cannotAddFile"), description: problem });
     return;
   }
-  setMediaUploadState(id, { status: "saving", label: `Saving ${formatMegabytes(file.size)}…` });
+  setMediaUploadState(id, {
+    status: "saving",
+    label: t("editor.savingSize", { size: formatMegabytes(file.size) }),
+  });
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const dimensions = file.type.startsWith("image/") ? await readDimensions(file) : null;

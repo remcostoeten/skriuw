@@ -16,6 +16,7 @@ import {
 } from "../media/image-input";
 import { linkPastedText } from "../schema";
 import type { EditorSession } from "../session/session";
+import { t } from "@/shared/i18n/translate";
 
 function insertDroppedDrawings(
   view: EditorView,
@@ -27,7 +28,7 @@ function insertDroppedDrawings(
       let at = position;
       for (const result of results) {
         if (!result.ok) {
-          showToast({ message: "Could not import the drawing", description: result.reason });
+          showToast({ message: t("editor.importDrawingFailed"), description: result.reason });
           continue;
         }
         insertExcalidrawScene(view, result.scene, at);

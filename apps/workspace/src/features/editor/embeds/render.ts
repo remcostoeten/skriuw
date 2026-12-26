@@ -6,6 +6,7 @@ import { mathMacrosFromSettings } from "../math/macros";
 import { renderMath } from "../math/render";
 import { productSchema } from "../schema/product-schema";
 import type { BlockJson } from "./anchored-block";
+import { t } from "@/shared/i18n/translate";
 
 function label(text: string): HTMLElement {
   const element = document.createElement("div");
@@ -16,18 +17,18 @@ function label(text: string): HTMLElement {
   return element;
 }
 
-const MEDIA_LABELS = new Map([
-  ["video", "Video"],
-  ["audio", "Audio"],
-  ["file", "File"],
+const MEDIA_LABELS = new Map<string, "editor.video" | "editor.audio" | "editor.file">([
+  ["video", "editor.video"],
+  ["audio", "editor.audio"],
+  ["file", "editor.file"],
 ]);
 
 function placeholderFor(block: BlockJson): string | null {
-  if (block.type === "excalidraw") return "Drawing";
-  if (block.type === "database_view") return "Database board";
+  if (block.type === "excalidraw") return t("editor.drawing");
+  if (block.type === "database_view") return t("editor.databaseBoard");
   if (block.type !== "media") return null;
-  const kind = MEDIA_LABELS.get(String(block.attrs?.kind)) ?? "Video";
-  return `${kind}: ${String(block.attrs?.title || "Untitled")}`;
+  const kind = t(MEDIA_LABELS.get(String(block.attrs?.kind)) ?? "editor.video");
+  return `${kind}: ${String(block.attrs?.title || t("editor.untitled"))}`;
 }
 
 function staticBlock(block: BlockJson): BlockJson {
@@ -93,7 +94,7 @@ export function renderEmbeddedBlock(block: BlockJson, state: RendererState): HTM
     container.append(DOMSerializer.fromSchema(productSchema).serializeNode(node));
   } catch (error) {
     console.error("embedded block failed to render", error);
-    container.append(label("This block cannot be shown here."));
+    container.append(label(t("editor.blockUnavailable")));
     return container;
   }
   makeInert(container);

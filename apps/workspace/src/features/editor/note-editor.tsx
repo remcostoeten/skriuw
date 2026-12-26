@@ -64,6 +64,7 @@ import type { NoteEditorShortcutId } from "./shortcuts/bound-ids";
 import { UnreadableNote } from "./unreadable-note";
 import { setVimEnabled } from "./vim/plugin";
 import { mountEditorView } from "./view/mount-editor";
+import { useT } from "@/shared/i18n/use-t";
 
 function selectAnnotations(state: RendererState) {
   return state.annotations;
@@ -102,6 +103,7 @@ export function NoteEditor({
   selectNoteId = selectStoreActiveNote,
   focusOnOpen = true,
 }: Props) {
+  const t = useT();
   const hostRef = useRef<HTMLDivElement>(null);
   const [shortcutHost, setShortcutHost] = useState<HTMLDivElement | null>(null);
   const [utilityOverlayHost, setUtilityOverlayHost] = useState<HTMLDivElement | null>(null);
@@ -437,11 +439,7 @@ export function NoteEditor({
     <div className="editor-host">
       {failedSaveNoteIds.size > 0 && (
         <SaveFailureBanner
-          message={
-            failedSaveNoteIds.size === 1
-              ? "Changes couldn’t be saved. Your draft is still here."
-              : `Changes in ${failedSaveNoteIds.size} notes couldn’t be saved. Your drafts are still here.`
-          }
+          message={t("editor.saveFailed", { count: failedSaveNoteIds.size })}
           onRetry={() => saving.retry(failedSaveNoteIds)}
           getSurface={() => session.view?.dom ?? null}
         />
@@ -492,7 +490,7 @@ export function NoteEditor({
         ref={accessibleDocumentRef}
         id="bounded-editor-full-document"
         className="bounded-editor-accessible-document"
-        aria-label="Full note text"
+        aria-label={t("editor.fullNoteText")}
         readOnly
         onFocus={() => {
           const document = session.activeEntry()?.bounded?.fullDocument();
@@ -504,7 +502,7 @@ export function NoteEditor({
           if (accessibleDocumentRef.current) accessibleDocumentRef.current.value = "";
         }}
       />
-      {boundNoteId === null && <div className="editor-empty">Select a note</div>}
+      {boundNoteId === null && <div className="editor-empty">{t("editor.selectNote")}</div>}
       {unreadable && boundNoteId !== null && <UnreadableNote store={store} noteId={boundNoteId} />}
       {assistant && (
         <assistant.Host

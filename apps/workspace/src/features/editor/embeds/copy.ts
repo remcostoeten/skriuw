@@ -11,6 +11,7 @@ import { topLevelBlockAt } from "../blocks/commands";
 import { isAnchorMarker, nodeAnchor } from "../schema/block-anchors";
 import { productSchema } from "../schema/product-schema";
 import { resolveBlockEmbed } from "./resolve";
+import { t } from "@/shared/i18n/translate";
 
 const ANCHOR_LENGTH = 6;
 const ANCHOR_LETTERS = "abcdefghijklmnopqrstuvwxyz";
@@ -141,7 +142,7 @@ export function copyBlockReference(
   } else {
     const change = anchorBlock(view.state, position);
     if (!change) {
-      showToast({ message: "There is no block here to reference" });
+      showToast({ message: t("editor.noBlockToReference") });
       return;
     }
     if (change.transaction) view.dispatch(change.transaction);
@@ -150,10 +151,10 @@ export function copyBlockReference(
   copied = sourceId === null ? null : { syntax, noteId: sourceId };
   navigator.clipboard
     .writeText(syntax)
-    .then(() => showToast({ message: "Block reference copied. Paste it into a note to embed it." }))
+    .then(() => showToast({ message: t("editor.blockReferenceCopied") }))
     .catch((error) => {
       console.error("copy block reference failed", error);
-      showToast({ message: "Could not copy the block reference" });
+      showToast({ message: t("editor.blockReferenceFailed") });
     });
 }
 

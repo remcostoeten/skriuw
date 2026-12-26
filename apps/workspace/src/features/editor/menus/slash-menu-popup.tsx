@@ -2,6 +2,7 @@ import type { EditorView } from "prosemirror-view";
 import { filterSlashItems } from "./slash-commands";
 import type { SlashMenu } from "./slash-state";
 import type { SlashMenuController } from "./use-slash-menu";
+import { useT } from "@/shared/i18n/use-t";
 
 type Props = {
   menu: SlashMenu;
@@ -11,13 +12,14 @@ type Props = {
 };
 
 export function SlashMenuPopup({ menu, controller, attachSelected, getView }: Props) {
+  const t = useT();
   const items = menu.open ? filterSlashItems(menu.trigger, menu.query) : [];
   if (!menu.open || items.length === 0) return null;
   return (
     <div
       className={menu.openUp ? "slash-menu is-above" : "slash-menu"}
       role="listbox"
-      aria-label={menu.trigger === ":" ? "Insert emoji" : "Insert block"}
+      aria-label={menu.trigger === ":" ? t("editor.insertEmoji") : t("editor.insertBlock")}
       style={{ left: menu.x, top: menu.y }}
     >
       {items.map((command, index) => {

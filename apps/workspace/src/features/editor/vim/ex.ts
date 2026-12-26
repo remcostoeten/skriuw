@@ -1,7 +1,7 @@
 import { clearSearch } from "../search/plugin";
 import { TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
-import { applyOperator, currentLineRange, pluralized, recordChange } from "./edits";
+import { applyOperator, currentLineRange, recordChange } from "./edits";
 import {
   type VimLine,
   allLines,
@@ -14,6 +14,7 @@ import {
 import { recordJump } from "./navigation";
 import { type VimContext, announce, dispatchCursor, meta, shared } from "./state";
 import { firstNonBlank } from "./text";
+import { t } from "@/shared/i18n/translate";
 
 export function substitute(
   ctx: VimContext,
@@ -49,7 +50,7 @@ export function substitute(
       `${flags.includes("g") ? "g" : ""}${flags.includes("i") ? "i" : ""}u`,
     );
   } catch {
-    session.message = `Invalid pattern: ${pattern}`;
+    session.message = t("editor.invalidPattern", { pattern });
     return;
   }
   shared.lastSubstitute = spec;
@@ -93,10 +94,10 @@ export function substitute(
     }
   }
   if (replaced === 0) {
-    session.message = `Pattern not found: ${pattern}`;
+    session.message = t("editor.patternNotFound", { pattern });
     return;
   }
-  announce(ctx, `${pluralized(replaced, "replacement")} made`);
+  announce(ctx, t("editor.replacementsMade", { count: replaced }));
   recordChange(ctx, [`<ex:${scope === "all" ? "%" : ""}s${spec}>`]);
   const cursor = lastPos ?? state.selection.head;
   view.dispatch(
@@ -199,5 +200,5 @@ export function runEx(ctx: VimContext, view: EditorView, text: string): void {
     substitute(ctx, view, substitution[2] ?? "", scope);
     return;
   }
-  session.message = `Not an editor command: ${command}`;
+  session.message = t("editor.notEditorCommand", { command });
 }

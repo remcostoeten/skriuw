@@ -39,10 +39,7 @@ import {
   shared,
   vimPluginKey,
 } from "./state";
-
-export function pluralized(count: number, singular: string): string {
-  return `${count} ${count === 1 ? singular : `${singular}s`}`;
-}
+import { countFeedback } from "./feedback";
 
 function rangeUnitCount(
   state: EditorState,
@@ -61,7 +58,7 @@ export function operatorFeedback(
   action: "yanked" | "deleted" | "changed" | "indented" | "outdented",
 ): string {
   const { count, unit } = rangeUnitCount(state, range);
-  return `${pluralized(count, unit)} ${action}`;
+  return countFeedback(count, unit, action);
 }
 
 export function recordChange(ctx: VimContext, keys: readonly string[]): void {
@@ -272,7 +269,7 @@ export function put(
     const contentCount = content.linewise
       ? Math.max(1, content.blocks?.length ?? (content.text.match(/\n/gu)?.length || 1))
       : Math.max(1, Array.from(content.text).length);
-    announce(ctx, `${pluralized(contentCount * count, unit)} put`);
+    announce(ctx, countFeedback(contentCount * count, unit, "put"));
     const finalCursor = cursorAfter ? Math.min(cursor + 1, tr.doc.content.size) : cursor;
     view.dispatch(
       meta(tr.setSelection(TextSelection.create(tr.doc, finalCursor)), {

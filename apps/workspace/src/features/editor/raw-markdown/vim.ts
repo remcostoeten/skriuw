@@ -1,6 +1,8 @@
 import type { EditorView } from "@codemirror/view";
 import { Vim, getCM, vim } from "@replit/codemirror-vim";
 import type { Extension } from "@codemirror/state";
+import { countFeedback } from "@/features/editor/vim/feedback";
+import { t } from "@/shared/i18n/translate";
 
 /** What the raw editor's `:` commands can reach in the host application. */
 export type RawMarkdownVimHandlers = {
@@ -85,10 +87,6 @@ export function rawMarkdownVim(): Extension {
   return vim();
 }
 
-function pluralized(count: number, singular: string): string {
-  return `${count} ${count === 1 ? singular : `${singular}s`}`;
-}
-
 function changedText(before: string, after: string): { removed: string; inserted: string } {
   let start = 0;
   while (start < before.length && start < after.length && before[start] === after[start])
@@ -127,39 +125,39 @@ export function describeRawMarkdownVimFeedback(input: RawMarkdownVimFeedbackInpu
     : Math.max(1, Array.from(selected).length);
   const visualUnit = input.visualLine ? "line" : "character";
   if (/^(?:y|Y)$/u.test(command) && input.selectionFrom !== input.selectionTo) {
-    return `${pluralized(visualCount, visualUnit)} yanked`;
+    return countFeedback(visualCount, visualUnit, "yanked");
   }
   if (/^(?:d|x|D|X)$/u.test(command) && input.selectionFrom !== input.selectionTo) {
-    return `${pluralized(visualCount, visualUnit)} deleted`;
+    return countFeedback(visualCount, visualUnit, "deleted");
   }
   if (/^(?:c|s|C|S|R)$/u.test(command) && input.selectionFrom !== input.selectionTo) {
-    return `${pluralized(visualCount, visualUnit)} changed`;
+    return countFeedback(visualCount, visualUnit, "changed");
   }
-  if (/^(?:yy|Y)$/u.test(command)) return `${pluralized(count, "line")} yanked`;
-  if (/^dd$/u.test(command)) return `${pluralized(count, "line")} deleted`;
-  if (/^(?:cc|S)$/u.test(command)) return `${pluralized(count, "line")} changed`;
+  if (/^(?:yy|Y)$/u.test(command)) return countFeedback(count, "line", "yanked");
+  if (/^dd$/u.test(command)) return countFeedback(count, "line", "deleted");
+  if (/^(?:cc|S)$/u.test(command)) return countFeedback(count, "line", "changed");
   if (/^(?:>>|<<)$/u.test(command))
-    return `${pluralized(count, "line")} ${command === ">>" ? "indented" : "outdented"}`;
+    return countFeedback(count, "line", command === ">>" ? "indented" : "outdented");
   if (/^(?:x|X)$/u.test(command) && change.removed.length > 0) {
-    return `${pluralized(Array.from(change.removed).length, "character")} deleted`;
+    return countFeedback(Array.from(change.removed).length, "character", "deleted");
   }
   if (/^[dD]/u.test(command) && change.removed.length > 0) {
-    return `${pluralized(Array.from(change.removed).length, "character")} deleted`;
+    return countFeedback(Array.from(change.removed).length, "character", "deleted");
   }
   if (/^[cCsS]/u.test(command) && change.removed.length > 0) {
-    return `${pluralized(Array.from(change.removed).length, "character")} changed`;
+    return countFeedback(Array.from(change.removed).length, "character", "changed");
   }
-  if (/^[yY]/u.test(command)) return "Yanked";
+  if (/^[yY]/u.test(command)) return t("editor.yanked");
   if (/^(?:p|P|gp|gP)$/u.test(command) && change.inserted.length > 0) {
     const lines = change.inserted.match(/\n/gu)?.length ?? 0;
     return lines > 0
-      ? `${pluralized(lines, "line")} put`
-      : `${pluralized(Array.from(change.inserted).length, "character")} put`;
+      ? countFeedback(lines, "line", "put")
+      : countFeedback(Array.from(change.inserted).length, "character", "put");
   }
-  if (/^(?:J|gJ)$/u.test(command)) return `${pluralized(Math.max(2, count), "line")} joined`;
-  if (/^(?:~|g~|gu|gU|r.)$/u.test(command)) return "Text changed";
-  if (command === "<C-a>") return `Number increased by ${count}`;
-  if (command === "<C-x>") return `Number decreased by ${count}`;
+  if (/^(?:J|gJ)$/u.test(command)) return countFeedback(Math.max(2, count), "line", "joined");
+  if (/^(?:~|g~|gu|gU|r.)$/u.test(command)) return t("editor.textChanged");
+  if (command === "<C-a>") return t("editor.numberIncreased", { count });
+  if (command === "<C-x>") return t("editor.numberDecreased", { count });
   return null;
 }
 
@@ -263,36 +261,36 @@ function describeRawMarkdownVimDocFeedback(
     const selected = beforeDoc.sliceString(selectionFrom, selectionTo);
     const visualCount = visualLine ? lineCount(selected) : Math.max(1, Array.from(selected).length);
     const visualUnit = visualLine ? "line" : "character";
-    if (/^(?:y|Y)$/u.test(command)) return `${pluralized(visualCount, visualUnit)} yanked`;
-    if (/^(?:d|x|D|X)$/u.test(command)) return `${pluralized(visualCount, visualUnit)} deleted`;
-    return `${pluralized(visualCount, visualUnit)} changed`;
+    if (/^(?:y|Y)$/u.test(command)) return countFeedback(visualCount, visualUnit, "yanked");
+    if (/^(?:d|x|D|X)$/u.test(command)) return countFeedback(visualCount, visualUnit, "deleted");
+    return countFeedback(visualCount, visualUnit, "changed");
   }
-  if (/^(?:yy|Y)$/u.test(command)) return `${pluralized(count, "line")} yanked`;
-  if (/^dd$/u.test(command)) return `${pluralized(count, "line")} deleted`;
-  if (/^(?:cc|S)$/u.test(command)) return `${pluralized(count, "line")} changed`;
+  if (/^(?:yy|Y)$/u.test(command)) return countFeedback(count, "line", "yanked");
+  if (/^dd$/u.test(command)) return countFeedback(count, "line", "deleted");
+  if (/^(?:cc|S)$/u.test(command)) return countFeedback(count, "line", "changed");
   if (/^(?:>>|<<)$/u.test(command)) {
-    return `${pluralized(count, "line")} ${command === ">>" ? "indented" : "outdented"}`;
+    return countFeedback(count, "line", command === ">>" ? "indented" : "outdented");
   }
-  if (/^(?:J|gJ)$/u.test(command)) return `${pluralized(Math.max(2, count), "line")} joined`;
-  if (/^(?:~|g~|gu|gU|r.)$/u.test(command)) return "Text changed";
-  if (command === "<C-a>") return `Number increased by ${count}`;
-  if (command === "<C-x>") return `Number decreased by ${count}`;
-  if (/^[yY]/u.test(command)) return "Yanked";
+  if (/^(?:J|gJ)$/u.test(command)) return countFeedback(Math.max(2, count), "line", "joined");
+  if (/^(?:~|g~|gu|gU|r.)$/u.test(command)) return t("editor.textChanged");
+  if (command === "<C-a>") return t("editor.numberIncreased", { count });
+  if (command === "<C-x>") return t("editor.numberDecreased", { count });
+  if (/^[yY]/u.test(command)) return t("editor.yanked");
   const change = changedDocText(beforeDoc, afterDoc, selectionFrom);
   if (/^(?:x|X)$/u.test(command) && change.removed.length > 0) {
-    return `${pluralized(Array.from(change.removed).length, "character")} deleted`;
+    return countFeedback(Array.from(change.removed).length, "character", "deleted");
   }
   if (/^[dD]/u.test(command) && change.removed.length > 0) {
-    return `${pluralized(Array.from(change.removed).length, "character")} deleted`;
+    return countFeedback(Array.from(change.removed).length, "character", "deleted");
   }
   if (/^[cCsS]/u.test(command) && change.removed.length > 0) {
-    return `${pluralized(Array.from(change.removed).length, "character")} changed`;
+    return countFeedback(Array.from(change.removed).length, "character", "changed");
   }
   if (/^(?:p|P|gp|gP)$/u.test(command) && change.inserted.length > 0) {
     const lines = change.inserted.match(/\n/gu)?.length ?? 0;
     return lines > 0
-      ? `${pluralized(lines, "line")} put`
-      : `${pluralized(Array.from(change.inserted).length, "character")} put`;
+      ? countFeedback(lines, "line", "put")
+      : countFeedback(Array.from(change.inserted).length, "character", "put");
   }
   return null;
 }

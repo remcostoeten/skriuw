@@ -2,6 +2,7 @@ import { NodeSelection, type Selection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { glyphMarkup } from "@/shared/icons/markup";
 import { moveBlockToIndex, topLevelBlockAt } from "./commands";
+import { t } from "@/shared/i18n/translate";
 
 const GUTTER_GAP = 10;
 const GUTTER_HIT_ZONE = 56;
@@ -85,8 +86,8 @@ export function createDragHandle(
 ): DragHandleController {
   const gutter = document.createElement("div");
   gutter.className = "block-gutter";
-  const insertButton = buttonElement("Insert block below", PLUS_ICON);
-  const gripButton = gripElement("Drag to move, click for block actions");
+  const insertButton = buttonElement(t("editor.insertBlockBelow"), PLUS_ICON);
+  const gripButton = gripElement(t("editor.dragHandleHint"));
   gutter.append(insertButton, gripButton);
   const indicator = document.createElement("div");
   indicator.className = "block-drop-indicator";

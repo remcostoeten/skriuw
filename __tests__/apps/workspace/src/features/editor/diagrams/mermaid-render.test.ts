@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "vitest";
 import {
-  MERMAID_UNSUPPORTED_NOTE,
+  mermaidUnsupportedNote,
   clearMermaidRenderCache,
   detectMermaidFamily,
   hslTripletToColor,
@@ -161,7 +161,7 @@ test("animated flowcharts and state diagrams carry the reduced-motion guard", as
 
 test("bad source, unsupported families, and empty output become error results", async () => {
   const unsupported = await renderMermaidSvg("gantt\n  title x", palette, options);
-  assert.deepEqual(unsupported, { ok: false, message: MERMAID_UNSUPPORTED_NOTE });
+  assert.deepEqual(unsupported, { ok: false, message: mermaidUnsupportedNote() });
   const degenerate = await renderMermaidSvg("sequenceDiagram\n  Alice->>", palette, options);
   assert.equal(degenerate.ok, false);
   const thrown = await renderMermaidSvg("graph TD\n  A --> B", palette, options, async () => {

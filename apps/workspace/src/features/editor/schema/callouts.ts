@@ -2,6 +2,7 @@ import { InputRule } from "prosemirror-inputrules";
 import type { Node as ProseMirrorNode, NodeSpec, NodeType } from "prosemirror-model";
 import { type Command, type EditorState, Plugin, TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
+import { t } from "@/shared/i18n/translate";
 
 export type CalloutFold = "" | "+" | "-";
 
@@ -76,7 +77,9 @@ export const calloutSpec: NodeSpec = {
             type: "button",
             contenteditable: "false",
             "aria-expanded": collapsed ? "false" : "true",
-            "aria-label": `${collapsed ? "Expand" : "Collapse"} ${label} callout`,
+            "aria-label": t(collapsed ? "editor.expandCallout" : "editor.collapseCallout", {
+              label,
+            }),
             "aria-keyshortcuts": "Alt+Enter",
           },
         ] as const)
@@ -86,7 +89,7 @@ export const calloutSpec: NodeSpec = {
             class: "callout-marker",
             contenteditable: "false",
             role: "img",
-            "aria-label": `${label} callout`,
+            "aria-label": t("editor.calloutLabel", { label }),
           },
         ] as const);
     return [

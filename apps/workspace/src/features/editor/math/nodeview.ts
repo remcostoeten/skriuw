@@ -3,6 +3,7 @@ import { NodeSelection, TextSelection } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { MATH_EDIT_EVENT } from "./commands";
 import { cachedMathRender, renderMath, type MathRenderResult, type MathRenderer } from "./render";
+import { t } from "@/shared/i18n/translate";
 
 const BLOCK_RERENDER_DEBOUNCE_MS = 120;
 const INLINE_PREVIEW_DEBOUNCE_MS = 60;
@@ -112,10 +113,10 @@ export function createMathBlockNodeView(
   dom.className = "math-block";
   dom.dataset.math = "block";
   dom.setAttribute("role", "group");
-  dom.setAttribute("aria-label", "Math block");
+  dom.setAttribute("aria-label", t("editor.mathBlock"));
   const source = document.createElement("pre");
   source.className = "math-block-source";
-  source.setAttribute("aria-label", "TeX source");
+  source.setAttribute("aria-label", t("editor.texSource"));
   const contentDOM = document.createElement("code");
   source.append(contentDOM);
   const preview = document.createElement("div");
@@ -220,7 +221,7 @@ export function createMathInlineNodeView(
   dom.dataset.math = "inline";
   dom.contentEditable = "false";
   dom.setAttribute("role", "group");
-  dom.setAttribute("aria-label", "Inline math");
+  dom.setAttribute("aria-label", t("editor.inlineMath"));
   dom.setAttribute("aria-keyshortcuts", "Enter");
   const rendered = document.createElement("span");
   rendered.className = "math-inline-render";
@@ -331,15 +332,15 @@ export function createMathInlineNodeView(
     field.spellcheck = false;
     field.autocomplete = "off";
     field.value = tex();
-    field.placeholder = "TeX, e.g. x^2";
-    field.setAttribute("aria-label", "Inline math TeX");
+    field.placeholder = t("editor.texPlaceholder");
+    field.setAttribute("aria-label", t("editor.inlineMathTex"));
     const message = document.createElement("span");
     message.className = "math-error";
     message.id = `math-inline-status-${++inlineEditorSequence}`;
     message.setAttribute("role", "status");
     const hint = document.createElement("span");
     hint.className = "math-inline-hint";
-    hint.textContent = "Enter to apply";
+    hint.textContent = t("editor.enterToApply");
     field.setAttribute("aria-describedby", message.id);
     container.append(field, message, hint);
     field.addEventListener("keydown", onKeyDown);

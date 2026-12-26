@@ -13,6 +13,7 @@ import {
   isWithheld,
   resolveBlockEmbed,
 } from "./resolve";
+import { t } from "@/shared/i18n/translate";
 
 // Only addresses that leave the app are followed from an embedded copy.
 const EXTERNAL_LINK = /^(?:https?|mailto):/i;
@@ -26,11 +27,12 @@ function referenceOf(node: ProseMirrorNode): EmbedReference {
 }
 
 function notice(resolution: EmbedResolution, reference: EmbedReference): string {
-  if (resolution.status === "locked") return "This block is in a locked note.";
-  if (resolution.status === "trashed") return "The source note is in the trash.";
-  if (resolution.status === "missing-note") return `No note called "${reference.target}".`;
+  if (resolution.status === "locked") return t("editor.blockLocked");
+  if (resolution.status === "trashed") return t("editor.sourceTrashed");
+  if (resolution.status === "missing-note")
+    return t("editor.noNoteCalled", { title: reference.target });
   if (resolution.status === "missing-block") {
-    return `No block ^${reference.anchor} in "${resolution.title}".`;
+    return t("editor.noBlockIn", { anchor: reference.anchor, title: resolution.title });
   }
   return "";
 }
@@ -103,7 +105,7 @@ export function createBlockEmbedNodeView(store: RendererStore) {
       const reference = referenceOf(node);
       const title = "title" in resolution ? resolution.title : reference.target;
       header.textContent = `${title} ^${reference.anchor}`;
-      header.setAttribute("aria-label", `Open the source of the block embedded from ${title}`);
+      header.setAttribute("aria-label", t("editor.openEmbedSource", { title }));
       header.disabled = resolution.status === "missing-note" || resolution.status === "trashed";
       const key = paintKey(resolution);
       if (key === painted) return;

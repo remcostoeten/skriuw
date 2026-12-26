@@ -10,6 +10,7 @@ import {
   isDueDate,
   resolveDueExpression,
 } from "@skriuw/renderer-core/tasks/due-dates";
+import { t } from "@/shared/i18n/translate";
 
 const DUE_CHIP_CLASS = "check-item-due";
 
@@ -48,7 +49,9 @@ export function dueDateChipDom(
       role: "button",
       tabindex: "0",
       "data-due-state": dueBucket(dueDate, checked, today),
-      "aria-label": `${describeDueDate(dueDate, checked, today)}. Enter edits it, Delete clears it.`,
+      "aria-label": t("editor.dueChipLabel", {
+        description: describeDueDate(dueDate, checked, today),
+      }),
       title: describeDueDate(dueDate, checked, today),
     },
     formatDueLabel(dueDate, today),

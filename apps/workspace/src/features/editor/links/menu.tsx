@@ -13,6 +13,7 @@ import {
 import { linkTargetLabel, otherLinkTarget, type LinkTarget } from "./open";
 import { rangeMenuAnchor, type MenuAnchor } from "../menus/anchor";
 import { productSchema } from "../schema";
+import { useT } from "@/shared/i18n/use-t";
 
 /** What put the menu on screen: the caret entering a link, or the pointer over one. */
 export type LinkMenuSource = "caret" | "hover";
@@ -200,6 +201,7 @@ export function LinkMenu({
   onHoverEnd,
   containerRef,
 }: Props) {
+  const t = useT();
   const alternateTarget = otherLinkTarget(defaultTarget);
   const [draft, setDraft] = useState(state.href);
   const [focusIndex, setFocusIndex] = useState(0);
@@ -264,16 +266,16 @@ export function LinkMenu({
     },
     {
       id: "edit",
-      label: "Edit link",
-      title: "Edit link",
+      label: t("editor.editLink"),
+      title: t("editor.editLink"),
       separatorBefore: true,
       content: <PencilIcon size={13} />,
       run: onEdit,
     },
     {
       id: "unlink",
-      label: "Remove link",
-      title: "Remove link",
+      label: t("editor.removeLink"),
+      title: t("editor.removeLink"),
       content: <UnlinkIcon size={13} />,
       run: removeLink,
     },
@@ -290,7 +292,7 @@ export function LinkMenu({
       ref={containerRef}
       className="link-menu"
       role={state.editing ? "group" : "toolbar"}
-      aria-label="Link"
+      aria-label={t("editor.link")}
       aria-orientation={state.editing ? undefined : "horizontal"}
       data-below={state.below ? "true" : undefined}
       style={{ left: state.x, top: state.y }}
@@ -340,8 +342,8 @@ export function LinkMenu({
             ref={inputRef}
             className="link-menu-input"
             type="text"
-            placeholder="Paste or type a link"
-            aria-label="Link URL"
+            placeholder={t("editor.pasteLink")}
+            aria-label={t("editor.linkUrl")}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
@@ -358,8 +360,8 @@ export function LinkMenu({
           <button
             type="button"
             className="link-menu-apply"
-            title={draft.trim() ? "Apply link" : "Remove link"}
-            aria-label={draft.trim() ? "Apply link" : "Remove link"}
+            title={draft.trim() ? t("editor.applyLink") : t("editor.removeLink")}
+            aria-label={draft.trim() ? t("editor.applyLink") : t("editor.removeLink")}
             onMouseDown={(event) => {
               event.preventDefault();
               applyDraft();

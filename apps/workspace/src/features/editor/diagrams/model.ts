@@ -4,6 +4,7 @@ import {
   DIAGRAM_NODE_WIDTH,
   DIAGRAM_RANK_GAP,
 } from "./geometry";
+import { t } from "@/shared/i18n/translate";
 
 export const DIAGRAM_MODEL_VERSION = 1;
 export const MAX_DIAGRAM_NODES = 150;
@@ -150,8 +151,12 @@ function templateEdge(
 export const diagramTemplates: readonly DiagramTemplate[] = [
   {
     id: "diagram-decision",
-    label: "Decision diagram",
-    subtext: "Branch on a yes or no question",
+    get label() {
+      return t("editor.decisionDiagram");
+    },
+    get subtext() {
+      return t("editor.decisionDiagramDescription");
+    },
     aliases: ["decision", "branch", "choice", "condition", "if"],
     create: () => ({
       version: DIAGRAM_MODEL_VERSION,
@@ -173,8 +178,12 @@ export const diagramTemplates: readonly DiagramTemplate[] = [
   },
   {
     id: "diagram-topics",
-    label: "Topic map diagram",
-    subtext: "One topic with three connected ideas",
+    get label() {
+      return t("editor.topicDiagram");
+    },
+    get subtext() {
+      return t("editor.topicDiagramDescription");
+    },
     aliases: ["mindmap", "brainstorm", "topics", "hub", "fan"],
     create: () => ({
       version: DIAGRAM_MODEL_VERSION,
@@ -195,8 +204,12 @@ export const diagramTemplates: readonly DiagramTemplate[] = [
   },
   {
     id: "diagram-milestones",
-    label: "Milestones diagram",
-    subtext: "Labelled stages in a row",
+    get label() {
+      return t("editor.milestoneDiagram");
+    },
+    get subtext() {
+      return t("editor.milestoneDiagramDescription");
+    },
     aliases: ["timeline", "milestones", "roadmap", "phases", "plan"],
     create: () => ({
       version: DIAGRAM_MODEL_VERSION,
@@ -372,10 +385,9 @@ export function reflowDiagram(value: unknown): DiagramModel {
 export function parseMermaidFlowchart(source: string, previous?: DiagramModel): DiagramParseResult {
   const lines = source.replace(/\r\n/g, "\n").split("\n");
   const headerIndex = lines.findIndex((line) => /^(?:flowchart|graph)\s+/i.test(line.trim()));
-  if (headerIndex < 0)
-    return { ok: false, error: "Start with ‘flowchart LR’ or another direction." };
+  if (headerIndex < 0) return { ok: false, error: t("editor.flowchartHeaderMissing") };
   const header = /^(?:flowchart|graph)\s+(TD|TB|BT|LR|RL)\s*$/i.exec(lines[headerIndex]!.trim());
-  if (!header) return { ok: false, error: "Use TD, TB, BT, LR, or RL after ‘flowchart’." };
+  if (!header) return { ok: false, error: t("editor.flowchartDirection") };
   const nodes = new Map<string, DiagramNode>();
   const edges: DiagramEdge[] = [];
   const styles = new Map<string, { fill: string | null; stroke: string | null }>();
@@ -439,14 +451,17 @@ export function parseMermaidFlowchart(source: string, previous?: DiagramModel): 
   if (unsupportedLine !== null) {
     return {
       ok: false,
-      error: `Line ${unsupportedLine} is outside Skriuw’s editable flowchart syntax.`,
+      error: t("editor.flowchartLine", { line: unsupportedLine }),
     };
   }
-  if (nodes.size === 0) return { ok: false, error: "Add at least one diagram node." };
+  if (nodes.size === 0) return { ok: false, error: t("editor.flowchartEmpty") };
   if (nodes.size > MAX_DIAGRAM_NODES || edges.length > MAX_DIAGRAM_EDGES) {
     return {
       ok: false,
-      error: `Visual editing supports ${MAX_DIAGRAM_NODES} nodes and ${MAX_DIAGRAM_EDGES} connectors.`,
+      error: t("editor.flowchartTooLarge", {
+        nodes: MAX_DIAGRAM_NODES,
+        edges: MAX_DIAGRAM_EDGES,
+      }),
     };
   }
   for (const [id, style] of styles) {

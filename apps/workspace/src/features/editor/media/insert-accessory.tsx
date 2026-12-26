@@ -1,6 +1,7 @@
 import type { RefObject } from "react";
 import { ImageIcon } from "@/shared/icons/static";
 import { pickImageFiles } from "./image-input";
+import { useT } from "@/shared/i18n/use-t";
 
 type Props = {
   hostRef: RefObject<HTMLElement | null>;
@@ -26,6 +27,7 @@ export function deliverFilesAsPaste(target: HTMLElement, files: readonly File[])
  * adding a photo from an open note is one tap plus the system picker.
  */
 export function InsertMediaAccessory({ hostRef }: Props) {
+  const t = useT();
   function insert(): void {
     pickImageFiles((files) => {
       const editor = hostRef.current?.querySelector<HTMLElement>(".ProseMirror");
@@ -37,7 +39,7 @@ export function InsertMediaAccessory({ hostRef }: Props) {
   return (
     <button
       type="button"
-      aria-label="Insert image"
+      aria-label={t("editor.insertImage")}
       className="fixed right-3 z-40 grid size-11 place-items-center rounded-full border border-border bg-popover text-foreground shadow-md top-[calc(var(--viewport-top,0px)+var(--viewport-height,100dvh)-176px)] [:root[data-keyboard=open]_&]:top-[calc(var(--viewport-top,0px)+var(--viewport-height,100dvh)-112px)] active:scale-95"
       onPointerDown={(event) => event.preventDefault()}
       onClick={insert}

@@ -20,6 +20,7 @@ import {
   isTableCommandAvailable,
   tableCommands,
 } from "../blocks/table-commands";
+import { useT } from "@/shared/i18n/use-t";
 
 // The table commands that open a new group in the menu.
 const SEPARATED: ReadonlySet<TableCommandId> = new Set([
@@ -54,6 +55,7 @@ type Props = {
 };
 
 export function BlockContextMenu({ menu, getView, onCopyReference }: Props) {
+  const t = useT();
   const { position, triggerRef } = menu;
   const isTable = position !== null && getView()?.state.doc.nodeAt(position)?.type.name === "table";
 
@@ -91,7 +93,7 @@ export function BlockContextMenu({ menu, getView, onCopyReference }: Props) {
         {isTable ? (
           <>
             <ContextMenuSub>
-              <ContextMenuSubTrigger>Table</ContextMenuSubTrigger>
+              <ContextMenuSubTrigger>{t("editor.table")}</ContextMenuSubTrigger>
               <ContextMenuSubContent className="w-48">
                 {tableCommands.map((entry) => (
                   <Fragment key={entry.id}>
@@ -113,29 +115,29 @@ export function BlockContextMenu({ menu, getView, onCopyReference }: Props) {
           }}
         >
           <CopyIcon size={14} />
-          Copy block reference
+          {t("editor.copyBlockReference")}
         </ContextMenuItem>
         <ContextMenuItem className="gap-2" onSelect={() => runBlockCommand(duplicateBlock)}>
           <CopyIcon size={14} />
-          Duplicate
+          {t("editor.duplicate")}
         </ContextMenuItem>
         <ContextMenuItem
           className="gap-2"
           onSelect={() => runBlockCommand((target) => moveBlock(target, -1))}
         >
           <ArrowUpIcon size={14} />
-          Move up
+          {t("editor.moveUp")}
         </ContextMenuItem>
         <ContextMenuItem
           className="gap-2"
           onSelect={() => runBlockCommand((target) => moveBlock(target, 1))}
         >
           <ArrowDownIcon size={14} />
-          Move down
+          {t("editor.moveDown")}
         </ContextMenuItem>
         <ContextMenuItem className="gap-2" onSelect={() => runBlockCommand(deleteBlock)}>
           <Trash2Icon size={14} />
-          Delete
+          {t("editor.delete")}
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>

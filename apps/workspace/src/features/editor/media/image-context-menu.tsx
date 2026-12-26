@@ -9,6 +9,7 @@ import { type RefObject, useRef, useState } from "react";
 import { type ImageDialog, providedImageDialogs } from "../extensions";
 import type { EditorSession } from "../session/session";
 import { readImageAlt, renameImageNode } from "./image-actions";
+import { useT } from "@/shared/i18n/use-t";
 
 export type ImageMenuActions = {
   openMenu: (imageId: string, clientX: number, clientY: number) => void;
@@ -70,6 +71,7 @@ type Props = {
 };
 
 export function ImageContextMenu({ menu, session }: Props) {
+  const t = useT();
   const { actions, imageId, dialog, triggerRef } = menu;
   const ImageDialogs = providedImageDialogs();
   return (
@@ -81,15 +83,15 @@ export function ImageContextMenu({ menu, session }: Props) {
         <ContextMenuContent className="w-52">
           <ContextMenuItem className="gap-2" onSelect={() => imageId && actions.rename(imageId)}>
             <PencilIcon size={14} />
-            Edit name and alt text
+            {t("editor.editImage")}
           </ContextMenuItem>
           <ContextMenuItem className="gap-2" onSelect={() => imageId && actions.view(imageId)}>
             <ZoomInIcon size={14} />
-            View bigger
+            {t("editor.viewBigger")}
           </ContextMenuItem>
           <ContextMenuItem className="gap-2" onSelect={() => imageId && actions.info(imageId)}>
             <InfoIcon size={14} />
-            View info
+            {t("editor.viewInfo")}
           </ContextMenuItem>
         </ContextMenuContent>
       </ContextMenu>

@@ -8,6 +8,7 @@ import {
   TextSelection,
 } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
+import { t } from "@/shared/i18n/translate";
 
 export const footnoteRefSpec: NodeSpec = {
   inline: true,
@@ -20,7 +21,11 @@ export const footnoteRefSpec: NodeSpec = {
     const label = String(node.attrs.label);
     return [
       "sup",
-      { class: "footnote-ref", "data-footnote-ref": label, "aria-label": `Footnote ${label}` },
+      {
+        class: "footnote-ref",
+        "data-footnote-ref": label,
+        "aria-label": t("editor.footnoteLabel", { label }),
+      },
       label,
     ];
   },
@@ -51,7 +56,7 @@ export const footnoteDefSpec: NodeSpec = {
           class: "footnote-back",
           type: "button",
           contenteditable: "false",
-          "aria-label": `Back to footnote ${label} in the text`,
+          "aria-label": t("editor.footnoteBack", { label }),
           "aria-keyshortcuts": "Alt+Enter",
         },
         label,

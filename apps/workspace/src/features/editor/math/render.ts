@@ -1,4 +1,5 @@
 import { EMPTY_MATH_MACROS, type MathMacros } from "./macros";
+import { t } from "@/shared/i18n/translate";
 
 export type MathRenderResult = { ok: true; html: string } | { ok: false; message: string };
 
@@ -81,7 +82,7 @@ export function mathErrorMessage(error: unknown): string {
     .replace(/^KaTeX parse error:\s*/, "")
     .replace(/(at position \d+):[\s\S]*$/, "$1")
     .trim();
-  return message === "" ? "This TeX could not be rendered." : message;
+  return message === "" ? t("editor.texFailed") : message;
 }
 
 /**
@@ -156,8 +157,7 @@ export async function validateMathMacros(macros: MathMacros): Promise<string | n
       ...Array.from(definition.matchAll(/#([1-9])/g), (match) => Number(match[1])),
     );
     const result = await renderMath(name + "{x}".repeat(argumentCount), false, null, macros);
-    if (!result.ok)
-      return `${name}: ${result.message}. Check its TeX definition and referenced commands.`;
+    if (!result.ok) return t("editor.mathMacroCheck", { name, message: result.message });
   }
   return null;
 }

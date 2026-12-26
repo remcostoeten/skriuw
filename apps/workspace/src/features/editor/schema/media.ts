@@ -1,4 +1,5 @@
 import type { NodeSpec } from "prosemirror-model";
+import { t } from "@/shared/i18n/translate";
 
 export const mediaKinds = ["video", "audio", "file"] as const;
 
@@ -48,7 +49,7 @@ export const mediaSpec: NodeSpec = {
           "data-media-ref": refId || null,
           href: src || "#",
         },
-        title || src || "Untitled file",
+        title || src || t("editor.untitledFile"),
       ];
     }
     return [

@@ -10,6 +10,7 @@ import {
   nextOccurrence,
   resolveRecurrenceExpression,
 } from "@skriuw/renderer-core/tasks/recurrence";
+import { t } from "@/shared/i18n/translate";
 
 const REPEAT_CHIP_CLASS = "check-item-repeat";
 
@@ -44,8 +45,8 @@ export function recurrenceChipDom(recurrence: string): [string, Record<string, s
       contenteditable: "false",
       role: "button",
       tabindex: "0",
-      "aria-label": `Repeats ${recurrence}. Enter edits it, Delete stops it repeating.`,
-      title: `Repeats ${recurrence}`,
+      "aria-label": t("editor.repeatChipLabel", { recurrence }),
+      title: t("editor.repeatChipTitle", { recurrence }),
     },
     label,
   ];

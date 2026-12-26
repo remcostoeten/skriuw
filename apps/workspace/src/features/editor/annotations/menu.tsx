@@ -11,6 +11,8 @@ import { CheckIcon, PencilIcon, Trash2Icon } from "@/shared/icons/static";
 import { Tooltip } from "@skriuw/shared/ui/tooltip";
 import { rangeMenuAnchor, type MenuAnchor } from "../menus/anchor";
 import { productSchema } from "../schema/product-schema";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 
 export type AnnotationMenuState = {
   open: boolean;
@@ -169,12 +171,12 @@ export function annotationMenuAnchor(view: EditorView, from: number, to: number)
 
 function relativeTime(at: number, now: number): string {
   const seconds = Math.max(0, Math.round((now - at) / 1000));
-  if (seconds < 60) return "just now";
+  if (seconds < 60) return t("editor.justNow");
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 60) return t("editor.minutesAgo", { count: minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.round(hours / 24)}d ago`;
+  if (hours < 24) return t("editor.hoursAgo", { count: hours });
+  return t("editor.daysAgo", { count: Math.round(hours / 24) });
 }
 
 type Props = {
@@ -212,6 +214,7 @@ export function AnnotationMenu({
   onHoverEnd,
   onInteract,
 }: Props) {
+  const t = useT();
   const [draft, setDraft] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState("");
@@ -264,7 +267,7 @@ export function AnnotationMenu({
       className="annotation-menu"
       id={state.threadId ? `skriuw-annotation-${state.threadId}` : undefined}
       role={state.source === "intent" ? "dialog" : "region"}
-      aria-label={thread ? "Comment thread" : "New comment"}
+      aria-label={thread ? t("editor.commentThread") : t("editor.newComment")}
       data-below={state.below ? "true" : undefined}
       style={{ left: state.x, top: state.y }}
       onMouseEnter={onHoverStart}
@@ -284,16 +287,14 @@ export function AnnotationMenu({
     >
       {thread && state.source !== "intent" ? (
         <p className="sr-only" role="status">
-          Comment thread available. Press Tab to reply or edit comments.
+          {t("editor.threadAvailable")}
         </p>
       ) : null}
       {thread ? (
         <div className="annotation-menu-thread">
           <p className="annotation-menu-anchor">“{thread.anchorText}”</p>
           {thread.comments.length === 0 ? (
-            <p className="annotation-menu-empty">
-              Every comment here was deleted. The thread stays until you delete it.
-            </p>
+            <p className="annotation-menu-empty">{t("editor.allCommentsDeleted")}</p>
           ) : (
             <ul className="annotation-menu-comments">
               {thread.comments.map((comment: AnnotationComment) => (
@@ -303,7 +304,7 @@ export function AnnotationMenu({
                       <textarea
                         ref={editInputRef}
                         className="annotation-menu-input"
-                        aria-label="Edit comment"
+                        aria-label={t("editor.editComment")}
                         value={editDraft}
                         rows={2}
                         onChange={(event) => setEditDraft(event.target.value)}
@@ -314,10 +315,10 @@ export function AnnotationMenu({
                           }
                         }}
                       />
-                      <Tooltip label="Save comment">
+                      <Tooltip label={t("editor.saveComment")}>
                         <button
                           type="button"
-                          aria-label="Save comment"
+                          aria-label={t("editor.saveComment")}
                           onClick={() => {
                             submitEdit();
                           }}
@@ -331,10 +332,10 @@ export function AnnotationMenu({
                       <p className="annotation-menu-body">{comment.bodyMarkdown}</p>
                       <div className="annotation-menu-meta">
                         <span>{relativeTime(comment.createdAt, now)}</span>
-                        <Tooltip label="Edit comment">
+                        <Tooltip label={t("editor.editComment")}>
                           <button
                             type="button"
-                            aria-label="Edit comment"
+                            aria-label={t("editor.editComment")}
                             onClick={() => {
                               setEditingId(comment.id);
                               setEditDraft(comment.bodyMarkdown);
@@ -343,11 +344,11 @@ export function AnnotationMenu({
                             <PencilIcon size={12} />
                           </button>
                         </Tooltip>
-                        <Tooltip label="Delete comment">
+                        <Tooltip label={t("editor.deleteComment")}>
                           <button
                             type="button"
                             className="annotation-menu-destructive"
-                            aria-label="Delete comment"
+                            aria-label={t("editor.deleteComment")}
                             onClick={() => {
                               onDeleteComment(comment.id);
                             }}
@@ -370,7 +371,7 @@ export function AnnotationMenu({
                 else onResolve();
               }}
             >
-              {resolved ? "Reopen" : "Resolve"}
+              {resolved ? t("editor.reopen") : t("editor.resolve")}
             </button>
             <button
               type="button"
@@ -380,7 +381,7 @@ export function AnnotationMenu({
                 closeAndFocus();
               }}
             >
-              Delete thread
+              {t("editor.deleteThread")}
             </button>
           </div>
         </div>
@@ -390,8 +391,8 @@ export function AnnotationMenu({
           ref={inputRef}
           className="annotation-menu-input"
           rows={2}
-          placeholder={state.composing ? "Add a comment" : "Reply"}
-          aria-label={state.composing ? "New comment" : "Reply to thread"}
+          placeholder={state.composing ? t("editor.addAComment") : t("editor.reply")}
+          aria-label={state.composing ? t("editor.newComment") : t("editor.replyToThread")}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
@@ -404,8 +405,8 @@ export function AnnotationMenu({
         <button
           type="button"
           className="annotation-menu-submit"
-          title={state.composing ? "Add comment" : "Reply"}
-          aria-label={state.composing ? "Add comment" : "Reply"}
+          title={state.composing ? t("editor.addComment") : t("editor.reply")}
+          aria-label={state.composing ? t("editor.addComment") : t("editor.reply")}
           disabled={!draft.trim()}
           onClick={() => {
             submitDraft();

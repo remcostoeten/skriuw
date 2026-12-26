@@ -1,4 +1,5 @@
 import { activeEditorSession } from "./active-session";
+import { t } from "@/shared/i18n/translate";
 
 /**
  * Stands in for `@/platform/runtime/runtime` in the standalone editor bundle (see
@@ -14,7 +15,7 @@ export function isBrowserRuntime(): boolean {
 }
 
 export function requireDesktopRuntime(capability: string): void {
-  throw new Error(`${capability} needs the desktop app.`);
+  throw new Error(t("editor.needsDesktop", { capability }));
 }
 
 export function hasTauriRuntime(): boolean {

@@ -15,11 +15,14 @@ import { attachEditorEvents } from "./dom-events";
 import { createKeyDownHandler } from "./key-down";
 import { createEditorNodeViews } from "./node-views";
 import { createPasteDropHandlers } from "./paste-drop";
+import { t } from "@/shared/i18n/translate";
 
 const EDITOR_SEMANTICS = {
   role: "textbox",
   "aria-multiline": "true",
-  "aria-label": "Note body",
+  get "aria-label"() {
+    return t("editor.noteBody");
+  },
 };
 
 type Options = {

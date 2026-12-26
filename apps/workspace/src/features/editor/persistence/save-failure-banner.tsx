@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { FocusEvent } from "react";
+import { useT } from "@/shared/i18n/use-t";
 
 type Props = {
   message: string;
@@ -16,6 +17,7 @@ type Props = {
  * focus back to the surface.
  */
 export function SaveFailureBanner({ message, onRetry, getSurface }: Props) {
+  const t = useT();
   const bannerRef = useRef<HTMLDivElement | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const holdsFocusRef = useRef(false);
@@ -86,7 +88,7 @@ export function SaveFailureBanner({ message, onRetry, getSurface }: Props) {
         className="shrink-0 rounded-[var(--radius)] border border-border bg-muted/55 px-2 py-1 text-[12px] font-[560] hover:bg-muted"
         onClick={onRetry}
       >
-        Retry save
+        {t("editor.retrySave")}
       </button>
     </div>
   );
