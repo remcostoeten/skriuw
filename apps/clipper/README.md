@@ -1,6 +1,6 @@
 # Skriuw Web Clipper
 
-A browser extension that saves a page or a selection as a note in the Skriuw desktop app on the same computer, with its address and pictures. See [ADR-0099](../../docs/adr/0099-web-clipper-loopback-bridge.md) for how the two talk.
+A browser extension that saves a page or a selection as a note in the Skriuw desktop app on the same computer, with its address and pictures. See [ADR-0092](../../docs/adr/0092-web-clipper-loopback-bridge.md) for how the two talk.
 
 ## Install
 

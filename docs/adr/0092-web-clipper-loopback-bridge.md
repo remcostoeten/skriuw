@@ -1,4 +1,4 @@
-# ADR-0099: The web clipper adds notes through its own route on the loopback server
+# ADR-0092: The web clipper adds notes through its own route on the loopback server
 
 - Status: accepted
 - Date: 2026-12-26
