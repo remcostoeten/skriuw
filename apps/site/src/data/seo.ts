@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import type { DocPage } from "@/modules/docs/pages";
+import { docHref, type DocPage } from "@/modules/docs/pages";
 
 export const siteUrl = "https://skriuw.com";
 
@@ -52,7 +52,7 @@ export const homeSchema = {
  * export const metadata = docMetadata(featuresPage);
  */
 export function docMetadata(page: DocPage): Metadata {
-  const path = `/docs/${page.slug}/`;
+  const path = docHref(page);
 
   return {
     title: page.metaTitle,
@@ -74,10 +74,11 @@ export type DocSchemaOptions = {
 };
 
 export function docSchema(page: DocPage, options: DocSchemaOptions = {}) {
-  const url = `${siteUrl}/docs/${page.slug}/`;
+  const path = docHref(page);
+  const url = `${siteUrl}${path}`;
   const crumbs = [
     { name: "Skriuw", item: `${siteUrl}/` },
-    { name: "Documentation", item: `${siteUrl}/docs/` },
+    ...(path.startsWith("/docs/") ? [{ name: "Documentation", item: `${siteUrl}/docs/` }] : []),
     ...(options.section
       ? [{ name: options.section.name, item: `${siteUrl}${options.section.path}` }]
       : []),

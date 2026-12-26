@@ -6,6 +6,8 @@ export type DocPage = {
   metaTitle: string;
   description: string;
   source: string;
+  /** Canonical path when the page is not served under /docs/. */
+  href?: string;
   outlineLabels?: boolean;
   detail?: DocPage;
 };
@@ -90,7 +92,7 @@ export function findDocPage(slug: string) {
 }
 
 export function docHref(page: DocPage) {
-  return `/docs/${page.slug}/`;
+  return page.href ?? `/docs/${page.slug}/`;
 }
 
 export function docSourceUrl(page: DocPage) {

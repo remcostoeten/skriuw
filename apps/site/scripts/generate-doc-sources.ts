@@ -5,6 +5,7 @@ const siteDir = path.resolve(import.meta.dirname, "..");
 const repoDir = path.resolve(siteDir, "../..");
 const outFile = path.join(siteDir, "src/modules/docs/generated/sources.ts");
 const adrFile = /^\d{4}-[\w-]+\.md$/;
+const markdownFile = /\.md$/;
 const fixedSources = [
   "docs/FEATURES.md",
   "docs/ARCHITECTURE.md",
@@ -20,17 +21,21 @@ async function readSource(source: string) {
   return [source, await readFile(path.join(repoDir, source), "utf8")] as const;
 }
 
-async function listAdrSources() {
-  const files = await readdir(path.join(repoDir, "docs/adr"));
+async function listSources(directory: string, pattern: RegExp) {
+  const files = await readdir(path.join(repoDir, directory));
 
   return files
-    .filter((file) => adrFile.test(file))
+    .filter((file) => pattern.test(file))
     .sort()
-    .map((file) => `docs/adr/${file}`);
+    .map((file) => `${directory}/${file}`);
 }
 
 async function main() {
-  const sources = [...fixedSources, ...(await listAdrSources())];
+  const sources = [
+    ...fixedSources,
+    ...(await listSources("docs/import", markdownFile)),
+    ...(await listSources("docs/adr", adrFile)),
+  ];
   const entries = await Promise.all(sources.map(readSource));
   const body = JSON.stringify(Object.fromEntries(entries), null, 2);
 

@@ -7,7 +7,7 @@ Open the command palette and choose:
 - **Import notes from folder…** for Markdown, text, Obsidian vaults, extracted
   Notion exports, TextBundles, Joplin RAW exports, Logseq graphs, or Google Keep
   Takeout folders.
-- **Import provider export…** for ZIP, `.bear2bk`, `.enex`, Markdown, text,
+- **Import provider export or files…** for ZIP, `.bear2bk`, `.enex`, Markdown, text,
   Simplenote JSON, Standard Notes backups, or Notion CSV files.
 
 Skriuw scans the source before changing the workspace. Check the detected format,
@@ -32,6 +32,21 @@ together with durable import receipts. Re-import can skip previous matches,
 update their content and imported properties, or create copies. Receipts whose
 note was deleted are ignored, so a trashed note re-imports instead of silently
 being skipped.
+
+## Step by step guides
+
+- [Obsidian](import/obsidian.md)
+- [Notion](import/notion.md)
+- [Bear](import/bear.md)
+- [Simplenote](import/simplenote.md)
+- [Apple Notes](import/apple-notes.md)
+- [Skriuw v1](import/skriuw-v1.md)
+- [Evernote](import/evernote.md)
+- [Joplin](import/joplin.md)
+- [Google Keep](import/google-keep.md)
+- [Day One](import/day-one.md)
+- [Standard Notes](import/standard-notes.md)
+- [Logseq](import/logseq.md)
 
 ## Provider export routes
 
@@ -81,8 +96,8 @@ so copy those files into a visible folder first.
 
 In Evernote, export a notebook as `.enex` and import the file directly, or place
 several `.enex` files in one folder to get a folder per notebook. Checkboxes,
-code blocks, tables, and formatting import. Encrypted and embedded attachments
-become placeholders listed in the report.
+code blocks, tables, formatting, and images import. Encrypted content and other
+attachments become placeholders listed in the report.
 
 ### Joplin
 

@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { cn } from "@skriuw/shared/helpers/cn";
+import { card } from "@/components/frame/control";
 import {
   CardGrid,
   PageCta,
@@ -9,6 +12,7 @@ import {
 } from "@/components/page/page-shell";
 import { JsonLd } from "@/components/page/json-ld";
 import { socialImage } from "@/data/seo";
+import { importGuides } from "@/modules/docs/import-guides";
 import { docHref, importGuidePage } from "@/modules/docs/pages";
 
 export const metadata: Metadata = {
@@ -60,7 +64,7 @@ const sources = [
   },
   {
     title: "Evernote",
-    body: "Imports notebooks, checkboxes, code blocks, tables and formatting from .enex files. Encrypted content and embedded attachments become placeholders listed in the report.",
+    body: "Imports notebooks, checkboxes, code blocks, tables, formatting and images from .enex files. Encrypted content and other attachments become placeholders listed in the report.",
   },
   {
     title: "Joplin",
@@ -137,6 +141,28 @@ export default function ImportPage() {
         intro="Skriuw reads documented export formats and ordinary local files. It does not log in to another notes service or read a private application database."
       >
         <CardGrid columns={4} items={sources} />
+      </PageSection>
+
+      <PageSection
+        lead="Moving from one app?"
+        trail="Follow its guide."
+        intro="Each guide covers the export, the import and what does not come across."
+      >
+        <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
+          {importGuides.map((guide) => (
+            <li key={guide.slug} className={cn(card, "relative flex flex-col gap-2 p-5")}>
+              <h3 className="text-[15px] font-medium tracking-[-0.01em] text-ink-900">
+                <Link
+                  href={docHref(guide)}
+                  className="outline-none after:absolute after:inset-0 after:rounded-[10px] focus-visible:after:outline-2 focus-visible:after:outline-accent/60"
+                >
+                  {guide.app}
+                </Link>
+              </h3>
+              <p className="text-[14px] leading-[22px] text-ink-500">{guide.description}</p>
+            </li>
+          ))}
+        </ul>
       </PageSection>
 
       <PageSection lead="Content Skriuw can't convert safely" trail="stays as source text.">
