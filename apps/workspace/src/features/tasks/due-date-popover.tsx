@@ -3,10 +3,11 @@ import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { DateKey } from "@skriuw/renderer-core/journal/dates";
 import { dueQuickPicks, resolveDueExpression } from "@skriuw/renderer-core/tasks/due-dates";
 import { cn } from "@skriuw/shared/helpers/cn";
-import { longDate } from "@/features/journal/text";
+import { longDate } from "@/shared/i18n/dates";
 import { useT } from "@/shared/i18n/use-t";
 import { hasCoarsePointer } from "@/shared/viewport/queries";
-import { dueLabel, quickPickLabel } from "./text";
+import { quickPickLabel } from "./text";
+import { dueLabel } from "@/shared/i18n/task-text";
 
 const WIDTH = 252;
 const HEIGHT = 286;

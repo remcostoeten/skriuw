@@ -1,24 +1,8 @@
 import type { DateKey } from "@skriuw/renderer-core/journal/dates";
-import {
-  daysLate,
-  dueBucket,
-  formatDueLabel,
-  type DueQuickPick,
-} from "@skriuw/renderer-core/tasks/due-dates";
-import { parseRecurrence } from "@skriuw/renderer-core/tasks/recurrence";
+import { daysLate, type DueQuickPick } from "@skriuw/renderer-core/tasks/due-dates";
 import type { TaskGroup, TaskRow } from "@skriuw/renderer-core/tasks/rows";
-import { longDate } from "@/features/journal/text";
-import { formatLocale } from "@/shared/i18n/format";
+import { dueLabel } from "@/shared/i18n/task-text";
 import { t } from "@/shared/i18n/translate";
-
-export function dueLabel(dueDate: DateKey, today: DateKey): string {
-  return formatDueLabel(dueDate, today, {
-    today: t("tasks.today"),
-    tomorrow: t("tasks.tomorrow"),
-    yesterday: t("tasks.yesterday"),
-    locale: formatLocale("en") ?? "en",
-  });
-}
 
 /** The label a row shows for its date, as `dueText` words it in English. */
 export function rowDueText(row: TaskRow, today: DateKey): string {
@@ -26,30 +10,6 @@ export function rowDueText(row: TaskRow, today: DateKey): string {
   const late = row.done ? 0 : daysLate(row.dueDate, today);
   if (late > 0) return t("tasks.daysLate", { count: late });
   return dueLabel(row.dueDate, today);
-}
-
-export function dueDescription(dueDate: DateKey, done: boolean, today: DateKey): string {
-  const date = longDate(dueDate);
-  return dueBucket(dueDate, done, today) === "overdue"
-    ? t("tasks.overdueDue", { date })
-    : t("tasks.due", { date });
-}
-
-export function recurrenceLabel(recurrence: string): string {
-  const rule = parseRecurrence(recurrence);
-  if (rule === null) return recurrence;
-  if (rule.kind === "weekday") return t("tasks.weekdays");
-  const count = rule.count;
-  switch (rule.unit) {
-    case "day":
-      return count === 1 ? t("tasks.daily") : t("tasks.everyDays", { count });
-    case "week":
-      return count === 1 ? t("tasks.weekly") : t("tasks.everyWeeks", { count });
-    case "month":
-      return count === 1 ? t("tasks.monthly") : t("tasks.everyMonths", { count });
-    case "year":
-      return count === 1 ? t("tasks.yearly") : t("tasks.everyYears", { count });
-  }
 }
 
 export function quickPickLabel(pick: DueQuickPick): string {

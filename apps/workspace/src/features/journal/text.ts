@@ -5,8 +5,6 @@ import type {
 import {
   dayDistance,
   formatDayHeading,
-  formatListDate,
-  formatLongDate,
   formatMonthTitle,
   type DateKey,
   type MonthKey,
@@ -17,14 +15,6 @@ import { formatLocale, localDateFormat } from "@/shared/i18n/format";
 import { t } from "@/shared/i18n/translate";
 
 const monthName = localDateFormat({ month: "long" }, "en");
-
-export function longDate(key: DateKey): string {
-  return formatLongDate(key, formatLocale("en"));
-}
-
-export function listDate(key: DateKey): string {
-  return formatListDate(key, formatLocale("en"));
-}
 
 export function monthTitle(month: MonthKey): string {
   return formatMonthTitle(month, formatLocale("en"));

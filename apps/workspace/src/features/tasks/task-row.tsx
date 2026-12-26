@@ -6,7 +6,8 @@ import { useT } from "@/shared/i18n/use-t";
 import { AlignLeftIcon, FileTextIcon, RepeatIcon, SquareCheckIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { dueState, type TaskRow } from "@skriuw/renderer-core/tasks/rows";
-import { dueDescription, recurrenceLabel, rowDueText } from "./text";
+import { rowDueText } from "./text";
+import { dueDescription, recurrenceLabel } from "@/shared/i18n/task-text";
 
 export type TaskRowActions = {
   toggle: (id: string) => void;
@@ -83,7 +84,7 @@ function TaskMeta({ row, showSource, actions }: Pick<Props, "row" | "showSource"
         data-task-source=""
         data-compact-control=""
         className="inline-flex max-w-[260px] cursor-pointer items-center gap-1 rounded border-0 bg-transparent p-0 text-theme-secondary transition-colors duration-150 hover:text-foreground"
-        title={t("tasks.openAtTask", { title: row.noteTitle })}
+        title={t("tasks.openAtTask", { title: row.noteTitle ?? "" })}
         onClick={(event) => {
           event.stopPropagation();
           actions.openSource(row.id);

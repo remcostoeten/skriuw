@@ -1,7 +1,7 @@
 import type { KeyboardEvent } from "react";
 import type { DateKey } from "@skriuw/renderer-core/journal/dates";
 import { useT } from "@/shared/i18n/use-t";
-import { longDate } from "../text";
+import { longDate } from "@/shared/i18n/dates";
 
 type Props = {
   dateKey: DateKey;

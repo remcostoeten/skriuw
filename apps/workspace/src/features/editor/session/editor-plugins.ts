@@ -26,7 +26,7 @@ export function assembleEditorPlugins(session: EditorSession, vimHost: VimHost):
       scrollContainer: () => session.scrollHost,
     }),
     createFocusDimPlugin(() => dimsFocusParagraphs(store.getState().settings)),
-    ...(navigator.vendor.startsWith("Apple") ? [createNativeCaretPlugin()] : []),
+    ...(navigator.vendor?.startsWith("Apple") ? [createNativeCaretPlugin()] : []),
     createLineNumbersPlugin({
       enabled: () => showsEditorLineNumbers(store.getState().settings),
       firstNumber: () => {

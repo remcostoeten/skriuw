@@ -8,7 +8,7 @@ import {
 } from "../references/panel-model";
 import { referenceKey, type ReferenceKind } from "@skriuw/renderer-core/references/types";
 import { currentLanguage, t } from "@/shared/i18n/translate";
-import { listDate } from "@/features/journal/text";
+import { listDate } from "@/shared/i18n/dates";
 
 export type RelationshipNote = {
   noteId: string;

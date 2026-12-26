@@ -596,7 +596,7 @@ describe("public sync validation and ordered-log integration", () => {
         expect(consoleText).not.toContain(secret);
       }
       for (const call of [...warn.mock.calls, ...error.mock.calls]) {
-        const entry = JSON.parse(String(call[0])) as Record<string, unknown>;
+        const entry = call[0] as Record<string, unknown>;
         expect(Object.keys(entry).sort()).toEqual(
           expect.arrayContaining(["code", "event", "method", "route", "status"]),
         );

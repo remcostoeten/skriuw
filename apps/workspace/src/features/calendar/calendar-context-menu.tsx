@@ -6,7 +6,7 @@ import { formatClock, snapMinute } from "@skriuw/renderer-core/calendar/layout";
 import { occurrenceDays } from "@skriuw/renderer-core/calendar/ranges";
 import { isDateKey, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
-import { listDate } from "@/features/journal/text";
+import { listDate } from "@/shared/i18n/dates";
 import { t } from "@/shared/i18n/translate";
 import { useT } from "@/shared/i18n/use-t";
 import {

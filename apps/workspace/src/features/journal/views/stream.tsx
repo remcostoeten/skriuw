@@ -25,7 +25,8 @@ import { MOOD_LEVELS, type MoodLevel } from "@skriuw/renderer-core/journal/moods
 import { MOOD_OPTIONS } from "../model";
 import { type JournalEntry } from "@skriuw/renderer-core/journal/entries";
 import { openJournalDay } from "../navigation";
-import { dayCount, dayHeading, entryCount, longDate, monthTitle, wordCountText } from "../text";
+import { dayCount, dayHeading, entryCount, monthTitle, wordCountText } from "../text";
+import { longDate } from "@/shared/i18n/dates";
 import { FindField, useFind } from "./find";
 import { useEntries, useRecalled, useTotals } from "./hooks";
 import { MoodDot, quietButton, shortDate, type JournalViewProps } from "./parts";

@@ -29,11 +29,11 @@ import {
   dayCount,
   dayHeading,
   entryCount,
-  longDate,
   monthTitle,
   weekdayLabels,
   wordCountText,
 } from "../text";
+import { longDate } from "@/shared/i18n/dates";
 import { FindField, useFind } from "./find";
 import { useEntries, useRecalled, useScrollTopOn, useTotals } from "./hooks";
 import { boardDays, monthShowing } from "./month-days";

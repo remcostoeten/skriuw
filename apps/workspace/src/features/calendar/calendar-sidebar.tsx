@@ -11,7 +11,7 @@ import { sameJournalEntries, selectJournalEntries } from "@skriuw/renderer-core/
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { useTotals } from "@/features/journal/bodies";
 import { JournalCalendar } from "@/features/journal/calendar";
-import { listDate } from "@/features/journal/text";
+import { listDate } from "@/shared/i18n/dates";
 import { useT } from "@/shared/i18n/use-t";
 import { useToday } from "@/shared/format/use-today";
 import { CalendarDaysIcon, CalendarIcon, ClockIcon, PlusIcon } from "@/shared/icons/static";

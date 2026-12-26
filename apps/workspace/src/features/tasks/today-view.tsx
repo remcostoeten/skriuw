@@ -6,7 +6,7 @@ import {
   type TaskRow,
 } from "@skriuw/renderer-core/tasks/rows";
 import { cn } from "@skriuw/shared/helpers/cn";
-import { longDate } from "@/features/journal/text";
+import { longDate } from "@/shared/i18n/dates";
 import { localDateFormat } from "@/shared/i18n/format";
 import { t } from "@/shared/i18n/translate";
 import { useT } from "@/shared/i18n/use-t";

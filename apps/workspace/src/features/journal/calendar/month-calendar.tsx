@@ -3,7 +3,8 @@ import type { KeyboardEvent } from "react";
 import { t } from "@/shared/i18n/translate";
 import { useT } from "@/shared/i18n/use-t";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/shared/icons/static";
-import { longDate, monthTitle, weekdayLabels } from "../text";
+import { monthTitle, weekdayLabels } from "../text";
+import { longDate } from "@/shared/i18n/dates";
 import {
   calendarKeyMove,
   monthGrid,

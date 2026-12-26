@@ -11,7 +11,7 @@ import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/t
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { isDueDate } from "@skriuw/renderer-core/tasks/due-dates";
 import { DEFAULT_REMINDER_TIME, isReminderTime } from "@skriuw/renderer-core/tasks/reminders";
-import { longDate } from "@/features/journal/text";
+import { longDate } from "@/shared/i18n/dates";
 import { localDateFormat } from "@/shared/i18n/format";
 import { t } from "@/shared/i18n/translate";
 import { useT } from "@/shared/i18n/use-t";
@@ -41,7 +41,7 @@ import type { TaskFieldPatch } from "./operations";
 import type { TaskOverlay } from "@skriuw/renderer-core/tasks/rows";
 import { isTypingTarget } from "./keyboard";
 import { CheckMark } from "./task-row";
-import { dueLabel, recurrenceLabel } from "./text";
+import { dueLabel, recurrenceLabel } from "@/shared/i18n/task-text";
 import {
   findCheckItem,
   recurrenceOf,

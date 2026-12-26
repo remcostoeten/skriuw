@@ -5,7 +5,7 @@ import type { EditorView } from "prosemirror-view";
 import { todayKey, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import { dueBucket, isDueDate, resolveDueExpression } from "@skriuw/renderer-core/tasks/due-dates";
 import { t } from "@/shared/i18n/translate";
-import { dueDescription, dueLabel } from "@/features/tasks/text";
+import { dueDescription, dueLabel } from "@/shared/i18n/task-text";
 
 const DUE_CHIP_CLASS = "check-item-due";
 

@@ -3,7 +3,7 @@ import { useT } from "@/shared/i18n/use-t";
 import { useState, type ReactNode } from "react";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { todayKey } from "@skriuw/renderer-core/journal/dates";
-import { dueLabel } from "@/features/tasks/text";
+import { dueLabel } from "@/shared/i18n/task-text";
 import { showsToasts } from "@/features/settings/settings-model";
 import { trashSubtree } from "@/features/notes/operations";
 import type { NoteTarget } from "@/features/editor/note-target";

@@ -4,7 +4,7 @@ import type { EventMention } from "@skriuw/renderer-core/references/calendar-men
 import { eventMentionSources } from "@skriuw/renderer-core/references/calendar-references";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
-import { longDate } from "@/features/journal/text";
+import { longDate } from "@/shared/i18n/dates";
 import { activateReference } from "@/features/references/shell";
 import { CalendarIcon, FileTextIcon } from "@/shared/icons/static";
 import { t } from "@/shared/i18n/translate";

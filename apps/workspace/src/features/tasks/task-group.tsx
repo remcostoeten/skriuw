@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { parseDateKey, shiftDay, type DateKey } from "@skriuw/renderer-core/journal/dates";
-import { longDate } from "@/features/journal/text";
+import { longDate } from "@/shared/i18n/dates";
 import { localDateFormat } from "@/shared/i18n/format";
 import { useT } from "@/shared/i18n/use-t";
 import { cn } from "@skriuw/shared/helpers/cn";
@@ -16,7 +16,7 @@ import {
   type TaskRow,
 } from "@skriuw/renderer-core/tasks/rows";
 import { TaskListItem, type TaskRowActions } from "./task-row";
-import { dueLabel } from "./text";
+import { dueLabel } from "@/shared/i18n/task-text";
 
 export type TaskGroupActions = {
   moveOverdueToToday: () => void;

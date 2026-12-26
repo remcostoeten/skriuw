@@ -17,7 +17,7 @@ import { InlineConfirm } from "@/shared/ui/inline-confirm";
 import { deleteJournalEntry, ensureJournalEntry, setJournalMood } from "../actions";
 import { MOOD_LEVELS, type MoodLevel } from "@skriuw/renderer-core/journal/moods";
 import { MOOD_OPTIONS } from "../model";
-import { longDate } from "../text";
+import { longDate } from "@/shared/i18n/dates";
 import { useEntry } from "../views/hooks";
 import { MoodDot, iconButton, quietButton } from "../views/parts";
 import { WordGoalControl } from "./word-goal-control";

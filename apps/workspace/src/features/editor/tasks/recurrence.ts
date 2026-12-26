@@ -10,7 +10,7 @@ import {
   resolveRecurrenceExpression,
 } from "@skriuw/renderer-core/tasks/recurrence";
 import { t } from "@/shared/i18n/translate";
-import { recurrenceLabel } from "@/features/tasks/text";
+import { recurrenceLabel } from "@/shared/i18n/task-text";
 
 const REPEAT_CHIP_CLASS = "check-item-repeat";
 

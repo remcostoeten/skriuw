@@ -3,7 +3,7 @@ import { localDateFormat } from "@/shared/i18n/format";
 import { t } from "@/shared/i18n/translate";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { MOOD_OPTIONS } from "../model";
-import { longDate } from "../text";
+import { longDate } from "@/shared/i18n/dates";
 import { type JournalEntry } from "@skriuw/renderer-core/journal/entries";
 import { type MoodLevel } from "@skriuw/renderer-core/journal/moods";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";

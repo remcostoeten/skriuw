@@ -15,7 +15,8 @@ import {
 } from "@skriuw/renderer-core/journal/date-expressions";
 import { todayKey, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import { onJournalGoToDate, openJournalDay } from "../navigation";
-import { dateProblemText, dateSuggestionDescription, longDate } from "../text";
+import { dateProblemText, dateSuggestionDescription } from "../text";
+import { longDate } from "@/shared/i18n/dates";
 
 type HostProps = {
   selectedKey: DateKey;

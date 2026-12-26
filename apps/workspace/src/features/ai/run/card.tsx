@@ -24,7 +24,7 @@ import {
 import { diagramResultParts, diagramResultText } from "@/features/ai/actions/diagram-repair";
 import type { AiEditorAction } from "@/features/ai/actions/catalog";
 import { todayKey } from "@skriuw/renderer-core/journal/dates";
-import { dueLabel, recurrenceLabel } from "@/features/tasks/text";
+import { dueLabel, recurrenceLabel } from "@/shared/i18n/task-text";
 import {
   appendTagPlanTransaction,
   appendTaskPlanTransaction,

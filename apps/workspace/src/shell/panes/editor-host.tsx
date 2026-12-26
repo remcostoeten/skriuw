@@ -35,7 +35,7 @@ function selectTypewriterScrolling(state: RendererState): boolean {
 export const EditorHost = memo(function EditorHost({
   store,
   selectNoteId = selectStoreActiveNote,
-  emptyMessage = t("shell.selectNote"),
+  emptyMessage,
 }: Props) {
   const t = useT();
   const selectRawMode = useMemo(
@@ -115,7 +115,7 @@ export const EditorHost = memo(function EditorHost({
             colors={EMPTY_STATE_COLORS}
             illustration={<IconStack icon={<WaypointsIcon />} />}
             title={t("shell.noNoteSelected")}
-            description={emptyMessage}
+            description={emptyMessage ?? t("shell.selectNote")}
             className="max-w-md"
           />
         </div>

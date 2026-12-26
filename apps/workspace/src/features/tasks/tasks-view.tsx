@@ -8,7 +8,7 @@ import { shiftDay, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { requestBlockReveal } from "@/features/editor/reveal-controller";
-import { longDate } from "@/features/journal/text";
+import { longDate } from "@/shared/i18n/dates";
 import { t } from "@/shared/i18n/translate";
 import { useT } from "@/shared/i18n/use-t";
 import { activateReference } from "@/features/references/shell";

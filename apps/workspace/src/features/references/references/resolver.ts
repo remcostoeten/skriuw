@@ -3,7 +3,7 @@ import { isDateKey } from "@skriuw/renderer-core/journal/dates";
 import type { MentionKind } from "@skriuw/renderer-core/references/calendar-mentions";
 import { eventMentionSource } from "./event-source";
 import { t } from "@/shared/i18n/translate";
-import { longDate } from "@/features/journal/text";
+import { longDate } from "@/shared/i18n/dates";
 
 export type CalendarMentions = "open" | "inert";
 

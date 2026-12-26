@@ -32,7 +32,8 @@ import {
 import { JournalCalendar } from "./month-calendar";
 import { sameDateKeySet, selectEntryDateKeys } from "@skriuw/renderer-core/journal/entries";
 import { openJournalToday } from "../navigation";
-import { listDate, longDate, monthTitle, weekdayLabels } from "../text";
+import { monthTitle, weekdayLabels } from "../text";
+import { listDate, longDate } from "@/shared/i18n/dates";
 
 type Props = {
   store: RendererStore;
