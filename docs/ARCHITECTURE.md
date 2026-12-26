@@ -347,7 +347,7 @@ Each architecture decision record (ADR) explains why one part of the system work
 - [ADR-0084: documents and audio are stored like images and video](adr/0084-note-attachments.md)
 - [ADR-0085: recordings are attachments, transcribed on request](adr/0085-audio-notes.md)
 - [ADR-0086: the first run ends in the user's own first note](adr/0086-first-run-path.md)
-- [ADR-0108: block references are Obsidian block ids and read-only embeds](adr/0108-block-references-and-transclusion.md)
+- [ADR-0087: block references are Obsidian block ids and read-only embeds](adr/0087-block-references-and-transclusion.md)
 
 Personal templates are ordinary notes used as sources. Saved searches, and which notes count as templates, are stored in bounded workspace preferences. See [ADR-0038](adr/0038-personal-template-and-search-preferences.md).
 

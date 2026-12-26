@@ -1,4 +1,4 @@
-# ADR-0108: Block references are Obsidian block ids and read-only embeds
+# ADR-0087: Block references are Obsidian block ids and read-only embeds
 
 - Status: accepted
 - Date: 2026-12-26
