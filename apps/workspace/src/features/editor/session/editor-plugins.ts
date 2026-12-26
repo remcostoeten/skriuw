@@ -6,6 +6,7 @@ import {
 import type { Plugin } from "prosemirror-state";
 import { providedPlugins } from "../extensions";
 import { createFocusDimPlugin } from "../focus/dim";
+import { createNativeCaretPlugin } from "../focus/native-caret";
 import { createTypewriterPlugin } from "../focus/typewriter-scroll";
 import { createLineNumbersPlugin } from "../line-numbers/gutter";
 import { linesBefore } from "../line-numbers/model";
@@ -25,6 +26,7 @@ export function assembleEditorPlugins(session: EditorSession, vimHost: VimHost):
       scrollContainer: () => session.scrollHost,
     }),
     createFocusDimPlugin(() => dimsFocusParagraphs(store.getState().settings)),
+    ...(navigator.vendor.startsWith("Apple") ? [createNativeCaretPlugin()] : []),
     createLineNumbersPlugin({
       enabled: () => showsEditorLineNumbers(store.getState().settings),
       firstNumber: () => {
