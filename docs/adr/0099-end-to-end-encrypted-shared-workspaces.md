@@ -1,4 +1,4 @@
-# ADR-0106: A shared workspace is its own end-to-end encrypted log
+# ADR-0099: A shared workspace is its own end-to-end encrypted log
 
 - Status: proposed
 - Date: 2026-12-26

@@ -1,4 +1,4 @@
-# ADR-0107: A public extension renders one kind of fenced block in a sandbox
+# ADR-0100: A public extension renders one kind of fenced block in a sandbox
 
 - Status: proposed
 - Date: 2026-12-26

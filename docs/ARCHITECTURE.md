@@ -358,9 +358,9 @@ Each architecture decision record (ADR) explains why one part of the system work
 - [ADR-0095: the web app has a content policy, and cloud hosts are named](adr/0095-content-policy-and-trusted-cloud-hosts.md)
 - [ADR-0096: Worker logs carry names and codes, never identifiers](adr/0096-worker-logs-without-identifiers.md)
 - [ADR-0097: attribute the note-switch path before changing it](adr/0097-cold-revisit-and-navigation-budgets.md)
-- [ADR-0105: projection reads stay on the storage queue's one connection](adr/0105-projection-reads-stay-on-one-connection.md)
-- [ADR-0106: a shared workspace is its own end-to-end encrypted log](adr/0106-end-to-end-encrypted-shared-workspaces.md)
-- [ADR-0107: a public extension renders one kind of fenced block in a sandbox](adr/0107-public-editor-extension-api.md)
+- [ADR-0098: projection reads stay on the storage queue's one connection](adr/0098-projection-reads-stay-on-one-connection.md)
+- [ADR-0099: a shared workspace is its own end-to-end encrypted log](adr/0099-end-to-end-encrypted-shared-workspaces.md)
+- [ADR-0100: a public extension renders one kind of fenced block in a sandbox](adr/0100-public-editor-extension-api.md)
 
 Personal templates are ordinary notes used as sources. Saved searches, and which notes count as templates, are stored in bounded workspace preferences. See [ADR-0038](adr/0038-personal-template-and-search-preferences.md).
 

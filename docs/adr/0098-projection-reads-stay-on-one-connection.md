@@ -1,4 +1,4 @@
-# ADR-0105: Projection reads stay on the storage queue's one connection
+# ADR-0098: Projection reads stay on the storage queue's one connection
 
 - Status: accepted
 - Date: 2026-12-26
