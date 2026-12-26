@@ -4,7 +4,13 @@ import { cpus, freemem, hostname, platform, release, totalmem } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { budgetStatus, failedBudgets, gateFailures } from "./budgets.ts";
+import {
+  browsersFor,
+  budgetStatus,
+  failedBudgets,
+  gateFailures,
+  highRefreshCheck,
+} from "./budgets.ts";
 import { launchChromeDriver, launchWebKitDriver, sleep } from "./browser-drivers.mjs";
 import { scenarioTrace, summarizeTraceEvents, traceSummary } from "./trace.mjs";
 
@@ -18,16 +24,20 @@ const { values: options } = parseArgs({
     output: { type: "string", default: defaultOutput },
     headed: { type: "boolean", default: false },
     browser: { type: "string", default: "chrome" },
+    refresh: { type: "string", default: "60" },
     content: { type: "string", default: "varied" },
     context: { type: "string", multiple: true },
     gate: { type: "string", default: "all" },
   },
 });
 const output = resolve(root, options.output);
-const headed = options.headed;
-if (!["chrome", "webkit"].includes(options.browser)) {
-  throw new Error(`--browser must be chrome or webkit, got ${options.browser}`);
+const browsers = browsersFor(options.browser);
+if (!["60", "120"].includes(options.refresh)) {
+  throw new Error(`--refresh must be 60 or 120, got ${options.refresh}`);
 }
+const highRefresh = options.refresh === "120";
+// Headless Chrome and Xvfb draw at 60 Hz, so 120 Hz needs a window on a real display.
+const headed = options.headed || highRefresh;
 if (!["varied", "plain"].includes(options.content)) {
   throw new Error(`--content must be varied or plain, got ${options.content}`);
 }
@@ -233,9 +243,9 @@ async function runScenarios(driver) {
   return { ...scenarios, trace: traceEvents === null ? null : scenarioTrace(traceEvents) };
 }
 
-async function runContext(context) {
+async function runContext(context, browser) {
   const driver =
-    options.browser === "webkit"
+    browser === "webkit"
       ? await launchWebKitDriver({ headed })
       : await launchChromeDriver({ headed });
   try {
@@ -251,6 +261,7 @@ async function runContext(context) {
     }
     await driver.evaluate(`${harness}.destroy()`);
     const correctness = [
+      ...(highRefresh ? [highRefreshCheck(result.estimatedFrameMs)] : []),
       ...result.correctness,
       ...scenarios.correctness,
       {
@@ -331,6 +342,11 @@ function reportRecord(context, record) {
   process.stdout.write(
     `${context.fixture}/${context.blocks} (${record.browserName}, ${record.fixture.content} content v${record.fixture.contentVersion}): swap P95=${swap.p95Ms.toFixed(2)} ms max=${swap.maxMs.toFixed(2)} ms, dropped=${record.keyboardSwitches.droppedFrames}\n`,
   );
+  const gaps = record.keyboardSwitches.summary.frameGaps;
+  const misses = record.keyboardSwitches.frameMisses;
+  process.stdout.write(
+    `  INFO frame time over keyboard switches: P50 ${formatMs(gaps.p50Ms)}, P95 ${formatMs(gaps.p95Ms)}, max ${formatMs(gaps.maxMs)}; display frame ${formatMs(record.estimatedFrameMs)}; misses at 60 Hz ${misses.at60Hz}, at 120 Hz ${misses.at120Hz}\n`,
+  );
   for (const [name, passed] of Object.entries(record.budgets)) {
     const verdict = passed === null ? "N/A" : passed ? "PASS" : "FAIL";
     process.stdout.write(`  ${verdict} ${name}\n`);
@@ -377,11 +393,15 @@ let failures = [];
 try {
   await waitForServer();
   const records = [];
-  for (const context of contexts) {
-    const record = await runContext(context);
-    record.budgets = budgetStatus(record);
-    records.push(record);
-    reportRecord(context, record);
+  const labels = [];
+  for (const browser of browsers) {
+    for (const context of contexts) {
+      const record = await runContext(context, browser);
+      record.budgets = budgetStatus(record);
+      records.push(record);
+      labels.push(`${browser} ${context.fixture}/${context.blocks}`);
+      reportRecord(context, record);
+    }
   }
   const git = await run("git", ["rev-parse", "HEAD"], { capture: true });
   const cpu = cpus()[0];
@@ -389,7 +409,7 @@ try {
     schemaVersion: 2,
     measuredAt: new Date().toISOString(),
     revision: git.stdout.trim(),
-    command: `node apps/workspace/performance/run.mjs --browser ${options.browser} --content ${options.content}${headed ? " --headed" : ""} --context ${contexts.map((context) => `${context.fixture}/${context.blocks}`).join(",")} --output ${output}`,
+    command: `node apps/workspace/performance/run.mjs --browser ${options.browser} --refresh ${options.refresh} --content ${options.content}${headed ? " --headed" : ""} --context ${contexts.map((context) => `${context.fixture}/${context.blocks}`).join(",")} --output ${output}`,
     machine: {
       hostname: hostname(),
       platform: platform(),
@@ -400,6 +420,7 @@ try {
       freeMemoryBytesAtStart: freemem(),
       node: process.version,
       browser: options.browser,
+      refreshHz: Number(options.refresh),
       browserBinary: records[0]?.browserBinary ?? null,
     },
     records,
@@ -408,15 +429,13 @@ try {
   await writeFile(output, `${JSON.stringify(result, null, 2)}\n`);
   process.stdout.write(`raw product renderer samples: ${output}\n`);
   const missed = records.flatMap((record, index) =>
-    failedBudgets(record.budgets).map(
-      (name) => `${contexts[index].fixture}/${contexts[index].blocks}: ${name}`,
-    ),
+    failedBudgets(record.budgets).map((name) => `${labels[index]}: ${name}`),
   );
   if (options.gate !== "all" && missed.length > 0) {
     process.stdout.write(`timing budgets missed, not gated here:\n${missed.join("\n")}\n`);
   }
   failures = records.flatMap((record, index) => {
-    const label = `${contexts[index].fixture}/${contexts[index].blocks}`;
+    const label = labels[index];
     if (options.gate === "none") {
       return [];
     }

@@ -149,3 +149,37 @@ export function gateFailures(record: BudgetRecord): string[] {
 export function framesOver(gapsMs: readonly number[], frameMs: number): number {
   return gapsMs.filter((gap) => gap > frameMs * 1.5).length;
 }
+
+export type BrowserName = "chrome" | "webkit";
+
+/**
+ * @name browsersFor
+ * @description The engines one harness invocation measures. Chrome is the
+ * reference browser and WebKitGTK is what ships on Linux.
+ * @example
+ * browsersFor("both"); // ["chrome", "webkit"]
+ */
+export function browsersFor(option: string): BrowserName[] {
+  if (option === "both") return ["chrome", "webkit"];
+  if (option === "chrome" || option === "webkit") return [option];
+  throw new Error(`--browser must be chrome, webkit or both, got ${option}`);
+}
+
+/**
+ * @name highRefreshCheck
+ * @description Fails a 120 Hz run whose browser did not draw at that rate, so
+ * 60 Hz samples are never reported as 120 Hz results.
+ * @example
+ * record.correctness.push(highRefreshCheck(record.estimatedFrameMs));
+ */
+export function highRefreshCheck(estimatedFrameMs: number): {
+  name: string;
+  pass: boolean;
+  detail: string;
+} {
+  return {
+    name: "display-refresh-is-at-least-120hz",
+    pass: estimatedFrameMs <= highRefreshFrameLimitMs,
+    detail: `frames arrived every ${estimatedFrameMs.toFixed(2)} ms, at most ${highRefreshFrameLimitMs} ms is 120 Hz`,
+  };
+}

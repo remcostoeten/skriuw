@@ -5,13 +5,15 @@ Measures the production workspace renderer against [the performance contract](..
 ```bash
 node apps/workspace/performance/run.mjs
 node apps/workspace/performance/run.mjs --browser webkit --context wide-1000/50
+node apps/workspace/performance/run.mjs --browser both --refresh 120
 node apps/workspace/performance/run.mjs --content plain --output docs/benchmarks/raw/<name>.json
 ```
 
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `--gate all\|deterministic\|none` | `all` | What makes the run exit 1: every budget, only the ones independent of machine speed (CI), or nothing |
-| `--browser chrome\|webkit` | `chrome` | Chrome over the DevTools protocol, or the system WebKitGTK over WebKitWebDriver |
+| `--browser chrome\|webkit\|both` | `chrome` | Chrome over the DevTools protocol, the system WebKitGTK over WebKitWebDriver, or one after the other into the same output |
+| `--refresh 60\|120` | `60` | `120` opens a window on the current display and fails the run unless frames arrive at least that fast |
 | `--content varied\|plain` | `varied` | Fixture content version, see below |
 | `--context <fixture>/<blocks>` | all four | Repeatable or comma separated, for example `wide-1000/50,wide-5000/2000` |
 | `--headed` | off | Show the browser window instead of running headless or on Xvfb |
@@ -74,3 +76,13 @@ WebKitGTK lacks some of what Chrome provides, so these are N/A there:
 | Native wheel scrolling | WebKitGTK's WebDriver wheel action fires a trusted `wheel` event but does not scroll | The scroll scenario calls `scrollBy` on the editor once per frame instead, and records `input: "scrollBy"` |
 
 Frame gaps, keystroke to paint, dispatch timing, editor swap timing, React commits, bridge calls and every correctness check work in both browsers. Xvfb has no vsync, so WebKit frame timing on Xvfb follows WebKit's own 60 Hz timer.
+
+## 120 Hz
+
+Headless Chrome and Xvfb draw at 60 Hz, so a 120 Hz run needs a desktop session
+whose display refreshes at 120 Hz or more, left in the foreground while it runs.
+`--refresh 120` opens the window itself. Each record then carries a
+`display-refresh-is-at-least-120hz` check, and the report prints the frame-time
+percentiles over the keyboard switches with the number of missed frames at both
+rates. The `hundredSwitchesNoFrameMissAt120Hz` budget is judged only at this
+rate.
