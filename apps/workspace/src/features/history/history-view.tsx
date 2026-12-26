@@ -9,6 +9,7 @@ import { EmptyState } from "@/shared/empty-state/empty-state";
 import { ActivityIllustration } from "@/shared/empty-state/illustrations";
 import { ChevronLeftIcon } from "@/shared/icons/static";
 import { formatRelativeTime } from "@/shared/format/relative-time";
+import { useT } from "@/shared/i18n/use-t";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { WindowControlsSlot } from "@/shared/ui/window-controls-slot";
@@ -26,6 +27,7 @@ function selectSourceNodes(state: RendererState) {
 }
 
 export function HistoryView({ store }: Props) {
+  const t = useT();
   const noteId = useRouteFocus();
   const requestedVersionId = useRouteHistoryVersion();
   const sourceNodes = useRendererSelector(store, selectSourceNodes);
@@ -38,7 +40,7 @@ export function HistoryView({ store }: Props) {
     useCallback((state: RendererState) => noteId !== null && isNoteSealed(state, noteId), [noteId]),
   );
   const versions = useMemo(() => projectVersionList(headers), [headers]);
-  const title = noteId === null ? null : (sourceNodes.get(noteId)?.title ?? "Untitled");
+  const title = noteId === null ? null : (sourceNodes.get(noteId)?.title ?? t("history.untitled"));
   const latest = versions[0];
 
   function backToNote(): void {
@@ -68,26 +70,29 @@ export function HistoryView({ store }: Props) {
           )}
         >
           <ChevronLeftIcon size={15} />
-          Back to note
+          {t("history.backToNote")}
         </button>
         <span aria-hidden className="h-4 w-px shrink-0 bg-theme-divider" />
         <h1
           id="history-title"
           className="m-0 flex min-w-0 items-baseline gap-2 text-[15px] font-medium tracking-[-0.01em] text-foreground"
         >
-          <span className="truncate">{title ?? "Version history"}</span>
+          <span className="truncate">{title ?? t("history.versionHistory")}</span>
           {title !== null && (
             <span className="shrink-0 text-[12.5px] font-normal tracking-normal text-theme-secondary">
-              History
+              {t("history.history")}
             </span>
           )}
         </h1>
         <p className="m-0 min-w-0 flex-1 truncate text-[12.5px] tabular-nums text-theme-dim max-[720px]:hidden">
           {latest
-            ? `${versions.length} ${versions.length === 1 ? "revision" : "revisions"}, latest ${formatRelativeTime(latest.createdAt)}`
+            ? t("history.revisionsLatest", {
+                count: versions.length,
+                time: formatRelativeTime(latest.createdAt),
+              })
             : sealed
-              ? "Locked"
-              : "No revisions yet"}
+              ? t("history.locked")
+              : t("history.noRevisionsYet")}
         </p>
         <WindowControlsSlot className="ml-auto" />
       </header>
@@ -106,12 +111,8 @@ export function HistoryView({ store }: Props) {
           <EmptyState
             colors={EMPTY_STATE_COLORS}
             illustration={<ActivityIllustration />}
-            title={sealed ? "This note is locked" : "No revisions yet"}
-            description={
-              sealed
-                ? "Unlock it to see its history."
-                : "Skriuw captures a revision after each pause in typing. Keep writing and the first one shows up here, ready to compare or restore."
-            }
+            title={sealed ? t("history.noteIsLocked") : t("history.noRevisionsYet")}
+            description={sealed ? t("history.unlockDescription") : t("history.captureDescription")}
           />
         </div>
       )}

@@ -4,8 +4,11 @@ import type { CalendarViewName } from "@skriuw/renderer-core/calendar/route";
 import type { EventRepeat, PasteTarget } from "@skriuw/renderer-core/calendar/editing";
 import { formatClock, snapMinute } from "@skriuw/renderer-core/calendar/layout";
 import { occurrenceDays } from "@skriuw/renderer-core/calendar/ranges";
-import { formatListDate, isDateKey, type DateKey } from "@skriuw/renderer-core/journal/dates";
+import { isDateKey, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
+import { listDate } from "@/features/journal/text";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import {
   ArrowRightIcon,
   CalendarDaysIcon,
@@ -68,18 +71,63 @@ type Props = {
 };
 
 const REPEAT_CHOICES: readonly { repeat: Exclude<EventRepeat, "custom">; label: string }[] = [
-  { repeat: "none", label: "Does not repeat" },
-  { repeat: "daily", label: "Daily" },
-  { repeat: "weekly", label: "Weekly" },
-  { repeat: "monthly", label: "Monthly" },
-  { repeat: "yearly", label: "Yearly" },
+  {
+    repeat: "none",
+    get label() {
+      return t("calendar.doesNotRepeat");
+    },
+  },
+  {
+    repeat: "daily",
+    get label() {
+      return t("calendar.daily");
+    },
+  },
+  {
+    repeat: "weekly",
+    get label() {
+      return t("calendar.weekly");
+    },
+  },
+  {
+    repeat: "monthly",
+    get label() {
+      return t("calendar.monthly");
+    },
+  },
+  {
+    repeat: "yearly",
+    get label() {
+      return t("calendar.yearly");
+    },
+  },
 ];
 
 const VIEW_CHOICES: readonly { view: CalendarViewName; label: string }[] = [
-  { view: "day", label: "Day" },
-  { view: "week", label: "Week" },
-  { view: "month", label: "Month" },
-  { view: "agenda", label: "Agenda" },
+  {
+    view: "day",
+    get label() {
+      return t("calendar.day");
+    },
+  },
+  {
+    view: "week",
+    get label() {
+      return t("calendar.week");
+    },
+  },
+  {
+    view: "month",
+    get label() {
+      return t("calendar.month");
+    },
+  },
+  {
+    view: "agenda",
+    get label() {
+      return t("calendar.agenda");
+    },
+  },
 ];
 
 function resolveTarget(event: MouseEvent<HTMLElement>): Target {
@@ -153,6 +201,7 @@ export function CalendarContextMenu({
   onEventDeleted,
   children,
 }: Props) {
+  const t = useT();
   const [target, setTarget] = useState<Target | null>(null);
   const calendars = useRangeCalendars();
 
@@ -172,7 +221,7 @@ export function CalendarContextMenu({
       <ContextMenuSub>
         <ContextMenuSubTrigger className="gap-2">
           <CalendarIcon className="h-4 w-4" />
-          Switch view
+          {t("calendar.switchView")}
         </ContextMenuSubTrigger>
         <ContextMenuSubContent className="min-w-36">
           {views.map((choice) => (
@@ -209,28 +258,28 @@ export function CalendarContextMenu({
     return (
       <>
         <ContextMenuLabel className="max-w-56 truncate">
-          {occurrence.title || "Untitled event"}
+          {occurrence.title || t("calendar.untitledEvent")}
         </ContextMenuLabel>
         <ContextMenuItem onClick={() => onOpenEvent(occurrence)} className="gap-2">
           <PencilIcon className="h-4 w-4" />
-          {occurrence.editable ? "Edit event" : "View details"}
+          {occurrence.editable ? t("calendar.editEvent") : t("calendar.viewDetails")}
         </ContextMenuItem>
         <ContextMenuItem
           onClick={() => void duplicateOccurrence(store, calendars, occurrence)}
           className="gap-2"
         >
           <CopyIcon className="h-4 w-4" />
-          Duplicate
+          {t("calendar.duplicate")}
         </ContextMenuItem>
         <ContextMenuItem onClick={() => copyOccurrence(occurrence)} className="gap-2">
           <CopyIcon className="h-4 w-4" />
-          Copy
+          {t("calendar.copy")}
         </ContextMenuItem>
         {occurrence.editable ? (
           <ContextMenuSub>
             <ContextMenuSubTrigger className="gap-2">
               <RepeatIcon className="h-4 w-4" />
-              Repeat
+              {t("calendar.repeat")}
             </ContextMenuSubTrigger>
             <ContextMenuSubContent className="min-w-44">
               {REPEAT_CHOICES.map((choice) => (
@@ -257,7 +306,7 @@ export function CalendarContextMenu({
           <ContextMenuSub>
             <ContextMenuSubTrigger className="gap-2">
               <ArrowRightIcon className="h-4 w-4" />
-              Move to
+              {t("calendar.moveTo")}
             </ContextMenuSubTrigger>
             <ContextMenuSubContent className="min-w-44">
               {eventDay !== today ? (
@@ -271,7 +320,7 @@ export function CalendarContextMenu({
                   className="gap-2"
                 >
                   <CalendarDaysIcon className="h-4 w-4" />
-                  Today
+                  {t("calendar.today")}
                 </ContextMenuItem>
               ) : null}
               <ContextMenuItem
@@ -281,7 +330,7 @@ export function CalendarContextMenu({
                 className="gap-2"
               >
                 <ArrowRightIcon className="h-4 w-4" />
-                Next day (+1d)
+                {t("calendar.nextDayShift")}
               </ContextMenuItem>
               <ContextMenuItem
                 onClick={() =>
@@ -290,7 +339,7 @@ export function CalendarContextMenu({
                 className="gap-2"
               >
                 <CalendarIcon className="h-4 w-4" />
-                Next week (+7d)
+                {t("calendar.nextWeekShift")}
               </ContextMenuItem>
             </ContextMenuSubContent>
           </ContextMenuSub>
@@ -299,7 +348,7 @@ export function CalendarContextMenu({
           <ContextMenuSub>
             <ContextMenuSubTrigger className="gap-2">
               <CalendarIcon className="h-4 w-4" />
-              Calendar
+              {t("calendar.calendar")}
             </ContextMenuSubTrigger>
             <ContextMenuSubContent className="min-w-44">
               {calendarTargets.map((calendar) => (
@@ -326,12 +375,12 @@ export function CalendarContextMenu({
         ) : null}
         <ContextMenuItem onClick={() => void copyOccurrenceDetails(occurrence)} className="gap-2">
           <CopyIcon className="h-4 w-4" />
-          Copy details
+          {t("calendar.copyDetails")}
         </ContextMenuItem>
         {view !== "day" ? (
           <ContextMenuItem onClick={() => openCalendarDay(store, eventDay)} className="gap-2">
             <CalendarDaysIcon className="h-4 w-4" />
-            Open {formatListDate(eventDay)}
+            {t("calendar.openDate", { date: listDate(eventDay) })}
           </ContextMenuItem>
         ) : null}
         <ContextMenuSeparator />
@@ -343,14 +392,14 @@ export function CalendarContextMenu({
                 className="gap-2 text-destructive focus:text-destructive"
               >
                 <Trash2Icon className="h-4 w-4" />
-                Delete this date
+                {t("calendar.deleteThisDate")}
               </ContextMenuItem>
               <ContextMenuItem
                 onClick={() => void remove("all")}
                 className="gap-2 text-destructive focus:text-destructive"
               >
                 <Trash2Icon className="h-4 w-4" />
-                Delete all dates
+                {t("calendar.deleteAllDates")}
               </ContextMenuItem>
             </>
           ) : (
@@ -359,19 +408,19 @@ export function CalendarContextMenu({
               className="gap-2 text-destructive focus:text-destructive"
             >
               <Trash2Icon className="h-4 w-4" />
-              Delete event
+              {t("calendar.deleteEvent")}
             </ContextMenuItem>
           )
         ) : (
           <ContextMenuItem disabled className="gap-2">
-            Read-only calendar
+            {t("calendar.readOnlyCalendar")}
           </ContextMenuItem>
         )}
       </>
     );
   }
 
-  function renderPasteItem(target: PasteTarget, label: string) {
+  function renderPasteItem(target: PasteTarget, label: (title: string) => string) {
     const source = copiedOccurrence();
     if (source === null) return null;
     return (
@@ -381,7 +430,7 @@ export function CalendarContextMenu({
       >
         <CopyIcon className="h-4 w-4" />
         <span className="max-w-56 truncate">
-          Paste {source.title || "Untitled event"} {label}
+          {label(source.title || t("calendar.untitledEvent"))}
         </span>
       </ContextMenuItem>
     );
@@ -392,7 +441,7 @@ export function CalendarContextMenu({
     return (
       <>
         <ContextMenuLabel>
-          {formatListDate(day)} · {formatClock(startMinute)}
+          {listDate(day)} · {formatClock(startMinute)}
         </ContextMenuLabel>
         <ContextMenuItem
           onClick={() =>
@@ -406,26 +455,28 @@ export function CalendarContextMenu({
           className="gap-2"
         >
           <PlusIcon className="h-4 w-4" />
-          New event at {formatClock(startMinute)}
+          {t("calendar.newEventAt", { time: formatClock(startMinute) })}
         </ContextMenuItem>
         <ContextMenuItem
           onClick={() => onCreateEvent({ day, hour: null, allDay: true })}
           className="gap-2"
         >
           <CalendarDaysIcon className="h-4 w-4" />
-          New all-day event
+          {t("calendar.newAllDayEvent")}
         </ContextMenuItem>
-        {renderPasteItem({ kind: "slot", day, startMinute }, `at ${formatClock(startMinute)}`)}
+        {renderPasteItem({ kind: "slot", day, startMinute }, (title) =>
+          t("calendar.pasteAt", { title, time: formatClock(startMinute) }),
+        )}
         <ContextMenuSeparator />
         {view !== "day" ? (
           <ContextMenuItem onClick={() => openCalendarDay(store, day)} className="gap-2">
             <CalendarDaysIcon className="h-4 w-4" />
-            Open day view
+            {t("calendar.openDayView")}
           </ContextMenuItem>
         ) : null}
         <ContextMenuItem onClick={() => openCalendarToday(store)} className="gap-2">
           <ClockIcon className="h-4 w-4" />
-          Go to today
+          {t("calendar.goToToday")}
         </ContextMenuItem>
         {renderViewSubmenu()}
       </>
@@ -435,7 +486,7 @@ export function CalendarContextMenu({
   function renderDayMenu(day: DateKey, preferAllDay: boolean) {
     return (
       <>
-        <ContextMenuLabel>{formatListDate(day)}</ContextMenuLabel>
+        <ContextMenuLabel>{listDate(day)}</ContextMenuLabel>
         {preferAllDay ? (
           <>
             <ContextMenuItem
@@ -443,14 +494,14 @@ export function CalendarContextMenu({
               className="gap-2"
             >
               <PlusIcon className="h-4 w-4" />
-              New all-day event
+              {t("calendar.newAllDayEvent")}
             </ContextMenuItem>
             <ContextMenuItem
               onClick={() => onCreateEvent({ day, startMinute: 9 * 60, endMinute: 10 * 60 })}
               className="gap-2"
             >
               <ClockIcon className="h-4 w-4" />
-              New timed event (09:00)
+              {t("calendar.newTimedEvent")}
             </ContextMenuItem>
           </>
         ) : (
@@ -460,28 +511,28 @@ export function CalendarContextMenu({
               className="gap-2"
             >
               <PlusIcon className="h-4 w-4" />
-              New event
+              {t("calendar.newEvent")}
             </ContextMenuItem>
             <ContextMenuItem
               onClick={() => onCreateEvent({ day, hour: null, allDay: true })}
               className="gap-2"
             >
               <CalendarDaysIcon className="h-4 w-4" />
-              New all-day event
+              {t("calendar.newAllDayEvent")}
             </ContextMenuItem>
           </>
         )}
-        {renderPasteItem({ kind: "day", day }, "here")}
+        {renderPasteItem({ kind: "day", day }, (title) => t("calendar.pasteHere", { title }))}
         <ContextMenuSeparator />
         {view !== "day" ? (
           <ContextMenuItem onClick={() => openCalendarDay(store, day)} className="gap-2">
             <CalendarDaysIcon className="h-4 w-4" />
-            Open day view
+            {t("calendar.openDayView")}
           </ContextMenuItem>
         ) : null}
         <ContextMenuItem onClick={() => openCalendarToday(store)} className="gap-2">
           <ClockIcon className="h-4 w-4" />
-          Go to today
+          {t("calendar.goToToday")}
         </ContextMenuItem>
         {renderViewSubmenu()}
       </>
@@ -502,11 +553,11 @@ export function CalendarContextMenu({
           className="gap-2"
         >
           <PlusIcon className="h-4 w-4" />
-          New event
+          {t("calendar.newEvent")}
         </ContextMenuItem>
         <ContextMenuItem onClick={() => openCalendarToday(store)} className="gap-2">
           <ClockIcon className="h-4 w-4" />
-          Go to today
+          {t("calendar.goToToday")}
         </ContextMenuItem>
         <ContextMenuSeparator />
         {renderViewSubmenu()}

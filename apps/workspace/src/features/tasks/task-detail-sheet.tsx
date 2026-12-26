@@ -6,12 +6,15 @@ import type {
   TaskStatus,
   WorkspaceTask,
 } from "@skriuw/renderer-core/contracts/workspace";
-import { formatLongDate, type DateKey } from "@skriuw/renderer-core/journal/dates";
+import type { DateKey } from "@skriuw/renderer-core/journal/dates";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
-import { formatDueLabel, isDueDate } from "@skriuw/renderer-core/tasks/due-dates";
-import { formatRecurrenceLabel } from "@skriuw/renderer-core/tasks/recurrence";
+import { isDueDate } from "@skriuw/renderer-core/tasks/due-dates";
 import { DEFAULT_REMINDER_TIME, isReminderTime } from "@skriuw/renderer-core/tasks/reminders";
+import { longDate } from "@/features/journal/text";
+import { localDateFormat } from "@/shared/i18n/format";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import {
   BarChartIcon,
   CalendarIcon,
@@ -38,6 +41,7 @@ import type { TaskFieldPatch } from "./operations";
 import type { TaskOverlay } from "@skriuw/renderer-core/tasks/rows";
 import { isTypingTarget } from "./keyboard";
 import { CheckMark } from "./task-row";
+import { dueLabel, recurrenceLabel } from "./text";
 import {
   findCheckItem,
   recurrenceOf,
@@ -71,21 +75,56 @@ type Props = {
 };
 
 const STATUS_OPTIONS = [
-  { value: "todo", label: "To do" },
-  { value: "in_progress", label: "In progress" },
-  { value: "done", label: "Done" },
+  {
+    value: "todo",
+    get label() {
+      return t("tasks.toDo");
+    },
+  },
+  {
+    value: "in_progress",
+    get label() {
+      return t("tasks.inProgress");
+    },
+  },
+  {
+    value: "done",
+    get label() {
+      return t("tasks.done");
+    },
+  },
 ] as const;
 
 const PRIORITY_OPTIONS = [
-  { value: "low", label: "Low" },
-  { value: "medium", label: "Medium" },
-  { value: "high", label: "High" },
-  { value: "urgent", label: "Urgent" },
+  {
+    value: "low",
+    get label() {
+      return t("tasks.low");
+    },
+  },
+  {
+    value: "medium",
+    get label() {
+      return t("tasks.medium");
+    },
+  },
+  {
+    value: "high",
+    get label() {
+      return t("tasks.high");
+    },
+  },
+  {
+    value: "urgent",
+    get label() {
+      return t("tasks.urgent");
+    },
+  },
 ] as const;
 
 const NO_REPEAT = "none";
 
-const STAMP = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" });
+const STAMP = localDateFormat({ month: "short", day: "numeric", year: "numeric" }, "en");
 
 const REPEAT_RULES = [
   "every day",
@@ -137,6 +176,7 @@ function ReminderRow({
   task: WorkspaceTask;
   onChange: (reminder: TaskReminder) => void;
 }) {
+  const t = useT();
   const enabled = task.reminder?.enabled ?? false;
   const time = task.reminder?.time ?? DEFAULT_REMINDER_TIME;
 
@@ -147,7 +187,7 @@ function ReminderRow({
       .then((allowed) => {
         if (!allowed) {
           showToast({
-            message: "Notifications are blocked. Allow them for Skriuw in your system settings.",
+            message: t("tasks.notificationsBlocked"),
           });
         }
       })
@@ -155,12 +195,12 @@ function ReminderRow({
   }
 
   return (
-    <PropertyRow icon={<ClockIcon size={13} />} label="Remind">
+    <PropertyRow icon={<ClockIcon size={13} />} label={t("tasks.remind")}>
       <input
         type="checkbox"
         role="switch"
         aria-checked={enabled}
-        aria-label="Notify on the due date"
+        aria-label={t("tasks.notifyOnDue")}
         className={settingsToggleInput}
         checked={enabled}
         onChange={(event) => toggle(event.currentTarget.checked)}
@@ -168,7 +208,7 @@ function ReminderRow({
       {enabled ? (
         <input
           type="time"
-          aria-label="Reminder time"
+          aria-label={t("tasks.reminderTime")}
           defaultValue={time}
           className="h-7 rounded-md border border-border bg-background px-2 text-[12.5px] text-foreground outline-none focus-visible:border-ring"
           onChange={(event) => {
@@ -178,7 +218,7 @@ function ReminderRow({
         />
       ) : null}
       {enabled && task.dueDate === null ? (
-        <span className="text-theme-dim">Add a date to be reminded</span>
+        <span className="text-theme-dim">{t("tasks.addDateToRemind")}</span>
       ) : null}
     </PropertyRow>
   );
@@ -193,6 +233,7 @@ function TagField({
   tags: RendererState["tags"];
   onChange: (tagIds: string[]) => void;
 }) {
+  const t = useT();
   const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState("");
   const addRef = useRef<HTMLButtonElement>(null);
@@ -221,7 +262,7 @@ function TagField({
           <button
             type="button"
             data-compact-control=""
-            aria-label={`Remove tag ${tags.get(tagId)?.name}`}
+            aria-label={t("tasks.removeTag", { name: tags.get(tagId)?.name ?? "" })}
             className="inline-grid size-[18px] cursor-pointer place-items-center rounded-full border-0 bg-transparent text-theme-dim hover:bg-theme-active hover:text-foreground"
             onClick={() => onChange(task.tagIds.filter((id) => id !== tagId))}
           >
@@ -236,8 +277,8 @@ function TagField({
             role="combobox"
             aria-expanded={suggestions.length > 0}
             aria-controls="task-tag-suggestions"
-            aria-label="Add a tag"
-            placeholder="Tag name"
+            aria-label={t("tasks.addATag")}
+            placeholder={t("tasks.tagName")}
             value={query}
             className="h-6 w-[120px] rounded-full border border-ring/60 bg-background px-2 text-xs text-foreground outline-none"
             onChange={(event) => setQuery(event.currentTarget.value)}
@@ -286,16 +327,17 @@ function TagField({
           className="h-6 cursor-pointer rounded-full border border-dashed border-theme-btn-outline bg-transparent px-2 text-xs text-theme-dim transition-colors duration-150 hover:border-theme-dim hover:text-foreground"
           onClick={() => setAdding(true)}
         >
-          Add tag
+          {t("tasks.addTag")}
         </button>
       ) : chosen.length === 0 ? (
-        <span className="text-theme-dim">No tags in this workspace yet</span>
+        <span className="text-theme-dim">{t("tasks.noTags")}</span>
       ) : null}
     </>
   );
 }
 
 function SheetBody({ store, taskId, overlay, today, hasPrevious, hasNext, actions }: Props) {
+  const t = useT();
   const selectTask = useCallback((state: RendererState) => state.tasks.get(taskId), [taskId]);
   const stored = useRendererSelector(store, selectTask);
   const noteId = stored?.source?.noteId ?? null;
@@ -321,9 +363,7 @@ function SheetBody({ store, taskId, overlay, today, hasPrevious, hasNext, action
   const [subtaskDraft, setSubtaskDraft] = useState("");
 
   if (!stored) {
-    return (
-      <p className="px-6 py-4 text-[12.5px] text-theme-secondary">This task no longer exists.</p>
-    );
+    return <p className="px-6 py-4 text-[12.5px] text-theme-secondary">{t("tasks.gone")}</p>;
   }
   const task: WorkspaceTask = {
     ...stored,
@@ -345,10 +385,10 @@ function SheetBody({ store, taskId, overlay, today, hasPrevious, hasNext, action
   const late = dueDate !== null && !done && dueDate < today;
   const subtasksDone = subtasks.filter((subtask) => subtask.done).length;
   const repeatOptions: SelectOption<string>[] = [
-    { value: NO_REPEAT, label: "Does not repeat" },
-    ...REPEAT_RULES.map((rule) => ({ value: rule, label: formatRecurrenceLabel(rule) })),
+    { value: NO_REPEAT, label: t("tasks.doesNotRepeat") },
+    ...REPEAT_RULES.map((rule) => ({ value: rule, label: recurrenceLabel(rule) })),
     ...(recurrence !== null && !REPEAT_RULES.some((rule) => rule === recurrence)
-      ? [{ value: recurrence, label: formatRecurrenceLabel(recurrence) }]
+      ? [{ value: recurrence, label: recurrenceLabel(recurrence) }]
       : []),
   ];
 
@@ -384,11 +424,11 @@ function SheetBody({ store, taskId, overlay, today, hasPrevious, hasNext, action
   const crumb =
     task.source === null
       ? task.detachedAt === null
-        ? "Not in a note"
-        : "Detached"
+        ? t("tasks.notInNote")
+        : t("tasks.detached")
       : linked
         ? null
-        : "Its note was deleted";
+        : t("tasks.noteDeleted");
 
   return (
     <>
@@ -405,7 +445,7 @@ function SheetBody({ store, taskId, overlay, today, hasPrevious, hasNext, action
                 </>
               ) : null}
               <b className="truncate font-[450] text-theme-secondary">
-                {node?.title || "Untitled"}
+                {node?.title || t("tasks.untitled")}
               </b>
             </>
           )}
@@ -413,7 +453,7 @@ function SheetBody({ store, taskId, overlay, today, hasPrevious, hasNext, action
         <button
           type="button"
           className={iconButton}
-          aria-label="Previous task"
+          aria-label={t("tasks.previousTask")}
           disabled={!hasPrevious}
           onClick={() => actions.navigate("previous")}
         >
@@ -422,7 +462,7 @@ function SheetBody({ store, taskId, overlay, today, hasPrevious, hasNext, action
         <button
           type="button"
           className={iconButton}
-          aria-label="Next task"
+          aria-label={t("tasks.nextTask")}
           disabled={!hasNext}
           onClick={() => actions.navigate("next")}
         >
@@ -431,7 +471,7 @@ function SheetBody({ store, taskId, overlay, today, hasPrevious, hasNext, action
         <button
           type="button"
           className={iconButton}
-          aria-label="Close details"
+          aria-label={t("tasks.closeDetails")}
           onClick={actions.close}
         >
           <CloseIcon size={14} />
@@ -464,7 +504,7 @@ function SheetBody({ store, taskId, overlay, today, hasPrevious, hasNext, action
             type="checkbox"
             className="task-checkbox"
             checked={done}
-            aria-label="Done"
+            aria-label={t("tasks.done")}
             onChange={() => actions.setStatus(task.id, done ? "todo" : "done")}
           />
           <label htmlFor="task-sheet-done" className="task-check mt-[5px]" aria-hidden="true">
@@ -478,7 +518,7 @@ function SheetBody({ store, taskId, overlay, today, hasPrevious, hasNext, action
             data-sheet-title=""
             rows={1}
             defaultValue={task.title}
-            aria-label="Task title"
+            aria-label={t("tasks.taskTitle")}
             spellCheck={false}
             className={cn(
               "-mx-1.5 resize-none overflow-hidden rounded-md border-0 bg-transparent px-1.5 py-px text-lg leading-[1.35] font-[550] tracking-[-0.012em] text-foreground outline-none [overflow-wrap:anywhere] hover:bg-theme-hover/55 focus:bg-theme-hover/55 focus:shadow-[inset_0_0_0_1px_hsl(var(--ring)/0.55)]",
@@ -491,15 +531,15 @@ function SheetBody({ store, taskId, overlay, today, hasPrevious, hasNext, action
           />
         </div>
         <div className="border-t border-theme-divider/85">
-          <PropertyRow icon={<ClockIcon size={13} />} label="Status">
+          <PropertyRow icon={<ClockIcon size={13} />} label={t("tasks.status")}>
             <SegmentedControl
-              label="Status"
+              label={t("tasks.status")}
               value={task.status}
               options={STATUS_OPTIONS}
               onChange={(status) => actions.setStatus(task.id, status)}
             />
           </PropertyRow>
-          <PropertyRow icon={<CalendarIcon size={13} />} label="Due">
+          <PropertyRow icon={<CalendarIcon size={13} />} label={t("tasks.dueProperty")}>
             <button
               type="button"
               data-sheet-due=""
@@ -511,13 +551,11 @@ function SheetBody({ store, taskId, overlay, today, hasPrevious, hasNext, action
               onClick={(event) => actions.openDue(task.id, event.currentTarget)}
             >
               {dueDate === null ? (
-                "Add date"
+                t("tasks.addDate")
               ) : (
                 <>
-                  {formatLongDate(dueDate)}
-                  <small className="text-[11.5px] text-theme-dim">
-                    {formatDueLabel(dueDate, today)}
-                  </small>
+                  {longDate(dueDate)}
+                  <small className="text-[11.5px] text-theme-dim">{dueLabel(dueDate, today)}</small>
                 </>
               )}
             </button>
@@ -528,9 +566,9 @@ function SheetBody({ store, taskId, overlay, today, hasPrevious, hasNext, action
             onChange={(reminder) => actions.setFields(task.id, { reminder })}
           />
           {item !== null ? (
-            <PropertyRow icon={<RepeatIcon size={13} />} label="Repeat">
+            <PropertyRow icon={<RepeatIcon size={13} />} label={t("tasks.repeat")}>
               <Select
-                label="Repeat"
+                label={t("tasks.repeat")}
                 value={recurrence ?? NO_REPEAT}
                 options={repeatOptions}
                 onChange={(value) =>
@@ -539,31 +577,33 @@ function SheetBody({ store, taskId, overlay, today, hasPrevious, hasNext, action
               />
             </PropertyRow>
           ) : null}
-          <PropertyRow icon={<BarChartIcon size={13} />} label="Priority">
+          <PropertyRow icon={<BarChartIcon size={13} />} label={t("tasks.priority")}>
             <SegmentedControl<TaskPriority>
-              label="Priority"
+              label={t("tasks.priority")}
               value={task.priority}
               options={PRIORITY_OPTIONS}
               onChange={(priority) => actions.setFields(task.id, { priority })}
             />
           </PropertyRow>
-          <PropertyRow icon={<HashIcon size={13} />} label="Tags">
+          <PropertyRow icon={<HashIcon size={13} />} label={t("tasks.tags")}>
             <TagField
               task={task}
               tags={tags}
               onChange={(tagIds) => actions.setFields(task.id, { tagIds })}
             />
           </PropertyRow>
-          <PropertyRow icon={<FileTextIcon size={13} />} label="Note">
+          <PropertyRow icon={<FileTextIcon size={13} />} label={t("tasks.note")}>
             {linked ? (
               <button
                 type="button"
                 className={valueButton}
                 onClick={() => actions.openSource(task.id)}
               >
-                <span className="truncate">{node?.title || "Untitled"}</span>
+                <span className="truncate">{node?.title || t("tasks.untitled")}</span>
                 {line !== null ? (
-                  <small className="text-[11.5px] text-theme-dim">line {line}</small>
+                  <small className="text-[11.5px] text-theme-dim">
+                    {t("tasks.line", { line })}
+                  </small>
                 ) : null}
               </button>
             ) : (
@@ -574,15 +614,15 @@ function SheetBody({ store, taskId, overlay, today, hasPrevious, hasNext, action
 
         <section className="mt-6">
           <h3 className={sectionTitle}>
-            Notes
+            {t("tasks.notes")}
             <small className="text-[11.5px] font-normal text-theme-dim">
-              Kept on the task, not in the note
+              {t("tasks.keptOnTask")}
             </small>
           </h3>
           <textarea
             defaultValue={task.description}
-            placeholder="Add notes"
-            aria-label="Task notes"
+            placeholder={t("tasks.addNotes")}
+            aria-label={t("tasks.taskNotes")}
             className="-mx-2.5 block min-h-[76px] w-[calc(100%+20px)] resize-y rounded-lg border border-transparent bg-transparent px-2.5 py-2 text-[13px] leading-[1.55] text-foreground outline-none transition-[border-color,background-color] duration-150 placeholder:text-theme-dim hover:border-theme-divider/85 focus:border-ring/60 focus:bg-background"
             onBlur={(event) => {
               const value = event.currentTarget.value;
@@ -602,10 +642,10 @@ function SheetBody({ store, taskId, overlay, today, hasPrevious, hasNext, action
         {item !== null ? (
           <section className="mt-6">
             <h3 className={sectionTitle}>
-              Subtasks
+              {t("tasks.subtasks")}
               {subtasks.length > 0 ? (
                 <small className="text-[11.5px] font-normal tabular-nums text-theme-dim">
-                  {subtasksDone} of {subtasks.length}
+                  {t("tasks.subtaskProgress", { done: subtasksDone, total: subtasks.length })}
                 </small>
               ) : null}
             </h3>
@@ -623,7 +663,7 @@ function SheetBody({ store, taskId, overlay, today, hasPrevious, hasNext, action
                       type="checkbox"
                       className="task-checkbox size-3.5!"
                       checked={subtask.done}
-                      aria-label={subtask.title || "Untitled subtask"}
+                      aria-label={subtask.title || t("tasks.untitledSubtask")}
                       onChange={() => actions.toggleSubtask(task.id, subtask.path)}
                     />
                     <label
@@ -636,7 +676,7 @@ function SheetBody({ store, taskId, overlay, today, hasPrevious, hasNext, action
                     <span
                       className={cn(subtask.done && "text-theme-dim line-through decoration-1")}
                     >
-                      {subtask.title || "Untitled"}
+                      {subtask.title || t("tasks.untitled")}
                     </span>
                   </li>
                 );
@@ -647,8 +687,8 @@ function SheetBody({ store, taskId, overlay, today, hasPrevious, hasNext, action
               <input
                 type="text"
                 value={subtaskDraft}
-                placeholder="Add a subtask"
-                aria-label="Add a subtask"
+                placeholder={t("tasks.addSubtask")}
+                aria-label={t("tasks.addSubtask")}
                 spellCheck={false}
                 className="h-[26px] min-w-0 flex-1 border-0 bg-transparent text-[13px] text-foreground outline-none placeholder:text-theme-dim"
                 onChange={(event) => setSubtaskDraft(event.currentTarget.value)}
@@ -672,14 +712,14 @@ function SheetBody({ store, taskId, overlay, today, hasPrevious, hasNext, action
 
         <section className="mt-6">
           <h3 className={sectionTitle}>
-            In the note
+            {t("tasks.inTheNote")}
             {linked ? (
               <button
                 type="button"
                 className="cursor-pointer rounded-[5px] border-0 bg-transparent px-1 py-px text-[11.5px] font-normal text-theme-secondary transition-colors duration-150 hover:bg-theme-hover/55 hover:text-foreground"
                 onClick={() => actions.openSource(task.id)}
               >
-                Open note
+                {t("tasks.openNote")}
               </button>
             ) : null}
           </h3>
@@ -703,15 +743,16 @@ function SheetBody({ store, taskId, overlay, today, hasPrevious, hasNext, action
             </div>
           ) : (
             <p className="m-0 text-[12.5px] text-theme-secondary">
-              {linked
-                ? "The note does not carry this task's line right now."
-                : "This task has no line in a note. It keeps its text until you complete it."}
+              {linked ? t("tasks.lineMissing") : t("tasks.noLine")}
             </p>
           )}
         </section>
 
         <p className="mt-6 mb-0 text-[11.5px] tabular-nums text-theme-dim">
-          Created {STAMP.format(task.createdAt)} · Changed {STAMP.format(task.updatedAt)}
+          {t("tasks.createdChanged", {
+            created: STAMP().format(task.createdAt),
+            changed: STAMP().format(task.updatedAt),
+          })}
         </p>
       </div>
       <div
@@ -720,18 +761,18 @@ function SheetBody({ store, taskId, overlay, today, hasPrevious, hasNext, action
         aria-hidden="true"
       >
         <span>
-          <kbd>Esc</kbd> Close
+          <kbd>Esc</kbd> {t("tasks.close")}
         </span>
         <span>
           <kbd>↑</kbd>
-          <kbd>↓</kbd> Next task
+          <kbd>↓</kbd> {t("tasks.nextTask")}
         </span>
         <span>
-          <kbd>D</kbd> Date
+          <kbd>D</kbd> {t("tasks.date")}
         </span>
         {linked ? (
           <span>
-            <kbd>O</kbd> Open note
+            <kbd>O</kbd> {t("tasks.openNote")}
           </span>
         ) : null}
       </div>

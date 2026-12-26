@@ -1,11 +1,12 @@
 import { memo } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from "react";
 import type { DateKey } from "@skriuw/renderer-core/journal/dates";
-import { describeDueDate } from "@skriuw/renderer-core/tasks/due-dates";
-import { formatRecurrenceLabel } from "@skriuw/renderer-core/tasks/recurrence";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { AlignLeftIcon, FileTextIcon, RepeatIcon, SquareCheckIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
-import { dueState, dueText, type TaskRow } from "@skriuw/renderer-core/tasks/rows";
+import { dueState, type TaskRow } from "@skriuw/renderer-core/tasks/rows";
+import { dueDescription, recurrenceLabel, rowDueText } from "./text";
 
 export type TaskRowActions = {
   toggle: (id: string) => void;
@@ -35,20 +36,21 @@ export function CheckMark() {
 }
 
 function linkNote(row: TaskRow): string | null {
-  if (row.link === "detached") return "Detached from its note";
-  if (row.link === "orphaned") return "Its note was deleted";
-  if (row.link === "none") return "Not in a note";
+  if (row.link === "detached") return t("tasks.detachedFromNote");
+  if (row.link === "orphaned") return t("tasks.noteDeleted");
+  if (row.link === "none") return t("tasks.notInNote");
   return null;
 }
 
 function TaskMeta({ row, showSource, actions }: Pick<Props, "row" | "showSource" | "actions">) {
+  const t = useT();
   const parts = [];
   const priorityShown = !row.done && (row.priority === "high" || row.priority === "urgent");
   if (!row.done && row.status === "in_progress") {
     parts.push(
       <span key="status" className="inline-flex items-center gap-[5px] text-theme-secondary">
         <i aria-hidden="true" className="size-1.5 rounded-full bg-status-progress" />
-        In progress
+        {t("tasks.inProgress")}
       </span>,
     );
   }
@@ -61,7 +63,7 @@ function TaskMeta({ row, showSource, actions }: Pick<Props, "row" | "showSource"
           row.priority === "urgent" ? "text-destructive" : "text-warning",
         )}
       >
-        {row.priority === "urgent" ? "Urgent" : "High"}
+        {row.priority === "urgent" ? t("tasks.urgent") : t("tasks.high")}
       </span>,
     );
   }
@@ -81,7 +83,7 @@ function TaskMeta({ row, showSource, actions }: Pick<Props, "row" | "showSource"
         data-task-source=""
         data-compact-control=""
         className="inline-flex max-w-[260px] cursor-pointer items-center gap-1 rounded border-0 bg-transparent p-0 text-theme-secondary transition-colors duration-150 hover:text-foreground"
-        title={`Open ${row.noteTitle} at this task`}
+        title={t("tasks.openAtTask", { title: row.noteTitle })}
         onClick={(event) => {
           event.stopPropagation();
           actions.openSource(row.id);
@@ -96,7 +98,7 @@ function TaskMeta({ row, showSource, actions }: Pick<Props, "row" | "showSource"
     parts.push(
       <span key="repeat" className="inline-flex items-center gap-1">
         <RepeatIcon size={11} />
-        {formatRecurrenceLabel(row.recurrence)}
+        {recurrenceLabel(row.recurrence)}
       </span>,
     );
   }
@@ -104,16 +106,16 @@ function TaskMeta({ row, showSource, actions }: Pick<Props, "row" | "showSource"
     parts.push(
       <span key="subtasks" className="inline-flex items-center gap-1 tabular-nums">
         <SquareCheckIcon size={11} />
-        <span className="sr-only">Subtasks</span>
+        <span className="sr-only">{t("tasks.subtasks")}</span>
         {row.subtasksDone}/{row.subtasksTotal}
       </span>,
     );
   }
   if (row.description.trim().length > 0) {
     parts.push(
-      <span key="notes" className="inline-flex items-center" title="Has notes">
+      <span key="notes" className="inline-flex items-center" title={t("tasks.hasNotes")}>
         <AlignLeftIcon size={11} />
-        <span className="sr-only">Has notes</span>
+        <span className="sr-only">{t("tasks.hasNotes")}</span>
       </span>,
     );
   }
@@ -174,6 +176,7 @@ function onRowClick(event: ReactMouseEvent<HTMLDivElement>, row: TaskRow, action
 }
 
 function TaskListItemBase({ row, today, showSource, selected, lit, leaving, actions }: Props) {
+  const t = useT();
   const state = dueState(row, today);
   const checkboxId = `task-checkbox-${row.id}`;
   return (
@@ -218,8 +221,11 @@ function TaskListItemBase({ row, today, showSource, selected, lit, leaving, acti
             )}
             aria-label={
               row.dueDate === null
-                ? `Add a due date to ${row.title}`
-                : `${describeDueDate(row.dueDate, row.done, today)}. Change the due date of ${row.title}, or press Delete to clear it`
+                ? t("tasks.addDueDateTo", { title: row.title })
+                : t("tasks.changeDueDate", {
+                    description: dueDescription(row.dueDate, row.done, today),
+                    title: row.title,
+                  })
             }
             onClick={(event) => actions.openDue(row.id, event.currentTarget)}
             onKeyDown={(event) => {
@@ -229,7 +235,7 @@ function TaskListItemBase({ row, today, showSource, selected, lit, leaving, acti
               }
             }}
           >
-            {dueText(row, today)}
+            {rowDueText(row, today)}
             {state === "none" ? (
               <kbd aria-hidden="true" className="task-due-key">
                 D

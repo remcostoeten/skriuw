@@ -4,10 +4,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { TaskStatus } from "@skriuw/renderer-core/contracts/workspace";
-import { formatLongDate, shiftDay, type DateKey } from "@skriuw/renderer-core/journal/dates";
+import { shiftDay, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { requestBlockReveal } from "@/features/editor/reveal-controller";
+import { longDate } from "@/features/journal/text";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { activateReference } from "@/features/references/shell";
 import { COMPACT_EMPTY_STATE_STYLE, EMPTY_STATE_COLORS } from "@/shared/empty-state/app-theme";
 import { EmptyState } from "@/shared/empty-state/empty-state";
@@ -25,6 +28,7 @@ import { commitOperations } from "@/store/commit";
 import { flushPendingWork } from "@/store/pending-work";
 import { DueDatePopover } from "./due-date-popover";
 import { isTypingTarget } from "./keyboard";
+import { localizeTaskGroup } from "./text";
 import {
   COMPLETED_PREVIEW,
   applyTaskOverlay,
@@ -81,9 +85,24 @@ type Undo = {
 };
 
 const GROUPINGS = [
-  { value: "today", label: "Today" },
-  { value: "due", label: "Due date" },
-  { value: "note", label: "Note" },
+  {
+    value: "today",
+    get label() {
+      return t("tasks.today");
+    },
+  },
+  {
+    value: "due",
+    get label() {
+      return t("tasks.dueDate");
+    },
+  },
+  {
+    value: "note",
+    get label() {
+      return t("tasks.note");
+    },
+  },
 ] as const;
 
 const MODE_ORDER: readonly TasksMode[] = GROUPINGS.map((entry) => entry.value);
@@ -110,10 +129,6 @@ function checkboxFor(taskId: string): HTMLInputElement | null {
   );
 }
 
-function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? "" : "s"}`;
-}
-
 function withEntry<Value>(set: ReadonlySet<Value>, value: Value): ReadonlySet<Value> {
   return set.has(value) ? set : new Set([...set, value]);
 }
@@ -126,6 +141,7 @@ function withoutEntry<Value>(set: ReadonlySet<Value>, value: Value): ReadonlySet
 }
 
 export function TasksView({ store }: Props) {
+  const t = useT();
   const today = useToday();
   const rows = useRendererSelector(store, projectTaskRows, taskRowsEqual);
   const focusId = useRouteFocus();
@@ -166,10 +182,11 @@ export function TasksView({ store }: Props) {
       : shiftDay(today, 1);
   const groups = useMemo(
     () =>
-      grouping === "today"
+      (grouping === "today"
         ? groupForToday(filtered, today, peek, settling)
-        : groupTasks(filtered, grouping, today, settling),
-    [filtered, grouping, today, peek, settling],
+        : groupTasks(filtered, grouping, today, settling)
+      ).map(localizeTaskGroup),
+    [filtered, grouping, today, peek, settling, t],
   );
   const ids = useMemo(() => visibleRowIds(groups, completedOpen), [groups, completedOpen]);
   if (focusId !== routedFocusId) {
@@ -306,7 +323,7 @@ export function TasksView({ store }: Props) {
       setNotice(null);
       outcome.committed.catch((error: unknown) => {
         console.error("task write rejected", error);
-        setNotice("That change could not be saved.");
+        setNotice(t("tasks.saveFailed"));
       });
       return true;
     });
@@ -326,7 +343,7 @@ export function TasksView({ store }: Props) {
     };
     undo.dismiss = showToast({
       message,
-      action: { label: "Undo", run: undo.run },
+      action: { label: t("tasks.undo"), run: undo.run },
       durationMs: 5_000,
     });
     undoRef.current = undo;
@@ -382,7 +399,9 @@ export function TasksView({ store }: Props) {
       if (!applied) unsettle(id);
     });
     if (done && undoable) {
-      offerUndo(`Completed “${row.title}”`, () => setStatus(id, previous, false));
+      offerUndo(t("tasks.completedNamed", { title: row.title }), () =>
+        setStatus(id, previous, false),
+      );
     }
   }
 
@@ -403,14 +422,14 @@ export function TasksView({ store }: Props) {
       new Map(effective.map((change) => [change.taskId, { dueDate: change.dueDate }])),
     );
     if (undoable) {
-      offerUndo(message, () => setDueDates(before, "Due date restored", false));
+      offerUndo(message, () => setDueDates(before, t("tasks.dueRestored"), false));
     }
   }
 
   function setDue(id: string, dueDate: DateKey | null): void {
     setDueDates(
       [{ taskId: id, dueDate }],
-      dueDate === null ? "Due date cleared" : `Due ${formatLongDate(dueDate)}`,
+      dueDate === null ? t("tasks.dueCleared") : t("tasks.due", { date: longDate(dueDate) }),
     );
   }
 
@@ -418,7 +437,7 @@ export function TasksView({ store }: Props) {
     const row = latest.current.rowById.get(id);
     if (!row) return;
     if (row.noteId === null || row.blockId === null) {
-      showToast({ message: "This task has no note to open." });
+      showToast({ message: t("tasks.noNoteToOpen") });
       return;
     }
     requestBlockReveal(row.noteId, row.blockId);
@@ -540,7 +559,7 @@ export function TasksView({ store }: Props) {
       const overdue = groups.find((group) => group.kind === "overdue")?.rows ?? [];
       setDueDates(
         overdue.map((row) => ({ taskId: row.id, dueDate: today })),
-        `Moved ${plural(overdue.length, "task")} to today`,
+        t("tasks.movedToToday", { count: overdue.length }),
       );
     },
     toggleCompleted: () => setCompletedOpen((open) => !open),
@@ -700,11 +719,11 @@ export function TasksView({ store }: Props) {
 
   const summaryText =
     shown.length === 0
-      ? "Tasks come from checklist items in your notes."
+      ? t("tasks.fromChecklists")
       : [
-          `${summary.open} open`,
-          summary.overdue > 0 ? `${summary.overdue} overdue` : null,
-          `${summary.doneToday} done today`,
+          t("tasks.openCount", { count: summary.open }),
+          summary.overdue > 0 ? t("tasks.overdueCount", { count: summary.overdue }) : null,
+          t("tasks.doneTodayCount", { count: summary.doneToday }),
         ]
           .filter(Boolean)
           .join(" · ");
@@ -715,7 +734,7 @@ export function TasksView({ store }: Props) {
       aria-labelledby="tasks-title"
     >
       <nav
-        aria-label="Tasks"
+        aria-label={t("tasks.title")}
         className="flex min-h-0 flex-col border-r border-theme-divider bg-theme-deep px-2.5 pt-3 pb-2.5 text-theme-secondary max-[860px]:hidden"
       >
         <div className="group relative mx-0.5 mb-3.5 flex-none">
@@ -728,8 +747,8 @@ export function TasksView({ store }: Props) {
             ref={searchRef}
             type="search"
             value={query}
-            placeholder="Filter tasks"
-            aria-label="Filter tasks"
+            placeholder={t("tasks.filterTasks")}
+            aria-label={t("tasks.filterTasks")}
             autoComplete="off"
             spellCheck={false}
             className="h-8 w-full rounded-lg border border-border bg-background py-0 pr-[30px] pl-[29px] text-[12.5px] text-foreground outline-0 transition-[border-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] placeholder:text-theme-dim hover:border-theme-btn-outline focus-visible:border-ring [&::-webkit-search-cancel-button]:hidden"
@@ -755,11 +774,11 @@ export function TasksView({ store }: Props) {
         <div className="mx-0.5 -mt-2 mb-2.5 flex-none empty:hidden">
           <SavedTaskFilters store={store} query={query} onApply={setQuery} />
         </div>
-        <div className="px-[9px] pb-[5px] text-[11px] text-theme-dim">View</div>
+        <div className="px-[9px] pb-[5px] text-[11px] text-theme-dim">{t("tasks.view")}</div>
         <div
           role="tablist"
           aria-orientation="vertical"
-          aria-label="Tasks view"
+          aria-label={t("tasks.tasksView")}
           className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto [scrollbar-width:thin]"
         >
           {GROUPINGS.map((entry) => {
@@ -811,30 +830,30 @@ export function TasksView({ store }: Props) {
           className="flex flex-wrap gap-x-2.5 gap-y-[5px] px-1 pt-3 text-[10.5px] whitespace-nowrap text-theme-dim"
         >
           <span>
-            <kbd>/</kbd> Filter
+            <kbd>/</kbd> {t("tasks.filter")}
           </span>
           <span>
-            <kbd>↑</kbd> <kbd>↓</kbd> Move
+            <kbd>↑</kbd> <kbd>↓</kbd> {t("tasks.move")}
           </span>
           <span>
-            <kbd>Space</kbd> Done
+            <kbd>Space</kbd> {t("tasks.done")}
           </span>
           <span>
-            <kbd>D</kbd> Date
+            <kbd>D</kbd> {t("tasks.date")}
           </span>
           <span>
-            <kbd>Enter</kbd> Details
+            <kbd>Enter</kbd> {t("tasks.details")}
           </span>
           <span>
-            <kbd>O</kbd> Note
+            <kbd>O</kbd> {t("tasks.noteKey")}
           </span>
           <span>
-            <kbd>G</kbd> View
+            <kbd>G</kbd> {t("tasks.view")}
           </span>
           <span>
-            <kbd>Ctrl</kbd> <kbd>Z</kbd> Undo
+            <kbd>Ctrl</kbd> <kbd>Z</kbd> {t("tasks.undo")}
           </span>
-          <span className="sr-only">Shift with Up or Down jumps to the first or last task.</span>
+          <span className="sr-only">{t("tasks.jumpKeys")}</span>
         </p>
       </nav>
 
@@ -854,14 +873,14 @@ export function TasksView({ store }: Props) {
                 id="tasks-title"
                 className="m-0 text-[15px] font-medium tracking-[-0.01em] text-foreground"
               >
-                Tasks
+                {t("tasks.title")}
               </h1>
               <p className="m-0 min-w-0 flex-1 truncate text-[12.5px] tabular-nums text-theme-secondary max-[520px]:hidden">
                 {summaryText}
               </p>
               <div className="hidden max-[860px]:ml-auto max-[860px]:block">
                 <SegmentedControl
-                  label="Tasks view"
+                  label={t("tasks.tasksView")}
                   value={grouping}
                   options={GROUPINGS}
                   onChange={switchGrouping}
@@ -883,8 +902,8 @@ export function TasksView({ store }: Props) {
                 <input
                   type="search"
                   value={query}
-                  placeholder="Filter tasks"
-                  aria-label="Filter tasks"
+                  placeholder={t("tasks.filterTasks")}
+                  aria-label={t("tasks.filterTasks")}
                   autoComplete="off"
                   spellCheck={false}
                   className="h-9 w-full rounded-lg border border-border bg-background py-0 pr-9 pl-9 text-[13px] text-foreground outline-0 transition-[border-color] duration-150 placeholder:text-theme-dim focus-visible:border-ring pointer-coarse:h-10 [&::-webkit-search-cancel-button]:hidden"
@@ -900,7 +919,7 @@ export function TasksView({ store }: Props) {
                   <button
                     type="button"
                     data-compact-control=""
-                    aria-label="Clear task filter"
+                    aria-label={t("tasks.clearTaskFilter")}
                     className="absolute right-1.5 inline-flex size-7 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-theme-secondary hover:bg-theme-hover hover:text-foreground"
                     onClick={() => setQuery("")}
                   >
@@ -920,7 +939,7 @@ export function TasksView({ store }: Props) {
               <button
                 type="button"
                 data-compact-control=""
-                aria-label="Dismiss"
+                aria-label={t("tasks.dismiss")}
                 className="size-[22px] cursor-pointer rounded-md border-0 bg-transparent text-current opacity-80 hover:bg-destructive/15 hover:opacity-100"
                 onClick={() => setNotice(null)}
               >
@@ -946,15 +965,14 @@ export function TasksView({ store }: Props) {
                 <EmptyState
                   colors={EMPTY_STATE_COLORS}
                   illustration={<RecordIllustration />}
-                  title="No tasks yet"
+                  title={t("tasks.noTasks")}
                   description={
                     <>
-                      Type{" "}
+                      {t("tasks.type")}{" "}
                       <code className="rounded bg-theme-hover px-[5px] py-px font-mono text-[11.5px] text-foreground">
                         - []
                       </code>{" "}
-                      in a note, or use the task slash command, to turn a line into a task. It shows
-                      up here with its note.
+                      {t("tasks.emptyHint")}
                     </>
                   }
                 />
@@ -964,18 +982,18 @@ export function TasksView({ store }: Props) {
                 colors={EMPTY_STATE_COLORS}
                 style={COMPACT_EMPTY_STATE_STYLE}
                 illustration={<SearchIllustration />}
-                title={`No tasks match “${query.trim()}”`}
+                title={t("tasks.noMatches", { query: query.trim() })}
                 description={
                   <span className="inline-flex flex-col items-center gap-2.5">
                     <span data-keyboard-hint="">
-                      <kbd>Esc</kbd> clears the filter.
+                      <kbd>Esc</kbd> {t("tasks.clearsFilter")}
                     </span>
                     <button
                       type="button"
                       className="inline-flex h-8 cursor-pointer items-center rounded-md border border-border bg-background px-3 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-theme-hover"
                       onClick={() => setQuery("")}
                     >
-                      Clear filter
+                      {t("tasks.clearFilter")}
                     </button>
                   </span>
                 }
@@ -1024,7 +1042,7 @@ export function TasksView({ store }: Props) {
         </div>
         <aside
           className="task-sheet"
-          aria-label="Task details"
+          aria-label={t("tasks.taskDetails")}
           data-task-sheet=""
           inert={detailId === null}
         >

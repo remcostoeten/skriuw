@@ -24,6 +24,8 @@ import {
   type NamedEntity,
   type ReferenceTrigger,
 } from "./event-text";
+import { useT } from "@/shared/i18n/use-t";
+import { t } from "@/shared/i18n/translate";
 
 type Menu = ReferenceTrigger & { to: number; index: number };
 
@@ -40,7 +42,9 @@ type FieldProps = {
 
 function itemLabel(item: MentionMenuItem): string {
   if (item.type === "create")
-    return `Create ${item.kind === "tag" ? "tag" : "person"} "${item.name}"`;
+    return t(item.kind === "tag" ? "calendar.createTag" : "calendar.createPerson", {
+      name: item.name,
+    });
   if (item.type === "suggestion") {
     return `${item.suggestion.kind === "tag" ? "#" : "$"}${item.suggestion.label}`;
   }
@@ -72,6 +76,7 @@ export function ReferenceTextField({
   ariaLabel,
   placeholder,
 }: FieldProps) {
+  const t = useT();
   const listId = useId();
   const [menu, setMenu] = useState<Menu | null>(null);
   const element = useRef<(HTMLInputElement & HTMLTextAreaElement) | null>(null);
@@ -183,7 +188,7 @@ export function ReferenceTextField({
         <ul
           id={listId}
           role="listbox"
-          aria-label={menu?.trigger === "#" ? "Tags" : "People"}
+          aria-label={menu?.trigger === "#" ? t("calendar.tags") : t("calendar.people")}
           className="absolute top-[calc(100%+4px)] left-0 z-50 m-0 max-h-60 min-w-48 list-none overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-xl"
         >
           {items.map((item, index) => {

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/shared/icons/static";
+import { longDate, monthTitle, weekdayLabels } from "../text";
 import {
-  WEEKDAY_LABELS,
   calendarKeyMove,
-  formatLongDate,
-  formatMonthTitle,
   monthGrid,
   monthOfKey,
   sameMonth,
@@ -58,9 +58,11 @@ function tabStopDay(
 
 function dayLabel(key: DateKey, hasEntry: boolean, metGoal: boolean): string {
   if (!hasEntry) {
-    return formatLongDate(key);
+    return longDate(key);
   }
-  return `${formatLongDate(key)}, has an entry${metGoal ? ", met the word goal" : ""}`;
+  return t(metGoal ? "journal.dayHasEntryMetGoal" : "journal.dayHasEntry", {
+    date: longDate(key),
+  });
 }
 
 /**
@@ -78,6 +80,7 @@ export function JournalCalendar({
   onSelectDay,
   onMonthChange,
 }: Props) {
+  const t = useT();
   const days = useMemo(() => monthGrid(month), [month]);
   const today = todayKey();
   const [roving, setRoving] = useState<DateKey | null>(selected);
@@ -141,7 +144,7 @@ export function JournalCalendar({
           type="button"
           onClick={() => changeMonth(-1)}
           className={navButtonClass}
-          aria-label="Previous month"
+          aria-label={t("journal.previousMonth")}
         >
           <ChevronLeftIcon size={14} />
         </button>
@@ -149,16 +152,16 @@ export function JournalCalendar({
           type="button"
           onClick={() => changeMonth(1)}
           className={navButtonClass}
-          aria-label="Next month"
+          aria-label={t("journal.nextMonth")}
         >
           <ChevronRightIcon size={14} />
         </button>
         <span aria-live="polite" className="ml-1 text-[11px] font-semibold text-foreground/90">
-          {formatMonthTitle(month)}
+          {monthTitle(month)}
         </span>
       </div>
       <div aria-hidden="true" className="grid grid-cols-7">
-        {WEEKDAY_LABELS.map((label) => (
+        {weekdayLabels().map((label) => (
           <div
             key={label}
             className="flex h-6 items-center justify-center text-[9px] font-medium uppercase tracking-wider text-muted-foreground/50"
@@ -169,7 +172,7 @@ export function JournalCalendar({
       </div>
       <div
         role="group"
-        aria-label={`${formatMonthTitle(month)}. Arrow keys move by day. Shift with left or right arrow jumps to the start or end of the week. Shift with up or down arrow changes the month. Enter opens the focused day.`}
+        aria-label={t("journal.monthGridHelp", { month: monthTitle(month) })}
         onKeyDown={handleGridKeyDown}
         className="grid grid-cols-7 gap-0.5"
       >

@@ -1,14 +1,11 @@
 import { memo, useMemo } from "react";
 import { useToday } from "@/shared/format/use-today";
 import { cn } from "@skriuw/shared/helpers/cn";
-import {
-  MOOD_TREND_SPAN,
-  moodBarLevel,
-  moodTrend,
-  moodTrendSummary,
-} from "@skriuw/renderer-core/journal/mood-trend";
+import { useT } from "@/shared/i18n/use-t";
+import { MOOD_TREND_SPAN, moodBarLevel, moodTrend } from "@skriuw/renderer-core/journal/mood-trend";
 import type { JournalEntry } from "@skriuw/renderer-core/journal/entries";
 import { openJournalDay } from "../navigation";
+import { moodSummary } from "../text";
 import { MOOD_FILL, dayLabel, shortDate } from "./parts";
 
 type Props = {
@@ -16,6 +13,7 @@ type Props = {
 };
 
 export const TrendStrip = memo(function TrendStrip({ entries }: Props) {
+  const t = useT();
   const today = useToday();
   const trend = useMemo(() => moodTrend(entries, today), [entries, today]);
   const byDate = useMemo(() => new Map(entries.map((entry) => [entry.dateKey, entry])), [entries]);
@@ -23,7 +21,7 @@ export const TrendStrip = memo(function TrendStrip({ entries }: Props) {
     <figure className="m-0">
       <div
         role="group"
-        aria-label={`Mood, last ${MOOD_TREND_SPAN} days`}
+        aria-label={t("journal.moodLastDays", { span: MOOD_TREND_SPAN })}
         className="flex h-12 items-end"
       >
         {trend.days.map(({ dateKey, mood, hasEntry }) => (
@@ -48,7 +46,7 @@ export const TrendStrip = memo(function TrendStrip({ entries }: Props) {
         ))}
       </div>
       <figcaption className="mt-2 text-[12px] text-theme-secondary">
-        {moodTrendSummary(trend)}. Last {MOOD_TREND_SPAN} days.
+        {t("journal.trendCaption", { summary: moodSummary(trend), span: MOOD_TREND_SPAN })}
       </figcaption>
     </figure>
   );

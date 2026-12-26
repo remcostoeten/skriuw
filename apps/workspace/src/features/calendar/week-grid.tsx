@@ -22,6 +22,8 @@ import { CALENDAR_HOUR_PX } from "./calendar-context-menu";
 import { chipClass, inkClass } from "./colors";
 import type { NewEventRequest } from "./panel-controller";
 import { deviceZone, useCalendarOccurrences, useRangeCalendars } from "./ranges";
+import { useT } from "@/shared/i18n/use-t";
+import { localDateFormat } from "@/shared/i18n/format";
 
 export type CalendarActions = {
   onOpen: (occurrence: EventOccurrence) => void;
@@ -130,13 +132,13 @@ const DRAG_THRESHOLD_PX = 5;
 const SNAP_MINUTES = 15;
 const MIN_DURATION_MINUTES = 15;
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
-const WEEKDAY = new Intl.DateTimeFormat("en", { weekday: "short" });
+const WEEKDAY = localDateFormat({ weekday: "short" }, "en");
 const HALF_HOUR_BACKGROUND = {
   backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent ${HOUR_PX / 2 - 1}px, hsl(var(--border) / 0.25) ${HOUR_PX / 2 - 1}px, hsl(var(--border) / 0.25) ${HOUR_PX / 2}px, transparent ${HOUR_PX / 2}px, transparent ${HOUR_PX}px)`,
 };
 
 function weekdayOf(day: DateKey): string {
-  return WEEKDAY.format(new Date(`${day}T12:00:00`));
+  return WEEKDAY().format(new Date(`${day}T12:00:00`));
 }
 
 function currentMinute(): number {
@@ -167,6 +169,7 @@ const NowLine = memo(function NowLine() {
  * side panel, or updating occurrences never re-renders the 168 slot buttons.
  */
 const HourSlotGrid = memo(function HourSlotGrid({ day }: { day: DateKey }) {
+  const t = useT();
   return (
     <>
       {HOURS.map((hour) => (
@@ -177,7 +180,7 @@ const HourSlotGrid = memo(function HourSlotGrid({ day }: { day: DateKey }) {
           data-calendar-slot=""
           data-day={day}
           data-hour={hour}
-          aria-label={`New event on ${day} at ${formatClock(hour * 60)}`}
+          aria-label={t("calendar.newEventOnAt", { day, time: formatClock(hour * 60) })}
           className="absolute inset-x-0 cursor-pointer border-0 border-t border-border/50 bg-transparent transition-[background-color] duration-75 ease-out hover:bg-theme-hover/50"
           style={{ top: hour * HOUR_PX, height: HOUR_PX }}
         />
@@ -251,6 +254,7 @@ export const WeekGrid = memo(function WeekGrid({
   onMoveEvent,
   showHeader = true,
 }: Props) {
+  const t = useT();
   const first = days[0] ?? today;
   const last = days[days.length - 1] ?? today;
   const occurrences = useCalendarOccurrences(first, shiftDay(last, 1));
@@ -672,7 +676,7 @@ export const WeekGrid = memo(function WeekGrid({
                 data-calendar-day={day}
                 onPointerDown={(event) => handleAllDayPointerDown(event, day)}
                 onClick={() => handleAllDayClick(day)}
-                aria-label={`New all-day event on ${day}`}
+                aria-label={t("calendar.newAllDayEventOn", { day })}
                 className={cn(
                   "flex cursor-pointer items-baseline gap-1.5 border-0 border-l border-border bg-transparent px-2 py-1.5 text-left text-[12px] text-theme-secondary transition-[background-color] duration-75 ease-out hover:bg-theme-hover",
                   highlighted && "bg-accent-ink/15",
@@ -694,7 +698,9 @@ export const WeekGrid = memo(function WeekGrid({
       ) : null}
       {hasAllDay ? (
         <div className="grid border-b border-border" style={template}>
-          <div className="px-1.5 py-1 text-[10.5px] text-theme-secondary">all day</div>
+          <div className="px-1.5 py-1 text-[10.5px] text-theme-secondary">
+            {t("calendar.allDayShort")}
+          </div>
           {columns.map((column) => {
             const inDragRange =
               dragPreview?.kind === "create-allday" &&
@@ -735,12 +741,12 @@ export const WeekGrid = memo(function WeekGrid({
                       selectedKey === occurrence.key && "ring-1 ring-foreground/40",
                     )}
                   >
-                    {occurrence.title || "Untitled event"}
+                    {occurrence.title || t("calendar.untitledEvent")}
                   </button>
                 ))}
                 {inDragRange || inDraftRange ? (
                   <div className="pointer-events-none truncate rounded-[5px] border border-dashed border-accent-ink bg-accent-ink/15 px-1.5 py-0.5 text-[11px] font-medium text-accent-ink">
-                    New all-day event
+                    {t("calendar.newAllDayEvent")}
                   </div>
                 ) : null}
               </div>
@@ -837,7 +843,7 @@ export const WeekGrid = memo(function WeekGrid({
                         </span>
                       ) : null}
                       <span className="truncate font-[560]">
-                        {placed.occurrence.title || "Untitled event"}
+                        {placed.occurrence.title || t("calendar.untitledEvent")}
                       </span>
                       {height >= 32 ? (
                         <span
@@ -877,7 +883,7 @@ export const WeekGrid = memo(function WeekGrid({
                       ),
                     }}
                   >
-                    <span className="truncate font-[560]">New event</span>
+                    <span className="truncate font-[560]">{t("calendar.newEvent")}</span>
                     <span className="truncate text-[10.5px] tabular-nums opacity-85">
                       {formatClock(activeColumnDraft.startMinute)}–
                       {formatClock(activeColumnDraft.endMinute)}
@@ -907,8 +913,8 @@ export const WeekGrid = memo(function WeekGrid({
                   >
                     <span className="truncate font-[560]">
                       {activeColumnDrag.kind === "create-timed"
-                        ? "New event"
-                        : activeColumnDrag.occurrence.title || "Untitled event"}
+                        ? t("calendar.newEvent")
+                        : activeColumnDrag.occurrence.title || t("calendar.untitledEvent")}
                     </span>
                     <span className="truncate text-[10.5px] tabular-nums opacity-85">
                       {formatClock(activeColumnDrag.startMinute)}–

@@ -1,9 +1,5 @@
 import { formatClock } from "@skriuw/renderer-core/calendar/layout";
-import {
-  dueReminders,
-  reminderText,
-  type DueReminder,
-} from "@skriuw/renderer-core/calendar/reminders";
+import { dueReminders, type DueReminder } from "@skriuw/renderer-core/calendar/reminders";
 import { calendarHash } from "@skriuw/renderer-core/calendar/route";
 import { dateKeyOf, shiftDay, todayKey } from "@skriuw/renderer-core/journal/dates";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
@@ -14,6 +10,7 @@ import {
   onNotificationOpen,
   showNotification,
 } from "@/platform/runtime/notifications";
+import { t } from "@/shared/i18n/translate";
 import { isBrowserRuntime } from "@/platform/runtime/runtime";
 import {
   pushRemindersSupported,
@@ -22,6 +19,7 @@ import {
   type ReminderMessage,
 } from "./push-schedule";
 import { calendarRanges } from "./ranges";
+import { reminderBody } from "./text";
 
 const TICK_MS = 30_000;
 const FIRED_KEY = "skriuw.calendar.reminders.fired";
@@ -41,11 +39,11 @@ function reminderMessage(reminder: DueReminder): ReminderMessage {
       ? occurrence.start.date
       : dateKeyOf(new Date(occurrence.startUtc));
   return {
-    title: (occurrence.title || "Untitled event").slice(0, MAX_TITLE_LENGTH),
+    title: (occurrence.title || t("calendar.untitledEvent")).slice(0, MAX_TITLE_LENGTH),
     body:
       occurrence.start.kind === "date"
-        ? "All day"
-        : reminderText(reminder, clockOf(occurrence.startUtc)),
+        ? t("calendar.allDay")
+        : reminderBody(reminder, clockOf(occurrence.startUtc)),
     tag: reminder.id,
     url: calendarHash("day", date, occurrence.key),
   };

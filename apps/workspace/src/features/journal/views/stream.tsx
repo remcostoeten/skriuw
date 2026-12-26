@@ -1,18 +1,14 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DOMSerializer } from "prosemirror-model";
-import {
-  formatDayHeading,
-  formatLongDate,
-  formatMonthTitle,
-  type DateKey,
-  type MonthKey,
-} from "@skriuw/renderer-core/journal/dates";
+import { type DateKey, type MonthKey } from "@skriuw/renderer-core/journal/dates";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { productSchema, isReadableDocument, parseStoredDocument } from "@/features/editor/schema";
 import { isNoteSealed } from "@/features/lock/lock";
 import { useToday } from "@/shared/format/use-today";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { cn } from "@skriuw/shared/helpers/cn";
 import {
   DropdownMenu,
@@ -29,9 +25,10 @@ import { MOOD_LEVELS, type MoodLevel } from "@skriuw/renderer-core/journal/moods
 import { MOOD_OPTIONS } from "../model";
 import { type JournalEntry } from "@skriuw/renderer-core/journal/entries";
 import { openJournalDay } from "../navigation";
+import { dayCount, dayHeading, entryCount, longDate, monthTitle, wordCountText } from "../text";
 import { FindField, useFind } from "./find";
 import { useEntries, useRecalled, useTotals } from "./hooks";
-import { MoodDot, count, quietButton, shortDate, type JournalViewProps } from "./parts";
+import { MoodDot, quietButton, shortDate, type JournalViewProps } from "./parts";
 import { STREAM_STEP, rangeShowing, streamItems, type StreamRange } from "./stream-items";
 import { TrendStrip } from "./trend-strip";
 
@@ -44,14 +41,13 @@ function readingFragment(documentJson: unknown): Node {
   }
   let fragment = readingFragments.get(documentJson);
   if (!fragment) {
-    fragment = document.createDocumentFragment();
-    if (isReadableDocument(documentJson)) {
-      serializer.serializeFragment(parseStoredDocument(documentJson).content, undefined, fragment);
-    } else {
+    if (!isReadableDocument(documentJson)) {
       const notice = document.createElement("p");
-      notice.textContent = "This entry needs a newer version of Skriuw. Open it to read it.";
-      fragment.append(notice);
+      notice.textContent = t("journal.needsNewerVersion");
+      return notice;
     }
+    fragment = document.createDocumentFragment();
+    serializer.serializeFragment(parseStoredDocument(documentJson).content, undefined, fragment);
     readingFragments.set(documentJson, fragment);
   }
   return fragment.cloneNode(true);
@@ -83,6 +79,7 @@ function placeCaret(editor: HTMLElement, x: number, y: number): void {
 }
 
 export function StreamView({ store, selected, headerSlot }: JournalViewProps) {
+  const t = useT();
   const today = useToday();
   const { entries, byDate: entryDates, tags } = useEntries(store);
   const totals = useTotals(store, entries);
@@ -243,7 +240,7 @@ export function StreamView({ store, selected, headerSlot }: JournalViewProps) {
             <FindField
               value={query}
               onChange={setQuery}
-              hint={text ? count(shown.length, "entry", "entries") : ""}
+              hint={text ? entryCount(shown.length) : ""}
               onEnter={() => {
                 if (day !== null) jump(day);
                 else if (text && shown[0]) jump(shown[0].dateKey);
@@ -252,19 +249,19 @@ export function StreamView({ store, selected, headerSlot }: JournalViewProps) {
             />
             {day !== null && (
               <button type="button" className={quietButton} onClick={() => jump(day)}>
-                Go to {shortDate(day)}
+                {t("journal.goToDay", { day: shortDate(day) })}
               </button>
             )}
             <span className="ml-auto flex items-center gap-1">
               {filtered && (
                 <button type="button" className={quietButton} onClick={clearFilters}>
-                  Clear
+                  {t("journal.clear")}
                 </button>
               )}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button type="button" aria-pressed={mood !== null} className={quietButton}>
-                    {mood === null ? "Mood" : MOOD_OPTIONS[mood].label}
+                    {mood === null ? t("journal.mood") : MOOD_OPTIONS[mood].label}
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
@@ -283,7 +280,7 @@ export function StreamView({ store, selected, headerSlot }: JournalViewProps) {
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button type="button" aria-pressed={tag !== null} className={quietButton}>
-                    {tagName ? `#${tagName}` : "Tag"}
+                    {tagName ? `#${tagName}` : t("journal.tag")}
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
@@ -300,7 +297,7 @@ export function StreamView({ store, selected, headerSlot }: JournalViewProps) {
                 </DropdownMenuContent>
               </DropdownMenu>
               <button type="button" className={quietButton} onClick={() => jump(today)}>
-                Today
+                {t("journal.today")}
               </button>
             </span>
           </>,
@@ -337,9 +334,7 @@ export function StreamView({ store, selected, headerSlot }: JournalViewProps) {
             )}
             <div ref={below} />
             {items.length === 0 && (
-              <p className="text-[13px] text-theme-secondary">
-                No entries match these filters. Clear them to see every day.
-              </p>
+              <p className="text-[13px] text-theme-secondary">{t("journal.noFilterMatches")}</p>
             )}
           </div>
         </div>
@@ -362,12 +357,13 @@ const StreamAside = memo(function StreamAside({
   totals,
   onShow,
 }: StreamAsideProps) {
+  const t = useT();
   return (
     <aside
-      aria-label="Months and totals"
+      aria-label={t("journal.monthsAndTotals")}
       className="flex w-[220px] shrink-0 flex-col overflow-y-auto px-4 pt-8 pb-8 max-[1099px]:hidden"
     >
-      <nav aria-label="Months" className="flex flex-col">
+      <nav aria-label={t("journal.months")} className="flex flex-col">
         {months.map(({ month, key }) => (
           <button
             key={key}
@@ -375,20 +371,26 @@ const StreamAside = memo(function StreamAside({
             className={cn(quietButton, "h-7 justify-start")}
             onClick={() => onShow(key)}
           >
-            {formatMonthTitle(month)}
+            {monthTitle(month)}
           </button>
         ))}
       </nav>
       <div className="mt-8 px-2.5">
         <TrendStrip entries={entries} />
         <p className="mt-4 mb-0 text-[12px] leading-relaxed text-theme-secondary">
-          {count(totals.entries, "entry", "entries")}, {count(totals.words, "word")}
+          {t("journal.entriesAndWords", {
+            entries: entryCount(totals.entries),
+            words: wordCountText(totals.words),
+          })}
           <br />
-          Streak: {count(totals.streak, "day")}
+          {t("journal.streak", { streak: dayCount(totals.streak) })}
           {totals.goalDays !== null && (
             <>
               <br />
-              Word goal met: {count(totals.goalDays, "day")}, {totals.goalStreak ?? 0} in a row
+              {t("journal.wordGoalMet", {
+                goalDays: dayCount(totals.goalDays),
+                inARow: totals.goalStreak ?? 0,
+              })}
             </>
           )}
         </p>
@@ -404,15 +406,16 @@ type GapProps = {
 };
 
 function Gap({ days, total, onOpen }: GapProps) {
+  const t = useT();
   return (
     <div className="grid grid-cols-[132px_minmax(0,1fr)] gap-x-8 py-2 text-[12px] text-theme-dim max-[899px]:grid-cols-1">
-      <span className="py-1.5">{count(total, "day")} without an entry</span>
+      <span className="py-1.5">{t("journal.daysWithoutEntry", { days: dayCount(total) })}</span>
       <div className="-ml-2.5 flex flex-wrap max-[899px]:hidden">
         {days.map((key) => (
           <button
             key={key}
             type="button"
-            aria-label={`Write about ${formatLongDate(key)}`}
+            aria-label={t("journal.writeAbout", { date: longDate(key) })}
             className={cn(quietButton, "h-7 text-[12px] text-theme-dim")}
             onClick={(event) =>
               onOpen(key, { top: event.currentTarget.getBoundingClientRect().top, caret: null })
@@ -421,7 +424,9 @@ function Gap({ days, total, onOpen }: GapProps) {
             {shortDate(key)}
           </button>
         ))}
-        {total > days.length && <span className="py-1.5">and {total - days.length} more</span>}
+        {total > days.length && (
+          <span className="py-1.5">{t("journal.andMore", { count: total - days.length })}</span>
+        )}
       </div>
     </div>
   );
@@ -448,9 +453,10 @@ const DayBlock = memo(function DayBlock({
   onOpen,
   onClose,
 }: DayBlockProps) {
+  const t = useT();
   const open = host !== null;
   const ref = useRef<HTMLElement>(null);
-  const long = formatLongDate(dateKey);
+  const long = longDate(dateKey);
 
   function openAt(caret: Point["caret"]): void {
     onOpen(dateKey, { top: ref.current?.getBoundingClientRect().top ?? 0, caret });
@@ -478,7 +484,7 @@ const DayBlock = memo(function DayBlock({
     >
       <div className="self-start min-[900px]:sticky min-[900px]:top-8">
         <h2 className="m-0 text-[13px] leading-6 font-medium text-foreground">
-          {formatDayHeading(dateKey, today)}
+          {dayHeading(dateKey, today)}
         </h2>
         <p className="m-0 text-[12px] text-theme-secondary">
           {shortDate(dateKey)}
@@ -516,7 +522,9 @@ const DayBlock = memo(function DayBlock({
           role="button"
           tabIndex={0}
           data-read
-          aria-label={noteId ? `Edit ${long}` : `Write about ${long}`}
+          aria-label={
+            noteId ? t("journal.editDate", { date: long }) : t("journal.writeAbout", { date: long })
+          }
           className="max-w-[72ch] cursor-text focus-visible:bg-theme-hover/40 focus-visible:outline-none"
           onClick={(event) => {
             if (getSelection()?.isCollapsed !== false)
@@ -529,7 +537,7 @@ const DayBlock = memo(function DayBlock({
           }}
         >
           {noteId === null ? (
-            <p className="m-0 text-theme-dim">Write about this day</p>
+            <p className="m-0 text-theme-dim">{t("journal.writeAboutThisDay")}</p>
           ) : (
             <Reading store={store} noteId={noteId} />
           )}
@@ -545,11 +553,12 @@ type RecallProps = {
 };
 
 function Recall({ store, dateKey }: RecallProps) {
+  const t = useT();
   const { entries } = useEntries(store);
   const recalled = useRecalled(entries, dateKey);
   return (
     <ul
-      aria-label="On this day"
+      aria-label={t("journal.onThisDay")}
       className="-ml-2.5 mt-2 mb-0 flex list-none flex-col p-0 max-[899px]:w-full max-[899px]:flex-row max-[899px]:flex-wrap max-[899px]:mt-0"
     >
       {recalled.map(({ entry, label }) => (
@@ -574,6 +583,7 @@ type ReadingProps = {
 };
 
 const Reading = memo(function Reading({ store, noteId }: ReadingProps) {
+  const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const selectRecord = useCallback((state: RendererState) => state.documents.get(noteId), [noteId]);
   const selectSealed = useCallback((state: RendererState) => isNoteSealed(state, noteId), [noteId]);
@@ -583,9 +593,9 @@ const Reading = memo(function Reading({ store, noteId }: ReadingProps) {
   useLayoutEffect(() => {
     if (!ref.current || !record || sealed) return;
     ref.current.replaceChildren(readingFragment(record.documentJson));
-  }, [record, sealed, empty]);
-  if (sealed) return <p className="m-0 text-theme-dim">This entry is locked</p>;
-  if (empty) return <p className="m-0 text-theme-dim">Write about this day</p>;
+  }, [record, sealed, empty, t]);
+  if (sealed) return <p className="m-0 text-theme-dim">{t("journal.entryLocked")}</p>;
+  if (empty) return <p className="m-0 text-theme-dim">{t("journal.writeAboutThisDay")}</p>;
   return (
     <div className="prosemirror-host pointer-events-none" inert>
       <div ref={ref} className="ProseMirror !min-h-0 [&>h1:first-child]:!mt-0" />

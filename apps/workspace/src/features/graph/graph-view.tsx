@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { activateReference } from "@/features/references/shell";
+import { useT } from "@/shared/i18n/use-t";
 import { settingsButton, settingsToggleInput } from "@/shared/ui/settings-controls";
 import { WindowControlsSlot } from "@/shared/ui/window-controls-slot";
 import { GraphCanvas, type GraphPositions } from "./graph-canvas";
@@ -38,6 +39,7 @@ function moveListFocus(event: ReactKeyboardEvent<HTMLUListElement>): void {
 }
 
 const NodeList = memo(function NodeList({ nodes, onHighlight, onOpen }: ListProps) {
+  const t = useT();
   return (
     <ul className="m-0 list-none space-y-px p-0" onKeyDown={moveListFocus}>
       {nodes.map((node) => (
@@ -54,7 +56,7 @@ const NodeList = memo(function NodeList({ nodes, onHighlight, onOpen }: ListProp
             <span className="min-w-0 flex-1 truncate">{node.label}</span>
             <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
               {node.degree}
-              <span className="sr-only"> links</span>
+              <span className="sr-only"> {t("graph.linkSuffix", { count: node.degree })}</span>
             </span>
           </button>
         </li>
@@ -64,6 +66,7 @@ const NodeList = memo(function NodeList({ nodes, onHighlight, onOpen }: ListProp
 });
 
 export function GraphView({ store }: Props) {
+  const t = useT();
   const [includeEntities, setIncludeEntities] = useState(true);
   const [snapshot, setSnapshot] = useState(0);
   const [drawing, setDrawing] = useState<Drawing | null>(null);
@@ -94,7 +97,7 @@ export function GraphView({ store }: Props) {
       window.clearTimeout(timer);
       cancelAnimationFrame(frame);
     };
-  }, [includeEntities, snapshot, store]);
+  }, [includeEntities, snapshot, store, t]);
 
   const openNode = useCallback(
     (node: WorkspaceGraphNode) => activateReference(store, node.kind, node.targetId),
@@ -119,15 +122,15 @@ export function GraphView({ store }: Props) {
         className="flex h-[52px] flex-none items-center gap-3 border-b border-theme-divider px-5"
       >
         <h1 id="graph-title" className="m-0 text-[15px] font-medium text-foreground">
-          Graph
+          {t("graph.title")}
         </h1>
         <p
           aria-live="polite"
           className="m-0 min-w-0 flex-1 truncate text-[12.5px] tabular-nums text-theme-secondary"
         >
           {drawing === null
-            ? "Laying out the graph"
-            : `${drawing.graph.nodes.length} items · ${drawing.graph.edges.length} links`}
+            ? t("graph.layingOut")
+            : `${t("graph.itemCount", { count: drawing.graph.nodes.length })} · ${t("graph.linkCount", { count: drawing.graph.edges.length })}`}
         </p>
         <label className="flex shrink-0 cursor-pointer items-center gap-2 text-[12.5px] text-theme-secondary">
           <input
@@ -138,14 +141,14 @@ export function GraphView({ store }: Props) {
             checked={includeEntities}
             onChange={(event) => setIncludeEntities(event.target.checked)}
           />
-          Tags and people
+          {t("graph.tagsAndPeople")}
         </label>
         <button
           type="button"
           className={settingsButton}
           onClick={() => setSnapshot((value) => value + 1)}
         >
-          Refresh
+          {t("graph.refresh")}
         </button>
         <WindowControlsSlot />
       </header>
@@ -159,7 +162,7 @@ export function GraphView({ store }: Props) {
       )}
       <div className="flex min-h-0 flex-1 max-[860px]:flex-col">
         <aside
-          aria-label="Items in the graph"
+          aria-label={t("graph.itemsInGraph")}
           className="flex w-[260px] flex-none flex-col border-r border-theme-divider max-[860px]:order-2 max-[860px]:h-[40%] max-[860px]:w-full max-[860px]:border-t max-[860px]:border-r-0"
         >
           <input
@@ -168,14 +171,16 @@ export function GraphView({ store }: Props) {
             spellCheck={false}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Filter items"
-            aria-label="Filter items in the graph"
+            placeholder={t("graph.filterItems")}
+            aria-label={t("graph.filterItemsInGraph")}
             className="m-2 h-8 rounded-lg border border-border bg-background px-2.5 text-[12.5px] text-foreground outline-0 placeholder:text-theme-dim focus-visible:border-ring"
           />
           <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
             <NodeList nodes={listed} onHighlight={setHighlightedId} onOpen={openNode} />
             {drawing !== null && listed.length === 0 && (
-              <p className="m-0 px-2 py-1 text-[12.5px] text-muted-foreground">No matches.</p>
+              <p className="m-0 px-2 py-1 text-[12.5px] text-muted-foreground">
+                {t("graph.noMatches")}
+              </p>
             )}
           </div>
         </aside>

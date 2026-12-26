@@ -1,7 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import {
-  formatListDate,
   isDateKey,
   monthOfKey,
   sameMonth,
@@ -12,6 +11,8 @@ import { sameJournalEntries, selectJournalEntries } from "@skriuw/renderer-core/
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { useTotals } from "@/features/journal/bodies";
 import { JournalCalendar } from "@/features/journal/calendar";
+import { listDate } from "@/features/journal/text";
+import { useT } from "@/shared/i18n/use-t";
 import { useToday } from "@/shared/format/use-today";
 import { CalendarDaysIcon, CalendarIcon, ClockIcon, PlusIcon } from "@/shared/icons/static";
 import {
@@ -40,6 +41,7 @@ type Props = {
  * the calendars list with context menus for creating events and managing calendars.
  */
 export const CalendarSidebar = memo(function CalendarSidebar({ store }: Props) {
+  const t = useT();
   const today = useToday();
   const location = useCalendarLocation(store, today);
   const [month, setMonth] = useState<MonthKey>(() => monthOfKey(location.date));
@@ -64,7 +66,7 @@ export const CalendarSidebar = memo(function CalendarSidebar({ store }: Props) {
 
   return (
     <aside
-      aria-label="Calendar sidebar"
+      aria-label={t("calendar.calendarSidebar")}
       className="flex h-full min-h-0 flex-col overflow-y-auto bg-sidebar text-sidebar-foreground"
     >
       <ContextMenu
@@ -90,7 +92,7 @@ export const CalendarSidebar = memo(function CalendarSidebar({ store }: Props) {
         <ContextMenuContent className="min-w-52">
           {menuDay !== null ? (
             <>
-              <ContextMenuLabel>{formatListDate(menuDay)}</ContextMenuLabel>
+              <ContextMenuLabel>{listDate(menuDay)}</ContextMenuLabel>
               <ContextMenuItem
                 onClick={() => {
                   openCalendarDate(store, menuDay);
@@ -105,7 +107,7 @@ export const CalendarSidebar = memo(function CalendarSidebar({ store }: Props) {
                 className="gap-2"
               >
                 <PlusIcon className="h-4 w-4" />
-                New event
+                {t("calendar.newEvent")}
               </ContextMenuItem>
               <ContextMenuItem
                 onClick={() => {
@@ -115,18 +117,18 @@ export const CalendarSidebar = memo(function CalendarSidebar({ store }: Props) {
                 className="gap-2"
               >
                 <CalendarDaysIcon className="h-4 w-4" />
-                New all-day event
+                {t("calendar.newAllDayEvent")}
               </ContextMenuItem>
               <ContextMenuItem onClick={() => openCalendarDay(store, menuDay)} className="gap-2">
                 <CalendarIcon className="h-4 w-4" />
-                Open day view
+                {t("calendar.openDayView")}
               </ContextMenuItem>
               <ContextMenuSeparator />
             </>
           ) : null}
           <ContextMenuItem onClick={() => openCalendarToday(store)} className="gap-2">
             <ClockIcon className="h-4 w-4" />
-            Go to today
+            {t("calendar.goToToday")}
           </ContextMenuItem>
         </ContextMenuContent>
       </ContextMenu>

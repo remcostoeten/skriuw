@@ -30,9 +30,28 @@ export type JournalDateResolution =
     }
   | { ok: false; message: string };
 
+/** Why an expression was refused, so a caller can say it in its own language. */
+export type JournalDateProblem =
+  | { code: "empty" }
+  | { code: "unrecognised"; input: string }
+  | { code: "notADate" }
+  | { code: "tooManyParts" }
+  | { code: "shortYear" }
+  | { code: "yearOutOfRange"; year: string; min: number; max: number }
+  | { code: "noSuchMonth"; month: number }
+  | { code: "notRealDate"; month: number; day: number; year: number }
+  | { code: "notMonthDay"; text: string; min: number; max: number }
+  | { code: "outOfRange"; min: number; max: number };
+
+export type JournalDateWording = {
+  describe: (problem: JournalDateProblem) => string;
+  /** The locale of the destination shown in the preview. */
+  locale?: string;
+};
+
 type Outcome =
   | { ok: true; key: DateKey; granularity: JournalDateGranularity }
-  | { ok: false; message: string };
+  | { ok: false; problem: JournalDateProblem };
 
 /** The years a "Go to date…" expression may land in. */
 export const JOURNAL_YEAR_RANGE = { min: 1000, max: 9999 } as const;
@@ -72,6 +91,31 @@ const WEEKDAY_ALIASES: Readonly<Record<string, string>> = {
 };
 
 const MONTH_LABELS = MONTH_NAMES.map((name) => name.charAt(0).toUpperCase() + name.slice(1));
+
+function describeInEnglish(problem: JournalDateProblem): string {
+  switch (problem.code) {
+    case "empty":
+      return "Type a date, like “tomorrow”, “next week thursday”, or “3/12”.";
+    case "unrecognised":
+      return `“${problem.input}” isn't a date the journal understands.`;
+    case "notADate":
+      return "That doesn't look like a date.";
+    case "tooManyParts":
+      return "That date has too many parts.";
+    case "shortYear":
+      return "Write the year with two or four digits, like 2-12-25 or 2-12-2025.";
+    case "yearOutOfRange":
+      return `Year ${problem.year} is outside the journal's range of ${problem.min}–${problem.max}.`;
+    case "noSuchMonth":
+      return `There's no month ${problem.month}.`;
+    case "notRealDate":
+      return `${MONTH_LABELS[problem.month - 1]} ${problem.day} isn't a real date in ${problem.year}.`;
+    case "notMonthDay":
+      return `“${problem.text}” isn't a month and day like 0312, or a year from ${problem.min} to ${problem.max}.`;
+    case "outOfRange":
+      return `That lands outside the journal's range of ${problem.min}–${problem.max}.`;
+  }
+}
 
 type Direction = -1 | 0 | 1;
 
@@ -115,8 +159,12 @@ function weekdayIndex(word: string): number | null {
   return indexByPrefix(WEEKDAY_NAMES, WEEKDAY_ALIASES[word] ?? word);
 }
 
-function invalid(message: string): Outcome {
-  return { ok: false, message };
+function invalid(problem: JournalDateProblem): Outcome {
+  return { ok: false, problem };
+}
+
+function notADate(): Outcome {
+  return invalid({ code: "notADate" });
 }
 
 function yearOf(key: DateKey): number {
@@ -127,8 +175,8 @@ function inYearRange(year: number): boolean {
   return year >= JOURNAL_YEAR_RANGE.min && year <= JOURNAL_YEAR_RANGE.max;
 }
 
-function yearRangeMessage(yearText: string): string {
-  return `Year ${yearText} is outside the journal's range of ${JOURNAL_YEAR_RANGE.min}–${JOURNAL_YEAR_RANGE.max}.`;
+function yearOutOfRange(yearText: string): Outcome {
+  return invalid({ code: "yearOutOfRange", year: yearText, ...JOURNAL_YEAR_RANGE });
 }
 
 function keyOf(year: number, month: number, day: number): DateKey {
@@ -144,23 +192,23 @@ function daysInMonth(year: number, month: number): number {
 
 function dayFromParts(year: number, month: number, day: number): Outcome {
   if (!inYearRange(year)) {
-    return invalid(yearRangeMessage(`${year}`));
+    return yearOutOfRange(`${year}`);
   }
   if (month < 1 || month > 12) {
-    return invalid(`There's no month ${month}.`);
+    return invalid({ code: "noSuchMonth", month });
   }
   if (day < 1 || day > daysInMonth(year, month)) {
-    return invalid(`${MONTH_LABELS[month - 1]} ${day} isn't a real date in ${year}.`);
+    return invalid({ code: "notRealDate", month, day, year });
   }
   return { ok: true, key: keyOf(year, month, day), granularity: "day" };
 }
 
 function monthFromParts(year: number, month: number, yearText: string): Outcome {
   if (!inYearRange(year)) {
-    return invalid(yearRangeMessage(yearText));
+    return yearOutOfRange(yearText);
   }
   if (month < 1 || month > 12) {
-    return invalid(`There's no month ${month}.`);
+    return invalid({ code: "noSuchMonth", month });
   }
   return { ok: true, key: keyOf(year, month, 1), granularity: "month" };
 }
@@ -217,20 +265,16 @@ function resolveDigitRun(text: string, context: DateKey): Outcome {
       return { ok: true, key: keyOf(value, 1, 1), granularity: "year" };
     }
     const asMonthDay = dayFromParts(year, Number(text.slice(0, 2)), Number(text.slice(2)));
-    return asMonthDay.ok
-      ? asMonthDay
-      : invalid(
-          `“${text}” isn't a month and day like 0312, or a year from ${BARE_YEAR_RANGE.min} to ${BARE_YEAR_RANGE.max}.`,
-        );
+    return asMonthDay.ok ? asMonthDay : invalid({ code: "notMonthDay", text, ...BARE_YEAR_RANGE });
   }
   if (text.length === 8) {
     const yearText = text.slice(0, 4);
     if (!inYearRange(Number(yearText))) {
-      return invalid(yearRangeMessage(yearText));
+      return yearOutOfRange(yearText);
     }
     return dayFromParts(Number(yearText), Number(text.slice(4, 6)), Number(text.slice(6)));
   }
-  return invalid("That doesn't look like a date.");
+  return notADate();
 }
 
 function resolveNumeric(input: string, context: DateKey, today: DateKey): Outcome | null {
@@ -252,28 +296,28 @@ function resolveNumeric(input: string, context: DateKey, today: DateKey): Outcom
     if (first.length <= 2 && second.length <= 2) {
       return dayFromParts(yearOf(context), Number(first), Number(second));
     }
-    return invalid("That doesn't look like a date.");
+    return notADate();
   }
   if (parts.length > 3) {
-    return invalid("That date has too many parts.");
+    return invalid({ code: "tooManyParts" });
   }
   if (second.length > 2) {
-    return invalid("That doesn't look like a date.");
+    return notADate();
   }
   if (first.length === 4) {
     if (!inYearRange(Number(first))) {
-      return invalid(yearRangeMessage(first));
+      return yearOutOfRange(first);
     }
     return third.length <= 2
       ? dayFromParts(Number(first), Number(second), Number(third))
-      : invalid("That doesn't look like a date.");
+      : notADate();
   }
   const year = first.length <= 2 ? yearFromText(third, today) : null;
   if (year === null) {
-    return invalid("Write the year with two or four digits, like 2-12-25 or 2-12-2025.");
+    return invalid({ code: "shortYear" });
   }
   if (!inYearRange(year)) {
-    return invalid(yearRangeMessage(third));
+    return yearOutOfRange(third);
   }
   return dayFromParts(year, Number(second), Number(first));
 }
@@ -362,7 +406,7 @@ function resolveNamedMonth(words: readonly string[], context: DateKey): Outcome 
   const yearText = numbers.find((word) => word.length === 4);
   const days = numbers.filter((word) => word !== yearText);
   if (yearText === undefined && numbers.length === 2) {
-    return invalid("That date has too many parts.");
+    return invalid({ code: "tooManyParts" });
   }
   const year = yearText === undefined ? yearOf(context) : Number(yearText);
   const [dayText] = days;
@@ -370,7 +414,7 @@ function resolveNamedMonth(words: readonly string[], context: DateKey): Outcome 
     return monthFromParts(year, month + 1, yearText ?? `${year}`);
   }
   if (!inYearRange(year)) {
-    return invalid(yearRangeMessage(yearText ?? `${year}`));
+    return yearOutOfRange(yearText ?? `${year}`);
   }
   return dayFromParts(year, month + 1, Number(dayText));
 }
@@ -401,51 +445,54 @@ function resolveWords(words: readonly string[], context: DateKey, today: DateKey
   return resolveNamedMonth(words, context);
 }
 
-function labelFor(key: DateKey, granularity: JournalDateGranularity): string {
+function labelFor(key: DateKey, granularity: JournalDateGranularity, locale?: string): string {
   switch (granularity) {
     case "day":
-      return formatLongDate(key);
+      return formatLongDate(key, locale);
     case "month":
-      return formatMonthTitle(monthOfKey(key));
+      return formatMonthTitle(monthOfKey(key), locale);
     case "year":
       return key.slice(0, 4);
   }
 }
 
-function finish(outcome: Outcome): JournalDateResolution {
+function finish(outcome: Outcome, wording: JournalDateWording): JournalDateResolution {
   if (!outcome.ok) {
-    return outcome;
+    return { ok: false, message: wording.describe(outcome.problem) };
   }
   if (!isDateKey(outcome.key) || !inYearRange(yearOf(outcome.key))) {
     return {
       ok: false,
-      message: `That lands outside the journal's range of ${JOURNAL_YEAR_RANGE.min}–${JOURNAL_YEAR_RANGE.max}.`,
+      message: wording.describe({ code: "outOfRange", ...JOURNAL_YEAR_RANGE }),
     };
   }
-  return { ...outcome, label: labelFor(outcome.key, outcome.granularity) };
+  return { ...outcome, label: labelFor(outcome.key, outcome.granularity, wording.locale) };
 }
+
+const ENGLISH_WORDING: JournalDateWording = { describe: describeInEnglish };
 
 /**
  * Resolves one "Go to date…" expression. `context` is the day the journal is
  * showing: it anchors every relative term and supplies an omitted year. `today`
  * anchors only `today`, `now`, `yesterday`, and `tomorrow`, and places
  * two-digit years. Never throws; anything unreadable or out of range comes back
- * as `{ ok: false, message }`.
+ * as `{ ok: false, message }`, phrased by `wording`.
  */
 export function resolveJournalDateExpression(
   input: string,
   context: DateKey,
   today: DateKey,
+  wording: JournalDateWording = ENGLISH_WORDING,
 ): JournalDateResolution {
   const normalized = input.trim().toLowerCase().replace(/\s+/g, " ");
   if (normalized.length === 0) {
-    return { ok: false, message: "Type a date, like “tomorrow”, “next week thursday”, or “3/12”." };
+    return { ok: false, message: wording.describe({ code: "empty" }) };
   }
   const outcome =
     resolveNumeric(normalized, context, today) ??
     resolveWords(normalized.split(" "), context, today) ??
-    invalid(`“${input.trim()}” isn't a date the journal understands.`);
-  return finish(outcome);
+    invalid({ code: "unrecognised", input: input.trim() });
+  return finish(outcome, wording);
 }
 
 export type JournalDateSuggestion = {

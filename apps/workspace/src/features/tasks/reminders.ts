@@ -7,6 +7,7 @@ import {
   onNotificationOpen,
   showNotification,
 } from "@/platform/runtime/notifications";
+import { t } from "@/shared/i18n/translate";
 
 const TICK_MS = 30_000;
 const FIRED_KEY = "skriuw.tasks.reminders.fired";
@@ -14,8 +15,8 @@ const TASK_HASH_PREFIX = "#/tasks/";
 
 function notify({ id, task }: DueTaskReminder): void {
   showNotification({
-    title: task.title.slice(0, 200) || "Untitled task",
-    body: "Task due today",
+    title: task.title.slice(0, 200) || t("tasks.untitledTask"),
+    body: t("tasks.dueTodayNotification"),
     tag: id,
     url: taskFocusHash(task.id),
   }).catch((error) => console.warn("task reminder failed", error));

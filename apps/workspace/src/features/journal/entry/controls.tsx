@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import { formatLongDate, type DateKey } from "@skriuw/renderer-core/journal/dates";
+import type { DateKey } from "@skriuw/renderer-core/journal/dates";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { useToday } from "@/shared/format/use-today";
+import { useT } from "@/shared/i18n/use-t";
 import { MoreHorizontalIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
 import {
@@ -16,6 +17,7 @@ import { InlineConfirm } from "@/shared/ui/inline-confirm";
 import { deleteJournalEntry, ensureJournalEntry, setJournalMood } from "../actions";
 import { MOOD_LEVELS, type MoodLevel } from "@skriuw/renderer-core/journal/moods";
 import { MOOD_OPTIONS } from "../model";
+import { longDate } from "../text";
 import { useEntry } from "../views/hooks";
 import { MoodDot, iconButton, quietButton } from "../views/parts";
 import { WordGoalControl } from "./word-goal-control";
@@ -42,6 +44,7 @@ function toggleMood(
 }
 
 export function MoodRow({ store, dateKey }: Props) {
+  const t = useT();
   const { mood, dayState } = useEntry(store, dateKey);
   const groupRef = useRef<HTMLDivElement>(null);
   const tabStop = mood ?? MOOD_LEVELS[0];
@@ -61,7 +64,7 @@ export function MoodRow({ store, dateKey }: Props) {
     <div
       ref={groupRef}
       role="radiogroup"
-      aria-label={`Mood for ${formatLongDate(dateKey)}`}
+      aria-label={t("journal.moodFor", { date: longDate(dateKey) })}
       className="-ml-2.5 flex flex-wrap"
       onKeyDown={handleKeyDown}
     >
@@ -90,6 +93,7 @@ export function MoodRow({ store, dateKey }: Props) {
 }
 
 export function MoodMenu({ store, dateKey }: Props) {
+  const t = useT();
   const { mood, dayState } = useEntry(store, dateKey);
   return (
     <DropdownMenu>
@@ -100,7 +104,7 @@ export function MoodMenu({ store, dateKey }: Props) {
           className={cn(quietButton, "-ml-2.5 gap-2")}
         >
           <MoodDot mood={mood} />
-          {mood === null ? "Set mood" : MOOD_OPTIONS[mood].label}
+          {mood === null ? t("journal.setMood") : MOOD_OPTIONS[mood].label}
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
@@ -135,6 +139,7 @@ export function WordGoal({ store, dateKey }: Props) {
 }
 
 export function EntryMenu({ store, dateKey }: Props) {
+  const t = useT();
   const { noteId, mood, wordCount } = useEntry(store, dateKey);
   const [armed, setArmed] = useState(false);
   const pendingArm = useRef(false);
@@ -144,7 +149,7 @@ export function EntryMenu({ store, dateKey }: Props) {
     <InlineConfirm
       armed={armed}
       onArmedChange={setArmed}
-      confirmLabel="Move to trash"
+      confirmLabel={t("journal.moveToTrash")}
       size="md"
       onConfirm={() => {
         setArmed(false);
@@ -153,7 +158,7 @@ export function EntryMenu({ store, dateKey }: Props) {
       renderIdle={() => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button type="button" aria-label="Entry actions" className={iconButton}>
+            <button type="button" aria-label={t("journal.entryActions")} className={iconButton}>
               <MoreHorizontalIcon size={16} />
             </button>
           </DropdownMenuTrigger>
@@ -171,7 +176,7 @@ export function EntryMenu({ store, dateKey }: Props) {
                 pendingArm.current = true;
               }}
             >
-              Move to trash
+              {t("journal.moveToTrash")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

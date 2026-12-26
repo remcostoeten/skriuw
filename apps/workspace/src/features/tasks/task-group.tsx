@@ -1,7 +1,9 @@
 import { useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
-import { formatLongDate, parseDateKey, type DateKey } from "@skriuw/renderer-core/journal/dates";
-import { formatDueLabel } from "@skriuw/renderer-core/tasks/due-dates";
+import { parseDateKey, shiftDay, type DateKey } from "@skriuw/renderer-core/journal/dates";
+import { longDate } from "@/features/journal/text";
+import { localDateFormat } from "@/shared/i18n/format";
+import { useT } from "@/shared/i18n/use-t";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { settingsPress, settingsTransition } from "@/shared/ui/settings-controls";
 import type { LedgerRegistry } from "@/shared/ui/settings-ledger";
@@ -14,6 +16,7 @@ import {
   type TaskRow,
 } from "@skriuw/renderer-core/tasks/rows";
 import { TaskListItem, type TaskRowActions } from "./task-row";
+import { dueLabel } from "./text";
 
 export type TaskGroupActions = {
   moveOverdueToToday: () => void;
@@ -37,7 +40,7 @@ type Props = {
   groupActions: TaskGroupActions;
 };
 
-const WEEKDAY = new Intl.DateTimeFormat("en", { weekday: "short" });
+const WEEKDAY = localDateFormat({ weekday: "short" }, "en");
 
 const actionClass = cn(
   "-ml-[9px] mt-2.5 inline-flex h-[26px] cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-[9px] text-xs text-theme-secondary hover:bg-theme-hover hover:text-foreground",
@@ -47,10 +50,6 @@ const actionClass = cn(
 
 export function groupDomId(groupId: string): string {
   return `tasks-group-${groupId}`;
-}
-
-function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
 function Heading({ group, count }: { group: TaskGroup; count: number }) {
@@ -88,19 +87,20 @@ function Margin({
   completedOpen,
   groupActions,
 }: Omit<Props, "registry" | "selectedId" | "rowLimit" | "leaving" | "rowActions">) {
+  const t = useT();
   const count = group.rows.length;
   if (group.kind === "overdue") {
     const oldest = oldestLateness(group.rows, today);
     return (
       <>
         <Heading group={group} count={count} />
-        <Hint>Oldest is {plural(oldest, "day")} late.</Hint>
+        <Hint>{t("tasks.oldestIsLate", { count: oldest })}</Hint>
         <button
           type="button"
           className={cn(actionClass, "max-[860px]:hidden")}
           onClick={groupActions.moveOverdueToToday}
         >
-          Move all to today
+          {t("tasks.moveAllToToday")}
         </button>
       </>
     );
@@ -110,10 +110,10 @@ function Margin({
     return (
       <>
         <Heading group={group} count={count} />
-        <Hint>{formatLongDate(today)}</Hint>
+        <Hint>{longDate(today)}</Hint>
         <div
           role="img"
-          aria-label={`${done} of ${count} done today`}
+          aria-label={t("tasks.doneTodayOf", { done, count })}
           className="mt-3 max-w-[150px] max-[860px]:hidden"
         >
           <i className="block h-1 overflow-hidden rounded bg-theme-hover">
@@ -123,7 +123,7 @@ function Margin({
             />
           </i>
           <small className="mt-1.5 block text-[11px] tabular-nums text-theme-dim">
-            {done} of {count} done
+            {t("tasks.doneOf", { done, count })}
           </small>
         </div>
       </>
@@ -137,8 +137,8 @@ function Margin({
         <Heading group={group} count={count} />
         <Hint>
           {thisWeek === 0
-            ? "Nothing in the next seven days."
-            : `${thisWeek} in the next seven days.`}
+            ? t("tasks.nothingNextWeek")
+            : t("tasks.countNextWeek", { count: thisWeek })}
         </Hint>
         <div className="mt-3 grid max-w-[168px] grid-cols-7 gap-0.5 max-[860px]:hidden">
           {week.map((day) => {
@@ -148,14 +148,17 @@ function Margin({
                 key={day.dueDate}
                 type="button"
                 aria-pressed={selectedDay === day.dueDate}
-                aria-label={`${formatLongDate(day.dueDate)}, ${plural(day.count, "task")}`}
+                aria-label={t("tasks.dateTaskCount", {
+                  date: longDate(day.dueDate),
+                  count: day.count,
+                })}
                 className={cn(
                   "flex cursor-pointer flex-col items-center gap-0.5 rounded-md border-0 bg-transparent px-0 pt-1 pb-[5px] text-[10px] text-theme-dim hover:bg-theme-hover/55 aria-pressed:bg-theme-hover aria-pressed:text-foreground",
                   settingsTransition,
                 )}
                 onClick={() => groupActions.selectDay(day.dueDate)}
               >
-                {WEEKDAY.format(date).slice(0, 2)}
+                {WEEKDAY().format(date).slice(0, 2)}
                 <b
                   className={cn(
                     "text-[11.5px] font-medium tabular-nums",
@@ -181,7 +184,7 @@ function Margin({
       <>
         <Heading group={group} count={count} />
         <Hint keyboard>
-          Press <kbd>D</kbd> on a task to give it one.
+          {t("tasks.pressKey")} <kbd>D</kbd> {t("tasks.toGiveDate")}
         </Hint>
       </>
     );
@@ -190,7 +193,7 @@ function Margin({
     return (
       <>
         <Heading group={group} count={count} />
-        <Hint>Most recently changed first.</Hint>
+        <Hint>{t("tasks.recentFirst")}</Hint>
         {count > COMPLETED_PREVIEW ? (
           <button
             type="button"
@@ -198,7 +201,7 @@ function Margin({
             aria-expanded={completedOpen}
             onClick={groupActions.toggleCompleted}
           >
-            {completedOpen ? "Show fewer" : `Show all ${count}`}
+            {completedOpen ? t("tasks.showFewer") : t("tasks.showAll", { count })}
           </button>
         ) : null}
       </>
@@ -208,7 +211,7 @@ function Margin({
     return (
       <>
         <Heading group={group} count={count} />
-        <Hint>Their lines are no longer in a note. They stay here until you complete them.</Hint>
+        <Hint>{t("tasks.detachedHint")}</Hint>
       </>
     );
   }
@@ -216,12 +219,17 @@ function Margin({
     (row) => !row.done && row.dueDate !== null && row.dueDate < today,
   ).length;
   const next = group.rows.find((row) => !row.done && row.dueDate !== null && row.dueDate >= today);
+  function nextLabel(dueDate: DateKey): string {
+    const label = dueLabel(dueDate, today);
+    const relative = dueDate === today || dueDate === shiftDay(today, 1);
+    return t("tasks.next", { date: relative ? label.toLowerCase() : label });
+  }
   const status =
     late > 0
-      ? `${late} overdue`
+      ? t("tasks.overdueCount", { count: late })
       : next?.dueDate
-        ? `Next ${formatDueLabel(next.dueDate, today).replace(/^(Today|Tomorrow)$/, (word) => word.toLowerCase())}`
-        : "No dates";
+        ? nextLabel(next.dueDate)
+        : t("tasks.noDates");
   return (
     <>
       <Heading group={group} count={count} />
@@ -234,7 +242,7 @@ function Margin({
             if (group.noteId !== null) groupActions.openNote(group.noteId);
           }}
         >
-          Open note
+          {t("tasks.openNote")}
         </button>
       ) : null}
     </>
@@ -254,6 +262,7 @@ export function TaskGroupSection(props: Props) {
     leaving,
     rowActions,
   } = props;
+  const t = useT();
   const ref = useRef<HTMLElement>(null);
   const count = group.rows.length;
   const alert = group.kind === "overdue";
@@ -304,7 +313,7 @@ export function TaskGroupSection(props: Props) {
               ? renderRows(
                   group.rows.slice(COMPLETED_PREVIEW),
                   COMPLETED_PREVIEW,
-                  "Older completed tasks",
+                  t("tasks.olderCompleted"),
                   "task-fold",
                 )
               : null}

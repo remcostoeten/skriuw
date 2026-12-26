@@ -1,5 +1,7 @@
 import type { RendererState } from "@skriuw/renderer-core/store/types";
 import type { HistoryHeader } from "@skriuw/renderer-core/contracts/workspace";
+import { localDateFormat } from "@/shared/i18n/format";
+import { t } from "@/shared/i18n/translate";
 
 export type VersionListItem = {
   versionId: string;
@@ -41,25 +43,25 @@ export type VersionRow =
   | { kind: "group"; key: string; label: string; count: number }
   | { kind: "version"; key: string; index: number; item: VersionListItem };
 
-const clockFormatter = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
-const stampFormatter = new Intl.DateTimeFormat(undefined, {
+const clockFormatter = localDateFormat({ timeStyle: "short" });
+const stampFormatter = localDateFormat({
   dateStyle: "medium",
   timeStyle: "short",
 });
 
 /** The wall-clock time a revision was captured, e.g. `22:34`. */
 export function formatVersionClock(timestamp: number): string {
-  return clockFormatter.format(new Date(timestamp));
+  return clockFormatter().format(new Date(timestamp));
 }
 
 /** The full date and time a revision was captured, for tooltips. */
 export function formatVersionTimestamp(timestamp: number): string {
-  return stampFormatter.format(new Date(timestamp));
+  return stampFormatter().format(new Date(timestamp));
 }
 
-const weekdayFormatter = new Intl.DateTimeFormat(undefined, { weekday: "long" });
-const monthDayFormatter = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
-const monthDayYearFormatter = new Intl.DateTimeFormat(undefined, {
+const weekdayFormatter = localDateFormat({ weekday: "long" });
+const monthDayFormatter = localDateFormat({ month: "short", day: "numeric" });
+const monthDayYearFormatter = localDateFormat({
   month: "short",
   day: "numeric",
   year: "numeric",
@@ -74,18 +76,18 @@ function startOfDay(timestamp: number): number {
 function dayLabel(dayStart: number, todayStart: number): string {
   const days = Math.round((todayStart - dayStart) / 86_400_000);
   if (days === 0) {
-    return "Today";
+    return t("history.today");
   }
   if (days === 1) {
-    return "Yesterday";
+    return t("history.yesterday");
   }
   const date = new Date(dayStart);
   if (days < 7) {
-    return weekdayFormatter.format(date);
+    return weekdayFormatter().format(date);
   }
   return date.getFullYear() === new Date(todayStart).getFullYear()
-    ? monthDayFormatter.format(date)
-    : monthDayYearFormatter.format(date);
+    ? monthDayFormatter().format(date)
+    : monthDayYearFormatter().format(date);
 }
 
 /**

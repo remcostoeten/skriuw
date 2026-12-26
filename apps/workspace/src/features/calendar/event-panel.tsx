@@ -49,6 +49,9 @@ import { GoogleSharingFields, LinkField, useGoogleSharing } from "./event-panel-
 import { CALENDAR_PROVIDER_NAMES } from "./providers";
 import type { PanelTarget } from "./panel-controller";
 import { deviceZone, useRangeCalendars } from "./ranges";
+import { useT } from "@/shared/i18n/use-t";
+import { t } from "@/shared/i18n/translate";
+import { draftProblemText } from "./text";
 
 export type { PanelTarget } from "./panel-controller";
 
@@ -59,22 +62,87 @@ type Props = {
 };
 
 const REPEATS: { value: EventRepeat; label: string }[] = [
-  { value: "none", label: "Does not repeat" },
-  { value: "daily", label: "Every day" },
-  { value: "weekly", label: "Every week" },
-  { value: "monthly", label: "Every month" },
-  { value: "yearly", label: "Every year" },
+  {
+    value: "none",
+    get label() {
+      return t("calendar.doesNotRepeat");
+    },
+  },
+  {
+    value: "daily",
+    get label() {
+      return t("calendar.everyDay");
+    },
+  },
+  {
+    value: "weekly",
+    get label() {
+      return t("calendar.everyWeek");
+    },
+  },
+  {
+    value: "monthly",
+    get label() {
+      return t("calendar.everyMonth");
+    },
+  },
+  {
+    value: "yearly",
+    get label() {
+      return t("calendar.everyYear");
+    },
+  },
 ];
 
 const REMINDERS: { value: string; label: string }[] = [
-  { value: "default", label: "Calendar default" },
-  { value: "none", label: "No reminder" },
-  { value: "0", label: "At the start" },
-  { value: "5", label: "5 minutes before" },
-  { value: "10", label: "10 minutes before" },
-  { value: "30", label: "30 minutes before" },
-  { value: "60", label: "1 hour before" },
-  { value: "1440", label: "1 day before" },
+  {
+    value: "default",
+    get label() {
+      return t("calendar.reminderDefault");
+    },
+  },
+  {
+    value: "none",
+    get label() {
+      return t("calendar.noReminder");
+    },
+  },
+  {
+    value: "0",
+    get label() {
+      return t("calendar.atStart");
+    },
+  },
+  {
+    value: "5",
+    get label() {
+      return t("calendar.minutesBefore5");
+    },
+  },
+  {
+    value: "10",
+    get label() {
+      return t("calendar.minutesBefore10");
+    },
+  },
+  {
+    value: "30",
+    get label() {
+      return t("calendar.minutesBefore30");
+    },
+  },
+  {
+    value: "60",
+    get label() {
+      return t("calendar.hourBefore");
+    },
+  },
+  {
+    value: "1440",
+    get label() {
+      return t("calendar.dayBefore");
+    },
+  },
 ];
 
 function reminderValue(reminders: number[] | null): string {
@@ -86,12 +154,15 @@ function reminderValue(reminders: number[] | null): string {
 function reminderLabel(reminders: number[] | null): string | null {
   const value = reminderValue(reminders);
   if (value === "default" || value === "none") return null;
-  return REMINDERS.find((option) => option.value === value)?.label ?? `${value} minutes before`;
+  return (
+    REMINDERS.find((option) => option.value === value)?.label ??
+    t("calendar.minutesBefore", { minutes: value })
+  );
 }
 
 function repeatLabel(repeat: EventRepeat): string | null {
   if (repeat === "none") return null;
-  if (repeat === "custom") return "Repeats on a custom rule";
+  if (repeat === "custom") return t("calendar.customRuleRepeats");
   return REPEATS.find((option) => option.value === repeat)?.label ?? null;
 }
 
@@ -99,9 +170,9 @@ function linkLabel(store: RendererStore, link: CalendarEventLink | undefined): s
   const state = store.getState();
   if (link?.noteId) {
     const id = link.noteId;
-    return state.metadata.get(id)?.title || state.nodes.get(id)?.title || "Untitled";
+    return state.metadata.get(id)?.title || state.nodes.get(id)?.title || t("calendar.untitled");
   }
-  if (link?.taskId) return state.tasks.get(link.taskId)?.title || "Untitled task";
+  if (link?.taskId) return state.tasks.get(link.taskId)?.title || t("calendar.untitledTask");
   return null;
 }
 
@@ -121,13 +192,33 @@ function newId(): string {
 type Scope = "one" | "following" | "all";
 
 const SHOW_AS = [
-  { value: "busy" as const, label: "Busy" },
-  { value: "free" as const, label: "Free" },
+  {
+    value: "busy" as const,
+    get label() {
+      return t("calendar.busy");
+    },
+  },
+  {
+    value: "free" as const,
+    get label() {
+      return t("calendar.free");
+    },
+  },
 ];
 
 const STATUSES = [
-  { value: "confirmed" as const, label: "Confirmed" },
-  { value: "tentative" as const, label: "Tentative" },
+  {
+    value: "confirmed" as const,
+    get label() {
+      return t("calendar.confirmed");
+    },
+  },
+  {
+    value: "tentative" as const,
+    get label() {
+      return t("calendar.tentative");
+    },
+  },
 ];
 
 async function splitAt(
@@ -149,6 +240,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 export function EventPanel({ store, target, onClose }: Props) {
+  const t = useT();
   const calendars = useRangeCalendars();
   const zone = useMemo(() => deviceZone(), []);
   const titleRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
@@ -282,7 +374,7 @@ export function EventPanel({ store, target, onClose }: Props) {
       from.kind !== "local"
         ? googleDelete({ master, current, occurrence }, "one")
         : deleteOneDateOperations(master, current, occurrence, newId(), now);
-    void run([create, remove], "The date was not moved");
+    void run([create, remove], t("calendar.dateNotMoved"));
   }
 
   function moveAndSave(): void {
@@ -298,7 +390,7 @@ export function EventPanel({ store, target, onClose }: Props) {
       now,
     );
     if (copying) {
-      void run(move, "The event was not moved");
+      void run(move, t("calendar.eventNotMoved"));
       return;
     }
     const kept = { ...draft, calendarId: from.id };
@@ -307,7 +399,7 @@ export function EventPanel({ store, target, onClose }: Props) {
       : recurring
         ? updateAllDatesOperations(master, occurrence, kept, now)
         : updateEventOperations(master, kept, now);
-    void run([edit, ...move], "The event was not moved");
+    void run([edit, ...move], t("calendar.eventNotMoved"));
   }
 
   async function saveFollowing(master: CalendarEvent) {
@@ -336,10 +428,10 @@ export function EventPanel({ store, target, onClose }: Props) {
             { kind: "update", eventId: master.id, time: split.head, details: master.details },
           ]
         : [[{ type: "split_calendar_series", ...split, at: now }]];
-      await run(steps, "The dates were not saved");
+      await run(steps, t("calendar.datesNotSaved"));
     } catch (failure) {
       setSaving(false);
-      showToast({ message: `The dates were not saved: ${String(failure)}` });
+      showToast({ message: t("calendar.datesNotSavedReason", { reason: String(failure) }) });
     }
   }
 
@@ -347,7 +439,7 @@ export function EventPanel({ store, target, onClose }: Props) {
     if (draft === null) return;
     const problem = validateDraft(draft);
     if (problem) {
-      setError(problem);
+      setError(draftProblemText(problem));
       return;
     }
     if (moving) {
@@ -363,7 +455,7 @@ export function EventPanel({ store, target, onClose }: Props) {
             ? googleSave(draft, null, "all")
             : createEventOperations(draft, calendars, newId(), now),
         ],
-        "The event was not saved",
+        t("calendar.eventNotSaved"),
       );
       return;
     }
@@ -374,21 +466,21 @@ export function EventPanel({ store, target, onClose }: Props) {
     } else if (remote) {
       void run(
         withSharing([googleSave(draft, { master, current, occurrence }, scope)]),
-        "The calendar did not save it",
+        t("calendar.calendarDidNotSave"),
       );
     } else if (!recurring) {
-      void run([updateEventOperations(master, draft, now)], "The event was not saved");
+      void run([updateEventOperations(master, draft, now)], t("calendar.eventNotSaved"));
     } else if (scope === "one") {
       void run(
         [updateOneDateOperations(master, current, occurrence, draft, newId(), now)],
-        "The date was not saved",
+        t("calendar.dateNotSaved"),
       );
     } else {
       const operations = updateAllDatesOperations(master, occurrence, draft, now);
       if (current !== null && current.id !== master.id) {
         operations.push(...updateEventOperations(current, draft, now, true));
       }
-      void run([operations], "The series was not saved");
+      void run([operations], t("calendar.seriesNotSaved"));
     }
   }
 
@@ -409,10 +501,10 @@ export function EventPanel({ store, target, onClose }: Props) {
             },
             ...split.moved.flatMap((id) => deleteEventOperations(id, Date.now())),
           ];
-      await run([step], "The dates were not deleted");
+      await run([step], t("calendar.datesNotDeleted"));
     } catch (failure) {
       setSaving(false);
-      showToast({ message: `The dates were not deleted: ${String(failure)}` });
+      showToast({ message: t("calendar.datesNotDeletedReason", { reason: String(failure) }) });
     }
   }
 
@@ -425,15 +517,15 @@ export function EventPanel({ store, target, onClose }: Props) {
     } else if (remote) {
       void run(
         [googleDelete({ master, current, occurrence }, scope)],
-        "The calendar did not delete it",
+        t("calendar.calendarDidNotDelete"),
       );
     } else if (recurring && scope === "one") {
       void run(
         [deleteOneDateOperations(master, current, occurrence, newId(), now)],
-        "The date was not deleted",
+        t("calendar.dateNotDeleted"),
       );
     } else {
-      void run([deleteEventOperations(master.id, now)], "The event was not deleted");
+      void run([deleteEventOperations(master.id, now)], t("calendar.eventNotDeleted"));
     }
   }
 
@@ -443,7 +535,7 @@ export function EventPanel({ store, target, onClose }: Props) {
   const mixed = new Set(writable.map((calendar) => calendar.kind)).size > 1;
   const calendarOptions =
     writable.length === 0
-      ? [{ value: DEFAULT_CALENDAR_ID, label: "Calendar" }]
+      ? [{ value: DEFAULT_CALENDAR_ID, label: t("calendar.calendar") }]
       : writable.map((calendar) => ({
           value: calendar.id,
           label: calendar.name,
@@ -460,7 +552,7 @@ export function EventPanel({ store, target, onClose }: Props) {
 
   return (
     <aside
-      aria-label={target.kind === "new" ? "New event" : "Event"}
+      aria-label={target.kind === "new" ? t("calendar.newEvent") : t("calendar.event")}
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           event.stopPropagation();
@@ -494,16 +586,16 @@ export function EventPanel({ store, target, onClose }: Props) {
       <div className="flex h-11 shrink-0 items-center justify-between border-b border-border px-3">
         <span className="text-[13px] font-[560] text-foreground">
           {target.kind === "new"
-            ? "New event"
+            ? t("calendar.newEvent")
             : editing
-              ? "Edit event"
+              ? t("calendar.editEvent")
               : recurring
-                ? "Repeating event"
-                : "Event"}
+                ? t("calendar.repeatingEvent")
+                : t("calendar.event")}
         </span>
         <button
           type="button"
-          aria-label="Close"
+          aria-label={t("calendar.close")}
           onClick={onClose}
           className="flex size-7 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-theme-secondary hover:bg-theme-hover hover:text-foreground pointer-coarse:size-10"
         >
@@ -511,13 +603,15 @@ export function EventPanel({ store, target, onClose }: Props) {
         </button>
       </div>
       {draft === null ? (
-        <div className="p-3 text-[12.5px] text-theme-secondary">{error ?? "Loading…"}</div>
+        <div className="p-3 text-[12.5px] text-theme-secondary">
+          {error ?? t("calendar.loading")}
+        </div>
       ) : !editing ? (
         <EventOverview
           store={store}
           mention={occurrence === null ? null : occurrenceMention(occurrence)}
           draft={draft}
-          calendarName={from?.name ?? "Calendar"}
+          calendarName={from?.name ?? t("calendar.calendar")}
           calendarColor={from?.color}
           repeatLabel={oneDateOnly ? null : repeatLabel(draft.repeat)}
           reminderLabel={reminderLabel(draft.reminders)}
@@ -536,8 +630,8 @@ export function EventPanel({ store, target, onClose }: Props) {
           <ReferenceTextField
             store={store}
             fieldRef={titleRef}
-            ariaLabel="Title"
-            placeholder="Title"
+            ariaLabel={t("calendar.title")}
+            placeholder={t("calendar.title")}
             value={draft.title}
             onChange={(title) => update({ title })}
             className={cn(field, "h-9 w-full text-[15px] font-[560] pointer-coarse:h-11")}
@@ -548,12 +642,12 @@ export function EventPanel({ store, target, onClose }: Props) {
               disabled={recurring && oneDateOnly}
               onChange={(event) => update({ allDay: event.target.checked })}
             />
-            All day
+            {t("calendar.allDay")}
           </label>
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 max-[380px]:grid-cols-1">
-            <Row label="Starts">
+            <Row label={t("calendar.starts")}>
               <DatePicker
-                label="Starts"
+                label={t("calendar.starts")}
                 value={draft.startDay}
                 onChange={(startDay) => {
                   const span =
@@ -567,29 +661,29 @@ export function EventPanel({ store, target, onClose }: Props) {
               />
             </Row>
             {draft.allDay ? null : (
-              <Row label="At">
+              <Row label={t("calendar.at")}>
                 <input
                   type="time"
-                  aria-label="Start time"
+                  aria-label={t("calendar.startTime")}
                   value={draft.startTime}
                   onChange={(event) => update({ startTime: event.target.value })}
                   className={cn(field, "w-[7.5rem] max-[380px]:w-full pointer-coarse:h-10")}
                 />
               </Row>
             )}
-            <Row label="Ends">
+            <Row label={t("calendar.ends")}>
               <DatePicker
-                label="Ends"
+                label={t("calendar.ends")}
                 value={draft.endDay}
                 onChange={(endDay) => update({ endDay })}
                 className={cn(field, "pointer-coarse:h-10")}
               />
             </Row>
             {draft.allDay ? null : (
-              <Row label="At">
+              <Row label={t("calendar.at")}>
                 <input
                   type="time"
-                  aria-label="End time"
+                  aria-label={t("calendar.endTime")}
                   value={draft.endTime}
                   onChange={(event) => update({ endTime: event.target.value })}
                   className={cn(field, "w-[7.5rem] max-[380px]:w-full pointer-coarse:h-10")}
@@ -598,13 +692,13 @@ export function EventPanel({ store, target, onClose }: Props) {
             )}
           </div>
           {oneDateOnly ? null : (
-            <Row label="Repeat">
+            <Row label={t("calendar.repeat")}>
               <Select
-                label="Repeat"
+                label={t("calendar.repeat")}
                 value={draft.repeat}
                 options={
                   draft.repeat === "custom"
-                    ? [...REPEATS, { value: "custom" as const, label: "Custom rule" }]
+                    ? [...REPEATS, { value: "custom" as const, label: t("calendar.customRule") }]
                     : REPEATS
                 }
                 onChange={(repeat) => update({ repeat })}
@@ -613,28 +707,24 @@ export function EventPanel({ store, target, onClose }: Props) {
             </Row>
           )}
           {readOnly ? null : (
-            <Row label="Calendar">
+            <Row label={t("calendar.calendar")}>
               <Select
-                label="Calendar"
+                label={t("calendar.calendar")}
                 value={draft.calendarId}
                 options={calendarOptions}
                 onChange={(calendarId) => update({ calendarId })}
                 triggerClassName="w-full"
               />
               {moving && oneDateOnly ? (
-                <span>Moves this date out of the series.</span>
+                <span>{t("calendar.movesOutOfSeries")}</span>
               ) : copying ? (
-                <span>
-                  {recurring
-                    ? "Moving all dates copies them there and removes them here. Changes to single dates stay behind."
-                    : "Copies the event there and removes it here."}
-                </span>
+                <span>{recurring ? t("calendar.movingAllDates") : t("calendar.copiesEvent")}</span>
               ) : null}
             </Row>
           )}
-          <Row label="Reminder">
+          <Row label={t("calendar.reminder")}>
             <Select
-              label="Reminder"
+              label={t("calendar.reminder")}
               value={reminderValue(draft.reminders)}
               options={
                 REMINDERS.some((option) => option.value === reminderValue(draft.reminders))
@@ -643,7 +733,9 @@ export function EventPanel({ store, target, onClose }: Props) {
                       ...REMINDERS,
                       {
                         value: reminderValue(draft.reminders),
-                        label: `${reminderValue(draft.reminders)} minutes before`,
+                        label: t("calendar.minutesBefore", {
+                          minutes: reminderValue(draft.reminders),
+                        }),
                       },
                     ]
               }
@@ -651,36 +743,36 @@ export function EventPanel({ store, target, onClose }: Props) {
               triggerClassName="w-full"
             />
           </Row>
-          <Row label="Location">
+          <Row label={t("calendar.location")}>
             <input
               value={draft.location}
               onChange={(event) => update({ location: event.target.value })}
               className={field}
             />
           </Row>
-          <Row label="Notes">
+          <Row label={t("calendar.notes")}>
             <ReferenceTextField
               store={store}
               multiline
-              placeholder="Use # for tags and $ for people"
+              placeholder={t("calendar.descriptionPlaceholder")}
               value={draft.description}
               onChange={(description) => update({ description })}
               className={cn(field, "h-auto w-full resize-y py-1.5")}
             />
           </Row>
           <div className="grid grid-cols-2 gap-2 max-[380px]:grid-cols-1">
-            <Row label="Show as">
+            <Row label={t("calendar.showAs")}>
               <Select
-                label="Show as"
+                label={t("calendar.showAs")}
                 value={draft.transparency ?? "busy"}
                 options={SHOW_AS}
                 onChange={(transparency) => update({ transparency })}
                 triggerClassName="w-full"
               />
             </Row>
-            <Row label="Status">
+            <Row label={t("calendar.status")}>
               <Select
-                label="Status"
+                label={t("calendar.status")}
                 value={draft.status ?? "confirmed"}
                 options={STATUSES}
                 onChange={(status) => update({ status })}
@@ -694,7 +786,9 @@ export function EventPanel({ store, target, onClose }: Props) {
           {sharingEventId !== null && !moving ? <GoogleSharingFields sharing={sharing} /> : null}
           {error ? <p className="m-0 text-[12px] text-destructive">{error}</p> : null}
           {readOnly ? (
-            <p className="m-0 text-[12px] text-theme-secondary">This calendar is read-only.</p>
+            <p className="m-0 text-[12px] text-theme-secondary">
+              {t("calendar.calendarIsReadOnly")}
+            </p>
           ) : null}
         </form>
       )}
@@ -707,15 +801,17 @@ export function EventPanel({ store, target, onClose }: Props) {
         >
           {!editing ? (
             readOnly ? (
-              <p className="m-0 text-[12px] text-theme-secondary">This calendar is read-only.</p>
+              <p className="m-0 text-[12px] text-theme-secondary">
+                {t("calendar.calendarIsReadOnly")}
+              </p>
             ) : (
               <Button
                 ref={editRef}
                 variant="primary"
-                title="Edit (E)"
+                title={t("calendar.editShortcut")}
                 onClick={() => setEditing(true)}
               >
-                Edit
+                {t("calendar.edit")}
               </Button>
             )
           ) : null}
@@ -723,25 +819,25 @@ export function EventPanel({ store, target, onClose }: Props) {
             {recurring && !oneDateOnly ? (
               <>
                 <Button variant="primary" disabled={saving} onClick={() => save("one")}>
-                  {moving ? "Move this date" : "Save this date"}
+                  {moving ? t("calendar.moveThisDate") : t("calendar.saveThisDate")}
                 </Button>
                 {following ? (
                   <Button disabled={saving} onClick={() => save("following")}>
-                    This and following
+                    {t("calendar.thisAndFollowing")}
                   </Button>
                 ) : null}
                 <Button disabled={saving} onClick={() => save("all")}>
-                  {moving ? "Move all dates" : "Save all dates"}
+                  {moving ? t("calendar.moveAllDates") : t("calendar.saveAllDates")}
                 </Button>
               </>
             ) : (
               <Button type="submit" form={formId} variant="primary" disabled={saving}>
-                Save
+                {t("calendar.save")}
               </Button>
             )}
             {target.kind === "occurrence" ? (
               <Button disabled={saving} onClick={stopEditing}>
-                Cancel
+                {t("calendar.cancel")}
               </Button>
             ) : null}
           </div>
@@ -750,20 +846,20 @@ export function EventPanel({ store, target, onClose }: Props) {
               {recurring ? (
                 <>
                   <Button variant="danger" disabled={saving} onClick={() => remove("one")}>
-                    Delete this date
+                    {t("calendar.deleteThisDate")}
                   </Button>
                   {following ? (
                     <Button variant="danger" disabled={saving} onClick={() => remove("following")}>
-                      Delete this and following
+                      {t("calendar.deleteThisAndFollowing")}
                     </Button>
                   ) : null}
                   <Button variant="danger" disabled={saving} onClick={() => remove("all")}>
-                    Delete all dates
+                    {t("calendar.deleteAllDates")}
                   </Button>
                 </>
               ) : (
                 <Button variant="danger" disabled={saving} onClick={() => remove("all")}>
-                  Delete
+                  {t("calendar.delete")}
                 </Button>
               )}
             </div>

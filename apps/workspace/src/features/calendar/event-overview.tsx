@@ -11,11 +11,14 @@ import {
   UserIcon,
 } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
+import { formatLocale } from "@/shared/i18n/format";
 import type { EventMention } from "@skriuw/renderer-core/references/calendar-mentions";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { dotClass } from "./colors";
 import { EventMentionedIn } from "./event-mentioned-in";
 import { ReferenceText } from "./event-text-field";
+import { useT } from "@/shared/i18n/use-t";
+import { t } from "@/shared/i18n/translate";
 
 type Props = {
   store: RendererStore;
@@ -30,14 +33,22 @@ type Props = {
 };
 
 const RESPONSES: Record<string, string> = {
-  accepted: "Going",
-  declined: "Not going",
-  tentative: "Maybe",
-  needsAction: "Invited",
+  get accepted() {
+    return t("calendar.going");
+  },
+  get declined() {
+    return t("calendar.notGoing");
+  },
+  get tentative() {
+    return t("calendar.maybe");
+  },
+  get needsAction() {
+    return t("calendar.invited");
+  },
 };
 
 function dayLabel(day: string, withYear: boolean): string {
-  return new Date(`${day}T12:00:00`).toLocaleDateString([], {
+  return new Date(`${day}T12:00:00`).toLocaleDateString(formatLocale(), {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -49,11 +60,14 @@ function whenLines(draft: EventDraft): [string, string | null] {
   const withYear = draft.startDay.slice(0, 4) !== String(new Date().getFullYear());
   const start = dayLabel(draft.startDay, withYear);
   if (draft.startDay === draft.endDay) {
-    return [start, draft.allDay ? "All day" : `${draft.startTime} – ${draft.endTime}`];
+    return [start, draft.allDay ? t("calendar.allDay") : `${draft.startTime} – ${draft.endTime}`];
   }
   const end = dayLabel(draft.endDay, withYear);
-  if (draft.allDay) return [`${start} to`, end];
-  return [`${start}, ${draft.startTime} to`, `${end}, ${draft.endTime}`];
+  if (draft.allDay) return [t("calendar.dateTo", { start }), end];
+  return [
+    t("calendar.dateTo", { start: `${start}, ${draft.startTime}` }),
+    `${end}, ${draft.endTime}`,
+  ];
 }
 
 function Line({ icon, children }: { icon: ReactNode; children: ReactNode }) {
@@ -84,10 +98,11 @@ export function EventOverview({
   linkLabel,
   sharing,
 }: Props) {
+  const t = useT();
   const [first, second] = whenLines(draft);
   const extras = [
-    draft.transparency === "free" ? "Shown as free" : null,
-    draft.status === "tentative" ? "Tentative" : null,
+    draft.transparency === "free" ? t("calendar.shownAsFree") : null,
+    draft.status === "tentative" ? t("calendar.tentative") : null,
   ].filter((value): value is string => value !== null);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-3.5">
@@ -97,7 +112,7 @@ export function EventOverview({
           {draft.title.trim() ? (
             <ReferenceText store={store} text={draft.title} />
           ) : (
-            "Untitled event"
+            t("calendar.untitledEvent")
           )}
         </h2>
       </div>
@@ -106,7 +121,9 @@ export function EventOverview({
           <div>{first}</div>
           {second ? <div className="text-theme-secondary">{second}</div> : null}
           {reminderLabel ? (
-            <div className="text-theme-secondary">Reminder {reminderLabel.toLowerCase()}</div>
+            <div className="text-theme-secondary">
+              {t("calendar.reminderSummary", { when: reminderLabel.toLowerCase() })}
+            </div>
           ) : null}
         </Line>
         {repeatLabel ? <Line icon={<RepeatIcon size={13} />}>{repeatLabel}</Line> : null}
@@ -133,9 +150,9 @@ export function EventOverview({
           <Line icon={<UserIcon size={13} />}>
             {sharing.organizer ? (
               <div className="text-theme-secondary">
-                Organized by{" "}
+                {t("calendar.organizedBy")}{" "}
                 <span className="text-foreground">
-                  {sharing.organizedByMe ? "you" : sharing.organizer}
+                  {sharing.organizedByMe ? t("calendar.you") : sharing.organizer}
                 </span>
               </div>
             ) : null}
@@ -147,7 +164,7 @@ export function EventOverview({
                       {attendee.displayName ?? attendee.email}
                     </span>
                     <span className="shrink-0 text-[11.5px] text-theme-secondary">
-                      {RESPONSES[attendee.responseStatus ?? "needsAction"] ?? "Invited"}
+                      {RESPONSES[attendee.responseStatus ?? "needsAction"] ?? t("calendar.invited")}
                     </span>
                   </li>
                 ))}

@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import { cn } from "@skriuw/shared/helpers/cn";
+import { useT } from "@/shared/i18n/use-t";
 import type { GraphBounds } from "./layout";
 import type { GraphKind, WorkspaceGraph, WorkspaceGraphNode } from "./model";
 
@@ -90,6 +91,7 @@ function nodeIndexFrom(target: EventTarget): number | null {
 }
 
 export function GraphCanvas({ graph, positions, highlightedId, onHighlight, onOpen }: Props) {
+  const t = useT();
   const svgRef = useRef<SVGSVGElement>(null);
   const worldRef = useRef<SVGGElement>(null);
   const camera = useRef<Camera>({ x: 0, y: 0, scale: 1 });
@@ -203,7 +205,7 @@ export function GraphCanvas({ graph, positions, highlightedId, onHighlight, onOp
       ref={svgRef}
       role="application"
       tabIndex={0}
-      aria-label="Workspace graph. Arrow keys move, plus and minus zoom, zero resets. The list beside it opens items."
+      aria-label={t("graph.canvasLabel")}
       viewBox={`${bounds.minX} ${bounds.minY} ${bounds.width} ${bounds.height}`}
       className="size-full cursor-grab touch-none select-none focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing"
       onKeyDown={onKeyDown}

@@ -2,11 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import {
-  WEEKDAY_LABELS,
   calendarKeyMove,
-  formatDayHeading,
-  formatLongDate,
-  formatMonthTitle,
   monthGrid,
   monthOfKey,
   monthPrefix,
@@ -19,6 +15,8 @@ import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { COMPACT_VIEWPORT_QUERY } from "@/shared/viewport/queries";
 import { useMediaQuery } from "@/shared/viewport/use-media-query";
 import { useToday } from "@/shared/format/use-today";
+import { localDateFormat } from "@/shared/i18n/format";
+import { useT } from "@/shared/i18n/use-t";
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { EntryMenu, MoodRow, WordGoal } from "../entry/controls";
@@ -27,13 +25,21 @@ import { MOOD_LEVELS, type MoodLevel } from "@skriuw/renderer-core/journal/moods
 import { MOOD_OPTIONS } from "../model";
 import { type JournalEntry } from "@skriuw/renderer-core/journal/entries";
 import { openJournalDay, openJournalDayOffset } from "../navigation";
+import {
+  dayCount,
+  dayHeading,
+  entryCount,
+  longDate,
+  monthTitle,
+  weekdayLabels,
+  wordCountText,
+} from "../text";
 import { FindField, useFind } from "./find";
 import { useEntries, useRecalled, useScrollTopOn, useTotals } from "./hooks";
 import { boardDays, monthShowing } from "./month-days";
 import {
   MOOD_FILL,
   MoodDot,
-  count,
   dayLabel,
   entryTitle,
   iconButton,
@@ -50,12 +56,13 @@ const ALIASES: Partial<Record<string, string>> = {
   ArrowDown: "PageDown",
 };
 
-const MONTH_NAME = new Intl.DateTimeFormat("en", { month: "short" });
+const MONTH_NAME = localDateFormat({ month: "short" }, "en");
 
 type View = "month" | "year";
 type ByDate = ReadonlyMap<DateKey, JournalEntry>;
 
 export function MonthView({ store, selected, headerSlot }: JournalViewProps) {
+  const t = useT();
   const today = useToday();
   const { entries, byDate, tags } = useEntries(store);
   const totals = useTotals(store, entries);
@@ -107,8 +114,6 @@ export function MonthView({ store, selected, headerSlot }: JournalViewProps) {
     if (next) show(next.dateKey);
   }
 
-  const unit = view === "year" ? "year" : "month";
-
   return (
     <div
       className="relative flex min-h-0 min-w-0 flex-1"
@@ -124,11 +129,13 @@ export function MonthView({ store, selected, headerSlot }: JournalViewProps) {
                 className="m-0 mr-1 ml-2.5 w-36 text-[15px] font-medium text-foreground"
                 aria-live="polite"
               >
-                {view === "year" ? month.year : formatMonthTitle(month)}
+                {view === "year" ? month.year : monthTitle(month)}
               </h2>
               <button
                 type="button"
-                aria-label={`Previous ${unit}`}
+                aria-label={
+                  view === "year" ? t("journal.previousYear") : t("journal.previousMonth")
+                }
                 className={iconButton}
                 onClick={() => step(-1)}
               >
@@ -136,21 +143,21 @@ export function MonthView({ store, selected, headerSlot }: JournalViewProps) {
               </button>
               <button
                 type="button"
-                aria-label={`Next ${unit}`}
+                aria-label={view === "year" ? t("journal.nextYear") : t("journal.nextMonth")}
                 className={iconButton}
                 onClick={() => step(1)}
               >
                 <ChevronRightIcon size={16} />
               </button>
               <button type="button" className={quietButton} onClick={() => show(today)}>
-                Today
+                {t("journal.today")}
               </button>
               <span className="ml-auto flex items-center gap-1">
                 <FindField
                   value={query}
                   onChange={setQuery}
                   onEnter={nextHit}
-                  hint={text ? count(hits.length, "entry", "entries") : ""}
+                  hint={text ? entryCount(hits.length) : ""}
                   className="w-40"
                 />
                 <button
@@ -159,7 +166,7 @@ export function MonthView({ store, selected, headerSlot }: JournalViewProps) {
                   aria-pressed={view === "year"}
                   onClick={() => setView(view === "year" ? "month" : "year")}
                 >
-                  Year
+                  {t("journal.year")}
                 </button>
               </span>
             </>,
@@ -168,13 +175,13 @@ export function MonthView({ store, selected, headerSlot }: JournalViewProps) {
         {filtered && (
           <div className="flex min-h-9 items-center gap-1 px-5.5 text-[12px] text-theme-secondary">
             {day !== null
-              ? `Enter opens ${shortDate(day)}.`
+              ? t("journal.enterOpens", { date: shortDate(day) })
               : hits.length === 0
-                ? "No entry or date matches."
-                : `${count(hits.length, "entry", "entries")} found.`}
+                ? t("journal.noEntryOrDate")
+                : t("journal.entriesFound", { entries: entryCount(hits.length) })}
             {day === null && hits.length > 0 && (
               <button type="button" className={cn(quietButton, "h-7")} onClick={nextHit}>
-                Next older
+                {t("journal.nextOlder")}
               </button>
             )}
             <button
@@ -185,7 +192,7 @@ export function MonthView({ store, selected, headerSlot }: JournalViewProps) {
                 setMood(null);
               }}
             >
-              Clear
+              {t("journal.clear")}
             </button>
           </div>
         )}
@@ -219,11 +226,19 @@ export function MonthView({ store, selected, headerSlot }: JournalViewProps) {
               <TrendStrip entries={entries} />
               <div className="text-[13px] leading-relaxed text-theme-secondary">
                 <p className="m-0">
-                  {count(totals.entries, "entry", "entries")}, {count(totals.words, "word")}.
-                  Streak: {count(totals.streak, "day")}
                   {totals.goalDays === null
-                    ? "."
-                    : `. Word goal met on ${count(totals.goalDays, "day")}, ${totals.goalStreak ?? 0} in a row.`}
+                    ? t("journal.totalsStreak", {
+                        entries: entryCount(totals.entries),
+                        words: wordCountText(totals.words),
+                        streak: dayCount(totals.streak),
+                      })
+                    : t("journal.totalsStreakGoal", {
+                        entries: entryCount(totals.entries),
+                        words: wordCountText(totals.words),
+                        streak: dayCount(totals.streak),
+                        goalDays: dayCount(totals.goalDays),
+                        inARow: totals.goalStreak ?? 0,
+                      })}
                 </p>
                 <div className="-ml-2.5 mt-2 flex flex-wrap">
                   {tags.map((tag) => (
@@ -285,6 +300,7 @@ function MonthBoard({
   onOpen: (key: DateKey) => void;
   onMonth: (month: MonthKey) => void;
 }) {
+  const t = useT();
   const today = useToday();
   const days = boardDays(month, today);
   const ref = useRef<HTMLDivElement>(null);
@@ -320,7 +336,7 @@ function MonthBoard({
   return (
     <div className="flex h-full min-h-[420px] flex-col px-3 pb-3 max-[599px]:min-h-0">
       <div aria-hidden="true" className="grid grid-cols-7 text-[12px] text-theme-dim">
-        {WEEKDAY_LABELS.map((label) => (
+        {weekdayLabels().map((label) => (
           <span key={label} className="px-2.5 py-2">
             {label}
           </span>
@@ -329,7 +345,7 @@ function MonthBoard({
       <div
         ref={ref}
         role="group"
-        aria-label={formatMonthTitle(month)}
+        aria-label={monthTitle(month)}
         onKeyDown={handleKeyDown}
         className="grid min-h-0 flex-1 auto-rows-fr grid-cols-7 border-t border-theme-divider"
       >
@@ -342,7 +358,11 @@ function MonthBoard({
               type="button"
               data-cell={key}
               tabIndex={key === tabStop ? 0 : -1}
-              aria-label={`${dayLabel(key, entry)}${metDates?.has(key) ? ", met the word goal" : ""}`}
+              aria-label={
+                metDates?.has(key)
+                  ? t("journal.metWordGoal", { day: dayLabel(key, entry) })
+                  : dayLabel(key, entry)
+              }
               aria-current={active ? "date" : undefined}
               onClick={() => onOpen(key)}
               className={cn(
@@ -361,7 +381,7 @@ function MonthBoard({
                 >
                   {dayOfMonth === 1 && (
                     <span className="max-[899px]:hidden">
-                      {MONTH_NAME.format(parseDateKey(key))}{" "}
+                      {MONTH_NAME().format(parseDateKey(key))}{" "}
                     </span>
                   )}
                   {dayOfMonth}
@@ -409,6 +429,7 @@ function YearBoard({
 }) {
   const months = Array.from({ length: 12 }, (_, month) => ({ year, month }));
   const today = useToday();
+  useT();
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-x-8 gap-y-6 border-b border-theme-divider px-6 pt-3 pb-6">
       {months.map((month) => {
@@ -416,13 +437,13 @@ function YearBoard({
           entry.dateKey.startsWith(monthPrefix(month)),
         ).length;
         return (
-          <section key={month.month} aria-label={formatMonthTitle(month)}>
+          <section key={month.month} aria-label={monthTitle(month)}>
             <button
               type="button"
               className={cn(quietButton, "-ml-2.5 h-7 text-foreground")}
               onClick={() => onMonth(month)}
             >
-              {MONTH_NAME.format(new Date(year, month.month, 1))}
+              {MONTH_NAME().format(new Date(year, month.month, 1))}
               <span className="text-theme-dim">{total > 0 ? total : ""}</span>
             </button>
             <div className="mt-1 grid grid-cols-7 gap-[3px]">
@@ -471,12 +492,13 @@ function DayPanel({
   entries: readonly JournalEntry[];
   onClose: () => void;
 }) {
+  const t = useT();
   const today = useToday();
   const recalled = useRecalled(entries, selected);
   const scroller = useScrollTopOn(selected);
   return (
     <aside
-      aria-label={formatLongDate(selected)}
+      aria-label={longDate(selected)}
       className="flex w-[44%] max-w-[620px] min-w-[380px] shrink-0 animate-in flex-col border-l border-theme-divider bg-theme-editor fade-in slide-in-from-right-3 duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:animate-none max-[899px]:absolute max-[899px]:inset-0 max-[899px]:z-10 max-[899px]:w-full max-[899px]:max-w-none max-[899px]:min-w-0"
     >
       <div className="flex h-11 shrink-0 items-center px-3">
@@ -484,12 +506,12 @@ function DayPanel({
           className="m-0 mr-auto min-w-0 truncate pl-4 text-[13px] text-theme-secondary"
           aria-live="polite"
         >
-          <span className="text-foreground">{formatDayHeading(selected, today)}</span>
+          <span className="text-foreground">{dayHeading(selected, today)}</span>
           <span className="ml-2">{shortDate(selected)}</span>
         </p>
         <button
           type="button"
-          aria-label="Previous day"
+          aria-label={t("journal.previousDay")}
           className={iconButton}
           onClick={() => openJournalDayOffset(-1)}
         >
@@ -497,14 +519,19 @@ function DayPanel({
         </button>
         <button
           type="button"
-          aria-label="Next day"
+          aria-label={t("journal.nextDay")}
           className={iconButton}
           onClick={() => openJournalDayOffset(1)}
         >
           <ChevronRightIcon size={16} />
         </button>
         <EntryMenu store={store} dateKey={selected} />
-        <button type="button" aria-label="Close day" className={iconButton} onClick={onClose}>
+        <button
+          type="button"
+          aria-label={t("journal.closeDay")}
+          className={iconButton}
+          onClick={onClose}
+        >
           <CloseIcon size={16} />
         </button>
       </div>

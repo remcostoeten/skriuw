@@ -15,14 +15,12 @@ import {
   ContextMenuTrigger,
 } from "@/shared/ui/context-menu";
 import { useToday } from "@/shared/format/use-today";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import {
-  WEEKDAY_LABELS,
-  formatListDate,
-  formatLongDate,
-  formatMonthTitle,
   isDateKey,
   monthOfKey,
   sameMonth,
@@ -34,6 +32,7 @@ import {
 import { JournalCalendar } from "./month-calendar";
 import { sameDateKeySet, selectEntryDateKeys } from "@skriuw/renderer-core/journal/entries";
 import { openJournalToday } from "../navigation";
+import { listDate, longDate, monthTitle, weekdayLabels } from "../text";
 
 type Props = {
   store: RendererStore;
@@ -68,9 +67,19 @@ type WeekStripProps = {
   onSelectDay: (key: DateKey) => void;
 };
 
+function weekDayLabel(key: DateKey, isToday: boolean, hasEntry: boolean): string {
+  const date = longDate(key);
+  if (isToday) {
+    return t(hasEntry ? "journal.dayTodayHasEntry" : "journal.dayToday", { date });
+  }
+  return hasEntry ? t("journal.dayHasEntry", { date }) : date;
+}
+
 function WeekStrip({ today, entryDates, onSelectDay }: WeekStripProps) {
+  const t = useT();
+  const labels = weekdayLabels();
   const start = weekStart(today);
-  const days = WEEKDAY_LABELS.map((_, index) => shiftDay(start, index));
+  const days = labels.map((_, index) => shiftDay(start, index));
   const [focused, setFocused] = useState<DateKey>(today);
   const tabStop = days.includes(focused) ? focused : today;
   const gridRef = useRef<HTMLDivElement>(null);
@@ -92,10 +101,10 @@ function WeekStrip({ today, entryDates, onSelectDay }: WeekStripProps) {
       ref={gridRef}
       className="grid grid-cols-7 gap-0.5 text-center"
       role="group"
-      aria-label="This week"
+      aria-label={t("journal.thisWeek")}
       onKeyDown={onKeyDown}
     >
-      {WEEKDAY_LABELS.map((label) => (
+      {labels.map((label) => (
         <span key={label} className="pb-1 text-[10px] text-theme-dim" aria-hidden="true">
           {label}
         </span>
@@ -109,7 +118,7 @@ function WeekStrip({ today, entryDates, onSelectDay }: WeekStripProps) {
             type="button"
             data-date-key={key}
             tabIndex={key === tabStop ? 0 : -1}
-            aria-label={`${formatLongDate(key)}${isToday ? ", today" : ""}${hasEntry ? ", has an entry" : ""}`}
+            aria-label={weekDayLabel(key, isToday, hasEntry)}
             aria-current={isToday ? "date" : undefined}
             onFocus={() => setFocused(key)}
             onClick={() => onSelectDay(key)}
@@ -143,6 +152,7 @@ function WeekStrip({ today, entryDates, onSelectDay }: WeekStripProps) {
  * day jumps to that entry in the journal route.
  */
 export function SidebarCalendar({ store }: Props) {
+  const t = useT();
   const today = useToday();
   const [view, setView] = useState<CalendarView>(readView);
   const [month, setMonth] = useState<MonthKey>(() => monthOfKey(today));
@@ -183,21 +193,21 @@ export function SidebarCalendar({ store }: Props) {
       <ContextMenuTrigger asChild>
         <section
           className="group relative shrink-0 border-t border-sidebar-border"
-          aria-label="Journal calendar"
+          aria-label={t("journal.journalCalendar")}
           onContextMenu={onContextMenu}
           onPointerDown={onPointerDown}
         >
           <div className="flex h-9 items-center gap-0.5 pr-2 pl-3.5">
             <span className="mr-auto text-[11.5px] font-medium text-sidebar-foreground">
-              {open ? "Calendar" : formatMonthTitle(currentMonth)}
+              {open ? t("journal.calendar") : monthTitle(currentMonth)}
             </span>
             <button type="button" className={headerButtonClass} onClick={openJournalToday}>
-              Today
+              {t("journal.today")}
             </button>
             <button
               type="button"
               className={cn(headerButtonClass, "w-6 px-0")}
-              aria-label={open ? "Show this week" : "Show the whole month"}
+              aria-label={open ? t("journal.showThisWeek") : t("journal.showWholeMonth")}
               aria-expanded={open}
               onClick={toggleOpen}
             >
@@ -224,14 +234,14 @@ export function SidebarCalendar({ store }: Props) {
           <>
             <ContextMenuItem onClick={() => openDay(menuDay)} className="gap-2">
               <CalendarDaysIcon className="h-4 w-4" />
-              Open {formatListDate(menuDay)}
+              {t("journal.openDate", { date: listDate(menuDay) })}
             </ContextMenuItem>
             <ContextMenuSeparator />
           </>
         )}
         <ContextMenuItem onClick={openJournalToday} className="gap-2">
           <CalendarDaysIcon className="h-4 w-4" />
-          Open today's entry
+          {t("journal.openTodaysEntry")}
         </ContextMenuItem>
         <ContextMenuItem
           disabled={!open || sameMonth(month, currentMonth)}
@@ -239,7 +249,7 @@ export function SidebarCalendar({ store }: Props) {
           className="gap-2"
         >
           <CalendarIcon className="h-4 w-4" />
-          Show this month
+          {t("journal.showThisMonth")}
         </ContextMenuItem>
         <ContextMenuItem
           onClick={() => {
@@ -248,7 +258,7 @@ export function SidebarCalendar({ store }: Props) {
           className="gap-2"
         >
           <CalendarIcon className="h-4 w-4" />
-          Open journal
+          {t("journal.openJournal")}
         </ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem onClick={toggleOpen} className="gap-2">
@@ -257,7 +267,7 @@ export function SidebarCalendar({ store }: Props) {
           ) : (
             <UnfoldVerticalIcon size={14} className="h-3.5 w-3.5" />
           )}
-          {open ? "Show this week" : "Show the whole month"}
+          {open ? t("journal.showThisWeek") : t("journal.showWholeMonth")}
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>

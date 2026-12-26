@@ -5,6 +5,8 @@ import { entryFirstLine } from "@skriuw/renderer-core/journal/first-line";
 import { entryExcerpt } from "@skriuw/renderer-core/journal/on-this-day";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { InlineConfirm } from "@/shared/ui/inline-confirm";
 import { showToast } from "@/shared/ui/toast";
 import {
@@ -14,13 +16,22 @@ import {
   type DayMerge,
   type MergeRefusal,
 } from "../merge-day";
-import { count, quietButton } from "../views/parts";
+import { wordCountText } from "../text";
+import { quietButton } from "../views/parts";
 
 const REFUSALS: Record<MergeRefusal, string> = {
-  locked: "Unlock this page to merge it.",
-  ink: "This page has ink. Merging would lose it.",
-  changed: "This page changed while merging. Try again.",
-  unreadable: "Update Skriuw to merge this page.",
+  get locked() {
+    return t("journal.unlockToMerge");
+  },
+  get ink() {
+    return t("journal.inkWouldBeLost");
+  },
+  get changed() {
+    return t("journal.changedWhileMerging");
+  },
+  get unreadable() {
+    return t("journal.updateToMerge");
+  },
 };
 
 const NO_EXTRAS: readonly string[] = [];
@@ -31,6 +42,7 @@ type DuplicateDaysProps = {
 };
 
 export function DuplicateDays({ store, dateKey }: DuplicateDaysProps) {
+  const t = useT();
   const headingId = useId();
   const extraIds = useRendererSelector(
     store,
@@ -40,7 +52,7 @@ export function DuplicateDays({ store, dateKey }: DuplicateDaysProps) {
   return (
     <section aria-labelledby={headingId} className="mt-8">
       <h2 id={headingId} className="m-0 text-[12px] font-normal text-theme-secondary">
-        Also written on this day
+        {t("journal.alsoWritten")}
       </h2>
       <ul className="m-0 mt-2 list-none p-0">
         {extraIds.map((id) => (
@@ -59,10 +71,13 @@ function offerUndo(store: RendererStore, merge: DayMerge): void {
   function undo(): void {
     undoDayMerge(store, merge).then((undone) => {
       if (undone) return;
-      showToast({ message: "The day changed since. The other page is in the trash." });
+      showToast({ message: t("journal.dayChangedSince") });
     }, reportRejection);
   }
-  showToast({ message: "Merged into this day", action: { label: "Undo", run: undo } });
+  showToast({
+    message: t("journal.mergedIntoDay"),
+    action: { label: t("journal.undo"), run: undo },
+  });
 }
 
 type ExtraPageProps = DuplicateDaysProps & {
@@ -70,6 +85,7 @@ type ExtraPageProps = DuplicateDaysProps & {
 };
 
 function ExtraPage({ store, dateKey, extraId }: ExtraPageProps) {
+  const t = useT();
   const document = useRendererSelector(store, (state) => state.documents.get(extraId));
   const blocked = useRendererSelector(store, (state) => {
     const day = selectJournalDays(state).get(dateKey);
@@ -114,9 +130,10 @@ function ExtraPage({ store, dateKey, extraId }: ExtraPageProps) {
     <li ref={row} className="py-1 text-[13px]">
       <div className="flex min-h-8 flex-wrap items-center gap-x-3">
         <span className="min-w-0 flex-1 truncate">
-          {entryFirstLine(markdown) || (sealed ? "Locked page" : "Nothing written")}
+          {entryFirstLine(markdown) ||
+            (sealed ? t("journal.lockedPage") : t("journal.nothingWritten"))}
         </span>
-        <span className="text-theme-secondary">{count(document?.wordCount ?? 0, "word")}</span>
+        <span className="text-theme-secondary">{wordCountText(document?.wordCount ?? 0)}</span>
         {refusal !== null ? (
           <span role="status" className="text-theme-secondary">
             {REFUSALS[refusal]}
@@ -125,9 +142,9 @@ function ExtraPage({ store, dateKey, extraId }: ExtraPageProps) {
           <InlineConfirm
             armed={armed}
             onArmedChange={changeArmed}
-            message="Add this page below the main one and move it to trash?"
+            message={t("journal.mergeConfirm")}
             messagePlacement="stacked"
-            confirmLabel="Merge"
+            confirmLabel={t("journal.merge")}
             onConfirm={merge}
             renderIdle={(arm) => (
               <span className="flex">
@@ -137,10 +154,10 @@ function ExtraPage({ store, dateKey, extraId }: ExtraPageProps) {
                   className={quietButton}
                   onClick={() => setOpen(!open)}
                 >
-                  Open
+                  {t("journal.open")}
                 </button>
                 <button type="button" data-merge="" className={quietButton} onClick={arm}>
-                  Merge
+                  {t("journal.merge")}
                 </button>
               </span>
             )}
@@ -149,7 +166,7 @@ function ExtraPage({ store, dateKey, extraId }: ExtraPageProps) {
       </div>
       {open && !sealed && (
         <p className="m-0 mt-1 text-theme-secondary">
-          {entryExcerpt(markdown) || "Nothing written"}
+          {entryExcerpt(markdown) || t("journal.nothingWritten")}
         </p>
       )}
     </li>

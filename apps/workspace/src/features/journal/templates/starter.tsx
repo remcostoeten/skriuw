@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useT } from "@/shared/i18n/use-t";
 import { FileTextIcon } from "@/shared/icons/static";
 import type { NoteTemplate } from "@/features/templates/model";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
@@ -48,6 +49,7 @@ function reportRejection(error: unknown): void {
  * unvisited day stays empty and out of the entry lists.
  */
 export function EntryStarter({ store, dateKey }: EntryStarterProps) {
+  const t = useT();
   const choices = useRendererSelector(store, selectChoices, sameChoices);
   const rememberedId = useRendererSelector(store, selectRememberedId);
   const [choosing, setChoosing] = useState(false);
@@ -72,7 +74,7 @@ export function EntryStarter({ store, dateKey }: EntryStarterProps) {
         {remembered !== null && (
           <button type="button" onClick={() => apply(remembered.id)} className={starterButtonClass}>
             <FileTextIcon size={13} aria-hidden="true" />
-            Start from {remembered.name}
+            {t("journal.startFrom", { name: remembered.name })}
           </button>
         )}
         <button
@@ -83,11 +85,15 @@ export function EntryStarter({ store, dateKey }: EntryStarterProps) {
           className={starterButtonClass}
         >
           {remembered === null && <FileTextIcon size={13} aria-hidden="true" />}
-          {remembered === null ? "Start from a template" : "Change template"}
+          {remembered === null ? t("journal.startFromTemplate") : t("journal.changeTemplate")}
         </button>
       </div>
       {choosing && (
-        <ul id={PICKER_ID} aria-label="Journal templates" className="mt-2 flex flex-wrap gap-1.5">
+        <ul
+          id={PICKER_ID}
+          aria-label={t("journal.templates")}
+          className="mt-2 flex flex-wrap gap-1.5"
+        >
           {choices.map((choice) => (
             <li key={choice.id}>
               <button

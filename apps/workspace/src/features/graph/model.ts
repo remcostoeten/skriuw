@@ -1,5 +1,6 @@
 import type { RendererState } from "@skriuw/renderer-core/store/types";
 import { availableNote } from "@/features/references/shell";
+import { t } from "@/shared/i18n/translate";
 
 export const WORKSPACE_GRAPH_NODE_LIMIT = 500;
 export const WORKSPACE_GRAPH_EDGE_LIMIT = 1_500;
@@ -40,7 +41,7 @@ function collectNotes(state: RendererState): Map<string, Candidate> {
       id: noteId,
       targetId: noteId,
       kind: "note",
-      label: metadata?.title || "Untitled",
+      label: metadata?.title || t("graph.untitled"),
       degree: 0,
       updatedAt: metadata?.updatedAt ?? 0,
     });
@@ -155,11 +156,13 @@ export function projectWorkspaceGraph(
 export function workspaceGraphNotice(graph: WorkspaceGraph): string | null {
   const parts: string[] = [];
   if (graph.totalNodes > graph.nodes.length) {
-    parts.push(`Showing the ${graph.nodes.length} most connected of ${graph.totalNodes} items.`);
+    parts.push(
+      t("graph.showingMostConnected", { shown: graph.nodes.length, total: graph.totalNodes }),
+    );
   }
   const undrawn = graph.totalEdges - graph.edges.length;
   if (undrawn > 0) {
-    parts.push(`${undrawn} ${undrawn === 1 ? "link is" : "links are"} not drawn.`);
+    parts.push(t("graph.linksNotDrawn", { count: undrawn }));
   }
   return parts.length === 0 ? null : parts.join(" ");
 }

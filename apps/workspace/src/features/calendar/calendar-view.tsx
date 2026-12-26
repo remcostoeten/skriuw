@@ -6,6 +6,7 @@ import { shiftDay, weekStart, type DateKey } from "@skriuw/renderer-core/journal
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { JournalGoToDateHost, PageView } from "@/features/journal/bodies";
 import { useToday } from "@/shared/format/use-today";
+import { useT } from "@/shared/i18n/use-t";
 import { replaceRouteHash } from "@/shared/routing/app-route";
 import { AgendaList } from "./agenda-list";
 import { CalendarContextMenu } from "./calendar-context-menu";
@@ -69,6 +70,7 @@ export function CalendarView({
   onToggleSidebar,
   onOpenCommandPalette,
 }: Props) {
+  const t = useT();
   const today = useToday();
   const location = useCalendarLocation(store, today);
   const view = shownCalendarView(location.view, compact);
@@ -244,7 +246,7 @@ export function CalendarView({
 
   return (
     <main
-      aria-label="Calendar"
+      aria-label={t("calendar.calendar")}
       tabIndex={-1}
       onFocus={(event) => {
         lastFocused.current = event.target;
