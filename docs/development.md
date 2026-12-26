@@ -103,11 +103,19 @@ Markdown from `docs/`, `docs/adr/` and `CHANGELOG.md` through
 `apps/site/scripts/generate-doc-sources.ts` writes before every site build
 because a Worker has no filesystem. A rewrite in `apps/site/next.config.ts` serves
 `/app/` from the copy. The `www.skriuw.com` and `docs.skriuw.com` hosts
-permanently redirect to the apex domain, and the application shell stays out of
-search results so crawlers land on the public product page.
+permanently redirect to the apex domain, `docs.skriuw.com` itself to
+`https://skriuw.com/docs/`, and the application shell stays out of search
+results so crawlers land on the public product page.
 
-Deploys are manual until a Cloudflare API token exists for CI. After
-`tools/scripts/build-site.sh`, run
+`.github/workflows/deploy-site.yml` deploys from CI once the repository has the
+secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `SITE_GITHUB_TOKEN`
+and `SITE_RA_SECRET`, and skips without them. Set the variables
+`VITE_GOOGLE_CLIENT_ID`, `VITE_MICROSOFT_CLIENT_ID` and `NEXT_PUBLIC_RA_CONFIG`
+too, or the build ships without calendar sign-in and analytics. Run it from the
+Actions tab, or set the variable `SITE_AUTO_DEPLOY` to `true` to deploy on every
+push to `daddy`.
+
+To deploy by hand, after `tools/scripts/build-site.sh` run
 `cd apps/site && bunx cf deploy --prebuilt --secrets-file <file>`, where the file
 holds `GITHUB_TOKEN`, `GITHUB_REPO` and `RA_SECRET`. The Cloudflare Worker in
 `apps/sync` remains the separate authentication and sync data plane. After

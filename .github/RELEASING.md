@@ -33,7 +33,8 @@ Signing key custody and rotation are in [UPDATER-KEY.md](UPDATER-KEY.md).
 - [ ] The winget pull request merged, and Chocolatey left moderation.
 - [ ] An installed copy of the previous version updates itself.
 - [ ] The site is deployed when download or documentation pages changed. It does
-      not deploy on its own.
+      not deploy on its own unless `SITE_AUTO_DEPLOY` is on; see
+      [web deployment](../docs/development.md#web-deployment).
 
 ## Mobile stores
 

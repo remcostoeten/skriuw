@@ -19,6 +19,12 @@ const config: NextConfig = {
   },
   async redirects() {
     return [
+      {
+        source: "/",
+        has: onHost("docs.skriuw.com"),
+        destination: `${canonicalHost}/docs/`,
+        permanent: true,
+      },
       ...aliasHosts.map((host) => ({
         source: "/:file(.*\\..+)",
         has: onHost(host),
