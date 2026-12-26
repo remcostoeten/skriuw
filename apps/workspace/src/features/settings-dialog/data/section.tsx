@@ -68,6 +68,7 @@ import {
   settingsSubheading,
 } from "@/shared/ui/settings-controls";
 import { EmptyNotesRow } from "@/features/settings-dialog/data/empty-notes-row";
+import { ImageTextRow } from "@/features/settings-dialog/data/image-text-row";
 import { useEditableSettings } from "@/features/settings/use-editable-settings";
 import type { SectionProps } from "@/features/settings-dialog/sections";
 import { Select } from "@/shared/ui/select";
@@ -449,6 +450,15 @@ export function DataSection({ store }: SectionProps) {
           onForceBackup={() => runBackup(true)}
         />
       </SettingsGroup>
+      {!browser && (
+        <SettingsGroup
+          id="image-text"
+          title="Search"
+          keywords="ocr image text screenshot photo recognize search"
+        >
+          <ImageTextRow />
+        </SettingsGroup>
+      )}
       <SettingsGroup id="clean-up" title="Clean up" keywords="empty notes trash">
         <EmptyNotesRow store={store} />
       </SettingsGroup>

@@ -20,8 +20,8 @@ use skriuw_domain::{
 use skriuw_storage::{
     ConfigureNoteLockRequest, Diagnostic, HistoryCache, HistoryMaterialization, HistoryProvenance,
     HistoryQueue, ImportSummary, IntegrityReport, NoteLockAccess, PendingHistoryRevision,
-    ReplaceNoteLockSecretRequest, SearchIndexMaintenance, StorageError, WorkspaceMaintenance,
-    WorkspaceStorage,
+    PendingImageText, ReplaceNoteLockSecretRequest, SearchIndexMaintenance, StorageError,
+    WorkspaceMaintenance, WorkspaceStorage,
 };
 
 mod ai_history;
@@ -31,6 +31,7 @@ mod calendar_mirror;
 mod calendar_range;
 mod connection;
 mod error;
+mod image_text;
 mod lock;
 mod migration;
 mod operations;
@@ -345,7 +346,21 @@ impl WorkspaceStorage for SqliteWorkspace {
             })
             .map_err(backend)?;
 
-        rows.collect::<Result<Vec<_>, _>>().map_err(backend)
+        let mut hits = rows.collect::<Result<Vec<_>, _>>().map_err(backend)?;
+        image_text::append_matches(&connection, &query, filter.as_deref(), limit, &mut hits)?;
+        Ok(hits)
+    }
+
+    fn pending_image_text(&self) -> Result<Vec<PendingImageText>, StorageError> {
+        image_text::pending(&self.lock()?)
+    }
+
+    fn save_image_text(&self, content_hash: &str, text: &str) -> Result<(), StorageError> {
+        image_text::save(&self.lock()?, content_hash, text)
+    }
+
+    fn clear_image_text(&self) -> Result<(), StorageError> {
+        image_text::clear(&self.lock()?)
     }
 
     fn read_workspace_delta(&self, ids: &[String]) -> Result<WorkspaceDelta, StorageError> {

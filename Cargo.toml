@@ -6,6 +6,7 @@ members = [
     "crates/skriuw-ai-ollama",
     "crates/skriuw-ai-remote",
     "crates/skriuw-transcribe-local",
+    "crates/skriuw-ocr-local",
     "crates/skriuw-domain",
     "crates/skriuw-recurrence",
     "crates/skriuw-storage",

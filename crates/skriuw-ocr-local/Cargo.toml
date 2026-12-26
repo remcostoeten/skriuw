@@ -1,0 +1,18 @@
+[package]
+name = "skriuw-ocr-local"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+# Pure Rust and CPU-only; the models are downloaded by the user, never bundled (ADR-0104).
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
+ocrs = "0.14"
+reqwest = { version = "0.13.4", default-features = false, features = ["blocking", "rustls"] }
+rten = "0.28"
+sha2.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

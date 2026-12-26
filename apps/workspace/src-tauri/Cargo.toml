@@ -29,6 +29,7 @@ skriuw-ai = { path = "../../../crates/skriuw-ai" }
 skriuw-ai-ollama = { path = "../../../crates/skriuw-ai-ollama" }
 skriuw-ai-remote = { path = "../../../crates/skriuw-ai-remote" }
 skriuw-transcribe-local = { path = "../../../crates/skriuw-transcribe-local" }
+skriuw-ocr-local = { path = "../../../crates/skriuw-ocr-local" }
 skriuw-domain = { path = "../../../crates/skriuw-domain" }
 skriuw-history = { path = "../../../crates/skriuw-history" }
 skriuw-history-git = { path = "../../../crates/skriuw-history-git" }
@@ -85,4 +86,23 @@ lto = "thin"
 strip = true
 
 [profile.dev.package.libsqlite3-sys]
+opt-level = 3
+
+# Unoptimized inference takes minutes per image.
+[profile.dev.package.rten]
+opt-level = 3
+
+[profile.dev.package.rten-gemm]
+opt-level = 3
+
+[profile.dev.package.rten-simd]
+opt-level = 3
+
+[profile.dev.package.rten-tensor]
+opt-level = 3
+
+[profile.dev.package.rten-vecmath]
+opt-level = 3
+
+[profile.dev.package.ocrs]
 opt-level = 3

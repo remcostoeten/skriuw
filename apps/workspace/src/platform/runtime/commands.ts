@@ -690,3 +690,24 @@ export type UpdateInstallMethod = "inApp" | "packageManager";
 export function updateInstallMethod(): Promise<UpdateInstallMethod> {
   return invoke<UpdateInstallMethod>("update_install_method");
 }
+
+export type ImageTextStatusPayload = {
+  enabled: boolean;
+  pending: number;
+};
+
+/** Whether text in images is searchable on this device. Desktop only. */
+export function imageTextStatus(): Promise<ImageTextStatusPayload> {
+  return invoke<ImageTextStatusPayload>("image_text_status");
+}
+
+/**
+ * @name setImageTextSearch
+ * @description Turns local image text recognition on, which downloads the
+ * models once, or off, which removes them and the recognized text.
+ * @example
+ * await setImageTextSearch(true);
+ */
+export function setImageTextSearch(enabled: boolean): Promise<void> {
+  return invoke<void>("set_image_text_search", { enabled });
+}

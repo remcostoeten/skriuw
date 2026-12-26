@@ -362,6 +362,32 @@ pub trait WorkspaceStorage: Send + Sync {
     fn calendar_events(&self, _calendar_id: &str) -> Result<Vec<CalendarEvent>, StorageError> {
         Ok(Vec::new())
     }
+
+    /// Attached images with no recognized text yet, newest first. Images a
+    /// locked note holds are never listed.
+    fn pending_image_text(&self) -> Result<Vec<PendingImageText>, StorageError> {
+        Ok(Vec::new())
+    }
+
+    /// Stores the text recognized in one image so search can find its notes.
+    /// Ignored when the image is gone or a locked note holds it by now.
+    fn save_image_text(&self, _content_hash: &str, _text: &str) -> Result<(), StorageError> {
+        Err(StorageError::InvalidOperation(
+            "Image text search is unavailable in this adapter".into(),
+        ))
+    }
+
+    /// Discards all recognized image text, which can be rebuilt from the blobs.
+    fn clear_image_text(&self) -> Result<(), StorageError> {
+        Ok(())
+    }
+}
+
+/// An attached image that has no recognized text yet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PendingImageText {
+    pub content_hash: String,
+    pub mime_type: String,
 }
 
 fn mirror_unavailable() -> StorageError {
@@ -893,6 +919,18 @@ impl<T> WorkspaceStorage for Arc<T>
 where
     T: WorkspaceStorage + ?Sized,
 {
+    fn pending_image_text(&self) -> Result<Vec<PendingImageText>, StorageError> {
+        self.as_ref().pending_image_text()
+    }
+
+    fn save_image_text(&self, content_hash: &str, text: &str) -> Result<(), StorageError> {
+        self.as_ref().save_image_text(content_hash, text)
+    }
+
+    fn clear_image_text(&self) -> Result<(), StorageError> {
+        self.as_ref().clear_image_text()
+    }
+
     fn bootstrap(&self) -> Result<WorkspaceSnapshot, StorageError> {
         self.as_ref().bootstrap()
     }

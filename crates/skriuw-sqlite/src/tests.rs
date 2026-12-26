@@ -29,6 +29,7 @@ mod backup;
 mod calendar;
 mod database_views;
 mod documents;
+mod image_text;
 mod maintenance;
 mod media;
 mod placement;

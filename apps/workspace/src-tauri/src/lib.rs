@@ -7,6 +7,7 @@ mod ai_models;
 mod auth;
 mod calendar_accounts;
 mod commands;
+mod image_text;
 mod maintenance;
 mod ollama;
 mod opened_files;
@@ -243,7 +244,16 @@ pub fn run() {
                 Arc::clone(&maintenance),
                 &app_data_dir,
             ));
+            let image_text = Arc::new(image_text::ImageTextIndexer::new(
+                app_data_dir.join("ocr-models"),
+            ));
+            image_text::spawn_image_text_worker(
+                Arc::clone(&image_text),
+                Arc::clone(&maintenance),
+                Arc::clone(&image_store),
+            );
             app.manage(AppState {
+                image_text,
                 ai: ai::LazyAiCompletion::new(
                     ollama_runtime,
                     Arc::clone(&ai_credentials),
@@ -388,6 +398,8 @@ pub fn run() {
             commands::maintenance::reveal_workspace_images,
             commands::maintenance::relocate_workspace_storage,
             commands::maintenance::clear_all_data,
+            commands::image_text::image_text_status,
+            commands::image_text::set_image_text_search,
             commands::transfer::export_markdown_tree,
             commands::transfer::export_static_site,
             commands::transfer::read_markdown_tree,
