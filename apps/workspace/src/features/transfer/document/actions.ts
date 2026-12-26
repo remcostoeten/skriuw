@@ -1,0 +1,109 @@
+import type { RendererStore } from "@skriuw/renderer-core/store/types";
+import { productSchema } from "@/features/editor/schema";
+import { saveBinaryFile, saveTextFile } from "@/platform/runtime/commands";
+import { showToast } from "@/shared/ui/toast";
+import { publishTransferReport, reportFailure } from "../dialogs/report";
+import { sanitizeFileName } from "../export/entries";
+import { documentBlocks, type ExportBlock } from "./blocks";
+import { buildDocx } from "./docx";
+import { htmlDocument } from "./html";
+import { printBlocks } from "./print";
+import { exportResources, rasterizeAsset } from "./resources";
+
+export type ExportFormat = "pdf" | "html" | "docx";
+
+/**
+ * @name writeExport
+ * @description Writes exported blocks in one format: a saved file for HTML and
+ * DOCX, the system print dialog for PDF.
+ *
+ * @example
+ * await writeExport("Trip notes", blocks, "docx");
+ */
+export async function writeExport(
+  title: string,
+  blocks: readonly ExportBlock[],
+  format: ExportFormat,
+): Promise<void> {
+  if (format === "pdf") {
+    await printBlocks(title, blocks);
+    return;
+  }
+  const fileName = `${sanitizeFileName(title)}.${format}`;
+  const saved =
+    format === "html"
+      ? await saveTextFile("Export as HTML", fileName, "html", htmlDocument(title, blocks))
+      : await saveBinaryFile(
+          "Export as Word document",
+          fileName,
+          "docx",
+          await buildDocx(blocks, rasterizeAsset),
+        );
+  if (saved !== null) {
+    publishTransferReport({ title: "Exported", lines: [`Wrote ${saved}`] });
+  }
+}
+
+/**
+ * @name exportNoteDocument
+ * @description Exports one note with its math, diagrams, drawings and images.
+ * A locked note is refused.
+ *
+ * @example
+ * await exportNoteDocument(store, noteId, "pdf");
+ */
+export async function exportNoteDocument(
+  store: RendererStore,
+  noteId: string,
+  format: ExportFormat,
+): Promise<void> {
+  const state = store.getState();
+  const node = state.nodes.get(noteId);
+  const record = state.documents.get(noteId);
+  if (!node || !record) return;
+  if ((record.sealed ?? null) !== null) {
+    showToast({ message: "Unlock the note before exporting it." });
+    return;
+  }
+  try {
+    const title = node.title || "Untitled";
+    const document = productSchema.nodeFromJSON(record.documentJson);
+    const body = await documentBlocks(document, exportResources(store));
+    const first = body[0];
+    const titled =
+      first?.kind === "heading" && first.level === 1 ? body : [titleBlock(title), ...body];
+    await writeExport(title, titled, format);
+  } catch (error) {
+    reportFailure("Export failed", error);
+  }
+}
+
+/**
+ * @name titleBlock
+ * @description A plain heading for a title that is not part of a document.
+ *
+ * @example
+ * const blocks = [titleBlock("2026"), ...entries];
+ */
+export function titleBlock(text: string, level = 1): ExportBlock {
+  return {
+    kind: "heading",
+    level,
+    align: "left",
+    inlines: [
+      {
+        kind: "text",
+        text,
+        style: {
+          bold: false,
+          italic: false,
+          code: false,
+          strike: false,
+          underline: false,
+          highlight: null,
+          link: null,
+        },
+      },
+    ],
+  };
+}

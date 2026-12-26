@@ -4,6 +4,7 @@ import { shortcutDefinition } from "@/commands/bindings";
 import type { AppCommand } from "@/commands/registry";
 import { activateNote } from "@/features/notes/navigation";
 import { focusedFolderId } from "@/features/notes/focus";
+import type { ExportFormat } from "./document/actions";
 import { DownloadIcon, UploadIcon } from "@/shared/icons/static";
 import {
   exportNoteAsMarkdown,
@@ -32,6 +33,22 @@ async function runImportMarkdownFile(
   }
 }
 
+const DOCUMENT_EXPORTS = [
+  { format: "pdf", label: "Export note as PDF (print)…" },
+  { format: "html", label: "Export note as HTML…" },
+  { format: "docx", label: "Export note as Word document…" },
+] as const;
+
+async function runDocumentExport(
+  store: RendererStore,
+  noteId: string,
+  format: ExportFormat,
+): Promise<void> {
+  // The exporters and their renderers load only when an export is asked for.
+  const { exportNoteDocument } = await import("./document/actions");
+  await exportNoteDocument(store, noteId, format);
+}
+
 export function transferCommands(
   store: RendererStore,
   navigate: (route: AppRoute) => void,
@@ -51,6 +68,20 @@ export function transferCommands(
         }
       },
     },
+    ...DOCUMENT_EXPORTS.map(({ format, label }): AppCommand => ({
+      id: `export-note-${format}`,
+      label,
+      group: "Actions",
+      keywords: ["export", "save", "file", "print", format],
+      icon: <DownloadIcon size={15} />,
+      enabled: (state) => state.activeNoteId !== null,
+      run: () => {
+        const noteId = store.getState().activeNoteId;
+        if (noteId) {
+          void runDocumentExport(store, noteId, format);
+        }
+      },
+    })),
     {
       id: "export-workspace-markdown",
       label: "Export workspace as Markdown…",

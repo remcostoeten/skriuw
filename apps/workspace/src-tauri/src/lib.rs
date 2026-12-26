@@ -390,6 +390,7 @@ pub fn run() {
             commands::pickers::pick_import_files,
             commands::pickers::save_text_file,
             commands::pickers::save_media_copy,
+            commands::pickers::save_binary_file,
             commands::media::store_note_image,
             commands::media::note_media_path,
             commands::media::read_note_image_blob,

@@ -1,6 +1,7 @@
 #[cfg(debug_assertions)]
 use std::env;
 
+use base64::{Engine, engine::general_purpose::STANDARD as BASE64};
 use tauri_plugin_dialog::DialogExt;
 
 // Native GTK pickers cannot be driven by WebDriver automation, so debug
@@ -101,7 +102,7 @@ pub async fn pick_import_files(
     .map_err(|error| error.to_string())?
 }
 
-const MAX_SAVED_TEXT_FILE_BYTES: usize = 64 * 1024 * 1024;
+const MAX_SAVED_FILE_BYTES: usize = 64 * 1024 * 1024;
 
 #[tauri::command]
 pub async fn save_text_file(
@@ -111,7 +112,31 @@ pub async fn save_text_file(
     extension: String,
     contents: String,
 ) -> Result<Option<String>, String> {
-    if contents.len() > MAX_SAVED_TEXT_FILE_BYTES {
+    save_bytes(app, title, file_name, extension, contents.into_bytes()).await
+}
+
+#[tauri::command]
+pub async fn save_binary_file(
+    app: tauri::AppHandle,
+    title: String,
+    file_name: String,
+    extension: String,
+    contents_base64: String,
+) -> Result<Option<String>, String> {
+    let contents = BASE64
+        .decode(contents_base64)
+        .map_err(|error| error.to_string())?;
+    save_bytes(app, title, file_name, extension, contents).await
+}
+
+async fn save_bytes(
+    app: tauri::AppHandle,
+    title: String,
+    file_name: String,
+    extension: String,
+    contents: Vec<u8>,
+) -> Result<Option<String>, String> {
+    if contents.len() > MAX_SAVED_FILE_BYTES {
         return Err("The file is larger than 64 MB.".into());
     }
     if extension.is_empty() || !extension.chars().all(|c| c.is_ascii_alphanumeric()) {

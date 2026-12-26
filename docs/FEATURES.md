@@ -209,6 +209,7 @@ Every save goes into a Git history in the background. Backups are verified, and 
   - Durable receipts support skip, update, and copy modes.
   - Intake and image transfer show cancellable progress.
   - Notion databases become notes with typed properties, and Skriuw v1 journal days land in the journal on their date. Provider timestamps, tags, links, and local images migrate when representable. Ambiguous or unsupported content remains exact source or appears in the report.
+- **Document export**: the command palette exports one note as a self-contained HTML file, as a Word document, or to PDF through the system print dialog (**Save as PDF**). Math, diagrams, drawings and images are included: HTML and PDF use MathML and vector diagrams, Word gets editable equations and pictures. Locked notes are refused until unlocked. Ink drawn over a note is not part of these files.
 - **Markdown export/import**: take single notes or whole workspaces out as plain Markdown, or bring Markdown in.
   - Wiki-link labels resolve to unique stable note IDs during import. Exports refresh labels after renames. Ambiguous links remain source text.
   - Frontmatter remains exact raw source until the structured editor supports it.

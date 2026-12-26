@@ -1,4 +1,6 @@
-import { invoke } from "./runtime";
+import { encodeBase64 } from "@/shared/text/base64";
+import { invoke, isBrowserRuntime } from "./runtime";
+import { downloadBytes } from "@/platform/browser/files";
 import type { ArchiveExportReport, ArchiveImportReport } from "@/platform/ports/archive";
 import type { MediaBlobPayload } from "@/platform/ports/media";
 import type {
@@ -448,6 +450,25 @@ export function saveTextFile(
   contents: string,
 ): Promise<string | null> {
   return invoke<string | null>("save_text_file", { title, fileName, extension, contents });
+}
+
+/** Like `saveTextFile`, for bytes that are not text, such as a Word document. */
+export function saveBinaryFile(
+  title: string,
+  fileName: string,
+  extension: string,
+  contents: Uint8Array,
+): Promise<string | null> {
+  if (isBrowserRuntime()) {
+    downloadBytes(fileName, contents);
+    return Promise.resolve(fileName);
+  }
+  return invoke<string | null>("save_binary_file", {
+    title,
+    fileName,
+    extension,
+    contentsBase64: encodeBase64(contents),
+  });
 }
 
 export function exportMarkdownTree(
