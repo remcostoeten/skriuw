@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Skriuw Web Clipper options</title>
+    <link rel="stylesheet" href="pages.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Skriuw Web Clipper</h1>
+      <p>
+        In the Skriuw desktop app open Settings, Agents, turn on the web clipper and copy its token.
+      </p>
+      <form id="options">
+        <label for="token">Clipper token</label>
+        <input id="token" name="token" type="password" autocomplete="off" required />
+        <label for="port">Port</label>
+        <input id="port" name="port" type="number" min="1024" max="65535" required />
+        <button type="submit">Save</button>
+      </form>
+      <p id="status" role="status"></p>
+    </main>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

@@ -300,6 +300,8 @@ pub fn run() {
             agent_server::agent_server_status,
             agent_server::configure_agent_server,
             agent_server::rotate_agent_server_token,
+            agent_server::configure_web_clipper,
+            agent_server::rotate_web_clip_token,
             agent_server::attach_agent_bridge,
             agent_server::detach_agent_bridge,
             agent_server::answer_agent_request,

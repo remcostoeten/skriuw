@@ -1,0 +1,27 @@
+:root {
+  color-scheme: light dark;
+  font: 14px/1.5 system-ui, sans-serif;
+}
+
+main {
+  display: grid;
+  gap: 8px;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.popup main {
+  width: 240px;
+}
+
+form {
+  display: grid;
+  gap: 6px;
+}
+
+button,
+input {
+  font: inherit;
+  padding: 6px 10px;
+}

@@ -193,6 +193,11 @@ export const SETTINGS_SEARCH_COPY = {
     "Show",
     "Copy",
     "Replace token",
+    "Web clipper",
+    "Let the web clipper add notes",
+    "The Skriuw Web Clipper browser extension sends pages to this computer on the same port, while Skriuw is open. It can only add notes. It cannot read or change anything.",
+    "Clipper token",
+    "Paste this into the extension's options, with the port above.",
   ],
   shortcuts: [
     "Quit",
@@ -615,6 +620,16 @@ export const SETTINGS_SEARCH_GROUPS = {
         { label: "Claude Code", detail: "Run this once in a terminal." },
         { label: "Other MCP clients", detail: "Add this entry to the client's MCP configuration. It uses the Streamable HTTP transport with a bearer token." },
         { label: "Access token", detail: "Anyone with this token and access to this computer can change your workspace. A new token disconnects every agent set up with the old one." },
+      ],
+    },
+    {
+      id: "web-clipper",
+      title: "Web clipper",
+      hint: "",
+      keywords: "browser extension clip save page chrome firefox",
+      rows: [
+        { label: "Let the web clipper add notes", detail: "The Skriuw Web Clipper browser extension sends pages to this computer on the same port, while Skriuw is open. It can only add notes. It cannot read or change anything." },
+        { label: "Clipper token", detail: "Paste this into the extension's options, with the port above." },
       ],
     },
   ],

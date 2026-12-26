@@ -6,6 +6,7 @@ import { searchWorkspace } from "@/platform/runtime/commands";
 import { isBrowserRuntime } from "@/platform/runtime/runtime";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { noop } from "@skriuw/shared/helpers/noop";
+import { showToast } from "@/shared/ui/toast";
 import {
   AGENT_REQUEST_EVENT,
   answerAgentRequest,
@@ -13,7 +14,9 @@ import {
   detachAgentBridge,
 } from "./commands";
 import type { ToolContext } from "./context";
+import { isJsonObject, parseJson, type JsonObject } from "./protocol/json";
 import { createAgentServer, type AgentServer } from "./protocol/server";
+import { parseClipRequest } from "./clip-request";
 import { AGENT_INSTRUCTIONS, AGENT_TOOLS } from "./tools";
 
 type RequestPayload = { requestId: number; message: string };
@@ -58,6 +61,13 @@ export async function bindAgentBridge(store: RendererStore): Promise<() => void>
   const unlisten = await listen(AGENT_REQUEST_EVENT, (event: Event<RequestPayload>) => {
     const payload = readPayload(event.payload);
     if (payload === null) return;
+    const clip = readClip(payload.message);
+    if (clip !== null) {
+      void answerClip(store, payload.requestId, clip).catch((error) =>
+        console.error("web clip could not be answered", error),
+      );
+      return;
+    }
     void server
       .handle(payload.message)
       .then((answer) =>
@@ -86,4 +96,24 @@ function readPayload(payload: RequestPayload): RequestPayload | null {
     return null;
   }
   return payload;
+}
+
+/** The web clipper's envelope carries no `method`, so no MCP request can pose as one. */
+function readClip(message: string): JsonObject | null {
+  const parsed = parseJson(message);
+  if (parsed === null || !isJsonObject(parsed) || parsed.method !== undefined) return null;
+  return isJsonObject(parsed.clip) ? parsed.clip : null;
+}
+
+async function answerClip(store: RendererStore, requestId: number, request: JsonObject) {
+  let answer: string;
+  try {
+    const { createWebClip } = await import("@/features/transfer/web-clip");
+    const result = await createWebClip(store, parseClipRequest(request));
+    showToast({ message: `Clipped "${result.title}"` });
+    answer = JSON.stringify(result);
+  } catch (error) {
+    answer = JSON.stringify({ error: error instanceof Error ? error.message : String(error) });
+  }
+  await answerAgentRequest(requestId, answer);
 }

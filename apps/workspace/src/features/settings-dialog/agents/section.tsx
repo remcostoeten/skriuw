@@ -3,8 +3,10 @@ import {
   agentServerStatus,
   claudeCodeCommand,
   configureAgentServer,
+  configureWebClipper,
   mcpClientConfig,
   rotateAgentServerToken,
+  rotateWebClipToken,
   type AgentServerStatus,
 } from "@/features/agents/commands";
 import { InlineConfirm } from "@/shared/ui/inline-confirm";
@@ -41,11 +43,16 @@ function statusText(status: AgentServerStatus): string {
     : "Starting…";
 }
 
+function masked(token: string): string {
+  return `${token.slice(0, 6)}${"•".repeat(20)}`;
+}
+
 export function AgentsSection() {
   const [status, setStatus] = useState<AgentServerStatus | null>(null);
   const [port, setPort] = useState("");
   const [busy, setBusy] = useState(false);
   const [revealed, setRevealed] = useState(false);
+  const [clipRevealed, setClipRevealed] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -89,7 +96,8 @@ export function AgentsSection() {
     return <p className="text-sm text-theme-secondary">Loading agent access…</p>;
   }
 
-  const token = revealed ? status.token : `${status.token.slice(0, 6)}${"•".repeat(20)}`;
+  const token = revealed ? status.token : masked(status.token);
+  const clipToken = clipRevealed ? status.clipToken : masked(status.clipToken);
 
   return (
     <section aria-label="Agent access preferences" className={settingsSection}>
@@ -189,6 +197,55 @@ export function AgentsSection() {
           </SettingsRow>
         </SettingsGroup>
       )}
+      <SettingsGroup
+        id="web-clipper"
+        title="Web clipper"
+        keywords="browser extension clip save page chrome firefox"
+      >
+        <SettingToggle
+          label="Let the web clipper add notes"
+          detail="The Skriuw Web Clipper browser extension sends pages to this computer on the same port, while Skriuw is open. It can only add notes. It cannot read or change anything."
+          checked={status.clipperEnabled}
+          disabled={busy}
+          onChange={(enabled) => apply(() => configureWebClipper(enabled))}
+        />
+        {status.clipperEnabled && (
+          <SettingsRow
+            label="Clipper token"
+            detail="Paste this into the extension's options, with the port above."
+            notes={
+              <span className={`${settingsRowDescription} font-mono break-all`}>{clipToken}</span>
+            }
+          >
+            <span className="flex flex-wrap items-center justify-end gap-1.5">
+              <button
+                type="button"
+                className={settingsButton}
+                onClick={() => setClipRevealed(!clipRevealed)}
+              >
+                {clipRevealed ? "Hide" : "Show"}
+              </button>
+              <button
+                type="button"
+                className={settingsButton}
+                onClick={() => copy(status.clipToken, "the clipper token")}
+              >
+                Copy
+              </button>
+              <InlineConfirm
+                confirmLabel="Replace token"
+                message="The extension stops working until you paste the new one."
+                onConfirm={() => apply(rotateWebClipToken)}
+                renderIdle={(arm) => (
+                  <button type="button" className={settingsButton} disabled={busy} onClick={arm}>
+                    New token
+                  </button>
+                )}
+              />
+            </span>
+          </SettingsRow>
+        )}
+      </SettingsGroup>
     </section>
   );
 }

@@ -65,7 +65,7 @@ export const SECTIONS = [
     label: "Agents",
     description: "MCP access for Claude Code and other agents",
     searchText:
-      "agents agent access mcp model context protocol claude code codex cursor automation api server token port connect external outside tasks boards databases",
+      "agents agent access mcp model context protocol claude code codex cursor automation api server token port connect external outside tasks boards databases web clipper browser extension",
     icon: WaypointsIcon,
     desktopOnly: true,
   },

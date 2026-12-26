@@ -8,6 +8,8 @@ export type AgentServerStatus = {
   port: number;
   url: string;
   token: string;
+  clipperEnabled: boolean;
+  clipToken: string;
   error: string | null;
 };
 
@@ -48,6 +50,31 @@ export function configureAgentServer(enabled: boolean, port: number): Promise<Ag
 export function rotateAgentServerToken(): Promise<AgentServerStatus> {
   requireDesktopRuntime("Agent access");
   return invoke<AgentServerStatus>("rotate_agent_server_token");
+}
+
+/**
+ * @name configureWebClipper
+ * @description Turns the address the browser extension sends pages to on or off.
+ *
+ * @example
+ * await configureWebClipper(true);
+ */
+export function configureWebClipper(enabled: boolean): Promise<AgentServerStatus> {
+  requireDesktopRuntime("The web clipper");
+  return invoke<AgentServerStatus>("configure_web_clipper", { enabled });
+}
+
+/**
+ * @name rotateWebClipToken
+ * @description Replaces the extension's token, so a browser set up with the old
+ * one is refused.
+ *
+ * @example
+ * await rotateWebClipToken();
+ */
+export function rotateWebClipToken(): Promise<AgentServerStatus> {
+  requireDesktopRuntime("The web clipper");
+  return invoke<AgentServerStatus>("rotate_web_clip_token");
 }
 
 export function attachAgentBridge(): Promise<void> {
