@@ -130,8 +130,11 @@ fn signing_in_links_the_workspace_and_reuses_one_device_identity() {
     let cloud = ScriptedCloud::new(ACCOUNT_ONE);
     let sync = sync(&base(&directory), Arc::clone(&cloud));
 
-    sync.connect("session-one".into(), "https://sync.skriuw.app".into())
-        .expect("connect");
+    sync.connect(
+        "session-one".into(),
+        "https://skriuw-v2-cloud.remcostoeten.workers.dev".into(),
+    )
+    .expect("connect");
     assert_eq!(
         sync.linked_workspace_id().expect("linked").as_deref(),
         Some(ACCOUNT_ONE),
@@ -141,8 +144,11 @@ fn signing_in_links_the_workspace_and_reuses_one_device_identity() {
     // Signing in again on the same store must not register a second device:
     // the protocol sequences by device, and a new identity every launch would
     // leave the cloud acknowledging a device that never comes back.
-    sync.connect("session-two".into(), "https://sync.skriuw.app".into())
-        .expect("reconnect");
+    sync.connect(
+        "session-two".into(),
+        "https://skriuw-v2-cloud.remcostoeten.workers.dev".into(),
+    )
+    .expect("reconnect");
     let devices = cloud.provisioned_device_ids();
     assert_eq!(devices.len(), 2);
     assert_eq!(devices[0], devices[1]);
@@ -159,8 +165,11 @@ fn pausing_preserves_the_link_so_a_signed_out_device_keeps_its_work() {
     let directory = tempdir().expect("tempdir");
     let sync = sync(&base(&directory), ScriptedCloud::new(ACCOUNT_ONE));
 
-    sync.connect("session".into(), "https://sync.skriuw.app".into())
-        .expect("connect");
+    sync.connect(
+        "session".into(),
+        "https://skriuw-v2-cloud.remcostoeten.workers.dev".into(),
+    )
+    .expect("connect");
     assert_eq!(sync.pause(), r#"{"state":"localOnly"}"#);
 
     // Durable state survives the pause: the outbox and the connection are what
@@ -230,7 +239,10 @@ fn a_second_account_connecting_to_an_unrouted_store_is_refused() {
     let storage = base(&directory);
 
     sync(&storage, ScriptedCloud::new(ACCOUNT_ONE))
-        .connect("session-one".into(), "https://sync.skriuw.app".into())
+        .connect(
+            "session-one".into(),
+            "https://skriuw-v2-cloud.remcostoeten.workers.dev".into(),
+        )
         .expect("connect");
 
     // The routing in `switching_accounts_leaves_no_note_of_the_previous_account_readable`
@@ -239,7 +251,10 @@ fn a_second_account_connecting_to_an_unrouted_store_is_refused() {
     // write.
     let other = sync(&storage, ScriptedCloud::new(ACCOUNT_TWO));
     let refusal = other
-        .connect("session-two".into(), "https://sync.skriuw.app".into())
+        .connect(
+            "session-two".into(),
+            "https://skriuw-v2-cloud.remcostoeten.workers.dev".into(),
+        )
         .expect_err("must refuse");
     assert!(matches!(
         refusal,
@@ -256,8 +271,11 @@ fn a_second_account_connecting_to_an_unrouted_store_is_refused() {
 fn the_recovery_surface_is_reachable_on_a_connected_workspace() {
     let directory = tempdir().expect("tempdir");
     let sync = sync(&base(&directory), ScriptedCloud::new(ACCOUNT_ONE));
-    sync.connect("session".into(), "https://sync.skriuw.app".into())
-        .expect("connect");
+    sync.connect(
+        "session".into(),
+        "https://skriuw-v2-cloud.remcostoeten.workers.dev".into(),
+    )
+    .expect("connect");
 
     let view: Value =
         serde_json::from_str(&sync.recovery_view().expect("recovery view")).expect("contract JSON");
@@ -277,10 +295,13 @@ fn the_wake_channel_url_exists_only_while_a_session_does() {
     let sync = sync(&base(&directory), ScriptedCloud::new(ACCOUNT_ONE));
     assert_eq!(sync.wake_channel_url(), None);
 
-    sync.connect("session".into(), "https://sync.skriuw.app".into())
-        .expect("connect");
+    sync.connect(
+        "session".into(),
+        "https://skriuw-v2-cloud.remcostoeten.workers.dev".into(),
+    )
+    .expect("connect");
     let url = sync.wake_channel_url().expect("connected");
-    assert!(url.starts_with("https://sync.skriuw.app/"));
+    assert!(url.starts_with("https://skriuw-v2-cloud.remcostoeten.workers.dev/"));
     assert!(url.contains(ACCOUNT_ONE));
 
     // Pausing retires the channel with the session, which is what keeps a
@@ -293,8 +314,11 @@ fn the_wake_channel_url_exists_only_while_a_session_does() {
 fn lifecycle_signals_are_safe_in_any_order_and_never_touch_durable_state() {
     let directory = tempdir().expect("tempdir");
     let sync = sync(&base(&directory), ScriptedCloud::new(ACCOUNT_ONE));
-    sync.connect("session".into(), "https://sync.skriuw.app".into())
-        .expect("connect");
+    sync.connect(
+        "session".into(),
+        "https://skriuw-v2-cloud.remcostoeten.workers.dev".into(),
+    )
+    .expect("connect");
 
     sync.set_foreground(false);
     sync.background_refresh();

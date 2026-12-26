@@ -8,7 +8,8 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use serde::Serialize;
 use skriuw_domain::{
-    WorkspaceArchive, WorkspaceImage, WorkspaceOperation, WorkspaceOperationEnvelope,
+    MAX_PORTABLE_ARCHIVE_BYTES, WorkspaceArchive, WorkspaceImage, WorkspaceOperation,
+    WorkspaceOperationEnvelope,
 };
 use skriuw_images::ImageStore;
 use skriuw_runtime::WorkspaceRuntime;
@@ -18,6 +19,7 @@ use skriuw_storage::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::io::Read;
 use std::path::Path;
 
 #[derive(Debug, Clone, Serialize, serde::Deserialize)]
@@ -93,6 +95,13 @@ impl MaintenanceCoordinator {
         let mut bytes = serde_json::to_vec_pretty(&desktop_archive)
             .map_err(|_| internal("workspace archive could not be serialized"))?;
         bytes.push(b'\n');
+        if bytes.len() as u64 > MAX_PORTABLE_ARCHIVE_BYTES {
+            return Err(Diagnostic::new(
+                DiagnosticContext::Recovery,
+                DiagnosticCategory::InvalidInput,
+                "workspace is larger than the 2 GiB portable archive limit; keep a database backup instead",
+            ));
+        }
         write_new_file(target, &bytes)?;
         Ok(ArchiveExportReport {
             nodes: archive.nodes.len(),
@@ -112,13 +121,7 @@ impl MaintenanceCoordinator {
         after_safety_backup: impl FnOnce(&Self),
     ) -> Result<ArchiveImportReport, Diagnostic> {
         let _operation = self.begin("import")?;
-        let raw = fs::read(source).map_err(|_| {
-            Diagnostic::new(
-                DiagnosticContext::Recovery,
-                DiagnosticCategory::NotFound,
-                "workspace archive could not be read",
-            )
-        })?;
+        let raw = read_bounded_archive(source, MAX_PORTABLE_ARCHIVE_BYTES)?;
         let desktop_archive = serde_json::from_slice::<DesktopArchive>(&raw).map_err(|_| {
             Diagnostic::new(
                 DiagnosticContext::Recovery,
@@ -289,5 +292,72 @@ impl MaintenanceCoordinator {
             }
         }
         Ok(())
+    }
+}
+
+/// Reads a regular file of at most `limit` bytes, so a huge or endless source
+/// is refused before it fills memory.
+fn read_bounded_archive(source: &Path, limit: u64) -> Result<Vec<u8>, Diagnostic> {
+    let unreadable = || {
+        Diagnostic::new(
+            DiagnosticContext::Recovery,
+            DiagnosticCategory::NotFound,
+            "workspace archive could not be read",
+        )
+    };
+    let too_large = || {
+        Diagnostic::new(
+            DiagnosticContext::Recovery,
+            DiagnosticCategory::InvalidInput,
+            "workspace archive is larger than the 2 GiB limit",
+        )
+    };
+    let metadata = fs::metadata(source).map_err(|_| unreadable())?;
+    if !metadata.is_file() {
+        return Err(unreadable());
+    }
+    if metadata.len() > limit {
+        return Err(too_large());
+    }
+    let file = fs::File::open(source).map_err(|_| unreadable())?;
+    let mut bytes = Vec::with_capacity(usize::try_from(metadata.len()).unwrap_or_default());
+    file.take(limit.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(|_| unreadable())?;
+    if bytes.len() as u64 > limit {
+        return Err(too_large());
+    }
+    Ok(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::read_bounded_archive;
+    use skriuw_storage::DiagnosticCategory;
+    use std::fs;
+    use tempfile::tempdir;
+
+    #[test]
+    fn an_archive_up_to_the_limit_is_read_whole() {
+        let directory = tempdir().expect("temporary directory");
+        let path = directory.path().join("archive.json");
+        fs::write(&path, b"1234").expect("write archive");
+        assert_eq!(read_bounded_archive(&path, 4).expect("read"), b"1234");
+    }
+
+    #[test]
+    fn an_oversized_archive_is_refused() {
+        let directory = tempdir().expect("temporary directory");
+        let path = directory.path().join("archive.json");
+        fs::write(&path, b"12345").expect("write archive");
+        let error = read_bounded_archive(&path, 4).expect_err("refused");
+        assert_eq!(error.category, DiagnosticCategory::InvalidInput);
+    }
+
+    #[test]
+    fn a_source_that_is_not_a_file_is_refused() {
+        let directory = tempdir().expect("temporary directory");
+        let error = read_bounded_archive(directory.path(), 4).expect_err("refused");
+        assert_eq!(error.category, DiagnosticCategory::NotFound);
     }
 }

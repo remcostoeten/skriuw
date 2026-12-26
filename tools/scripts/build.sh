@@ -436,7 +436,8 @@ case "$mode" in
     run_step --stream "Renderer production bundle" "renderer-build" bun --cwd="$app_dir" run build:frontend
     ;;
   desktop)
-    run_step --stream "Tauri desktop application" "desktop-build" bun --cwd="$app_dir" run tauri:build:raw --config '{"bundle":{"createUpdaterArtifacts":false}}' "$@"
+    desktop_config="$(bun "$app_dir/scripts/desktop-build-config.ts")"
+    run_step --stream "Tauri desktop application" "desktop-build" bun --cwd="$app_dir" run tauri:build:raw --config "$desktop_config" "$@"
     ;;
   workspace)
     run_step --stream "Rust workspace binaries" "workspace-build" cargo build --workspace --locked

@@ -131,7 +131,7 @@ The sync service is a Cloudflare Worker in `apps/sync/`. See [apps/sync/README.m
 SKRIUW_DEV_CLOUD=local ./bin/dev desktop
 ```
 
-`SKRIUW_DEV_CLOUD=cloud` selects the default explicitly. The development script passes the selected URL to both the renderer and native sync transport, and starts Wrangler only for `local`. Set `SKRIUW_CLOUD_URL` for a custom preview Worker. The development script forwards that URL to Vite as well.
+`SKRIUW_DEV_CLOUD=cloud` selects the default explicitly. The development script passes the selected URL to both the renderer and native sync transport, and starts Wrangler only for `local`. Set `SKRIUW_CLOUD_URL` for a custom preview Worker. The development script forwards that URL to Vite as well. A release build, including the browser WASM, trusts a custom Worker only when it was compiled with `VITE_SKRIUW_CLOUD_URL` set to it ([ADR-0095](adr/0095-content-policy-and-trusted-cloud-hosts.md)).
 
 The Worker only answers origins in `AUTH_TRUSTED_ORIGINS` (403 otherwise). Production trusts `https://skriuw.com`, the Tauri origins, and the fixed `http://localhost:5183` development origin. For end-to-end runs against isolated real infrastructure, use the `preview` environment, which has its own D1, R2 and Durable Object storage:
 

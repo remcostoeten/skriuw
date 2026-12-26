@@ -706,8 +706,8 @@ pub fn default_cloud_base_url() -> String {
 }
 
 /// Accepts only the cloud origins this build trusts with the bearer token:
-/// `https` under a Skriuw-controlled suffix, or `http://localhost` in debug
-/// builds. In debug builds `SKRIUW_CLOUD_URL` overrides the renderer's choice.
+/// `https` on a hosted Skriuw Worker or the one this build was compiled for,
+/// or `http://localhost` in debug builds. In debug builds `SKRIUW_CLOUD_URL` overrides the renderer's choice.
 fn trusted_cloud_base_url(base_url: &str) -> Result<TrustedCloudOrigin, String> {
     if cfg!(debug_assertions)
         && let Ok(override_url) = std::env::var("SKRIUW_CLOUD_URL")
@@ -878,10 +878,9 @@ mod tests {
             return;
         }
         assert!(trusted_cloud_base_url(PRODUCTION_CLOUD_URL).is_ok());
-        assert!(trusted_cloud_base_url("https://sync.skriuw.app").is_ok());
+        assert!(trusted_cloud_base_url("https://anyone.workers.dev").is_err());
+        assert!(trusted_cloud_base_url("https://sync.skriuw.app").is_err());
         assert!(trusted_cloud_base_url("https://evil.example").is_err());
-        assert!(trusted_cloud_base_url("https://skriuw.app.evil.example").is_err());
-        assert!(trusted_cloud_base_url("http://sync.skriuw.app").is_err());
         assert_eq!(
             trusted_cloud_base_url(LOCAL_CLOUD_URL).is_ok(),
             cfg!(debug_assertions)

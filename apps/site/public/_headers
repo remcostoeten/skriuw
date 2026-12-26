@@ -1,3 +1,15 @@
+/*
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' blob: data: https:; media-src 'self' blob: data: https:; font-src 'self' blob: data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://skriuw-v2-cloud.remcostoeten.workers.dev https://skriuw-v2-cloud-preview.remcostoeten.workers.dev https://api.analytics.remcostoeten.nl
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), geolocation=(), payment=(), usb=()
+  Strict-Transport-Security: max-age=31536000
+
+/app/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' blob: data: https:; media-src 'self' blob: data: https:; font-src 'self' blob: data:; script-src 'self' 'wasm-unsafe-eval' 'sha256-fRkdihNcvkFPzjb5HxfqWyccYRpnMQW3O64/dbNlWiw=' 'sha256-eWVzi49unXHe6+lsSsZbIHsPyb7+M89oEAKFwouMaSE=' 'sha256-taxxQi99v36/WLOW+LcxeUtuIvSV9PClTwG5oWJZvRs=' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; connect-src 'self' blob: data: https://skriuw-v2-cloud.remcostoeten.workers.dev https://skriuw-v2-cloud-preview.remcostoeten.workers.dev wss://skriuw-v2-cloud.remcostoeten.workers.dev wss://skriuw-v2-cloud-preview.remcostoeten.workers.dev https://kv.better-auth.com https://accounts.google.com/gsi/ https://www.googleapis.com https://login.microsoftonline.com https://graph.microsoft.com; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/
+
 /_next/static/*
   Cache-Control: public, max-age=31536000, immutable
 

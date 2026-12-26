@@ -13,11 +13,13 @@ test("uses production cloud by default in development and release", () => {
   });
 });
 
-test("accepts only CSP-approved production cloud hosts", () => {
-  assert.deepEqual(resolveAuthConfiguration("https://auth.skriuw.app/path", false), {
+test("accepts the https Worker a build was configured with", () => {
+  assert.deepEqual(resolveAuthConfiguration("https://sync.example.net/path", false), {
     available: true,
-    baseUrl: "https://auth.skriuw.app",
+    baseUrl: "https://sync.example.net",
   });
-  assert.equal(resolveAuthConfiguration("https://example.com", false).available, false);
-  assert.equal(resolveAuthConfiguration("http://auth.skriuw.app", false).available, false);
+  assert.equal(resolveAuthConfiguration("http://sync.example.net", false).available, false);
+  assert.equal(resolveAuthConfiguration("http://localhost:8787", false).available, false);
+  assert.equal(resolveAuthConfiguration("http://localhost:8787", true).available, true);
+  assert.equal(resolveAuthConfiguration("not a url", false).available, false);
 });
