@@ -44,11 +44,10 @@ no-known-value-widening	apps/workspace/src/features/journal	3
 no-known-value-widening	apps/workspace/src/features/media	2
 no-known-value-widening	apps/workspace/src/features/note-chrome	2
 no-known-value-widening	apps/workspace/src/features/notes	4
-no-known-value-widening	apps/workspace/src/features/on-screen-keyboard	13
+no-known-value-widening	apps/workspace/src/features/on-screen-keyboard	11
 no-known-value-widening	apps/workspace/src/features/onboarding	10
-no-known-value-widening	apps/workspace/src/features/references	5
+no-known-value-widening	apps/workspace/src/features/references	4
 no-known-value-widening	apps/workspace/src/features/settings-dialog	8
-no-known-value-widening	apps/workspace/src/features/sharing	1
 no-known-value-widening	apps/workspace/src/features/sidebar	4
 no-known-value-widening	apps/workspace/src/features/sync	1
 no-known-value-widening	apps/workspace/src/features/tasks	3
