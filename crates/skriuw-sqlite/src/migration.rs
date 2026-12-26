@@ -193,9 +193,9 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         sql: include_str!("../migrations/0037_note_embeddings.sql"),
     },
     Migration {
-        version: 40,
+        version: 38,
         name: "image_text",
-        sql: include_str!("../migrations/0040_image_text.sql"),
+        sql: include_str!("../migrations/0038_image_text.sql"),
     },
 ];
 
@@ -211,14 +211,13 @@ pub(crate) struct AppliedMigration {
 }
 
 pub(crate) fn validate_migration_list() -> Result<(), StorageError> {
-    let mut previous = 0;
-    for migration in MIGRATIONS {
-        if migration.version <= previous || migration.name.trim().is_empty() {
+    for (index, migration) in MIGRATIONS.iter().enumerate() {
+        let expected = index as i64 + 1;
+        if migration.version != expected || migration.name.trim().is_empty() {
             return Err(StorageError::Backend(format!(
-                "invalid embedded migration after version {previous}"
+                "invalid embedded migration at position {expected}"
             )));
         }
-        previous = migration.version;
     }
     Ok(())
 }
@@ -575,7 +574,7 @@ mod tests {
                 "9c80ce530734a0c42c5955d9ba951fadb9a0ea4ceeef6042e6d05678659106ff",
             ),
             (
-                40,
+                38,
                 "694b1c2159e4a114782d585a1ca81f5c320873f03e15a65600f82c724e0a97bb",
             ),
         ];

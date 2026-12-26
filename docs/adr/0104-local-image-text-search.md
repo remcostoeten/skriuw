@@ -22,7 +22,7 @@ and must not grow the installer or slow startup, editing or navigation.
   only network request. The installed models are the opt-in itself; turning it
   off removes them and every recognized word. Nothing is bundled.
 - **A rebuildable, device-local projection.** `image_text` holds the text per
-  image content hash with its own FTS5 index (migration 0040). It is not synced,
+  image content hash with its own FTS5 index (migration 0038). It is not synced,
   not part of archives or checkpoints, and not an operation. Deleting it loses
   nothing that the images cannot give back.
 - **Locked notes are excluded in the database.** An image any locked note holds
@@ -47,5 +47,3 @@ and must not grow the installer or slow startup, editing or navigation.
   not retried. Turning the feature off and on reads everything again.
 - The browser build and the mobile app do not recognize text.
 - Each device reads its own copy of the images, because the text does not sync.
-- The embedded migration list no longer has to be contiguous, only strictly
-  increasing, so migrations developed side by side can land in any order.
