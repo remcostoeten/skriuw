@@ -182,6 +182,11 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "media_folders",
         sql: include_str!("../migrations/0035_media_folders.sql"),
     },
+    Migration {
+        version: 36,
+        name: "task_reminders",
+        sql: include_str!("../migrations/0036_task_reminders.sql"),
+    },
 ];
 
 pub(crate) struct Migration {
@@ -549,6 +554,10 @@ mod tests {
             (
                 35,
                 "400abb774244c02de99e4b5d91e72af32c5bd2e8f314f41f7dda0de292036d59",
+            ),
+            (
+                36,
+                "84f8dd1b1e2a10d0736a63bd90637babac2a45783a956fa1d1294cb67dd858e2",
             ),
         ];
         assert_eq!(MIGRATIONS.len(), SHIPPED.len(), "append new checksums here");

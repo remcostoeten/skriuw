@@ -83,7 +83,7 @@ no-runtime-typeof	apps/workspace/src/commands	20
 no-runtime-typeof	apps/workspace/src/features/agents	29
 no-runtime-typeof	apps/workspace/src/features/ai	15
 no-runtime-typeof	apps/workspace/src/features/auth	6
-no-runtime-typeof	apps/workspace/src/features/calendar	6
+no-runtime-typeof	apps/workspace/src/features/calendar	3
 no-runtime-typeof	apps/workspace/src/features/database	1
 no-runtime-typeof	apps/workspace/src/features/drawing	13
 no-runtime-typeof	apps/workspace/src/features/editor	94
@@ -104,6 +104,7 @@ no-runtime-typeof	apps/workspace/src/features/tasks	1
 no-runtime-typeof	apps/workspace/src/features/templates	4
 no-runtime-typeof	apps/workspace/src/features/transfer	49
 no-runtime-typeof	apps/workspace/src/platform/browser	29
+no-runtime-typeof	apps/workspace/src/platform/runtime	3
 no-runtime-typeof	apps/workspace/src/shared/icons	1
 no-runtime-typeof	apps/workspace/src/shared/scheduling	1
 no-runtime-typeof	apps/workspace/src/shared/touch	1
@@ -265,7 +266,7 @@ require-safety-comment-for-type-assertion	apps/workspace/src/app	4
 require-safety-comment-for-type-assertion	apps/workspace/src/commands	19
 require-safety-comment-for-type-assertion	apps/workspace/src/features/ai	11
 require-safety-comment-for-type-assertion	apps/workspace/src/features/auth	6
-require-safety-comment-for-type-assertion	apps/workspace/src/features/calendar	22
+require-safety-comment-for-type-assertion	apps/workspace/src/features/calendar	21
 require-safety-comment-for-type-assertion	apps/workspace/src/features/database	6
 require-safety-comment-for-type-assertion	apps/workspace/src/features/drawing	34
 require-safety-comment-for-type-assertion	apps/workspace/src/features/editor	105
@@ -284,7 +285,7 @@ require-safety-comment-for-type-assertion	apps/workspace/src/features/templates	
 require-safety-comment-for-type-assertion	apps/workspace/src/features/transfer	19
 require-safety-comment-for-type-assertion	apps/workspace/src/platform/browser	109
 require-safety-comment-for-type-assertion	apps/workspace/src/platform/desktop	1
-require-safety-comment-for-type-assertion	apps/workspace/src/platform/runtime	1
+require-safety-comment-for-type-assertion	apps/workspace/src/platform/runtime	2
 require-safety-comment-for-type-assertion	apps/workspace/src/shared/ui	2
 require-safety-comment-for-type-assertion	apps/workspace/src/shell	1
 require-safety-comment-for-type-assertion	apps/workspace/src/shell/title-bar	1

@@ -104,6 +104,7 @@ import { selectShowToasts } from "@/features/settings/selectors";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { startCalendarReminders } from "@/features/calendar/reminders";
+import { startTaskReminders } from "@/features/tasks/reminders";
 import { AiOptInGate, selectAiEnabled } from "@/features/ai/opt-in-gate";
 import { registerDictationSettingsOpener } from "@/features/ai/voice-dictation";
 
@@ -888,6 +889,7 @@ function WorkspaceShell({ store }: Props) {
 
 export function App({ store }: Props) {
   useEffect(() => startCalendarReminders(store), [store]);
+  useEffect(() => startTaskReminders(store), [store]);
   return (
     <AppProviders store={store}>
       <WorkspaceShell store={store} />

@@ -75,6 +75,15 @@ impl TaskPriority {
     }
 }
 
+/// When a task with a due date notifies on that day, in the device's local
+/// time. Kept beside `enabled` so switching a reminder off remembers its time.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskReminder {
+    pub enabled: bool,
+    pub time: String,
+}
+
 /// The checklist item a task was promoted from. Both halves move together so
 /// a task is either fully linked or fully standalone; there is no state where
 /// only one half survives.
@@ -104,6 +113,11 @@ pub struct WorkspaceTask {
     pub source: Option<TaskSource>,
     #[serde(default)]
     pub detached_at: Option<i64>,
+    /// Absent means "leave the stored reminder alone": a writer that predates
+    /// reminders cannot clear one by updating the rest of the record. Turning
+    /// a reminder off writes `enabled: false`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reminder: Option<TaskReminder>,
     pub created_at: i64,
     pub updated_at: i64,
 }
@@ -142,6 +156,9 @@ impl WorkspaceTask {
             });
         }
         validate_due_date(self.due_date.as_deref())?;
+        if let Some(reminder) = &self.reminder {
+            validate_reminder_time(&reminder.time)?;
+        }
         validate_task_ids("task tags", &self.tag_ids, MAX_TASK_TAGS)?;
         validate_task_ids("task assignees", &self.assignee_ids, MAX_TASK_ASSIGNEES)?;
         validate_timestamp(self.created_at)?;
@@ -215,6 +232,23 @@ fn validate_due_date(value: Option<&str>) -> Result<(), OperationValidationError
         .map_err(|_| OperationValidationError::InvalidIdentifier { field })?;
     if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
         return Err(OperationValidationError::InvalidIdentifier { field });
+    }
+    Ok(())
+}
+
+fn validate_reminder_time(value: &str) -> Result<(), OperationValidationError> {
+    let invalid = || OperationValidationError::InvalidIdentifier {
+        field: "task reminder time",
+    };
+    let (hours, minutes) = value.split_once(':').ok_or_else(invalid)?;
+    let digits = |part: &str| part.len() == 2 && part.bytes().all(|byte| byte.is_ascii_digit());
+    if !digits(hours) || !digits(minutes) {
+        return Err(invalid());
+    }
+    let hours = hours.parse::<u8>().map_err(|_| invalid())?;
+    let minutes = minutes.parse::<u8>().map_err(|_| invalid())?;
+    if hours > 23 || minutes > 59 {
+        return Err(invalid());
     }
     Ok(())
 }
@@ -423,7 +457,8 @@ mod tests {
     use serde_json::json;
 
     use super::{
-        DocumentTaskLink, TaskStatus, WorkspaceTask, document_task_links, unique_document_task_link,
+        DocumentTaskLink, TaskReminder, TaskStatus, WorkspaceTask, document_task_links,
+        unique_document_task_link,
     };
 
     fn check_item(
@@ -547,5 +582,34 @@ mod tests {
         });
 
         assert_eq!(document_task_links(&document)[0].title, "Ship it");
+    }
+
+    #[test]
+    fn a_reminder_needs_a_real_clock_time_and_stays_optional_on_the_wire() {
+        let task: WorkspaceTask = serde_json::from_value(json!({
+            "id": "task-1", "title": "t", "status": "todo", "priority": "medium",
+            "createdAt": 1, "updatedAt": 1
+        }))
+        .expect("an older record without a reminder");
+        assert_eq!(task.reminder, None);
+        assert!(
+            serde_json::to_value(&task)
+                .expect("serialize")
+                .get("reminder")
+                .is_none()
+        );
+        for (time, valid) in [
+            ("09:00", true),
+            ("23:59", true),
+            ("24:00", false),
+            ("9:00", false),
+        ] {
+            let mut task = task.clone();
+            task.reminder = Some(TaskReminder {
+                enabled: true,
+                time: time.into(),
+            });
+            assert_eq!(task.validate().is_ok(), valid, "{time}");
+        }
     }
 }

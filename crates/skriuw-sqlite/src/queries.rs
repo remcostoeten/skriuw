@@ -7,7 +7,7 @@ use skriuw_domain::{
     AnnotationComment, AnnotationStatus, HistoryHeader, MediaMetadata, NodeKind, NoteProperty,
     NotePropertyField, NotePropertyOption, NotePropertyTemplate, NoteReferences, OpenedFileState,
     PromptInputShape, PromptParameters, ProviderImportReceipt, SealedPayload, TaskPriority,
-    TaskSource, TaskStatus, VersionedNotePropertyValue, WORKSPACE_PROTOCOL_VERSION,
+    TaskReminder, TaskSource, TaskStatus, VersionedNotePropertyValue, WORKSPACE_PROTOCOL_VERSION,
     WorkspaceAnnotation, WorkspaceArchive, WorkspaceDocument, WorkspaceImage, WorkspaceNode,
     WorkspacePerson, WorkspacePrompt, WorkspaceSettings, WorkspaceSnapshot, WorkspaceTag,
     WorkspaceTask,
@@ -222,7 +222,8 @@ pub(crate) fn read_import_receipts(
 }
 
 const TASK_COLUMNS: &str = "id, title, status, priority, due_date, description, tag_ids_json, \
-     assignee_ids_json, source_note_id, source_block_id, detached_at, created_at, updated_at";
+     assignee_ids_json, source_note_id, source_block_id, detached_at, created_at, updated_at, \
+     reminder_time, reminder_enabled";
 
 fn task_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<WorkspaceTask> {
     let source_note_id = row.get::<_, Option<String>>(8)?;
@@ -264,6 +265,13 @@ fn task_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<WorkspaceTask> {
             .zip(source_block_id)
             .map(|(note_id, block_id)| TaskSource { note_id, block_id }),
         detached_at: row.get(10)?,
+        reminder: match row.get::<_, Option<String>>(13)? {
+            Some(time) => Some(TaskReminder {
+                enabled: row.get(14)?,
+                time,
+            }),
+            None => None,
+        },
         created_at: row.get(11)?,
         updated_at: row.get(12)?,
     })

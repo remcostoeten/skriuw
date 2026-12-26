@@ -1,5 +1,6 @@
 import type {
   TaskPriority,
+  TaskReminder,
   TaskSourceDocument,
   TaskStatus,
   WorkspaceOperation,
@@ -15,6 +16,7 @@ import { todayKey, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
 import { isDueDate } from "@skriuw/renderer-core/tasks/due-dates";
 import { isRecurrence } from "@skriuw/renderer-core/tasks/recurrence";
+import { isReminderTime } from "@skriuw/renderer-core/tasks/reminders";
 import {
   findCheckItem,
   isJsonNode,
@@ -44,6 +46,7 @@ export type TaskFieldPatch = {
   priority?: TaskPriority;
   description?: string;
   tagIds?: string[];
+  reminder?: TaskReminder;
 };
 
 export type TaskDueChange = {
@@ -437,7 +440,7 @@ export function buildTaskTitle(
 /**
  * @name buildTaskFields
  * @description Changes the fields that live only on the task record:
- * priority, notes, and tags. The note's text cannot express them, so no
+ * priority, notes, tags, and the due date reminder. The note's text cannot express them, so no
  * document is written. Tags must name tags that exist in the workspace.
  *
  * @example
@@ -464,6 +467,9 @@ export function buildTaskFields(
     if (patch.tagIds.some((tagId) => !state.tags.has(tagId))) {
       return refuse("invalid-field", "That tag no longer exists.");
     }
+  }
+  if (patch.reminder !== undefined && !isReminderTime(patch.reminder.time)) {
+    return refuse("invalid-field", "That is not a time of day.");
   }
   return recordOnly({ ...task, ...patch, updatedAt: at });
 }

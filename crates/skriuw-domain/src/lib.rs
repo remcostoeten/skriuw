@@ -133,7 +133,7 @@ pub use sync_policy::{
 };
 pub use task::{
     DocumentTaskLink, MAX_TASK_ASSIGNEES, MAX_TASK_DESCRIPTION_BYTES, MAX_TASK_TAGS, TaskPriority,
-    TaskSource, TaskSourceDocument, TaskStatus, WorkspaceTask, document_task_links,
+    TaskReminder, TaskSource, TaskSourceDocument, TaskStatus, WorkspaceTask, document_task_links,
     unique_document_task_link, validate_workspace_tasks,
 };
 

@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import type {
   TaskPriority,
+  TaskReminder,
   TaskStatus,
   WorkspaceTask,
 } from "@skriuw/renderer-core/contracts/workspace";
@@ -10,6 +11,7 @@ import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/t
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { formatDueLabel, isDueDate } from "@skriuw/renderer-core/tasks/due-dates";
 import { formatRecurrenceLabel } from "@skriuw/renderer-core/tasks/recurrence";
+import { DEFAULT_REMINDER_TIME, isReminderTime } from "@skriuw/renderer-core/tasks/reminders";
 import {
   BarChartIcon,
   CalendarIcon,
@@ -24,7 +26,14 @@ import {
 import { cn } from "@skriuw/shared/helpers/cn";
 import { WindowControlsSlot } from "@/shared/ui/window-controls-slot";
 import { Select, type SelectOption } from "@/shared/ui/select";
-import { SegmentedControl, settingsPress, settingsTransition } from "@/shared/ui/settings-controls";
+import {
+  SegmentedControl,
+  settingsPress,
+  settingsToggleInput,
+  settingsTransition,
+} from "@/shared/ui/settings-controls";
+import { showToast } from "@/shared/ui/toast";
+import { allowNotifications } from "@/platform/runtime/notifications";
 import type { TaskFieldPatch } from "./operations";
 import type { TaskOverlay } from "@skriuw/renderer-core/tasks/rows";
 import { isTypingTarget } from "./keyboard";
@@ -118,6 +127,60 @@ function PropertyRow({
       </span>
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">{children}</div>
     </div>
+  );
+}
+
+function ReminderRow({
+  task,
+  onChange,
+}: {
+  task: WorkspaceTask;
+  onChange: (reminder: TaskReminder) => void;
+}) {
+  const enabled = task.reminder?.enabled ?? false;
+  const time = task.reminder?.time ?? DEFAULT_REMINDER_TIME;
+
+  function toggle(next: boolean): void {
+    onChange({ enabled: next, time });
+    if (!next) return;
+    allowNotifications()
+      .then((allowed) => {
+        if (!allowed) {
+          showToast({
+            message: "Notifications are blocked. Allow them for Skriuw in your system settings.",
+          });
+        }
+      })
+      .catch((error) => console.warn("notification permission failed", error));
+  }
+
+  return (
+    <PropertyRow icon={<ClockIcon size={13} />} label="Remind">
+      <input
+        type="checkbox"
+        role="switch"
+        aria-checked={enabled}
+        aria-label="Notify on the due date"
+        className={settingsToggleInput}
+        checked={enabled}
+        onChange={(event) => toggle(event.currentTarget.checked)}
+      />
+      {enabled ? (
+        <input
+          type="time"
+          aria-label="Reminder time"
+          defaultValue={time}
+          className="h-7 rounded-md border border-border bg-background px-2 text-[12.5px] text-foreground outline-none focus-visible:border-ring"
+          onChange={(event) => {
+            const value = event.currentTarget.value;
+            if (isReminderTime(value)) onChange({ enabled: true, time: value });
+          }}
+        />
+      ) : null}
+      {enabled && task.dueDate === null ? (
+        <span className="text-theme-dim">Add a date to be reminded</span>
+      ) : null}
+    </PropertyRow>
   );
 }
 
@@ -459,6 +522,11 @@ function SheetBody({ store, taskId, overlay, today, hasPrevious, hasNext, action
               )}
             </button>
           </PropertyRow>
+          <ReminderRow
+            key={task.id}
+            task={task}
+            onChange={(reminder) => actions.setFields(task.id, { reminder })}
+          />
           {item !== null ? (
             <PropertyRow icon={<RepeatIcon size={13} />} label="Repeat">
               <Select

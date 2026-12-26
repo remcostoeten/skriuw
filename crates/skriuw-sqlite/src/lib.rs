@@ -1129,8 +1129,8 @@ pub(crate) fn replace_workspace_in_transaction(
                 "INSERT INTO workspace_tasks \
                  (id, title, status, priority, due_date, description, tag_ids_json, \
                   assignee_ids_json, source_note_id, source_block_id, detached_at, \
-                  created_at, updated_at) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+                  created_at, updated_at, reminder_time, reminder_enabled) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
                 params![
                     task.id,
                     task.title,
@@ -1144,7 +1144,11 @@ pub(crate) fn replace_workspace_in_transaction(
                     task.source.as_ref().map(|source| &source.block_id),
                     task.detached_at,
                     task.created_at,
-                    task.updated_at
+                    task.updated_at,
+                    task.reminder.as_ref().map(|reminder| &reminder.time),
+                    task.reminder
+                        .as_ref()
+                        .is_some_and(|reminder| reminder.enabled)
                 ],
             )
             .map_err(backend)?;
