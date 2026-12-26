@@ -570,6 +570,7 @@ export function EventPanel({ store, target, onClose }: Props) {
               <Row label="At">
                 <input
                   type="time"
+                  aria-label="Start time"
                   value={draft.startTime}
                   onChange={(event) => update({ startTime: event.target.value })}
                   className={cn(field, "w-[7.5rem] max-[380px]:w-full pointer-coarse:h-10")}
@@ -588,6 +589,7 @@ export function EventPanel({ store, target, onClose }: Props) {
               <Row label="At">
                 <input
                   type="time"
+                  aria-label="End time"
                   value={draft.endTime}
                   onChange={(event) => update({ endTime: event.target.value })}
                   className={cn(field, "w-[7.5rem] max-[380px]:w-full pointer-coarse:h-10")}

@@ -276,12 +276,12 @@ const TabStrip = memo(function TabStrip({
         <div
           ref={stripRef}
           className="editor-tab-strip flex h-9 shrink-0 items-stretch border-b border-sidebar-border bg-sidebar pointer-coarse:h-11"
-          role="tablist"
-          aria-label="Open notes"
           onContextMenu={onStripContextMenu}
         >
           <div
             ref={listRef}
+            role="tablist"
+            aria-label="Open notes"
             className="scrollbar-none flex min-w-0 flex-1 items-stretch overflow-x-auto"
           >
             {visibleTabs.map((tab) => (

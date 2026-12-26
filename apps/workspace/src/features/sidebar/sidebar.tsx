@@ -120,6 +120,7 @@ export const Sidebar = memo(function Sidebar({ store, onOpenCommandPalette }: Pr
   return (
     <aside
       ref={asideRef}
+      aria-label="Sidebar"
       className={`flex h-full min-w-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground${effectiveCompact ? " sidebar-compact" : ""}${touchRows ? " sidebar-touch" : ""}${showTreeGuides ? " sidebar-guides" : ""}`}
     >
       <div

@@ -13,6 +13,7 @@ import { BrowserStorageNotice } from "@/shell/browser-storage-notice";
 import { AccountMenu } from "@/shell/account";
 import { readRailLabels, writeRailLabels } from "@/shell/rail";
 import { PrimaryRail } from "@/shell/primary-rail";
+import { RouteAnnouncer } from "@/shell/route-announcer";
 import type { SectionId } from "@/features/settings-dialog/sections";
 import { Sidebar } from "@/features/sidebar/sidebar";
 import { CommandPaletteHost } from "@/app/command-palette-host";
@@ -541,6 +542,7 @@ function WorkspaceShell({ store }: Props) {
   };
   return (
     <>
+      <RouteAnnouncer route={route} />
       <div
         ref={tracksRef}
         className={`relative grid h-full grid-rows-[minmax(0,1fr)]${

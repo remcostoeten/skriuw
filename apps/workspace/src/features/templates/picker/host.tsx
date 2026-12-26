@@ -139,6 +139,7 @@ function TemplatePickerBody({ store, onPick }: BodyProps) {
           onKeyDown={onKeyDown}
           placeholder="Choose a template..."
           role="combobox"
+          aria-label="Search templates"
           aria-expanded="true"
           aria-controls={listboxId}
           aria-autocomplete="list"
@@ -149,6 +150,9 @@ function TemplatePickerBody({ store, onPick }: BodyProps) {
         </kbd>
       </div>
 
+      <p role="status" className="sr-only">
+        {`${templates.length} ${templates.length === 1 ? "template" : "templates"}`}
+      </p>
       <div
         ref={listRef}
         id={listboxId}

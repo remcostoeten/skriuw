@@ -178,6 +178,7 @@ function ModelSwitcherBody({ store, openAiSettings }: BodyProps) {
           onKeyDown={onKeyDown}
           placeholder="Choose a default model..."
           role="combobox"
+          aria-label="Search models"
           aria-expanded="true"
           aria-controls={listboxId}
           aria-autocomplete="list"
@@ -188,6 +189,9 @@ function ModelSwitcherBody({ store, openAiSettings }: BodyProps) {
         </kbd>
       </div>
 
+      <p role="status" className="sr-only">
+        {loaded ? `${rows.length} ${rows.length === 1 ? "model" : "models"}` : ""}
+      </p>
       <div
         ref={listRef}
         id={listboxId}

@@ -528,6 +528,7 @@ function PaletteBody({
           role="combobox"
           aria-expanded="true"
           aria-controls={listboxId}
+          aria-label="Search notes and commands"
           aria-autocomplete="list"
           aria-activedescendant={activeItem ? `${listboxId}-item-${activeIndex}` : undefined}
         />

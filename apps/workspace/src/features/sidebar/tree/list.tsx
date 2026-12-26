@@ -54,6 +54,7 @@ export const TreeList = memo(function TreeList({
       style={touchRows ? { touchAction: "pan-y" } : undefined}
       role="tree"
       aria-label="Workspace"
+      aria-multiselectable="true"
       tabIndex={-1}
       onFocus={(event) => {
         if (event.target === event.currentTarget) {

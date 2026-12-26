@@ -16,6 +16,12 @@ import { createKeyDownHandler } from "./key-down";
 import { createEditorNodeViews } from "./node-views";
 import { createPasteDropHandlers } from "./paste-drop";
 
+const EDITOR_SEMANTICS = {
+  role: "textbox",
+  "aria-multiline": "true",
+  "aria-label": "Note body",
+};
+
 type Options = {
   host: HTMLElement;
   runtime: EditorRuntime;
@@ -56,7 +62,9 @@ export function mountEditorView({
   const view = new EditorView(host, {
     state: createEditorState(emptyDocument(), session.plugins),
     editable: () => session.activeNoteId !== null,
-    attributes: navigator.vendor.startsWith("Apple") ? { "data-native-caret-lingers": "" } : {},
+    attributes: navigator.vendor.startsWith("Apple")
+      ? { ...EDITOR_SEMANTICS, "data-native-caret-lingers": "" }
+      : EDITOR_SEMANTICS,
     nodeViews: nodeViews.nodeViews,
     dispatchTransaction: createDispatchTransaction(runtime, menus, slash),
     transformPasted: (slice) => withFreshPastedTaskIdentities(slice),

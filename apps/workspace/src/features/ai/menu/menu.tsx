@@ -343,6 +343,7 @@ function AiMenuList({
           onKeyDown={onKeyDown}
           placeholder="Rewrite, translate, extract tasks…"
           role="combobox"
+          aria-label="Search AI actions"
           aria-expanded="true"
           aria-controls={listboxId}
           aria-autocomplete="list"
@@ -360,6 +361,9 @@ function AiMenuList({
           <KeyCaps keys={dictateKeys()} />
         </button>
       )}
+      <p role="status" className="sr-only">
+        {`${rows.length} ${rows.length === 1 ? "action" : "actions"}`}
+      </p>
       <div
         ref={listRef}
         id={listboxId}
