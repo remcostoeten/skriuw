@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { NoteMetadata } from "@skriuw/renderer-core/store/types";
 
 export type RecentNote = {
@@ -36,24 +37,24 @@ export function recentNotes(
 export function compactAge(updatedAt: number, now: number): string {
   const minutes = Math.floor(Math.max(0, now - updatedAt) / 60_000);
   if (minutes < 1) {
-    return "now";
+    return t("commands.ageNow");
   }
   if (minutes < 60) {
-    return `${minutes}m`;
+    return t("commands.ageMinutes", { value: minutes });
   }
   const hours = Math.floor(minutes / 60);
   if (hours < 24) {
-    return `${hours}h`;
+    return t("commands.ageHours", { value: hours });
   }
   const days = Math.floor(hours / 24);
   if (days < 7) {
-    return `${days}d`;
+    return t("commands.ageDays", { value: days });
   }
   if (days < 30) {
-    return `${Math.floor(days / 7)}w`;
+    return t("commands.ageWeeks", { value: Math.floor(days / 7) });
   }
   if (days < 365) {
-    return `${Math.floor(days / 30)}mo`;
+    return t("commands.ageMonths", { value: Math.floor(days / 30) });
   }
-  return `${Math.floor(days / 365)}y`;
+  return t("commands.ageYears", { value: Math.floor(days / 365) });
 }

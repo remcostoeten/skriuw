@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { CheckIcon, ChevronDownIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
+import { useT } from "@/shared/i18n/use-t";
 
 export type SelectOption<TValue extends string> = {
   /** Value passed to `onChange` when chosen. */
@@ -53,13 +54,14 @@ export function Select<TValue extends string>({
   onChange,
   label,
   prefix,
-  placeholder = "Select…",
+  placeholder,
   disabled = false,
   className,
   triggerClassName,
   menuClassName,
   align = "end",
 }: Props<TValue>) {
+  const t = useT();
   const listId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -238,7 +240,7 @@ export function Select<TValue extends string>({
       >
         {prefix && <span className="text-theme-dim">{prefix}</span>}
         <span className={cn("truncate", selected === null && "text-muted-foreground")}>
-          {selected?.label ?? placeholder}
+          {selected?.label ?? placeholder ?? t("shared.select")}
         </span>
         <ChevronDownIcon
           size={13}

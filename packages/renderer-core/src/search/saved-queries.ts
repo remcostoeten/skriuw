@@ -6,6 +6,17 @@ export const SAVED_SEARCH_MAX_LENGTH = 512;
 
 export type SavedQueryKey = "savedSearches" | "savedTaskFilters";
 
+export type SavedQueryProblem = "invalid" | "length" | "full";
+
+export class SavedQueryError extends Error {
+  readonly problem: SavedQueryProblem;
+
+  constructor(problem: SavedQueryProblem, message: string) {
+    super(message);
+    this.problem = problem;
+  }
+}
+
 /**
  * @name savedQueries
  * @description The saved query texts stored under one settings key. Throws when
@@ -27,7 +38,10 @@ export function savedQueries(settings: WorkspaceSettings, key: SavedQueryKey): r
         query.length > SAVED_SEARCH_MAX_LENGTH,
     )
   ) {
-    throw new Error("Saved searches are invalid. Restore a verified workspace backup.");
+    throw new SavedQueryError(
+      "invalid",
+      "Saved searches are invalid. Restore a verified workspace backup.",
+    );
   }
   return value as string[];
 }
@@ -47,12 +61,18 @@ export function withSavedQuery(
 ): string[] | null {
   const normalized = query.trim();
   if (normalized.length === 0 || normalized.length > SAVED_SEARCH_MAX_LENGTH) {
-    throw new Error(`Search must contain 1-${SAVED_SEARCH_MAX_LENGTH} characters.`);
+    throw new SavedQueryError(
+      "length",
+      `Search must contain 1-${SAVED_SEARCH_MAX_LENGTH} characters.`,
+    );
   }
   if (current.includes(normalized) === saved) return null;
   const next = saved ? [...current, normalized] : current.filter((entry) => entry !== normalized);
   if (next.length > SAVED_SEARCH_LIMIT) {
-    throw new Error(`Remove a saved search before adding another (limit: ${SAVED_SEARCH_LIMIT}).`);
+    throw new SavedQueryError(
+      "full",
+      `Remove a saved search before adding another (limit: ${SAVED_SEARCH_LIMIT}).`,
+    );
   }
   return next;
 }

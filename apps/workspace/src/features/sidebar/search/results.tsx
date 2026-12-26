@@ -5,7 +5,7 @@ import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-se
 import { COMPACT_EMPTY_STATE_STYLE, EMPTY_STATE_COLORS } from "@/shared/empty-state/app-theme";
 import { EmptyState } from "@/shared/empty-state/empty-state";
 import { FileTextIcon, FolderIcon } from "@/shared/icons/static";
-import { describeSearchFilterProblem } from "@skriuw/renderer-core/search/filter-resolution";
+import { describeSearchFilterProblem } from "@/features/search/filter-problem";
 import { planWorkspaceSearch } from "@skriuw/renderer-core/search/search-plan";
 import { activeSpaceId, spaceIds } from "@skriuw/renderer-core/store/tree-view";
 import type { NodeRecord, RendererState, RendererStore } from "@skriuw/renderer-core/store/types";

@@ -1,4 +1,5 @@
 import { matchesShortcut, parseShortcut } from "@remcostoeten/use-shortcut/parser";
+import { t } from "@/shared/i18n/translate";
 import { SIDEBAR_TREE_SELECTOR } from "./focus-regions";
 import type { WorkspaceSettings } from "@skriuw/renderer-core/contracts/workspace";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
@@ -255,18 +256,18 @@ export function changeQuitShortcutEnabled(
 export function quitComboError(combo: string): string | null {
   const trimmed = combo.trim();
   if (trimmed.length === 0 || isKeySequence(trimmed)) {
-    return "Quit needs a single key combination";
+    return t("commands.quitNeedsCombination");
   }
   const parsed = parseShortcut(trimmed);
   if (!parsed.modifiers.ctrl && !parsed.modifiers.meta) {
-    return "Quit needs Ctrl or Cmd in the combination";
+    return t("commands.quitNeedsModifier");
   }
   const keyCount = Object.values(parsed.modifiers).filter(Boolean).length + 1;
   if (keyCount > 3) {
-    return "Quit takes two or three keys";
+    return t("commands.quitKeyCount");
   }
   if (QUIT_RESERVED_COMBOS.some((reserved) => sameCombo(reserved, trimmed))) {
-    return "Reserved for editing text";
+    return t("commands.reservedForEditing");
   }
   return null;
 }
@@ -283,10 +284,10 @@ export function quitComboError(combo: string): string | null {
 export function quitHoldKeyError(combo: string): string | null {
   const trimmed = combo.trim();
   if (trimmed.length === 0 || isKeySequence(trimmed)) {
-    return "Hold to quit needs a single key";
+    return t("commands.holdNeedsKey");
   }
   if (QUIT_RESERVED_COMBOS.some((reserved) => sameCombo(reserved, trimmed))) {
-    return "Reserved for editing text";
+    return t("commands.reservedForEditing");
   }
   return null;
 }

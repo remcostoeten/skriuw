@@ -1,4 +1,5 @@
 import { formatShortcut } from "@remcostoeten/use-shortcut/formatter";
+import { t } from "@/shared/i18n/translate";
 import {
   effectiveShortcutKeys,
   isKeySequence,
@@ -49,15 +50,33 @@ export type ShortcutHelpQuery = {
  * instead of prose copied into the overlay.
  */
 const SCOPE_WHEN: Record<string, string> = {
-  "notes-route": "Notes view",
-  "sidebar-route": "Notes or database view",
-  markdown: "Markdown mode",
-  tabs: "Tabs open",
-  split: "Split view",
-  "note-focus": "Editor focused",
-  "tags-route": "Tags view",
-  journal: "Journal view",
-  media: "Media view",
+  get "notes-route"() {
+    return t("commands.whenNotesView");
+  },
+  get "sidebar-route"() {
+    return t("commands.whenNotesOrDatabaseView");
+  },
+  get markdown() {
+    return t("commands.whenMarkdownMode");
+  },
+  get tabs() {
+    return t("commands.whenTabsOpen");
+  },
+  get split() {
+    return t("commands.whenSplitView");
+  },
+  get "note-focus"() {
+    return t("commands.whenEditorFocused");
+  },
+  get "tags-route"() {
+    return t("commands.whenTagsView");
+  },
+  get journal() {
+    return t("commands.whenJournalView");
+  },
+  get media() {
+    return t("commands.whenMediaView");
+  },
 };
 
 /**
@@ -65,9 +84,15 @@ const SCOPE_WHEN: Record<string, string> = {
  * binding is inert behind a dialog, so printing it would repeat on most rows.
  */
 const GUARD_WHEN: Partial<Record<ShortcutGuard, string>> = {
-  typing: "Not while typing",
-  textField: "Outside text fields",
-  sidebarTree: "Outside the sidebar tree",
+  get typing() {
+    return t("commands.whenNotTyping");
+  },
+  get textField() {
+    return t("commands.whenOutsideTextFields");
+  },
+  get sidebarTree() {
+    return t("commands.whenOutsideSidebarTree");
+  },
 };
 
 function scopeList(scopes: string | readonly string[] | undefined): readonly string[] {
@@ -84,7 +109,7 @@ function scopeList(scopes: string | readonly string[] | undefined): readonly str
 export function shortcutWhenLabel(definition: ShortcutDefinition): string | undefined {
   const parts: string[] = [];
   if (definition.boundInEditor) {
-    parts.push("In the editor");
+    parts.push(t("settingsShortcuts.inEditor"));
   }
   for (const scope of [...scopeList(definition.scopes), ...(definition.allScopes ?? [])]) {
     const label = SCOPE_WHEN[scope];

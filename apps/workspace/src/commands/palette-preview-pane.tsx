@@ -1,3 +1,5 @@
+import { useT } from "@/shared/i18n/use-t";
+import { paletteGroupTitle } from "./palette-group-title";
 import type { CommandPaletteItem } from "./command-palette-model";
 import type { PalettePreview, PreviewLine } from "./palette-preview";
 import { paletteShortcutLabel } from "./palette-shortcut-label";
@@ -57,6 +59,7 @@ function PreviewPage({ preview }: { preview: PalettePreview }) {
 }
 
 function PreviewCard({ item }: { item: CommandPaletteItem }) {
+  useT();
   const detail = item.description ?? item.hint;
   return (
     <div className="flex h-full flex-col items-center justify-center rounded-lg bg-foreground/[0.03] px-5 pb-4 text-center">
@@ -66,7 +69,9 @@ function PreviewCard({ item }: { item: CommandPaletteItem }) {
       <h3 className="m-0 mt-3.5 text-balance text-[14px] font-semibold leading-snug text-foreground">
         {item.label}
       </h3>
-      <p className="m-0 mt-1 text-[11.5px] text-muted-foreground">{item.group ?? "Actions"}</p>
+      <p className="m-0 mt-1 text-[11.5px] text-muted-foreground">
+        {paletteGroupTitle(item.group ?? "Actions")}
+      </p>
       {detail && (
         <p className="m-0 mt-3 max-w-[32ch] text-pretty text-[12.5px] leading-[1.55] text-foreground/65">
           {detail}
@@ -82,9 +87,10 @@ function PreviewCard({ item }: { item: CommandPaletteItem }) {
 }
 
 export function PalettePreviewPane({ item, preview }: Props) {
+  const t = useT();
   return (
     <aside
-      aria-label="Preview"
+      aria-label={t("commands.preview")}
       className="palette-preview hidden min-h-0 py-2 pr-2 min-[900px]:block"
     >
       {preview ? <PreviewPage preview={preview} /> : <PreviewCard item={item} />}

@@ -1,3 +1,5 @@
+import { t } from "@/shared/i18n/translate";
+
 type AttachmentType = {
   mimeType: string;
   extension: string;
@@ -35,8 +37,20 @@ export const DOCUMENT_TYPES: readonly AttachmentType[] = [
 ];
 
 export const AUDIO_TYPES: readonly AttachmentType[] = [
-  { mimeType: "audio/webm", extension: "weba", label: "WebM audio" },
-  { mimeType: "audio/ogg", extension: "ogg", label: "Ogg audio" },
+  {
+    mimeType: "audio/webm",
+    extension: "weba",
+    get label() {
+      return t("shared.webmAudio");
+    },
+  },
+  {
+    mimeType: "audio/ogg",
+    extension: "ogg",
+    get label() {
+      return t("shared.oggAudio");
+    },
+  },
   { mimeType: "audio/mp4", extension: "m4a", label: "M4A" },
   { mimeType: "audio/mpeg", extension: "mp3", label: "MP3" },
   { mimeType: "audio/wav", extension: "wav", label: "WAV" },

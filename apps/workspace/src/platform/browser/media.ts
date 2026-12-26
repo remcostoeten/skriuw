@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { MediaBlobPayload } from "@/platform/ports/media";
 import type { StoredImagePayload } from "@skriuw/renderer-core/bridge/port";
 import { isInertSvg } from "./inert-svg";
@@ -126,7 +127,7 @@ function containsWebmDoctype(bytes: Uint8Array): boolean {
 
 async function blobsDirectory(): Promise<FileSystemDirectoryHandle> {
   if (typeof navigator.storage?.getDirectory !== "function") {
-    throw new Error("This browser does not support private file storage (OPFS).");
+    throw new Error(t("shared.opfsUnsupported"));
   }
   const root = await navigator.storage.getDirectory();
   return root.getDirectoryHandle(activeBlobsDirectory(), { create: true });
@@ -185,12 +186,10 @@ export async function storeBrowserMediaBlob(
 ): Promise<StoredImagePayload> {
   const mimeType = recordedMime(sniffMediaMime(bytes), recorded);
   if (!mimeType) {
-    throw new UnsupportedMediaError(
-      "This file type isn’t supported. Use an image, MP4, WebM, MOV, an audio file, a PDF or an office document.",
-    );
+    throw new UnsupportedMediaError(t("shared.unsupportedMedia"));
   }
   if (UNSTORABLE_MEDIA_MIMES.has(mimeType)) {
-    throw new UnsupportedMediaError("HEIC photos aren’t supported yet. Convert to JPEG and retry.");
+    throw new UnsupportedMediaError(t("shared.heicUnsupported"));
   }
   const contentHash = await contentHashOf(bytes);
   const directory = await blobsDirectory();

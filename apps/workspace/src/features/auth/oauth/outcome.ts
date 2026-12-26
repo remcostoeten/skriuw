@@ -1,4 +1,5 @@
 import type { AuthResult, OAuthProvider } from "@remcostoeten/auth-drawer";
+import { t } from "@/shared/i18n/translate";
 
 export type OAuthFailureCode =
   | "oauth_cancelled"
@@ -35,8 +36,7 @@ export function providerRefusal(code?: string, linkToken?: string): OAuthFailure
   if (code !== "account_not_linked" || !linkToken) return failure;
   return {
     ...failure,
-    message:
-      "This email already has a Skriuw account. Sign in below with your password to connect it.",
+    message: t("auth.accountExistsConnect"),
     linkToken,
   };
 }
@@ -52,13 +52,13 @@ export function providerRefusal(code?: string, linkToken?: string): OAuthFailure
 export function providerErrorMessage(code?: string): string {
   switch (code) {
     case "account_not_linked":
-      return "This email already has a Skriuw account. Sign in with your email and password.";
+      return t("auth.accountExists");
     case "access_denied":
-      return "Sign-in was cancelled at the provider.";
+      return t("auth.accessDenied");
     case "email_not_found":
-      return "The provider did not share an email address. Sign in with email instead.";
+      return t("auth.emailNotShared");
     default:
-      return "The provider sign-in failed. Try again.";
+      return t("auth.providerFailed");
   }
 }
 

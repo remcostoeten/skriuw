@@ -1,5 +1,6 @@
 import type { OAuthProvider } from "@remcostoeten/auth-drawer";
 import { openExternalUrl } from "@/platform/runtime/external-links";
+import { t } from "@/shared/i18n/translate";
 import { OAUTH_TIMEOUT_MS, oauthFailure, providerRefusal, type OAuthOutcome } from "./outcome";
 
 const CALLBACK_HOST = "auth";
@@ -80,11 +81,11 @@ async function exchangeOneTimeToken(baseUrl: string, token: string): Promise<OAu
     });
   } catch (error) {
     console.error("one-time token exchange failed", error);
-    return oauthFailure("network_error", "Could not reach the cloud service to finish signing in.");
+    return oauthFailure("network_error", t("auth.cloudUnreachable"));
   }
   const bearer = response.headers.get("set-auth-token");
   if (!response.ok || !bearer) {
-    return oauthFailure("server_error", "The sign-in link has expired. Try again.");
+    return oauthFailure("server_error", t("auth.linkExpired"));
   }
   return { success: true, token: bearer };
 }
@@ -120,11 +121,11 @@ export async function signInWithSystemBrowser(
     }
 
     function cancel() {
-      settle(oauthFailure("oauth_cancelled", "Sign-in was cancelled."));
+      settle(oauthFailure("oauth_cancelled", t("auth.cancelled")));
     }
 
     const timeout = setTimeout(
-      () => settle(oauthFailure("oauth_cancelled", "Sign-in took too long. Try again.")),
+      () => settle(oauthFailure("oauth_cancelled", t("auth.tookTooLong"))),
       OAUTH_TIMEOUT_MS,
     );
     cancelPending = cancel;
@@ -151,7 +152,7 @@ export async function signInWithSystemBrowser(
       })
       .catch((error) => {
         console.error("desktop sign-in could not start", error);
-        settle(oauthFailure("provider_unavailable", "Could not open the browser to sign in."));
+        settle(oauthFailure("provider_unavailable", t("auth.browserOpenFailed")));
       });
   });
 }

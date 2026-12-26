@@ -1,4 +1,5 @@
 import type { OAuthProvider } from "@remcostoeten/auth-drawer";
+import { t } from "@/shared/i18n/translate";
 import { OAUTH_TIMEOUT_MS, oauthFailure, providerRefusal, type OAuthOutcome } from "./outcome";
 
 const POPUP_MESSAGE_TYPE = "better-auth:oauth-popup";
@@ -73,16 +74,10 @@ function waitForPopup(popup: Window, authOrigin: string, nonce: string): Promise
     }
 
     const closedPoll = setInterval(() => {
-      if (popup.closed)
-        settle(
-          oauthFailure(
-            "oauth_cancelled",
-            "The sign-in window was closed. Try again when you are ready.",
-          ),
-        );
+      if (popup.closed) settle(oauthFailure("oauth_cancelled", t("auth.windowClosed")));
     }, CLOSED_POLL_MS);
     const timeout = setTimeout(
-      () => settle(oauthFailure("oauth_cancelled", "Sign-in took too long. Try again.")),
+      () => settle(oauthFailure("oauth_cancelled", t("auth.tookTooLong"))),
       OAUTH_TIMEOUT_MS,
     );
     window.addEventListener("message", onMessage);
@@ -101,7 +96,7 @@ function waitForPopup(popup: Window, authOrigin: string, nonce: string): Promise
 export function signInWithPopup(baseUrl: string, provider: OAuthProvider): Promise<OAuthOutcome> {
   if (activePopup && !activePopup.closed) {
     activePopup.focus();
-    return Promise.resolve(oauthFailure("oauth_cancelled", "A sign-in window is already open."));
+    return Promise.resolve(oauthFailure("oauth_cancelled", t("auth.windowAlreadyOpen")));
   }
   const nonce = randomNonce();
   const popup = window.open(
@@ -110,12 +105,7 @@ export function signInWithPopup(baseUrl: string, provider: OAuthProvider): Promi
     popupFeatures(),
   );
   if (!popup) {
-    return Promise.resolve(
-      oauthFailure(
-        "popup_blocked",
-        "The browser blocked the sign-in window. Allow pop-ups and retry.",
-      ),
-    );
+    return Promise.resolve(oauthFailure("popup_blocked", t("auth.popupBlocked")));
   }
   activePopup = popup;
   return waitForPopup(popup, new URL(baseUrl).origin, nonce);

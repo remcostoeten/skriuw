@@ -10,7 +10,7 @@ import { useSemanticHits } from "@/features/search/semantic-hits";
 import type { CommandRegistry, CommandUiState } from "@/commands/registry";
 import type { SearchHit } from "@skriuw/renderer-core/contracts/workspace";
 import { projectEntities, type EntityKind, type EntityRow } from "@/features/references/shell";
-import { describeSearchFilterProblem } from "@skriuw/renderer-core/search/filter-resolution";
+import { describeSearchFilterProblem } from "@/features/search/filter-problem";
 import { applySearchPlan, planWorkspaceSearch } from "@skriuw/renderer-core/search/search-plan";
 import { snippetPlainText, snippetSegments } from "@skriuw/renderer-core/search/snippet";
 import { CircleIcon, FileTextIcon, SearchIcon, WaypointsIcon } from "@/shared/icons/static";

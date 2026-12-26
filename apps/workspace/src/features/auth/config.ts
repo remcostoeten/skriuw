@@ -1,3 +1,5 @@
+import { t } from "@/shared/i18n/translate";
+
 const PRODUCTION_CLOUD_URL = "https://skriuw-v2-cloud.remcostoeten.workers.dev";
 
 export type AuthConfiguration =
@@ -17,12 +19,22 @@ export function resolveAuthConfiguration(
   try {
     url = new URL(configured);
   } catch {
-    return { available: false, reason: "The configured cloud sign-in URL is invalid." };
+    return {
+      available: false,
+      get reason() {
+        return t("auth.urlInvalid");
+      },
+    };
   }
   const localDevelopment = development && url.protocol === "http:" && url.hostname === "localhost";
   // The address is fixed by whoever builds the app, so any https Worker they name is theirs.
   if (!localDevelopment && url.protocol !== "https:") {
-    return { available: false, reason: "The configured cloud sign-in URL is not trusted." };
+    return {
+      available: false,
+      get reason() {
+        return t("auth.urlUntrusted");
+      },
+    };
   }
   return { available: true, baseUrl: url.origin };
 }
