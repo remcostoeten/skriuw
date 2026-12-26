@@ -220,6 +220,7 @@ Every save goes into a Git history in the background. Backups are verified, and 
   - Opening the file again returns the same note and brings it up to date. When only the file changed, the note body is replaced. When only the note changed, it is kept. When both changed, Skriuw opens the note and asks whether to keep the note, use the file, or keep both. A moved file is recognised by its contents.
   - MDX converts without loss. `import`/`export` statements and component tags with their props become `mdx` code blocks, component children stay Markdown, and inline tags and `{expressions}` become inline code.
   - File types are listed once in `apps/workspace/src/features/transfer/file-formats.ts`, mirrored by `OPENABLE_EXTENSIONS` and the `tauri.conf.json` file associations, with tests keeping the three in step.
+- **Publish a folder as a website**: on desktop, right-click a folder → Publish as website (or run it from the command palette) to write plain HTML pages, one per note with an index per folder, into a new directory that any static host can serve. It uses no scripts and no Skriuw server. Locked notes are left out. See [ADR-0103](adr/0103-folder-static-site-export.md).
 - **Copy folder structure**: right-click a folder → Copy structure to put it on the clipboard as JSON (nested folders and notes with their Markdown) or as a `tree`-style listing, for all levels or capped at 1-3 levels deep. Folders cut off by the cap are marked `truncated` in JSON and with `…` in the tree.
 
 ## Desktop experience

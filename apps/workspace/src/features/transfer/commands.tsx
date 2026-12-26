@@ -10,13 +10,16 @@ import type { AppCommand } from "@/commands/registry";
 import { activateNote } from "@/features/notes/navigation";
 import { focusedFolderId } from "@/features/notes/focus";
 import type { ExportFormat } from "./document/actions";
-import { DownloadIcon, UploadIcon } from "@/shared/icons/static";
+import { isBrowserRuntime } from "@/platform/runtime/runtime";
+import { DownloadIcon, ExternalLinkIcon, UploadIcon } from "@/shared/icons/static";
 import {
+  canPublishFolder,
   exportNoteAsMarkdown,
   exportWorkspaceAsMarkdown,
   importMarkdownFileIntoWorkspace,
   importMarkdownIntoWorkspace,
   importProviderExportIntoWorkspace,
+  publishFolderAsSite,
 } from "./actions";
 
 /**
@@ -69,6 +72,26 @@ async function runDocumentExport(
   // The exporters and their renderers load only when an export is asked for.
   const { exportNoteDocument } = await import("./document/actions");
   await exportNoteDocument(store, noteId, format);
+}
+
+function publishFolderCommand(store: RendererStore): AppCommand {
+  return {
+    id: "publish-folder-site",
+    label: "Publish folder as website…",
+    group: "Actions",
+    keywords: ["publish", "website", "static", "html", "export", "site"],
+    icon: <ExternalLinkIcon size={15} />,
+    enabled: (state) => {
+      const folderId = focusedFolderId(state);
+      return folderId !== null && canPublishFolder(state, folderId);
+    },
+    run: () => {
+      const folderId = focusedFolderId(store.getState());
+      if (folderId !== null) {
+        void publishFolderAsSite(store, folderId);
+      }
+    },
+  };
 }
 
 export function transferCommands(
@@ -126,6 +149,7 @@ export function transferCommands(
         void exportWorkspaceAsMarkdown(store);
       },
     },
+    ...(isBrowserRuntime() ? [] : [publishFolderCommand(store)]),
     {
       id: "import-markdown-file",
       label: "Import markdown file…",

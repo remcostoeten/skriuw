@@ -11,10 +11,12 @@ import {
 } from "../spaces/operations";
 import {
   canOpenAsDatabase,
+  canPublishFolder,
   createFolder,
   exportNoteAsMarkdown,
   openBeside,
   openNoteInTab,
+  publishFolderAsSite,
   selectedRootsFor,
   openAsDatabase,
   setAllFoldersExpanded,
@@ -50,6 +52,7 @@ export function itemMenuShortcuts(
       f: () => createFolder(store, id),
     });
     if (canOpenAsDatabase(id)) actions.o = () => openAsDatabase(id);
+    if (canPublishFolder(state, id)) actions.w = () => void publishFolderAsSite(store, id);
   } else {
     Object.assign(actions, {
       o: () => openNoteInTab(store, id),

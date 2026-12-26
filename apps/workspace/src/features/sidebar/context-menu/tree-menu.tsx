@@ -12,6 +12,7 @@ import {
   FolderIcon,
   FolderInputIcon,
   FolderPlusIcon,
+  ExternalLinkIcon,
   FoldVerticalIcon,
   LinkIcon,
   LockIcon,
@@ -50,6 +51,7 @@ import type { RowGestures } from "../touch/row-gestures";
 import {
   FOLDER_STRUCTURE_DEPTHS,
   canOpenAsDatabase,
+  canPublishFolder,
   canShareNotes,
   copyFolderStructure,
   createFolder,
@@ -59,6 +61,7 @@ import {
   openAsDatabase,
   openBeside,
   openNoteInTab,
+  publishFolderAsSite,
   setAllFoldersExpanded,
   setNodePinned,
   shareNoteAsText,
@@ -333,6 +336,16 @@ function ItemEntries({ store, id }: NodeProps) {
                 </ContextMenuItem>
               )}
               <CopyStructureSubmenu store={store} id={id} />
+              {canPublishFolder(store.getState(), id) && (
+                <ContextMenuItem
+                  onClick={() => void publishFolderAsSite(store, id)}
+                  className="gap-2"
+                >
+                  <ExternalLinkIcon className="w-4 h-4" />
+                  Publish as website…
+                  <ContextMenuShortcut keys="W" />
+                </ContextMenuItem>
+              )}
             </>
           )}
           <MoveToSubmenu store={store} id={id} parentId={node.parentId} />

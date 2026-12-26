@@ -1,5 +1,7 @@
 import { showToast } from "@/shared/ui/toast";
-import type { RendererStore } from "@skriuw/renderer-core/store/types";
+import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
+import { mathMacrosFromSettings } from "@/features/editor/math";
+import { isBrowserRuntime } from "@/platform/runtime/runtime";
 import {
   buildImageExportEntries,
   buildNoteExportEntry,
@@ -8,7 +10,11 @@ import {
   referenceSafeMarkdown,
   rewriteExportedImagePaths,
 } from "@/features/transfer/export/entries";
-import { exportMarkdownTree, pickDirectory } from "@/features/transfer/files/access";
+import {
+  exportMarkdownTree,
+  exportStaticSite,
+  pickDirectory,
+} from "@/features/transfer/files/access";
 import { count, publishTransferReport, reportFailure } from "@/features/transfer/dialogs/report";
 
 export async function exportNoteAsMarkdown(store: RendererStore, noteId: string): Promise<void> {
@@ -72,5 +78,57 @@ export async function exportWorkspaceAsMarkdown(store: RendererStore): Promise<v
     });
   } catch (error) {
     reportFailure("Workspace export failed", error);
+  }
+}
+
+/** Publishing writes a directory, so only the desktop shell offers it, and never for a locked folder. */
+export function canPublishFolder(state: RendererState, folderId: string): boolean {
+  return (
+    !isBrowserRuntime() &&
+    state.nodes.get(folderId)?.kind === "folder" &&
+    (state.sourceNodes.get(folderId)?.lockedAt ?? null) === null
+  );
+}
+
+export async function publishFolderAsSite(store: RendererStore, folderId: string): Promise<void> {
+  try {
+    const targetDir = await pickDirectory("Choose where to create the website folder");
+    if (!targetDir) {
+      return;
+    }
+    const [{ buildStaticSite }, { default: katex }] = await Promise.all([
+      import("./static-site"),
+      import("katex"),
+      import("katex/contrib/mhchem"),
+    ]);
+    const state = store.getState();
+    const macros = mathMacrosFromSettings(state.settings);
+    const site = buildStaticSite(state, folderId, (tex, displayMode) =>
+      katex.renderToString(tex, {
+        displayMode,
+        output: "mathml",
+        throwOnError: false,
+        trust: false,
+        strict: "ignore",
+        maxSize: 20,
+        maxExpand: 500,
+        macros: { ...macros },
+      }),
+    );
+    if (!site) {
+      showToast({ message: "Unlock the folder before publishing it." });
+      return;
+    }
+    const siteDir = await exportStaticSite(site.entries, targetDir, site.folderName);
+    publishTransferReport({
+      title: "Website created",
+      lines: [
+        `Wrote ${count(site.noteCount, "note page")} to ${siteDir}`,
+        ...(site.lockedCount > 0 ? [`Left out ${count(site.lockedCount, "locked item")}`] : []),
+        "Upload the folder to any static host to publish it.",
+      ],
+    });
+  } catch (error) {
+    reportFailure("Website export failed", error);
   }
 }

@@ -389,6 +389,7 @@ pub fn run() {
             commands::maintenance::relocate_workspace_storage,
             commands::maintenance::clear_all_data,
             commands::transfer::export_markdown_tree,
+            commands::transfer::export_static_site,
             commands::transfer::read_markdown_tree,
             commands::transfer::prepare_import_source,
             commands::transfer::prepare_import_sources,

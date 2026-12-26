@@ -136,6 +136,7 @@ const REGISTERED_COMMAND_IDS = [
   "open-workspace-database",
   "previous-note",
   "previous-tab",
+  "publish-folder-site",
   "quit-app",
   "record-audio",
   "rename-current-note",

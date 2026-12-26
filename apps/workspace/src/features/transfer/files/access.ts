@@ -2,6 +2,7 @@ export {
   cleanupImportSource,
   downloadRemoteMedia,
   exportMarkdownTree,
+  exportStaticSite,
   importMarkdownImage,
   pickDirectory,
   pickImportFile,

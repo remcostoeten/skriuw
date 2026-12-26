@@ -478,6 +478,22 @@ export function exportMarkdownTree(
   return invoke<void>("export_markdown_tree", { entries, targetDir });
 }
 
+/**
+ * @name exportStaticSite
+ * @description Writes a published folder into a new directory under
+ * `targetDir`, never into an existing one. Resolves to the created path.
+ * Desktop only.
+ * @example
+ * const siteDir = await exportStaticSite(entries, "/home/me/sites", "trips-site");
+ */
+export function exportStaticSite(
+  entries: MarkdownExportEntryPayload[],
+  targetDir: string,
+  folderName: string,
+): Promise<string> {
+  return invoke<string>("export_static_site", { entries, targetDir, folderName });
+}
+
 export function readMarkdownTree(sourceDir: string): Promise<MarkdownTreePayload> {
   return invoke<MarkdownTreePayload>("read_markdown_tree", { sourceDir });
 }

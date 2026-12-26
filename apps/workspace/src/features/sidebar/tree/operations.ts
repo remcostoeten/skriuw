@@ -22,7 +22,11 @@ export {
 } from "@/features/notes/operations";
 export { setAllFoldersExpanded } from "@/features/sidebar/tree-state";
 export { openBeside, openNoteInTab } from "@/features/workspace-layout/panes";
-export { exportNoteAsMarkdown } from "@/features/transfer/actions";
+export {
+  canPublishFolder,
+  exportNoteAsMarkdown,
+  publishFolderAsSite,
+} from "@/features/transfer/actions";
 export { canShareNotes, shareNoteAsText } from "@/features/transfer/share-note";
 export {
   FOLDER_STRUCTURE_DEPTHS,
