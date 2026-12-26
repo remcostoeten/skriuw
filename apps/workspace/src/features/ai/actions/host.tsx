@@ -7,6 +7,7 @@ import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/t
 import { showToast } from "@/shared/ui/toast";
 import { showsToasts } from "@/features/settings/settings-model";
 import {
+  aiActionOffered,
   aiActionOrigin,
   aiActionRefusal,
   aiEditorAction,
@@ -249,6 +250,7 @@ export function AiEditorActionHost({
           from={stage.capture.state.selection.from}
           to={stage.capture.state.selection.to}
           hasSelection={menuInputs.hasSelection}
+          offered={(action) => aiActionOffered(action, store.getState().settings)}
           selectionInput={menuInputs.selection}
           noteInput={menuInputs.note}
           modelLabel={modelLabel}

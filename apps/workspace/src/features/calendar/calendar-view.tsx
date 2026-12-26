@@ -47,7 +47,7 @@ function weekDays(date: DateKey): DateKey[] {
 }
 
 function draftPreviewOf(panel: PanelTarget | null): CalendarDraftPreview | null {
-  if (panel?.kind !== "new") return null;
+  if (panel?.kind !== "new" || panel.undated === true) return null;
   const allDay =
     panel.allDay === true ||
     (panel.startMinute == null && panel.endMinute == null && panel.hour === null);

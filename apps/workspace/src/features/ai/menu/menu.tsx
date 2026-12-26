@@ -116,6 +116,7 @@ type AiMenuProps = {
   from: number;
   to: number;
   hasSelection: boolean;
+  offered: (action: AiEditorAction) => boolean;
   /** The text a selection action would be given, for the request preview. */
   selectionInput: string;
   noteInput: string;
@@ -146,6 +147,7 @@ export function AiMenu({
   from,
   to,
   hasSelection,
+  offered,
   selectionInput,
   noteInput,
   modelLabel,
@@ -238,6 +240,7 @@ export function AiMenu({
             >
               <AiMenuList
                 hasSelection={hasSelection}
+                offered={offered}
                 blocked={blocked}
                 modelLabel={modelLabel}
                 onChangeModel={onChangeModel}
@@ -282,6 +285,7 @@ export function AiMenu({
 
 type ListProps = {
   hasSelection: boolean;
+  offered: (action: AiEditorAction) => boolean;
   blocked: string | null;
   modelLabel: string | null;
   onChangeModel: () => void;
@@ -297,6 +301,7 @@ function dictateKeys(): string[] {
 
 function AiMenuList({
   hasSelection,
+  offered,
   blocked,
   modelLabel,
   onChangeModel,
@@ -307,7 +312,7 @@ function AiMenuList({
 }: ListProps) {
   const [query, setQuery] = useState("");
   const listboxId = useId();
-  const all = useMemo(() => aiMenuRows(hasSelection), [hasSelection]);
+  const all = useMemo(() => aiMenuRows(hasSelection, offered), [hasSelection, offered]);
   const rows = useMemo(() => filterAiMenuRows(all, query), [all, query]);
 
   const { activeIndex, listRef, onKeyDown, setActiveIndex } = useListboxNavigation({

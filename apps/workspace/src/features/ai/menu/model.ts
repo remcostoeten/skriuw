@@ -18,14 +18,19 @@ export type AiMenuRow = {
  * would make the menu's contents depend on state the writer cannot see from the
  * menu. They carry the reason they are unavailable instead.
  */
-export function aiMenuRows(hasSelection: boolean): readonly AiMenuRow[] {
+export function aiMenuRows(
+  hasSelection: boolean,
+  offered: (action: AiEditorAction) => boolean = () => true,
+): readonly AiMenuRow[] {
   const reason = hasSelection ? null : "Select some text first";
-  const rows: AiMenuRow[] = aiSelectionActions().map((action, index) => ({
-    action,
-    heading: index === 0 ? "Selection" : null,
-    reason,
-  }));
-  for (const [index, action] of aiNoteActions().entries()) {
+  const rows: AiMenuRow[] = aiSelectionActions()
+    .filter(offered)
+    .map((action, index) => ({
+      action,
+      heading: index === 0 ? "Selection" : null,
+      reason,
+    }));
+  for (const [index, action] of aiNoteActions().filter(offered).entries()) {
     rows.push({ action, heading: index === 0 ? "This note" : null, reason: null });
   }
   return rows;

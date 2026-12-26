@@ -1,5 +1,5 @@
 import type { AppCommand } from "@/commands/registry";
-import { AI_EDITOR_ACTIONS, aiEditorAction, type AiEditorAction } from "./catalog";
+import { AI_EDITOR_ACTIONS, aiActionOffered, aiEditorAction, type AiEditorAction } from "./catalog";
 import { guardAiRegistrations } from "@/features/ai/opt-in-gate";
 
 type Props = {
@@ -109,6 +109,8 @@ function actionCommand(action: AiEditorAction): AppCommand {
     label: `AI: ${action.label}`,
     group: "AI",
     keywords: ["ai", action.scope === "selection" ? "selection" : "note", ...action.keywords],
+    visible:
+      action.outcome === "event" ? (state) => aiActionOffered(action, state.settings) : undefined,
     enabled: (state, ui) => ui.route === "notes" && state.activeNoteId !== null,
     run: () => requestAiAction(action.id),
   };

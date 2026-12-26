@@ -1,8 +1,12 @@
 import type { AiCompletionRequest } from "@/contracts/ai";
-import type { PromptParameters } from "@skriuw/renderer-core/contracts/workspace";
+import type {
+  PromptParameters,
+  WorkspaceSettings,
+} from "@skriuw/renderer-core/contracts/workspace";
 import type { AiModelSelection } from "@/features/ai/models/selection";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
 import { LOCKED_NOTE_AI_REFUSAL, isWithheldFromAi } from "@/features/ai/locked-note";
+import { showsCalendar } from "@/features/settings/settings-model";
 
 /**
  * Where an action reads its input from. `caret` is `note` truncated at the
@@ -17,9 +21,10 @@ export type AiActionScope = "selection" | "note" | "caret";
  * applied through the ordinary task and reference operations after
  * confirmation. `diagram` is a Mermaid fence that joins the text it was drawn
  * from instead of replacing it. `board` is a proposed database board that is
- * only created once the writer accepts it.
+ * only created once the writer accepts it. `event` opens a proposed calendar
+ * event in the event panel, where nothing is written until it is saved.
  */
-export type AiActionOutcome = "text" | "title" | "tasks" | "tags" | "diagram" | "board";
+export type AiActionOutcome = "text" | "title" | "tasks" | "tags" | "diagram" | "board" | "event";
 
 type AiActionInstruction = {
   label: string;
@@ -232,7 +237,28 @@ export const AI_EDITOR_ACTIONS: readonly AiEditorAction[] = [
     keywords: ["kanban", "board", "database", "lanes", "cards"],
     emptyInputAllowed: true,
   },
+  {
+    id: "calendar-event",
+    promptId: "calendar-event",
+    label: "Create calendar event",
+    scope: "selection",
+    outcome: "event",
+    instruction: null,
+    keywords: ["calendar", "event", "appointment", "meeting", "schedule"],
+  },
 ];
+
+/**
+ * @name aiActionOffered
+ * @description Whether an action belongs on screen with these settings. The
+ * calendar action goes away with the calendar.
+ *
+ * @example
+ * aiActionOffered(action, store.getState().settings);
+ */
+export function aiActionOffered(action: AiEditorAction, settings: WorkspaceSettings): boolean {
+  return action.outcome !== "event" || showsCalendar(settings);
+}
 
 export function aiEditorAction(id: string): AiEditorAction | null {
   return AI_EDITOR_ACTIONS.find((action) => action.id === id) ?? null;
@@ -339,6 +365,9 @@ export function aiActionRefusal({
 }: RefusalInput): string | null {
   if (isWithheldFromAi(state, noteId)) {
     return LOCKED_NOTE_AI_REFUSAL;
+  }
+  if (!aiActionOffered(action, state.settings)) {
+    return "The calendar is turned off.";
   }
   const instructionIsEnough =
     action.emptyInputAllowed === true && input.trim().length === 0 && instruction.trim().length > 0;

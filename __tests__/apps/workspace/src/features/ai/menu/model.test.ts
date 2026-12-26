@@ -33,6 +33,15 @@ test("with no selection the selection actions carry the reason, note actions do 
   );
 });
 
+test("an action that is not offered has no row", () => {
+  const rows = aiMenuRows(true, (action) => action.outcome !== "event");
+
+  assert.equal(
+    rows.some((row) => row.action.id === "calendar-event"),
+    false,
+  );
+});
+
 test("each group heads its own first row", () => {
   const headings = aiMenuRows(true)
     .map((row) => row.heading)

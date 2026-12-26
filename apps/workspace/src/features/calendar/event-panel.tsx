@@ -160,12 +160,19 @@ export function EventPanel({ store, target, onClose }: Props) {
       return calendars.some((calendar) => calendar.id === id && calendar.access !== "reader");
     }
     const chosen = calendarDefaultId(store.getState().settings);
+    const named = calendars.find(
+      (calendar) => calendar.name.toLowerCase() === target.calendarName?.toLowerCase(),
+    )?.id;
     const preferred = writable(target.calendarId)
       ? target.calendarId
-      : writable(chosen)
-        ? chosen
-        : (calendars.find((calendar) => calendar.access !== "reader")?.id ?? DEFAULT_CALENDAR_ID);
-    return newEventRangeDraft(target, preferred, zone);
+      : writable(named)
+        ? named
+        : writable(chosen)
+          ? chosen
+          : (calendars.find((calendar) => calendar.access !== "reader")?.id ?? DEFAULT_CALENDAR_ID);
+    const fresh = newEventRangeDraft(target, preferred, zone);
+    const titled = { ...fresh, title: target.title ?? fresh.title };
+    return target.undated === true ? { ...titled, startDay: "", endDay: "" } : titled;
   });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -549,7 +556,10 @@ export function EventPanel({ store, target, onClose }: Props) {
                 label="Starts"
                 value={draft.startDay}
                 onChange={(startDay) => {
-                  const span = Date.parse(draft.endDay) - Date.parse(draft.startDay);
+                  const span =
+                    draft.startDay === ""
+                      ? 0
+                      : Date.parse(draft.endDay) - Date.parse(draft.startDay);
                   const endDay = new Date(Date.parse(startDay) + span).toISOString().slice(0, 10);
                   update({ startDay, endDay });
                 }}

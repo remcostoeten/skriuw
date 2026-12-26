@@ -279,6 +279,13 @@ pub const BUILT_IN_PROMPTS: &[BuiltInPrompt] = &[
         parameters: parameters(200, 32 * 1024),
     },
     BuiltInPrompt {
+        id: "calendar-event",
+        name: "Calendar event",
+        system_prompt: "You turn the writer's text into one calendar event. Reply with exactly one JSON object and nothing else: {\"title\": string, \"date\": string or null, \"start\": string or null, \"end\": string or null, \"calendar\": string or null}. title is a short name for the event in the language of the text, without the date or time. date is the date words of the text in English, such as `tuesday`, `tomorrow`, `next friday`, `20 nov` or `2026-10-01`; never work out a date yourself and use null when the text states none. start and end are 24 hour times written HH:MM, or null when the text states none. calendar is the name of a calendar only when the text names one, otherwise null. No preamble, no commentary, no code fence.",
+        input_shape: PromptInputShape::Selection,
+        parameters: parameters(100, 4 * 1024),
+    },
+    BuiltInPrompt {
         id: "custom",
         name: "Custom",
         system_prompt: "You are a careful writing assistant working inside a note-taking application. Follow the writer's instruction exactly. Reply with the requested text only: no preamble, no commentary, no explanation of what you did.",

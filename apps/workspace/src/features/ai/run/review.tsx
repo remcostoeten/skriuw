@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from "react";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
+import { todayKey } from "@skriuw/renderer-core/journal/dates";
+import { formatDueLabel } from "@skriuw/renderer-core/tasks/due-dates";
 import { showsToasts } from "@/features/settings/settings-model";
 import { trashSubtree } from "@/features/notes/operations";
 import type { NoteTarget } from "@/features/editor/note-target";
@@ -11,7 +13,9 @@ import {
   type AiBoardPlan,
 } from "@/features/ai/actions/board";
 import type { AiActionOutcome } from "@/features/ai/actions/catalog";
+import { parseEventPlan } from "@/features/ai/actions/event";
 import type { AiActionTarget } from "@/features/ai/actions/model";
+import { openCalendarDraft, type AiEventDraft } from "@/features/ai/calendar-handoff";
 import { LOCKED_NOTE_AI_REFUSAL, isWithheldFromAi } from "@/features/ai/locked-note";
 import { commitOperations } from "@/store/commit";
 import { Checkbox } from "@/shared/ui/checkbox";
@@ -43,7 +47,7 @@ type Props = {
  * isReviewOutcome(action.outcome);
  */
 export function isReviewOutcome(outcome: AiActionOutcome): boolean {
-  return outcome === "board";
+  return outcome === "board" || outcome === "event";
 }
 
 function toggled(current: ReadonlySet<string>, key: string): ReadonlySet<string> {
@@ -51,6 +55,41 @@ function toggled(current: ReadonlySet<string>, key: string): ReadonlySet<string>
   if (next.has(key)) next.delete(key);
   else next.add(key);
   return next;
+}
+
+function clock(minute: number): string {
+  return `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+}
+
+function eventTime({ startMinute, endMinute }: AiEventDraft): string {
+  if (startMinute === null) return "All day";
+  return endMinute === null ? clock(startMinute) : `${clock(startMinute)} to ${clock(endMinute)}`;
+}
+
+function eventReview(result: string): AiReview {
+  const parsed = parseEventPlan(result, todayKey());
+  if (!parsed.ok) {
+    return { body: null, error: parsed.message, primaryLabel: null, apply: () => parsed.message };
+  }
+  const { draft } = parsed;
+  return {
+    body: (
+      <fieldset className="skriuw-run-plan">
+        <legend>Event to review</legend>
+        <p className="m-0 text-[13px] text-foreground">{draft.title}</p>
+        <p className="m-0 text-[12px] text-theme-secondary">
+          {draft.day === null
+            ? "Date left for you to choose"
+            : formatDueLabel(draft.day, todayKey())}
+          {`, ${eventTime(draft)}`}
+          {draft.calendarName === null ? "" : `, ${draft.calendarName}`}
+        </p>
+      </fieldset>
+    ),
+    error: null,
+    primaryLabel: "Review event",
+    apply: () => (openCalendarDraft(draft) ? null : "The calendar is not available."),
+  };
 }
 
 type BoardProps = {
@@ -110,6 +149,7 @@ export function useAiReview({
 
   if (!isReviewOutcome(outcome)) return null;
   if (result === null) return { body: null, error: null, primaryLabel: null, apply: () => null };
+  if (outcome === "event") return eventReview(result);
 
   function toggle(key: string): void {
     setExcluded((current) => toggled(current, key));

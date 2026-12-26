@@ -39,6 +39,7 @@ copy of a built-in shadows it through `promptLibraryEntries`, so editing
 | Extract tasks | `extract-tasks` | note | tasks |
 | Suggest tags | `suggest-tags` | note | tags |
 | Create database board | `board` | note | board |
+| Create calendar event | `calendar-event` | selection | event |
 
 `extract-tasks` and `suggest-tags` were added to the shipped library for this
 feature, taking `BUILT_IN_PROMPT_LIBRARY_VERSION` to 2. Both ask for one item
@@ -188,6 +189,19 @@ Undo has two levels:
 - **Undo** on the confirmation toast moves the board folder and its notes to the
   trash, and removes the block when the note is still open. Otherwise the block
   stays and reports that its folder is gone.
+
+## Calendar events
+
+`calendar-event` turns the selection into a title, date words, times and an
+optional calendar name (`actions/event.ts`). The model never works out a date:
+its date words are resolved on the device with the same grammar as task due
+dates, against the device's today and time zone. The card shows the proposal,
+and **Review event** opens the calendar's event panel filled in. Nothing is
+written, to a local or a connected calendar, until the writer saves there. When
+the text has no usable date the panel opens with the date empty and refuses to
+save until one is picked. A calendar is chosen by name only when the text names
+one; calendar names are not sent to the model. The action is hidden while the
+calendar is turned off.
 
 ## Late results and stale ranges
 
