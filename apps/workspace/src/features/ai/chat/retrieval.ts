@@ -106,7 +106,7 @@ export async function retrieveChatNotes(
     return [...scopeIds]
       .sort(
         (left, right) =>
-          (state.nodes.get(right)?.updatedAt ?? 0) - (state.nodes.get(left)?.updatedAt ?? 0),
+          (state.metadata.get(right)?.updatedAt ?? 0) - (state.metadata.get(left)?.updatedAt ?? 0),
       )
       .slice(0, MAX_CHAT_NOTES);
   }

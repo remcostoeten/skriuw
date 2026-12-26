@@ -60,7 +60,7 @@ export function linkCandidates(
     .map((node) => ({
       noteId: node.id,
       title: node.title.replace(/\s+/g, " ").trim(),
-      updatedAt: node.updatedAt,
+      updatedAt: state.metadata.get(node.id)?.updatedAt ?? 0,
     }))
     .filter(
       (note) =>
