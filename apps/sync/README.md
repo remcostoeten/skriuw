@@ -122,6 +122,12 @@ architecture, completed work, and remaining delivery sequence. The
 documents route shapes, roles, stable errors, revocation behavior, and local
 setup.
 
+## Observability
+
+The Worker writes one structured line per request and per handled failure, with
+no identifiers in them. [OBSERVABILITY.md](OBSERVABILITY.md) lists the fields,
+the views and alerts to create, and what to do when one fires.
+
 ## Self-hosting
 
 You run a Worker, a D1 database, an R2 bucket

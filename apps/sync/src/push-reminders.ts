@@ -4,6 +4,7 @@ import {
   authenticateSyncRequest,
 } from "./access";
 import { readBoundedBytes } from "./bounded-body";
+import { logFailure } from "./log";
 
 export const MAX_SCHEDULED_REMINDERS = 200;
 export const MAX_PUSH_PAYLOAD_BYTES = 4_096;
@@ -240,12 +241,16 @@ export async function deliverDueReminders(dependencies: DeliveryDependencies): P
           return;
         }
         if (!response.ok) {
-          console.warn("push reminder rejected", response.status, new URL(endpoint).host);
+          console.warn({
+            event: "push_reminder_rejected",
+            status: response.status,
+            pushService: new URL(endpoint).host,
+          });
           return;
         }
         sent += 1;
       } catch (error) {
-        console.error("push reminder failed", error);
+        logFailure("push_reminder_failed", error);
         retry.push(row);
       }
     }),

@@ -215,7 +215,8 @@ export async function authenticateSyncRequest(
       credential.token,
       nowEpochSeconds,
     );
-  } catch {
+  } catch (error) {
+    logFailure("session_check_failed", error);
     return { ok: false, code: "sync_authentication_unavailable" };
   }
   if (!verification.ok) return verification;
@@ -250,7 +251,8 @@ export async function authorizeWorkspaceRequest(
       authentication.identity.subject,
       workspaceId,
     );
-  } catch {
+  } catch (error) {
+    logFailure("membership_lookup_failed", error);
     return { ok: false, code: "sync_authorization_unavailable" };
   }
   if (lookup.state === "denied") {
@@ -333,3 +335,4 @@ function isWorkspaceRole(value: string): value is WorkspaceRole {
   return value === "owner" || value === "editor" || value === "viewer";
 }
 import { createAuth, type AuthEnv } from "./auth";
+import { logFailure } from "./log";

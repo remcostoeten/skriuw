@@ -356,6 +356,7 @@ Each architecture decision record (ADR) explains why one part of the system work
 - [ADR-0093: a folder publishes as a static site the writer hosts](adr/0093-folder-static-site-export.md)
 - [ADR-0094: text in images is recognized on the device and indexed as a projection](adr/0094-local-image-text-search.md)
 - [ADR-0095: the web app has a content policy, and cloud hosts are named](adr/0095-content-policy-and-trusted-cloud-hosts.md)
+- [ADR-0096: Worker logs carry names and codes, never identifiers](adr/0096-worker-logs-without-identifiers.md)
 
 Personal templates are ordinary notes used as sources. Saved searches, and which notes count as templates, are stored in bounded workspace preferences. See [ADR-0038](adr/0038-personal-template-and-search-preferences.md).
 

@@ -1,4 +1,5 @@
 import type { BetterAuthPlugin } from "better-auth";
+import { logAuthLibrary } from "./log";
 import { offerProviderLink, type ProviderIdentity } from "./provider-link";
 import { RATE_LIMIT_RETRY_SECONDS, type RateLimiter, withinRateLimit } from "./rate-limit";
 
@@ -154,6 +155,7 @@ export async function createAuth(
     emailAndPassword: { enabled: true },
     socialProviders: socialProviders(env),
     session: { freshAge: AUTH_FRESH_SESSION_AGE_SECONDS },
+    logger: { log: logAuthLibrary },
     user: { deleteUser: { enabled: true } },
     secret: env.BETTER_AUTH_SECRET,
     trustedOrigins: configuredOrigins(env.AUTH_TRUSTED_ORIGINS),

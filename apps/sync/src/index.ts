@@ -28,6 +28,7 @@ import { handleSyncProvisionRequest, handleSyncWorkspaceStateRequest } from "./p
 import { handleDesktopSignInRequest } from "./desktop-sign-in";
 import { handleProviderLinkRequest } from "./provider-link";
 import { handleAccountDeletionRequest } from "./account-deletion";
+import { logFailure, logRequest } from "./log";
 import { handleShareTakedownRequest } from "./note-share-takedown";
 import { handleNoteShareRequest, handlePublicShareRequest, newShareId } from "./note-shares";
 import {
@@ -67,112 +68,125 @@ function healthReport(env: Env) {
   };
 }
 
-export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url);
-    if (request.method === "GET" && url.pathname === "/health") {
-      return Response.json(healthReport(env), {
-        headers: { "Access-Control-Allow-Origin": "*" },
-      });
+async function route(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  if (request.method === "GET" && url.pathname === "/health") {
+    return Response.json(healthReport(env), {
+      headers: { "Access-Control-Allow-Origin": "*" },
+    });
+  }
+  if (request.method === "GET" && url.pathname === AI_CATALOG_ROUTE) {
+    return serveAiCatalog(request, env.SYNC_CONTENT);
+  }
+  if (url.pathname.startsWith("/shares/")) {
+    return handlePublicShareRequest(request, env.AUTH_DB, env.SYNC_CONTENT);
+  }
+  if (url.pathname.startsWith("/v1/operator/")) {
+    return handleShareTakedownRequest(request, {
+      database: env.AUTH_DB,
+      images: env.SYNC_CONTENT,
+      operatorToken: (env as Env & { OPERATOR_TOKEN?: string }).OPERATOR_TOKEN,
+      nowEpochSeconds: () => Math.floor(Date.now() / 1_000),
+    });
+  }
+  if (url.pathname.startsWith("/api/auth/")) {
+    return handleAuthRequest(request, env);
+  }
+  if (url.pathname.startsWith("/v1/auth/desktop/")) {
+    return handleDesktopSignInRequest(request, env);
+  }
+  if (url.pathname.startsWith("/v1/")) {
+    const headers = corsHeaders(request, env);
+    if (!headers) return jsonError(403, "origin_not_allowed");
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
+    if (url.pathname === "/v1/auth/link") {
+      return withHeaders(await handleProviderLinkRequest(request, env), headers);
     }
-    if (request.method === "GET" && url.pathname === AI_CATALOG_ROUTE) {
-      return serveAiCatalog(request, env.SYNC_CONTENT);
+    const accessConfiguration = productionSyncAccessConfiguration(env);
+    function nowEpochSeconds() {
+      return Math.floor(Date.now() / 1_000);
     }
-    if (url.pathname.startsWith("/shares/")) {
-      return handlePublicShareRequest(request, env.AUTH_DB, env.SYNC_CONTENT);
+    function resolveWorkspace(workspaceId: string) {
+      return env.WORKSPACES.getByName(workspaceId);
     }
-    if (url.pathname.startsWith("/v1/operator/")) {
-      return handleShareTakedownRequest(request, {
-        database: env.AUTH_DB,
-        images: env.SYNC_CONTENT,
-        operatorToken: (env as Env & { OPERATOR_TOKEN?: string }).OPERATOR_TOKEN,
-        nowEpochSeconds: () => Math.floor(Date.now() / 1_000),
-      });
-    }
-    if (url.pathname.startsWith("/api/auth/")) {
-      return handleAuthRequest(request, env);
-    }
-    if (url.pathname.startsWith("/v1/auth/desktop/")) {
-      return handleDesktopSignInRequest(request, env);
-    }
-    if (url.pathname.startsWith("/v1/")) {
-      const headers = corsHeaders(request, env);
-      if (!headers) return jsonError(403, "origin_not_allowed");
-      if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
-      if (url.pathname === "/v1/auth/link") {
-        return withHeaders(await handleProviderLinkRequest(request, env), headers);
-      }
-      const accessConfiguration = productionSyncAccessConfiguration(env);
-      function nowEpochSeconds() {
-        return Math.floor(Date.now() / 1_000);
-      }
-      function resolveWorkspace(workspaceId: string) {
-        return env.WORKSPACES.getByName(workspaceId);
-      }
-      const response =
-        url.pathname === "/v1/shares" || url.pathname.startsWith("/v1/shares/")
-          ? await handleNoteShareRequest(request, {
+    const response =
+      url.pathname === "/v1/shares" || url.pathname.startsWith("/v1/shares/")
+        ? await handleNoteShareRequest(request, {
+            accessConfiguration,
+            database: env.AUTH_DB,
+            images: env.SYNC_CONTENT,
+            publicOrigin: env.PUBLIC_SHARE_ORIGIN,
+            nowEpochSeconds,
+            newShareId,
+          })
+        : url.pathname === "/v1/sync/provision"
+          ? await handleSyncProvisionRequest(request, {
               accessConfiguration,
               database: env.AUTH_DB,
-              images: env.SYNC_CONTENT,
-              publicOrigin: env.PUBLIC_SHARE_ORIGIN,
               nowEpochSeconds,
-              newShareId,
             })
-          : url.pathname === "/v1/sync/provision"
-            ? await handleSyncProvisionRequest(request, {
+          : url.pathname === "/v1/sync/state"
+            ? await handleSyncWorkspaceStateRequest(request, {
                 accessConfiguration,
-                database: env.AUTH_DB,
+                resolveWorkspace,
                 nowEpochSeconds,
               })
-            : url.pathname === "/v1/sync/state"
-              ? await handleSyncWorkspaceStateRequest(request, {
+            : url.pathname === "/v1/account" && request.method === "DELETE"
+              ? await handleAccountDeletionRequest(request, {
                   accessConfiguration,
+                  database: env.AUTH_DB,
+                  shareImages: env.SYNC_CONTENT,
                   resolveWorkspace,
                   nowEpochSeconds,
+                  hasFreshSession: async (headers) => {
+                    const auth = await createAuth(env);
+                    const session = await auth.api.getSession({ headers });
+                    return (
+                      session !== null &&
+                      Date.now() - session.session.createdAt.getTime() <=
+                        AUTH_FRESH_SESSION_AGE_SECONDS * 1_000
+                    );
+                  },
+                  deleteAuthUser: async (headers) => {
+                    const auth = await createAuth(env);
+                    await auth.api.deleteUser({ headers, body: {} });
+                  },
                 })
-              : url.pathname === "/v1/account" && request.method === "DELETE"
-                ? await handleAccountDeletionRequest(request, {
+              : url.pathname === "/v1/push/reminders"
+                ? await handlePushReminderRequest(request, {
                     accessConfiguration,
                     database: env.AUTH_DB,
-                    shareImages: env.SYNC_CONTENT,
-                    resolveWorkspace,
+                    vapid: vapidKeys(env as Env & PushEnv),
                     nowEpochSeconds,
-                    hasFreshSession: async (headers) => {
-                      const auth = await createAuth(env);
-                      const session = await auth.api.getSession({ headers });
-                      return (
-                        session !== null &&
-                        Date.now() - session.session.createdAt.getTime() <=
-                          AUTH_FRESH_SESSION_AGE_SECONDS * 1_000
-                      );
-                    },
-                    deleteAuthUser: async (headers) => {
-                      const auth = await createAuth(env);
-                      await auth.api.deleteUser({ headers, body: {} });
-                    },
                   })
-                : url.pathname === "/v1/push/reminders"
-                  ? await handlePushReminderRequest(request, {
-                      accessConfiguration,
-                      database: env.AUTH_DB,
-                      vapid: vapidKeys(env as Env & PushEnv),
-                      nowEpochSeconds,
-                    })
-                  : await handlePublicSyncRequest(request, {
-                      accessConfiguration,
-                      resolveWorkspace,
-                      contentStore: new WorkspaceContentStore(env.SYNC_CONTENT),
-                      log: logSyncSecurityEvent,
-                      nowEpochSeconds,
-                      rateLimiter: env.SYNC_RATE_LIMIT,
-                    });
-      if (response.status === 101) {
-        return response;
-      }
-      return withHeaders(response, headers);
+                : await handlePublicSyncRequest(request, {
+                    accessConfiguration,
+                    resolveWorkspace,
+                    contentStore: new WorkspaceContentStore(env.SYNC_CONTENT),
+                    log: logSyncSecurityEvent,
+                    nowEpochSeconds,
+                    rateLimiter: env.SYNC_RATE_LIMIT,
+                  });
+    if (response.status === 101) {
+      return response;
     }
-    return jsonError(404, "not_found");
+    return withHeaders(response, headers);
+  }
+  return jsonError(404, "not_found");
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const started = Date.now();
+    try {
+      const response = await route(request, env);
+      logRequest(request, response.status, Date.now() - started);
+      return response;
+    } catch (error) {
+      logFailure("request_failed", error);
+      logRequest(request, 500, Date.now() - started);
+      throw error;
+    }
   },
   async scheduled(controller: ScheduledController, env: Env, context: ExecutionContext) {
     if (catalogRefreshDue(controller.scheduledTime)) {
@@ -188,6 +202,9 @@ export default {
         vapid,
         nowEpochSeconds: () => Math.floor(Date.now() / 1_000),
         send: (endpoint, init) => fetch(endpoint, init),
+      }).catch((cause: unknown) => {
+        logFailure("reminder_delivery_failed", cause);
+        throw cause;
       }),
     );
   },
