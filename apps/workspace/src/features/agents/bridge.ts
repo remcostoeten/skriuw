@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { getVersion } from "@tauri-apps/api/app";
 import { listen, type Event } from "@tauri-apps/api/event";
 import { commitOperations, commitReferenceOperations } from "@/store/commit";
@@ -110,7 +111,7 @@ async function answerClip(store: RendererStore, requestId: number, request: Json
   try {
     const { createWebClip } = await import("@/features/transfer/web-clip");
     const result = await createWebClip(store, parseClipRequest(request));
-    showToast({ message: `Clipped "${result.title}"` });
+    showToast({ message: t("agents.clipped", { title: result.title }) });
     answer = JSON.stringify(result);
   } catch (error) {
     answer = JSON.stringify({ error: error instanceof Error ? error.message : String(error) });

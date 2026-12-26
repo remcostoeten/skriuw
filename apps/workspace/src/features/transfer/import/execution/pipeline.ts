@@ -1,7 +1,8 @@
+import { t } from "@/shared/i18n/translate";
 import { noop } from "@skriuw/shared/helpers/noop";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import type { WorkspaceOperation } from "@skriuw/renderer-core/contracts/workspace";
-import { count, publishTransferReport } from "@/features/transfer/dialogs/report";
+import { publishTransferReport } from "@/features/transfer/dialogs/report";
 import {
   detectImportSource,
   importSourceKey,
@@ -82,7 +83,7 @@ export async function importNotesFromPath(
   const sourcePath =
     sourcePaths.length === 1 && sourcePaths[0]
       ? sourcePaths[0]
-      : count(sourcePaths.length, "selected file");
+      : t("transfer.selectedFiles", { count: sourcePaths.length });
   const intake = beginImportProgress({
     phase: "reading",
     completed: 0,
@@ -99,8 +100,8 @@ export async function importNotesFromPath(
     const detectedSource = detectImportSource(importSources, tree);
     if (!detectedSource) {
       publishTransferReport({
-        title: "Nothing to import",
-        lines: [`No importable notes found in ${sourcePath}`],
+        title: t("transfer.nothingToImport"),
+        lines: [t("transfer.noImportableNotes", { source: sourcePath })],
       });
       return;
     }
@@ -259,7 +260,7 @@ export async function importNotesFromPath(
           })),
           detectedSourceId: detectedSource.id,
           destinations: [
-            { id: null, label: "Workspace root" },
+            { id: null, label: t("transfer.workspaceRoot") },
             ...state.nodeOrder.flatMap((id) => {
               const node = state.nodes.get(id);
               return node?.kind === "folder"
@@ -362,54 +363,64 @@ export async function importNotesFromPath(
       return;
     }
     publishTransferReport({
-      title: `Import complete (${bundle.sourceLabel})`,
+      title: t("transfer.importComplete", { source: bundle.sourceLabel }),
       lines: [
-        `Imported ${count(plan.createdNotes, "new note")}, updated ${plan.updatedNotes}, skipped ${plan.skippedDuplicates}, and created ${count(plan.folderCount + groupingOperations.length, "folder")} from ${sourcePath}`,
-        ...(images.imported > 0 ? [`Imported ${count(images.imported, "image")}`] : []),
-        ...(images.skipped > 0 ? [`Skipped ${count(images.skipped, "unreadable image")}`] : []),
+        t("transfer.importSummary", {
+          notes: t("transfer.newNoteCount", { count: plan.createdNotes }),
+          updated: plan.updatedNotes,
+          skipped: plan.skippedDuplicates,
+          folders: t("transfer.folderCount", {
+            count: plan.folderCount + groupingOperations.length,
+          }),
+          source: sourcePath,
+        }),
+        ...(images.imported > 0 ? [t("transfer.importedImages", { count: images.imported })] : []),
+        ...(images.skipped > 0
+          ? [t("transfer.skippedUnreadableImages", { count: images.skipped })]
+          : []),
         ...(remote && remote.imported > 0
-          ? [`Downloaded ${count(remote.imported, "remote image")}`]
+          ? [t("transfer.downloadedRemoteImages", { count: remote.imported })]
           : []),
         ...(remote && remote.failed > 0
-          ? [`Could not download ${count(remote.failed, "remote image")}`]
+          ? [t("transfer.remoteDownloadFailed", { count: remote.failed })]
           : []),
         ...(plan.remoteImages - (remote?.imported ?? 0) > 0
           ? [
-              `Blocked ${count(plan.remoteImages - (remote?.imported ?? 0), "remote image")} from loading`,
+              t("transfer.blockedRemoteImages", {
+                count: plan.remoteImages - (remote?.imported ?? 0),
+              }),
             ]
           : []),
         ...(plan.unresolvedReferences > 0
-          ? [
-              `Kept ${count(plan.unresolvedReferences, "ambiguous or unresolved wiki-link")} as source text`,
-            ]
+          ? [t("transfer.keptWikiLinks", { count: plan.unresolvedReferences })]
           : []),
         ...(plan.preservedSources > 0
-          ? [
-              `Preserved ${count(plan.preservedSources, "note with unsupported Markdown")} in raw mode`,
-            ]
+          ? [t("transfer.preservedRawNotes", { count: plan.preservedSources })]
           : []),
-        ...(plan.createdTags > 0 ? [`Created ${count(plan.createdTags, "tag")}`] : []),
-        ...(plan.journalDays > 0 ? [`Added ${count(plan.journalDays, "day")} to the journal`] : []),
+        ...(plan.createdTags > 0 ? [t("transfer.createdTags", { count: plan.createdTags })] : []),
+        ...(plan.journalDays > 0
+          ? [t("transfer.addedJournalDays", { count: plan.journalDays })]
+          : []),
         ...(plan.journalConflicts > 0
-          ? [
-              `Kept ${count(plan.journalConflicts, "journal day")} as notes because the journal already has that date`,
-            ]
+          ? [t("transfer.keptJournalConflicts", { count: plan.journalConflicts })]
           : []),
-        ...(plan.pinnedNotes > 0 ? [`Pinned ${count(plan.pinnedNotes, "note")}`] : []),
+        ...(plan.pinnedNotes > 0 ? [t("transfer.pinnedNotes", { count: plan.pinnedNotes })] : []),
         ...(selection.recordSource && plan.sourcePropertyNotes > 0
-          ? [`Recorded the import source on ${count(plan.sourcePropertyNotes, "new note")}`]
+          ? [t("transfer.recordedSource", { count: plan.sourcePropertyNotes })]
           : []),
         ...(plan.tagSkippedNotes > 0
-          ? [`Skipped tags on ${count(plan.tagSkippedNotes, "raw-preserved note")}`]
+          ? [t("transfer.skippedTagsOnRaw", { count: plan.tagSkippedNotes })]
           : []),
         ...(plan.tagPropertyNotes > 0
-          ? [`Stored tags as a property on ${count(plan.tagPropertyNotes, "raw-preserved note")}`]
+          ? [t("transfer.storedTagsAsProperty", { count: plan.tagPropertyNotes })]
           : []),
         ...(plan.skippedTags > 0
-          ? [`Skipped ${count(plan.skippedTags, "invalid or oversized tag")}`]
+          ? [t("transfer.skippedInvalidTags", { count: plan.skippedTags })]
           : []),
-        ...(tree.skipped > 0 ? [`Skipped ${count(tree.skipped, "unreadable file")}`] : []),
-        ...(tree.unsupported ?? []).map((path) => `Skipped unsupported attachment ${path}`),
+        ...(tree.skipped > 0
+          ? [t("transfer.skippedUnreadableFiles", { count: tree.skipped })]
+          : []),
+        ...(tree.unsupported ?? []).map((path) => t("transfer.skippedAttachment", { path })),
         ...bundle.warnings.map((warning) => warning.message),
       ],
     });

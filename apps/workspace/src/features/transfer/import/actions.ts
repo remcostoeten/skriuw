@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { noop } from "@skriuw/shared/helpers/noop";
 import { appRouteHash } from "@skriuw/renderer-core/route/app-route";
 import type {
@@ -31,15 +32,18 @@ function commitTo(store: RendererStore): CommitOperations {
 
 export async function importMarkdownIntoWorkspace(store: RendererStore): Promise<void> {
   try {
-    const sourceDir = await pickDirectory("Import notes from folder");
+    const sourceDir = await pickDirectory(t("transfer.importFolder"));
     if (sourceDir) {
       await importNotesFromPath(store, commitTo(store), [sourceDir]);
     }
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") {
-      publishTransferReport({ title: "Import cancelled", lines: ["Nothing changed."] });
+      publishTransferReport({
+        title: t("transfer.importCancelled"),
+        lines: [t("transfer.nothingChanged")],
+      });
     } else {
-      reportFailure("Import failed", error);
+      reportFailure(t("transfer.importFailed"), error);
     }
   }
 }
@@ -68,7 +72,10 @@ export async function importMarkdownFileIntoWorkspace(
   markdownFileImportInFlight = true;
   try {
     await flushPendingWork();
-    const filePath = await pickImportFile("Import markdown file", MARKDOWN_FILE_EXTENSIONS);
+    const filePath = await pickImportFile(
+      t("transfer.importMarkdownFile"),
+      MARKDOWN_FILE_EXTENSIONS,
+    );
     if (!filePath) {
       return null;
     }
@@ -82,9 +89,12 @@ export async function importMarkdownFileIntoWorkspace(
     return createdNoteIds;
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") {
-      publishTransferReport({ title: "Import cancelled", lines: ["Nothing changed."] });
+      publishTransferReport({
+        title: t("transfer.importCancelled"),
+        lines: [t("transfer.nothingChanged")],
+      });
     } else {
-      reportFailure("Import failed", error);
+      reportFailure(t("transfer.importFailed"), error);
     }
     return null;
   } finally {
@@ -97,7 +107,7 @@ async function readOpenedFile(filePath: string): Promise<string> {
   try {
     const file = prepared.tree.files[0];
     if (!file) {
-      throw new Error(`${filePath} could not be read as text`);
+      throw new Error(t("transfer.notReadableAsText", { path: filePath }));
     }
     return file.content;
   } finally {
@@ -152,7 +162,7 @@ async function settleOpenedFileConflict(
   opened: OpenedFile,
   noteHash: string,
 ): Promise<void> {
-  const noteTitle = store.getState().nodes.get(receipt.noteId)?.title ?? "Untitled";
+  const noteTitle = store.getState().nodes.get(receipt.noteId)?.title ?? t("transfer.untitled");
   const choice = await requestOpenedFileConflictChoice(noteTitle, opened.path);
   await flushPendingWork();
   if (choice === "file") {
@@ -204,7 +214,7 @@ async function reopenFile(
     return receipt.noteId;
   }
   void settleOpenedFileConflict(store, receipt, sourceKey, opened, noteHash).catch((error) =>
-    reportFailure(`Could not update the note from ${opened.path}`, error),
+    reportFailure(t("transfer.updateFromFileFailed", { path: opened.path }), error),
   );
   return receipt.noteId;
 }
@@ -232,8 +242,8 @@ export async function openFileInWorkspace(
   const format = fileFormatForPath(filePath);
   if (!format) {
     reportFailure(
-      `Could not open ${filePath}`,
-      new Error("Skriuw does not open this kind of file"),
+      t("transfer.openFailed", { path: filePath }),
+      new Error(t("transfer.unsupportedKind")),
     );
     return null;
   }
@@ -264,22 +274,25 @@ export async function openFileInWorkspace(
     if (error instanceof DOMException && error.name === "AbortError") {
       return null;
     }
-    reportFailure(`Could not open ${filePath}`, error);
+    reportFailure(t("transfer.openFailed", { path: filePath }), error);
     return null;
   }
 }
 
 export async function importProviderExportIntoWorkspace(store: RendererStore): Promise<void> {
   try {
-    const sourceFiles = await pickImportFiles("Import notes from files or archive");
+    const sourceFiles = await pickImportFiles(t("transfer.importFiles"));
     if (sourceFiles.length > 0) {
       await importNotesFromPath(store, commitTo(store), sourceFiles);
     }
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") {
-      publishTransferReport({ title: "Import cancelled", lines: ["Nothing changed."] });
+      publishTransferReport({
+        title: t("transfer.importCancelled"),
+        lines: [t("transfer.nothingChanged")],
+      });
     } else {
-      reportFailure("Import failed", error);
+      reportFailure(t("transfer.importFailed"), error);
     }
   }
 }

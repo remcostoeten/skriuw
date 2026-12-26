@@ -1,3 +1,5 @@
+import { t } from "@/shared/i18n/translate";
+import { useT } from "@/shared/i18n/use-t";
 import { useEffect, useState } from "react";
 import { Button } from "@/shared/ui/button";
 import { Dialog } from "@/shared/ui/dialog";
@@ -8,13 +10,22 @@ type ActiveProgress = ImportProgress & {
 };
 
 const labels: Record<ImportProgress["phase"], string> = {
-  reading: "Reading export",
-  parsing: "Planning import",
-  images: "Importing images",
-  committing: "Saving workspace changes",
+  get reading() {
+    return t("transfer.phaseReading");
+  },
+  get parsing() {
+    return t("transfer.phasePlanning");
+  },
+  get images() {
+    return t("transfer.phaseImages");
+  },
+  get committing() {
+    return t("transfer.phaseSaving");
+  },
 };
 
 export function ImportProgressHost() {
+  const t = useT();
   const [progress, setProgress] = useState<ActiveProgress | null>(null);
 
   useEffect(() => registerImportProgressListener(setProgress), []);
@@ -30,7 +41,7 @@ export function ImportProgressHost() {
     <Dialog
       open
       onOpenChange={() => undefined}
-      title="Import in progress"
+      title={t("transfer.inProgress")}
       className="w-[min(440px,calc(100vw-24px))]"
     >
       <div className="grid gap-3 px-4 py-3.5 text-xs">
@@ -48,7 +59,7 @@ export function ImportProgressHost() {
         </div>
         <div className="flex justify-end">
           <Button disabled={!progress.cancellable} onClick={progress.cancel}>
-            {progress.cancellable ? "Cancel" : "Finishing…"}
+            {progress.cancellable ? t("common.cancel") : t("transfer.finishing")}
           </Button>
         </div>
       </div>

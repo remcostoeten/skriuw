@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { isDateKey, todayKey } from "@skriuw/renderer-core/journal/dates";
 import {
   resolveAppRoute,
@@ -42,14 +43,39 @@ async function runImportMarkdownFile(
 }
 
 const DOCUMENT_EXPORTS = [
-  { format: "pdf", label: "Export note as PDF (print)…" },
-  { format: "html", label: "Export note as HTML…" },
-  { format: "docx", label: "Export note as Word document…" },
+  {
+    format: "pdf",
+    get label() {
+      return t("transfer.exportNoteAsPdf");
+    },
+  },
+  {
+    format: "html",
+    get label() {
+      return t("transfer.exportNoteAsHtml");
+    },
+  },
+  {
+    format: "docx",
+    get label() {
+      return t("transfer.exportNoteAsWord");
+    },
+  },
 ] as const;
 
 const YEARBOOK_EXPORTS = [
-  { format: "pdf", label: "Export journal year book as PDF (print)…" },
-  { format: "html", label: "Export journal year book as HTML…" },
+  {
+    format: "pdf",
+    get label() {
+      return t("transfer.exportYearbookAsPdf");
+    },
+  },
+  {
+    format: "html",
+    get label() {
+      return t("transfer.exportYearbookAsHtml");
+    },
+  },
 ] as const;
 
 /** The year of the journal day on screen, otherwise the current one. */
@@ -77,7 +103,7 @@ async function runDocumentExport(
 function publishFolderCommand(store: RendererStore): AppCommand {
   return {
     id: "publish-folder-site",
-    label: "Publish folder as website…",
+    label: t("transfer.publishFolderCommand"),
     group: "Actions",
     keywords: ["publish", "website", "static", "html", "export", "site"],
     icon: <ExternalLinkIcon size={15} />,
@@ -101,7 +127,7 @@ export function transferCommands(
   return [
     {
       id: "export-note-markdown",
-      label: "Export note as Markdown…",
+      label: t("transfer.exportNoteAsMarkdownCommand"),
       group: "Actions",
       keywords: ["export", "markdown", "save", "file"],
       icon: <DownloadIcon size={15} />,
@@ -133,14 +159,14 @@ export function transferCommands(
       group: "Journal",
       keywords: ["export", "journal", "year", "book", "print", format],
       icon: <DownloadIcon size={15} />,
-      hint: "The year of the journal day on screen, otherwise this year",
+      hint: t("transfer.yearbookHint"),
       run: () => {
         void runYearbookExport(store, format);
       },
     })),
     {
       id: "export-workspace-markdown",
-      label: "Export workspace as Markdown…",
+      label: t("transfer.exportWorkspaceAsMarkdownCommand"),
       group: "Actions",
       keywords: ["export", "markdown", "backup", "all"],
       icon: <DownloadIcon size={15} />,
@@ -152,7 +178,7 @@ export function transferCommands(
     ...(isBrowserRuntime() ? [] : [publishFolderCommand(store)]),
     {
       id: "import-markdown-file",
-      label: "Import markdown file…",
+      label: t("transfer.importMarkdownFileCommand"),
       group: "Actions",
       keywords: ["import", "markdown", "file", "single", "note"],
       icon: <UploadIcon size={15} />,
@@ -164,7 +190,7 @@ export function transferCommands(
     },
     {
       id: "import-markdown",
-      label: "Import notes from folder…",
+      label: t("transfer.importFolderCommand"),
       group: "Actions",
       keywords: [
         "import",
@@ -187,7 +213,7 @@ export function transferCommands(
     },
     {
       id: "import-provider-export",
-      label: "Import provider export or files…",
+      label: t("transfer.importProviderCommand"),
       group: "Actions",
       keywords: [
         "import",

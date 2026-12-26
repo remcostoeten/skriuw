@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { isDateKey } from "@skriuw/renderer-core/journal/dates";
 import { sanitizeFileName } from "@/features/transfer/export/entries";
 import {
@@ -170,8 +171,8 @@ function parse(tree: MarkdownTree): ImportBundle {
   function warn(count: number, message: string): void {
     if (count > 0) warnings.push({ message: `${message} (${count})` });
   }
-  warn(blockReferences, "Block references stay as ((id)) text");
-  warn(queries, "Queries stay as text because Skriuw cannot run them");
+  warn(blockReferences, t("transfer.logseqBlockReferences"));
+  warn(queries, t("transfer.logseqQueries"));
 
   return {
     sourceId: logseqSource.id,

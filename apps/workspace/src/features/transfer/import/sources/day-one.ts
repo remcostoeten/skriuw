@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { dateKeyOf, type DateKey } from "@skriuw/renderer-core/journal/dates";
 import { sanitizeFileName } from "@/features/transfer/export/entries";
 import {
@@ -164,9 +165,9 @@ function parse(tree: MarkdownTree): ImportBundle {
   function warn(count: number, message: string): void {
     if (count > 0) warnings.push({ message: `${message} (${count})` });
   }
-  warn(missingPhotos, "Photos not found next to the export were skipped");
-  warn(otherMedia, "Videos, recordings and PDFs cannot be imported and were left out");
-  warn(undated, "Entries without a readable date were skipped");
+  warn(missingPhotos, t("transfer.dayOneMissingPhotos"));
+  warn(otherMedia, t("transfer.dayOneOtherMedia"));
+  warn(undated, t("transfer.dayOneUndated"));
 
   return {
     sourceId: dayOneSource.id,

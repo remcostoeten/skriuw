@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { parseStoredDocument } from "@/features/editor/schema";
 import { saveBinaryFile, saveTextFile } from "@/platform/runtime/commands";
@@ -32,15 +33,23 @@ export async function writeExport(
   const fileName = `${sanitizeFileName(title)}.${format}`;
   const saved =
     format === "html"
-      ? await saveTextFile("Export as HTML", fileName, "html", htmlDocument(title, blocks))
+      ? await saveTextFile(
+          t("transfer.exportAsHtml"),
+          fileName,
+          "html",
+          htmlDocument(title, blocks),
+        )
       : await saveBinaryFile(
-          "Export as Word document",
+          t("transfer.exportAsWord"),
           fileName,
           "docx",
           await buildDocx(blocks, rasterizeAsset),
         );
   if (saved !== null) {
-    publishTransferReport({ title: "Exported", lines: [`Wrote ${saved}`] });
+    publishTransferReport({
+      title: t("transfer.exported"),
+      lines: [t("transfer.wrote", { path: saved })],
+    });
   }
 }
 
@@ -62,7 +71,7 @@ export async function exportNoteDocument(
   const record = state.documents.get(noteId);
   if (!node || !record) return;
   if ((record.sealed ?? null) !== null) {
-    showToast({ message: "Unlock the note before exporting it." });
+    showToast({ message: t("transfer.unlockBeforeExport") });
     return;
   }
   try {
@@ -78,7 +87,7 @@ export async function exportNoteDocument(
       cover === null ? titled : [{ kind: "figure", asset: cover, alt: "Cover" }, ...titled];
     await writeExport(title, blocks, format);
   } catch (error) {
-    reportFailure("Export failed", error);
+    reportFailure(t("transfer.exportFailed"), error);
   }
 }
 

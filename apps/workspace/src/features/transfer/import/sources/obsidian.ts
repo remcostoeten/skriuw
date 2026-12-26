@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import { isMap, isScalar, isSeq, parseDocument } from "yaml";
 import type { MarkdownTree } from "@/features/transfer/import/parsing/tree";
 import type {
@@ -234,10 +235,6 @@ function convertEmbeds(markdown: string, notePath: string, assets: AssetIndex): 
   return { markdown: converted, unresolvedImages, ambiguousImages, noteEmbeds };
 }
 
-function count(total: number, noun: string): string {
-  return `${total} ${noun}${total === 1 ? "" : "s"}`;
-}
-
 function parse(tree: MarkdownTree): ImportBundle {
   const assets = buildAssetIndex(tree);
   const notes: ImportedNote[] = [];
@@ -293,22 +290,22 @@ function parse(tree: MarkdownTree): ImportBundle {
   );
   if (complexKeys > 0) {
     warnings.push({
-      message: `Skipped ${count(complexKeys, "frontmatter field")} too complex to import as properties`,
+      message: t("transfer.obsidianComplexFields", { count: complexKeys }),
     });
   }
   if (unresolvedImages > 0) {
     warnings.push({
-      message: `${count(unresolvedImages, "image embed")} matched no file in the vault and stayed as text`,
+      message: t("transfer.obsidianUnresolvedImages", { count: unresolvedImages }),
     });
   }
   if (ambiguousImages > 0) {
     warnings.push({
-      message: `${count(ambiguousImages, "image embed")} matched multiple vault files and stayed as text`,
+      message: t("transfer.obsidianAmbiguousImages", { count: ambiguousImages }),
     });
   }
   if (noteEmbeds > 0) {
     warnings.push({
-      message: `Converted ${count(noteEmbeds, "note embed")} to plain links`,
+      message: t("transfer.obsidianNoteEmbeds", { count: noteEmbeds }),
     });
   }
   return {

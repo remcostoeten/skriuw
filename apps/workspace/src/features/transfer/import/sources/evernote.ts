@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { MarkdownTree } from "@/features/transfer/import/parsing/tree";
 import { imageFileExtension, sanitizeFileName } from "@/features/transfer/export/entries";
 import {
@@ -124,7 +125,7 @@ function parse(tree: MarkdownTree): ImportBundle {
     if (blocks.length === 0) {
       warnings.push({
         path: file.relativePath,
-        message: "No notes found in this Evernote export",
+        message: t("transfer.evernoteNoNotes"),
       });
       continue;
     }
@@ -167,12 +168,12 @@ function parse(tree: MarkdownTree): ImportBundle {
   }
   if (mediaCount > 0) {
     warnings.push({
-      message: `${mediaCount} attachment${mediaCount === 1 ? "" : "s"} became "(attachment)" placeholders because only images are imported from Evernote`,
+      message: t("transfer.evernoteAttachments", { count: mediaCount }),
     });
   }
   if (encryptedCount > 0) {
     warnings.push({
-      message: `${encryptedCount} encrypted block${encryptedCount === 1 ? "" : "s"} could not be imported`,
+      message: t("transfer.evernoteEncrypted", { count: encryptedCount }),
       severity: "error",
     });
   }

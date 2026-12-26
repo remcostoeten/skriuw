@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { MarkdownTree, MarkdownTreeFile } from "@/features/transfer/import/parsing/tree";
 import { imageFileExtension, sanitizeFileName } from "@/features/transfer/export/entries";
 import {
@@ -127,10 +128,6 @@ function withoutTitleLine(markdown: string, title: string): string {
     : markdown;
 }
 
-function count(total: number, noun: string): string {
-  return `${total} ${noun}${total === 1 ? "" : "s"}`;
-}
-
 function parse(tree: MarkdownTree): ImportBundle {
   const notes: ImportedNote[] = [];
   const warnings: ImportWarning[] = [];
@@ -145,7 +142,7 @@ function parse(tree: MarkdownTree): ImportBundle {
     if (!page) {
       warnings.push({
         path: file.relativePath,
-        message: "Skipped a web page file that OneNote did not write",
+        message: t("transfer.oneNoteSkippedPage"),
       });
       continue;
     }
@@ -189,7 +186,7 @@ function parse(tree: MarkdownTree): ImportBundle {
   }
   if (missingImages > 0) {
     warnings.push({
-      message: `${count(missingImages, "picture")} could not be read and became "(attachment)" placeholders`,
+      message: t("transfer.oneNotePictures", { count: missingImages }),
     });
   }
   const notePaths = notes.map((note) => note.relativePath);

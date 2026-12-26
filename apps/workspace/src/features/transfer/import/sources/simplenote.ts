@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import type { MarkdownTree } from "@/features/transfer/import/parsing/tree";
 import { sanitizeFileName } from "@/features/transfer/export/entries";
 import type {
@@ -58,7 +59,7 @@ function parse(tree: MarkdownTree): ImportBundle {
       sourceLabel: simplenoteSource.label,
       directories: [],
       notes,
-      warnings: [{ message: "notes.json could not be parsed as a Simplenote export" }],
+      warnings: [{ message: t("transfer.simplenoteUnparsed") }],
     };
   }
   const taken = new Set<string>();
@@ -85,7 +86,7 @@ function parse(tree: MarkdownTree): ImportBundle {
   const trashed = data.trashedNotes?.length ?? 0;
   if (trashed > 0) {
     warnings.push({
-      message: `Skipped ${trashed} trashed Simplenote note${trashed === 1 ? "" : "s"}`,
+      message: t("transfer.simplenoteTrashed", { count: trashed }),
     });
   }
   return {

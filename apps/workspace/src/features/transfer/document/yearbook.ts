@@ -1,3 +1,4 @@
+import { t } from "@/shared/i18n/translate";
 import {
   formatLongDate,
   formatMonthTitle,
@@ -155,10 +156,9 @@ export async function exportJournalYear(
 ): Promise<void> {
   const state = store.getState();
   const { days, locked } = planYearbook(state, year);
-  const skipped =
-    locked > 0 ? ` ${locked} locked ${locked === 1 ? "entry was" : "entries were"} left out.` : "";
+  const skipped = locked > 0 ? ` ${t("transfer.lockedEntriesLeftOut", { count: locked })}` : "";
   if (days.length === 0) {
-    showToast({ message: `There is nothing to export for ${year}.${skipped}` });
+    showToast({ message: `${t("transfer.nothingToExport", { year })}${skipped}` });
     return;
   }
   try {
@@ -166,6 +166,6 @@ export async function exportJournalYear(
     await writeExport(`Journal ${year}`, blocks, format);
     if (skipped) showToast({ message: skipped.trim() });
   } catch (error) {
-    reportFailure("Year book export failed", error);
+    reportFailure(t("transfer.yearbookFailed"), error);
   }
 }
