@@ -165,6 +165,7 @@ function ReferenceDetailRow({ store, entry }: DetailRowProps) {
                 : "border border-dashed border-muted-foreground/50",
             )}
             style={entry.color ? { backgroundColor: entry.color } : undefined}
+            data-color-sample
           />
         </button>
         {renaming ? (

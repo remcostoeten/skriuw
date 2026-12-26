@@ -242,6 +242,7 @@ The desktop app around the editor: first run, encrypted sync, the command palett
 - **Command palette**: every action is reachable from one keyboard surface.
 - **Rebindable shortcuts**: Settings → Shortcuts rebinds or removes any shortcut and narrows when it fires: the screens it works on and whether it fires while typing. Each row shows its condition and marks keys it shares with other shortcuts, as a conflict when both would fire or as shared when they never fire together (another screen, or a drawing tool that takes the key while drawing). A conflict can be resolved in place with Replace, Swap or Assign anyway, and Go to and Back move between the shortcuts involved. Filters show changed, conflicting, shared and unbound shortcuts, and Find by keys lists every shortcut on a combination, including sequences that start with it. See [ADR-0077](adr/0077-shortcut-conditions-and-usage.md).
 - **Zoom and fullscreen**: standard desktop chrome controls, plus a quit shortcut.
+- **High contrast**: a High contrast theme in Settings → Appearance uses black, white and saturated accents, and every text colour on every surface is at least 4.5:1. When the operating system forces its own colours, selected and checked controls get an outline and colour samples keep their colour.
 - **Quit shortcut**: Ctrl+Shift+Q by default. Settings can switch it off or rebind it to any two or three key chord that holds Ctrl or Cmd, such as Ctrl+Q or Ctrl+Shift+W. Quit always wins a collision: no other action can take its keys, and an action already on them stays unbound until one of the two is rebound. Settings → Shortcuts → Quit offers Ctrl+Q, Ctrl+W (takes Close tab's keys) and Ctrl+Shift+Q as one-click presets.
 - **Hold to quit**: off by default. Holding Q for 2 seconds quits; the key can be rebound. A plain key is ignored while typing. The hold key cannot share keys with any other shortcut, in either direction.
 - **Animated icons**: every icon is a Fluent Regular glyph shared by desktop and mobile. 28 of them play a short motion on hover (desktop) or press (mobile) and always settle back on the exact static glyph. A settings toggle keeps them static. See [ADR-0049](adr/0049-shared-icon-system.md).
@@ -314,7 +315,7 @@ No store build exists on either platform, and iOS has never been launched anywhe
 | Share to Skriuw | ✗ | ✓ | Android only |
 | Home-screen quick actions, system theme, safe areas | ✗ | ✓ | ✓ |
 | Hardware back gesture | ✗ | ✓ | ✓ |
-| All nine themes | ✓ | ✓ | ✓ |
+| Every built-in theme | ✓ | ✓ | ✓ |
 | Git version history | ✓ | ✗ | ✗ |
 | Local AI via Ollama | ✓ | ✗ | ✗ |
 | Remote AI writing actions | ✓ | ✓ | ✗ |

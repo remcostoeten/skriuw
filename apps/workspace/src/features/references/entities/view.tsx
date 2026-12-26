@@ -820,6 +820,7 @@ function EntityListRow({
               }}
             >
               <span
+                data-color-sample
                 className={cn(rowSwatchClass, "mt-px")}
                 style={{ background: row.color ?? "transparent" }}
                 data-empty={row.color === null ? "" : undefined}
@@ -912,6 +913,7 @@ function UsageBar({ share, color }: UsageBarProps) {
     >
       <span
         className="block h-full rounded-full transition-[width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+        data-color-sample
         style={{
           width: `${Math.round(Math.max(share, share > 0 ? 0.12 : 0) * 100)}%`,
           background: color ?? "hsl(var(--foreground) / 0.3)",
@@ -1051,6 +1053,7 @@ function EntityDetailPane({
 
       <div className="mt-3 flex items-start gap-3.5">
         <span
+          data-color-sample
           className={heroSwatchClass}
           style={{ background: row.color ?? "transparent" }}
           data-empty={row.color === null ? "" : undefined}
@@ -1206,6 +1209,7 @@ function EntityDetailPane({
                   onClick={() => onOpenRelated(entry)}
                 >
                   <span
+                    data-color-sample
                     className={chipSwatchClass}
                     style={{ background: entry.color ?? "transparent" }}
                     data-empty={entry.color === null ? "" : undefined}
@@ -1409,6 +1413,7 @@ function MergePanel({ kind, source, targets, onMerge, onCancel }: MergePanelProp
                   onClick={() => setChosenId(target.id)}
                 >
                   <span
+                    data-color-sample
                     className={rowSwatchClass}
                     style={{ background: target.color ?? "transparent" }}
                     data-empty={target.color === null ? "" : undefined}
@@ -1618,6 +1623,7 @@ function TagFormFields({
     <>
       <motion.div className="flex items-center gap-2.5" variants={rowVariants}>
         <span
+          data-color-sample
           className={rowSwatchClass}
           style={{ background: color ?? "transparent" }}
           data-empty={color === null ? "" : undefined}
@@ -1678,6 +1684,7 @@ function PersonFormFields({
     <>
       <motion.div className="flex items-start gap-3" variants={rowVariants}>
         <span
+          data-color-sample
           className={cn(swatchBaseClass, "h-9 w-9 text-[12px]")}
           style={{ background: color ?? "transparent" }}
           data-empty={color === null ? "" : undefined}

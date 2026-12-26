@@ -55,6 +55,7 @@ export const settingsToggleInput = cn(
   "after:transition-[transform,width,background-color] after:duration-200 after:ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:after:transition-[background-color]",
   "active:after:w-[17px] checked:after:translate-x-3.5 checked:after:bg-accent-ink-foreground checked:active:after:translate-x-[11px]",
   "disabled:cursor-default disabled:opacity-50 disabled:active:after:w-3.5 disabled:checked:active:after:translate-x-3.5",
+  "forced-colors:size-4 forced-colors:appearance-auto forced-colors:after:hidden",
 );
 
 export const settingsSegmentGroup =

@@ -1,0 +1,67 @@
+/*
+  In forced colors the system palette replaces every background and shadow, so
+  state that is only a fill has to be drawn as an outline, and colour samples
+  have to opt out.
+*/
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: -2px;
+  }
+
+  input:is([type="checkbox"], [type="radio"]):focus-visible {
+    outline-offset: 2px;
+  }
+
+  /* The text caret already marks focus inside an editing surface. */
+  .ProseMirror:focus-visible,
+  .cm-content:focus-visible {
+    outline: none !important;
+  }
+
+  :is(
+    [role="option"][aria-selected="true"],
+    [role="option"][data-active="true"],
+    [role="treeitem"][aria-selected="true"],
+    [role="tab"][aria-selected="true"],
+    [role="radio"][aria-checked="true"],
+    [role="switch"][aria-checked="true"],
+    [role="menuitemradio"][aria-checked="true"],
+    [role="menuitemcheckbox"][aria-checked="true"],
+    [aria-current]:not([aria-current="false"]),
+    button[aria-pressed="true"],
+    .ProseMirror-selectednode
+  ) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .diff-row-added .diff-word {
+    text-decoration: underline;
+  }
+
+  .diff-row-removed .diff-word {
+    text-decoration: line-through;
+  }
+
+  .theme-miniature,
+  .drawing-swatch,
+  .bubble-menu-dot,
+  [data-color-sample],
+  .bg-project-gray,
+  .bg-project-red,
+  .bg-project-orange,
+  .bg-project-amber,
+  .bg-project-green,
+  .bg-project-teal,
+  .bg-project-blue,
+  .bg-project-purple,
+  .bg-project-pink,
+  .bg-mood-great,
+  .bg-mood-good,
+  .bg-mood-neutral,
+  .bg-mood-low,
+  .bg-mood-rough {
+    forced-color-adjust: none;
+  }
+}
