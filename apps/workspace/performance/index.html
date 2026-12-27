@@ -8,6 +8,11 @@
   <body>
     <div id="root"></div>
     <div id="auth-drawer-portal"></div>
+    <!-- react-dom/profiling logs a console.timeStamp per component while a trace records and reads
+         it as soon as its chunk runs, so this must run before every module. -->
+    <script>
+      Object.defineProperty(console, "timeStamp", { value: undefined, configurable: true });
+    </script>
     <script type="module" src="/performance/main.tsx"></script>
   </body>
 </html>
