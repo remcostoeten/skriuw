@@ -341,6 +341,11 @@ async function openDataSettings(session) {
 }
 
 async function createOwnNote(checks, session) {
+  await session.waitFor(
+    'return document.querySelector(\'[role="tree"] [role="treeitem"]\') !== null',
+    "the workspace shell",
+    600,
+  );
   await session.keys([{ hold: KEY.control }, { type: "n" }, { release: KEY.control }]);
   await session.waitFor(
     "return document.querySelector('.ProseMirror > .is-editor-empty') !== null",
