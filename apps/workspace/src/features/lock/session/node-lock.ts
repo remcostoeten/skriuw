@@ -2,7 +2,7 @@ import { commitOperations } from "@/store/commit";
 import { showToast } from "@/shared/ui/toast";
 import { JOURNAL_ROOT_ID } from "@skriuw/renderer-core/journal/constants";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
-import { isNodeLocked } from "../state/model";
+import { isNodeLocked, sealedNoteIds } from "../state/model";
 import { relockNotes } from "./backend";
 import { requestLockDialog } from "./dialog-requests";
 import { t } from "@/shared/i18n/translate";
@@ -40,6 +40,25 @@ export function withUnlockedSession(store: RendererStore, action: () => void): v
     return;
   }
   action();
+}
+
+/**
+ * @name withOpenedNotes
+ * @description Runs a change that rewrites note bodies only once no note is
+ * sealed, asking for the secret first, so locked notes are not left behind.
+ *
+ * @example
+ * withOpenedNotes(store, () => mergeInto(source, targetId));
+ */
+export function withOpenedNotes(store: RendererStore, action: () => void): void {
+  if (sealedNoteIds(store.getState()).length === 0) {
+    action();
+    return;
+  }
+  if (!store.getState().noteLock.unlocked) {
+    showToast({ message: t("lock.unlockToChangeLocked") });
+  }
+  withUnlockedSession(store, action);
 }
 
 export function lockNode(store: RendererStore, id: string): void {

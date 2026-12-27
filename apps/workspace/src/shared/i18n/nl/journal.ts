@@ -176,4 +176,18 @@ export const journal: Translation<typeof english> = {
   titlesPaused: "Dagboektitels gepauzeerd",
   titlesResume:
     "{{message}} Titels gaan verder als je een ander AI-model kiest of de instelling uit- en weer aanzet.",
+  reviewName: "Terugblik",
+  reviewWeekTitle: "Terugblik op de week van {{date}}",
+  reviewMonthTitle: "Terugblik op maand {{month}}",
+  reviewJournal: "Dagboek",
+  reviewMood: "Stemming",
+  reviewCompleted: "Afgerond",
+  reviewStillOpen: "Nog open",
+  reviewNothingWritten: "Niets geschreven.",
+  reviewNoMoods: "Geen stemmingen vastgelegd.",
+  reviewNoTasks: "Geen taken afgerond.",
+  reviewNothingDue: "Niets te laat of gepland.",
+  reviewDue: "deadline {{date}}",
+  reviewNextWeek: "Volgende week",
+  reviewNextMonth: "Volgende maand",
 };

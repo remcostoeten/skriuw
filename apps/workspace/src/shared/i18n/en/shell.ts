@@ -122,4 +122,6 @@ export const shell = {
   resetHint: "This cannot be undone, and the unopenable database cannot be exported first.",
   noteCount: { one: "{{count}} note", other: "{{count}} notes" },
   wordCount: { one: "{{count}} word", other: "{{count}} words" },
+  partLoadFailed: "Part of Skriuw did not load",
+  reload: "Reload",
 } as const;

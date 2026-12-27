@@ -65,6 +65,7 @@ import { UnreadableNote } from "./unreadable-note";
 import { setVimEnabled } from "./vim/plugin";
 import { mountEditorView } from "./view/mount-editor";
 import { useT } from "@/shared/i18n/use-t";
+import { placeholderText } from "./placeholder-text";
 
 function selectAnnotations(state: RendererState) {
   return state.annotations;
@@ -481,7 +482,9 @@ export function NoteEditor({
         style={
           {
             display: unreadable ? "none" : undefined,
-            "--editor-placeholder": cssStringLiteral(editorSettings.editorPlaceholder),
+            "--editor-placeholder": cssStringLiteral(
+              placeholderText(editorSettings.editorPlaceholder),
+            ),
           } as CSSProperties
         }
       />

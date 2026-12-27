@@ -99,3 +99,18 @@ test("merge moves person properties so the old person can be deleted", () => {
   assert.ok(update && update.type === "set_note_property");
   assert.deepEqual(update.property.value.value, [targetId]);
 });
+
+test("merge rewrites an opened locked note that the backlink index no longer lists", () => {
+  const base = fixtureState();
+  const node = base.sourceNodes.get("note-b");
+  assert.ok(node);
+  const state = {
+    ...base,
+    sourceNodes: new Map(base.sourceNodes).set("note-b", { ...node, lockedAt: 1 }),
+    incomingReferences: new Map(),
+  };
+  const noteIds = buildMergeSaveDocuments(state, "tag", "tag-alpha", "tag-beta").map((operation) =>
+    operation.type === "save_document" ? operation.noteId : null,
+  );
+  assert.deepEqual(noteIds, ["note-b"]);
+});

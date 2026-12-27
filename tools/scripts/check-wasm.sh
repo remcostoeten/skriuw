@@ -20,3 +20,4 @@ bun --cwd=apps/workspace run e2e
 node apps/workspace/performance/run.mjs --context wide-1000/50,wide-1000/150 --gate deterministic --output .build/perf/wide-1000.json
 bun --cwd=apps/workspace run build:frontend
 node tools/scripts/check-startup-size.mjs
+bun --cwd=apps/workspace run e2e:browser-screens

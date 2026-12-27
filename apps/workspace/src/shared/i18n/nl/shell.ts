@@ -129,4 +129,6 @@ export const shell: Translation<typeof english> = {
     "Dit kun je niet terugdraaien, en de database die niet opent kan niet eerst worden geëxporteerd.",
   noteCount: { one: "{{count}} notitie", other: "{{count}} notities" },
   wordCount: { one: "{{count}} woord", other: "{{count}} woorden" },
+  partLoadFailed: "Een deel van Skriuw is niet geladen",
+  reload: "Opnieuw laden",
 };

@@ -85,7 +85,7 @@ export function createDefaultDiagram(): DiagramModel {
     nodes: [
       {
         id: "start",
-        label: "Start",
+        label: t("editor.diagramStart"),
         shape: "rounded",
         position: { x: 12, y: 44 },
         fill: null,
@@ -93,7 +93,7 @@ export function createDefaultDiagram(): DiagramModel {
       },
       {
         id: "idea",
-        label: "Draft",
+        label: t("editor.diagramDraft"),
         shape: "rectangle",
         position: { x: 252, y: 44 },
         fill: null,
@@ -101,7 +101,7 @@ export function createDefaultDiagram(): DiagramModel {
       },
       {
         id: "share",
-        label: "Share",
+        label: t("editor.diagramShare"),
         shape: "terminal",
         position: { x: 492, y: 44 },
         fill: null,
@@ -163,16 +163,16 @@ export const diagramTemplates: readonly DiagramTemplate[] = [
       direction: "LR",
       background: null,
       nodes: [
-        templateNode("start", "Start", "terminal", 12, 74),
-        templateNode("choice", "Ready?", "decision", 252, 74),
-        templateNode("ship", "Ship it", "rounded", 492, 20),
-        templateNode("revise", "Revise", "rectangle", 492, 128),
+        templateNode("start", t("editor.diagramStart"), "terminal", 12, 74),
+        templateNode("choice", t("editor.diagramReady"), "decision", 252, 74),
+        templateNode("ship", t("editor.diagramShip"), "rounded", 492, 20),
+        templateNode("revise", t("editor.diagramRevise"), "rectangle", 492, 128),
       ],
       edges: [
         templateEdge("start", "choice"),
-        templateEdge("choice", "ship", { label: "yes" }),
-        templateEdge("choice", "revise", { label: "no" }),
-        templateEdge("revise", "choice", { label: "again", dashed: true }),
+        templateEdge("choice", "ship", { label: t("editor.diagramYes") }),
+        templateEdge("choice", "revise", { label: t("editor.diagramNo") }),
+        templateEdge("revise", "choice", { label: t("editor.diagramAgain"), dashed: true }),
       ],
     }),
   },
@@ -190,10 +190,10 @@ export const diagramTemplates: readonly DiagramTemplate[] = [
       direction: "LR",
       background: null,
       nodes: [
-        templateNode("topic", "Topic", "rounded", 12, 118),
-        templateNode("first", "First idea", "rectangle", 252, 12),
-        templateNode("second", "Second idea", "rectangle", 252, 118),
-        templateNode("third", "Third idea", "rectangle", 252, 224),
+        templateNode("topic", t("editor.diagramTopic"), "rounded", 12, 118),
+        templateNode("first", t("editor.diagramFirstIdea"), "rectangle", 252, 12),
+        templateNode("second", t("editor.diagramSecondIdea"), "rectangle", 252, 118),
+        templateNode("third", t("editor.diagramThirdIdea"), "rectangle", 252, 224),
       ],
       edges: [
         templateEdge("topic", "first"),
@@ -216,15 +216,15 @@ export const diagramTemplates: readonly DiagramTemplate[] = [
       direction: "LR",
       background: null,
       nodes: [
-        templateNode("kickoff", "Kickoff", "terminal", 12, 44),
-        templateNode("design", "Design", "rectangle", 252, 44),
-        templateNode("build", "Build", "rectangle", 492, 44),
-        templateNode("launch", "Launch", "terminal", 732, 44),
+        templateNode("kickoff", t("editor.diagramKickoff"), "terminal", 12, 44),
+        templateNode("design", t("editor.diagramDesign"), "rectangle", 252, 44),
+        templateNode("build", t("editor.diagramBuild"), "rectangle", 492, 44),
+        templateNode("launch", t("editor.diagramLaunch"), "terminal", 732, 44),
       ],
       edges: [
-        templateEdge("kickoff", "design", { label: "week 1" }),
-        templateEdge("design", "build", { label: "week 2" }),
-        templateEdge("build", "launch", { label: "week 4" }),
+        templateEdge("kickoff", "design", { label: t("editor.diagramWeek", { week: 1 }) }),
+        templateEdge("design", "build", { label: t("editor.diagramWeek", { week: 2 }) }),
+        templateEdge("build", "launch", { label: t("editor.diagramWeek", { week: 4 }) }),
       ],
     }),
   },
@@ -565,7 +565,7 @@ export function addDiagramStep(
   }
   model.nodes.push({
     id,
-    label: "New step",
+    label: t("editor.diagramNewStep"),
     shape: "rectangle",
     position,
     fill: null,

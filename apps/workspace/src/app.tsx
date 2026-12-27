@@ -23,18 +23,10 @@ import { NoteBreadcrumbs, NoteNavigationButtons, WindowControls } from "@/shell/
 import { toolbarIconButtonClass } from "@/shared/ui/toolbar-button";
 import { openEditorSearch } from "@/features/editor/search-controller";
 import { MetadataPanel } from "@/features/note-chrome/metadata-panel";
-import { SettingsDialog } from "@/features/settings-dialog/settings-dialog";
 
 import { ShortcutHelpOverlay } from "@/commands/shortcut-help-overlay";
-import { TrashView } from "@/features/trash/trash-view";
-import { activateReference, EntityView } from "@/features/references/shell";
-import { TasksView } from "@/features/tasks/tasks-view";
-import { DatabaseView } from "@/features/database/database-view";
-import { MediaLibraryView } from "@/features/media/media-library-view";
-import { HistoryView } from "@/features/history/history-view";
+import { activateReference } from "@/features/references/shell";
 import { JournalView } from "@/features/journal/journal-view";
-import { CalendarView } from "@/features/calendar/calendar-view";
-import { CalendarSidebar } from "@/features/calendar/calendar-sidebar";
 import { canonicalCalendarHash } from "@skriuw/renderer-core/calendar/route";
 import { todayKey } from "@skriuw/renderer-core/journal/dates";
 import { calendarLastView, showsCalendar } from "@/features/settings/settings-model";
@@ -68,6 +60,16 @@ import {
   RemoteSourceRefresher,
   ModelSwitcherHost,
   PromptPlaygroundView,
+  CalendarSidebar,
+  CalendarView,
+  DatabaseView,
+  EntityView,
+  HistoryView,
+  MediaLibraryView,
+  OnScreenKeyboard,
+  SettingsDialog,
+  TasksView,
+  TrashView,
 } from "@/app/lazy-surfaces";
 import { AppProviders } from "@/app/providers";
 import { useSignIn } from "@/app/use-sign-in";
@@ -85,7 +87,6 @@ import {
   writeFocusMode,
 } from "@/shell/focus-mode";
 import { FirstRunPath } from "@/features/onboarding/first-run-path";
-import { OnScreenKeyboard } from "@/features/on-screen-keyboard/on-screen-keyboard";
 import { readKeyboardOpen, writeKeyboardOpen } from "@/features/on-screen-keyboard/preferences";
 import {
   InstallBanner,

@@ -1,5 +1,6 @@
 import type { NodePlacement, WorkspaceOperation } from "@skriuw/renderer-core/contracts/workspace";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
+import { t } from "@/shared/i18n/translate";
 import { commitOperations } from "@/store/commit";
 
 function reportRejection(action: string) {
@@ -63,7 +64,7 @@ export function createFolder(store: RendererStore, parentId: string | null): voi
     {
       type: "create_folder",
       id,
-      title: "New folder",
+      title: t("sidebar.newFolder"),
       placement: { parentId, position: { type: "last" } },
       at: Date.now(),
     },

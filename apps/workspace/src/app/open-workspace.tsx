@@ -3,13 +3,13 @@ import { StrictMode } from "react";
 import type { Root } from "react-dom/client";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { App } from "@/app";
+import { preloadRouteSurfaces } from "@/app/lazy-surfaces";
 import { listenForExpiredSession } from "@/app/auth-startup";
 import { announcePersistenceRisk } from "@/app/browser-startup";
 import { listenForHistory } from "@/app/history-startup";
 import { listenForSyncChanges } from "@/app/sync-startup";
 import { bindDesktopWindowClose, bindUiPersistence } from "@/app/ui-persistence";
 import { loadWorkspaceStore } from "@/app/workspace-bootstrap";
-import { bindAgentBridge } from "@/features/agents/bridge";
 import { currentSessionToken } from "@/features/auth/session";
 import {
   applyLaunchCapture,
@@ -23,6 +23,7 @@ import { seedStarterWorkspace } from "@/features/onboarding/seed";
 import { rendersRawEditor } from "@/features/editor/editor-mode";
 import { isReadableDocument } from "@/features/editor/schema";
 import { preloadRawMarkdownEditor } from "@/features/editor/raw-markdown-editor-loader";
+import { resolveAppRoute } from "@skriuw/renderer-core/route/app-route";
 import { bindSettingsToRoot } from "@/features/settings/apply-settings";
 import { bindLanguage } from "@/features/settings/bind-language";
 import { projectSettings } from "@/features/settings/settings-model";
@@ -149,6 +150,7 @@ export async function openWorkspace(root: Root): Promise<() => Promise<void>> {
     if (firstRenderShowsRawEditor(store.getState())) {
       await preloadRawMarkdownEditor();
     }
+    await preloadRouteSurfaces(resolveAppRoute(window.location.hash));
     root.render(
       <StrictMode>
         <App store={store} />
@@ -163,12 +165,13 @@ export async function openWorkspace(root: Root): Promise<() => Promise<void>> {
           unlistenQuickAdd = unlisten;
         })
         .catch((error) => console.error("quick add could not attach", error));
+      import("@/features/agents/bridge")
+        .then((module) => module.bindAgentBridge(store))
+        .then((unbind) => {
+          unbindAgentBridge = unbind;
+        })
+        .catch((error: unknown) => console.error("agent access could not attach", error));
     }
-    bindAgentBridge(store)
-      .then((unbind) => {
-        unbindAgentBridge = unbind;
-      })
-      .catch((error: unknown) => console.error("agent access could not attach", error));
     return async () => {
       window.removeEventListener("pagehide", teardownSession);
       await flushPendingWork();
