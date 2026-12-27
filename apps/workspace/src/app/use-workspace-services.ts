@@ -1,5 +1,10 @@
 import { useEffect } from "react";
-import { loadPromptPlayground, loadSignInDrawer, warmEditorRenderers } from "@/app/lazy-surfaces";
+import {
+  loadPromptPlayground,
+  loadSignInDrawer,
+  warmDeferredSurfaces,
+  warmEditorRenderers,
+} from "@/app/lazy-surfaces";
 import { registerAiSettings, setAiRunGuard } from "@/features/ai/settings";
 import { setCalendarDraftOpener } from "@/features/ai/calendar-handoff";
 import { warnOverSpendLimit } from "@/features/ai/spend-limit";
@@ -24,7 +29,7 @@ type Options = {
 /**
  * Starts the feature services the mounted workspace keeps running: entity back
  * navigation, search index upkeep, the title-bar maximize gesture, the AI
- * settings entry point and route gate, and warming lazy surfaces and editor
+ * settings entry point and route gate, warming deferred surfaces and editor
  * renderers, and the one update check per launch.
  */
 export function useWorkspaceServices({
@@ -37,6 +42,7 @@ export function useWorkspaceServices({
   useEffect(() => installBackNavigation(store), [store]);
   useEffect(() => scheduleSearchIndexReconciliation(), []);
   useEffect(() => warmEditorRenderers(), []);
+  useEffect(() => warmDeferredSurfaces(), []);
   useTitleBarDoubleClickMaximize();
   // Warm the sign-in chunk as soon as either trigger surface opens, so the
   // drawer appears instantly on click instead of waiting on a lazy import.

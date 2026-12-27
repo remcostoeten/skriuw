@@ -48,6 +48,7 @@ export default defineConfig({
               test: /[\\/](react|react-dom|scheduler)[\\/]|[\\/]packages[\\/]renderer-core[\\/]/,
               priority: 100,
             },
+            { name: "shell", tags: ["$initial"], priority: 1 },
           ],
         },
       },
