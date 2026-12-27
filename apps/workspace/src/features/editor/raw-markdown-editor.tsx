@@ -68,6 +68,7 @@ import { isReadableDocument } from "./schema/stored-document";
 import { keepUnsavedDraft } from "./document/unsaved-drafts";
 import { t as translate } from "@/shared/i18n/translate";
 import { useT } from "@/shared/i18n/use-t";
+import { placeholderText } from "./placeholder-text";
 
 const SAVE_DEBOUNCE_MS = 500;
 const WORD_COUNT_DEBOUNCE_MS = 250;
@@ -129,6 +130,7 @@ export function RawMarkdownEditor({ store, selectNoteId }: Props) {
   const vimCursor = useRendererSelector(store, selectVimCursorStyle);
   const vimCursorBlink = useRendererSelector(store, selectVimCursorBlink);
   const editorPlaceholder = useRendererSelector(store, selectEditorPlaceholder);
+  const shownPlaceholder = placeholderText(editorPlaceholder);
   const selectRecord = useMemo(
     () =>
       (state: RendererState): DocumentRecord | undefined => {
@@ -368,7 +370,7 @@ export function RawMarkdownEditor({ store, selectNoteId }: Props) {
             lineNumbersExtension(store.getState().settings.showLineNumbers === true),
           ),
           placeholderCompartmentRef.current.of(
-            placeholder(store.getState().settings.editorPlaceholder),
+            placeholder(placeholderText(store.getState().settings.editorPlaceholder)),
           ),
           sourceTypewriterScrolling(
             () => usesTypewriterScrolling(store.getState().settings),
@@ -439,9 +441,9 @@ export function RawMarkdownEditor({ store, selectNoteId }: Props) {
 
   useEffect(() => {
     viewRef.current?.dispatch({
-      effects: placeholderCompartmentRef.current.reconfigure(placeholder(editorPlaceholder)),
+      effects: placeholderCompartmentRef.current.reconfigure(placeholder(shownPlaceholder)),
     });
-  }, [editorPlaceholder, contentHost]);
+  }, [shownPlaceholder, contentHost]);
 
   useEffect(() => {
     const view = viewRef.current;

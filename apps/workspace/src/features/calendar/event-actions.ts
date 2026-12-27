@@ -349,11 +349,12 @@ export async function deleteOccurrence(
 
 export async function copyOccurrenceDetails(occurrence: EventOccurrence): Promise<void> {
   const zone = deviceZone();
-  const title = occurrence.title || "Untitled event";
+  const title = occurrence.title || t("calendar.untitledEvent");
   const [first, last] = occurrenceDays(occurrence, zone);
   let when: string;
   if (occurrence.start.kind === "date") {
-    when = first === last ? `${first} (All day)` : `${first} – ${last} (All day)`;
+    const days = first === last ? first : `${first} – ${last}`;
+    when = `${days} (${t("calendar.allDay")})`;
   } else {
     const start = new Date(occurrence.startUtc);
     const end = new Date(occurrence.endUtc);

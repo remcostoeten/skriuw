@@ -62,7 +62,7 @@ function momentLabel({ day, time }: Moment, locale?: string): string {
 }
 
 function eventLabel(title: string, moment: Moment): string {
-  return `${title.trim() || "Untitled event"} · ${momentLabel(moment)}`;
+  return `${title.trim() || t("calendar.untitledEvent")} · ${momentLabel(moment)}`;
 }
 
 function occurrenceMoment(occurrence: EventOccurrence): Moment {

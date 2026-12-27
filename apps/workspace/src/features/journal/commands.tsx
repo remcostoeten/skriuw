@@ -29,6 +29,7 @@ import {
   type JournalViewMode,
 } from "./view-mode";
 import { t } from "@/shared/i18n/translate";
+import { reviewWording } from "./text";
 
 const onJournalRoute = onRoute("journal");
 
@@ -51,10 +52,11 @@ async function createReview(store: RendererStore, period: ReviewPeriod): Promise
     today: todayKey(),
     entries: selectJournalEntries(state),
     tasks: [...state.tasks.values()],
+    wording: reviewWording(),
   });
   const template = {
     id: "review",
-    name: "Review",
+    name: t("journal.reviewName"),
     description: "",
     propertyTemplateId: null,
     buildMarkdown: () => markdown,

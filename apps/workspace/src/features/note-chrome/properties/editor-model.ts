@@ -12,21 +12,6 @@ import { t } from "@/shared/i18n/translate";
 
 type NotePropertyType = NotePropertyValue["type"];
 
-const DEFAULT_PROPERTY_NAMES: Readonly<Record<NotePropertyType, string>> = {
-  text: "Text",
-  number: "Number",
-  date: "Date",
-  select: "Select",
-  "multi-select": "Multi-select",
-  person: "Person",
-  url: "URL",
-  checkbox: "Checkbox",
-  rating: "Rating",
-  location: "Location",
-  email: "Email",
-  phone: "Phone",
-};
-
 export const PROPERTY_TYPE_LABELS: Readonly<Record<NotePropertyType, string>> = {
   get text() {
     return t("noteChrome.typeText");
@@ -109,7 +94,7 @@ export function addPropertyOperations(
     noteId,
     type,
     createId,
-    name.trim() || DEFAULT_PROPERTY_NAMES[type],
+    name.trim() || PROPERTY_TYPE_LABELS[type],
     properties.length,
   );
   return [{ type: "set_note_property", property, at }];

@@ -6,22 +6,56 @@
 import type { WorkspaceTask } from "../contracts/workspace";
 import { dateKeyOf, parseDateKey, shiftDay, weekStart, type DateKey } from "./dates";
 import type { JournalEntry } from "./entries";
-import { MOOD_LABELS, MOOD_LEVELS } from "./moods";
+import { MOOD_LABELS, MOOD_LEVELS, type MoodLevel } from "./moods";
 
 export type ReviewPeriod = "week" | "month";
+
+export type ReviewWording = {
+  locale: string;
+  title: (period: ReviewPeriod, from: DateKey) => string;
+  journal: string;
+  entries: (count: number) => string;
+  words: (count: number) => string;
+  mood: string;
+  moodName: (level: MoodLevel) => string;
+  days: (count: number) => string;
+  completed: string;
+  stillOpen: string;
+  nothingWritten: string;
+  noMoods: string;
+  noTasks: string;
+  nothingDue: string;
+  due: (date: DateKey) => string;
+  next: (period: ReviewPeriod) => string;
+};
+
+const ENGLISH_REVIEW_WORDING: ReviewWording = {
+  locale: "en",
+  title: (period, from) =>
+    period === "week" ? `Week of ${from} review` : `Month ${from.slice(0, 7)} review`,
+  journal: "Journal",
+  entries: (count) => counted(count, "entry", "entries"),
+  words: (count) => counted(count, "word"),
+  mood: "Mood",
+  moodName: (level) => MOOD_LABELS[level],
+  days: (count) => counted(count, "day"),
+  completed: "Completed",
+  stillOpen: "Still open",
+  nothingWritten: "Nothing written.",
+  noMoods: "No moods logged.",
+  noTasks: "No tasks completed.",
+  nothingDue: "Nothing overdue or due.",
+  due: (date) => `due ${date}`,
+  next: (period) => `Next ${period}`,
+};
 
 type ReviewInput = {
   period: ReviewPeriod;
   today: DateKey;
   entries: readonly JournalEntry[];
   tasks: readonly WorkspaceTask[];
+  wording?: ReviewWording;
 };
-
-const dayLabel = new Intl.DateTimeFormat("en", {
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-});
 
 function periodStart(period: ReviewPeriod, today: DateKey): DateKey {
   return period === "week" ? weekStart(today) : `${today.slice(0, 7)}-01`;
@@ -49,7 +83,18 @@ function list(lines: readonly string[], empty: string): string {
  * @example
  * const markdown = buildReviewMarkdown({ period: "week", today, entries, tasks });
  */
-export function buildReviewMarkdown({ period, today, entries, tasks }: ReviewInput): string {
+export function buildReviewMarkdown({
+  period,
+  today,
+  entries,
+  tasks,
+  wording = ENGLISH_REVIEW_WORDING,
+}: ReviewInput): string {
+  const dayLabel = new Intl.DateTimeFormat(wording.locale, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
   const from = periodStart(period, today);
   const to = periodEnd(period, from);
   const inPeriod = entries
@@ -68,44 +113,43 @@ export function buildReviewMarkdown({ period, today, entries, tasks }: ReviewInp
   const open = tasks.filter(
     (task) => task.status !== "done" && task.dueDate !== null && task.dueDate <= to,
   );
-  const title = period === "week" ? `Week of ${from}` : `Month ${from.slice(0, 7)}`;
 
-  return `# ${title} review
+  return `# ${wording.title(period, from)}
 
-## Journal
+## ${wording.journal}
 
-${counted(inPeriod.length, "entry", "entries")}, ${counted(words, "word")}.
+${wording.entries(inPeriod.length)}, ${wording.words(words)}.
 
 ${list(
   inPeriod.map((entry) => {
-    const mood = entry.mood ? ` (${MOOD_LABELS[entry.mood].toLowerCase()})` : "";
+    const mood = entry.mood ? ` (${wording.moodName(entry.mood).toLowerCase()})` : "";
     return `- ${dayLabel.format(parseDateKey(entry.dateKey))}: ${entry.title}${mood}`;
   }),
-  "Nothing written.",
+  wording.nothingWritten,
 )}
 
-## Mood
+## ${wording.mood}
 
 ${list(
-  moods.map((mood) => `- ${MOOD_LABELS[mood.level]}: ${counted(mood.days, "day")}`),
-  "No moods logged.",
+  moods.map((mood) => `- ${wording.moodName(mood.level)}: ${wording.days(mood.days)}`),
+  wording.noMoods,
 )}
 
-## Completed
+## ${wording.completed}
 
 ${list(
   completed.map((task) => `- ${task.title}`),
-  "No tasks completed.",
+  wording.noTasks,
 )}
 
-## Still open
+## ${wording.stillOpen}
 
 ${list(
-  open.map((task) => `- ${task.title} (due ${task.dueDate})`),
-  "Nothing overdue or due.",
+  open.map((task) => `- ${task.title} (${wording.due(task.dueDate ?? from)})`),
+  wording.nothingDue,
 )}
 
-## Next ${period}
+## ${wording.next(period)}
 
 - 
 `;

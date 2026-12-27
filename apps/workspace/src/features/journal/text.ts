@@ -11,6 +11,7 @@ import {
 } from "@skriuw/renderer-core/journal/dates";
 import { dominantMood, type MoodTrend } from "@skriuw/renderer-core/journal/mood-trend";
 import type { MoodLevel } from "@skriuw/renderer-core/journal/moods";
+import type { ReviewWording } from "@skriuw/renderer-core/journal/review";
 import { formatLocale, localDateFormat } from "@/shared/i18n/format";
 import { t } from "@/shared/i18n/translate";
 
@@ -95,6 +96,31 @@ export function dayCount(total: number): string {
 
 export function wordCountText(total: number): string {
   return t("journal.wordCount", { count: total, total: formatTotal(total) });
+}
+
+export function reviewWording(): ReviewWording {
+  return {
+    locale: formatLocale("en") ?? "en",
+    title: (period, from) =>
+      period === "week"
+        ? t("journal.reviewWeekTitle", { date: from })
+        : t("journal.reviewMonthTitle", { month: from.slice(0, 7) }),
+    journal: t("journal.reviewJournal"),
+    entries: entryCount,
+    words: wordCountText,
+    mood: t("journal.reviewMood"),
+    moodName: moodLabel,
+    days: dayCount,
+    completed: t("journal.reviewCompleted"),
+    stillOpen: t("journal.reviewStillOpen"),
+    nothingWritten: t("journal.reviewNothingWritten"),
+    noMoods: t("journal.reviewNoMoods"),
+    noTasks: t("journal.reviewNoTasks"),
+    nothingDue: t("journal.reviewNothingDue"),
+    due: (date) => t("journal.reviewDue", { date }),
+    next: (period) =>
+      period === "week" ? t("journal.reviewNextWeek") : t("journal.reviewNextMonth"),
+  };
 }
 
 export function dateProblemText(problem: JournalDateProblem): string {

@@ -170,4 +170,18 @@ export const journal = {
   titlesPaused: "Journal titles paused",
   titlesResume:
     "{{message}} Titles resume when you choose another AI model or switch the setting off and on.",
+  reviewName: "Review",
+  reviewWeekTitle: "Week of {{date}} review",
+  reviewMonthTitle: "Month {{month}} review",
+  reviewJournal: "Journal",
+  reviewMood: "Mood",
+  reviewCompleted: "Completed",
+  reviewStillOpen: "Still open",
+  reviewNothingWritten: "Nothing written.",
+  reviewNoMoods: "No moods logged.",
+  reviewNoTasks: "No tasks completed.",
+  reviewNothingDue: "Nothing overdue or due.",
+  reviewDue: "due {{date}}",
+  reviewNextWeek: "Next week",
+  reviewNextMonth: "Next month",
 } as const;
