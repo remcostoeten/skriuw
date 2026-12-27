@@ -1,12 +1,29 @@
 import { createElement, useEffect, useSyncExternalStore, type ComponentType } from "react";
+import { t } from "@/shared/i18n/translate";
+import { showToast } from "@/shared/ui/toast";
+
+let dismissLoadFailure: (() => void) | null = null;
+
+function reportLoadFailure(error: Error): void {
+  console.error("deferred surface failed to load", error);
+  dismissLoadFailure?.();
+  dismissLoadFailure = showToast({
+    message: t("shell.partLoadFailed"),
+    action: {
+      label: t("shell.reload"),
+      run: () => window.location.reload(),
+      undoShortcut: false,
+    },
+  });
+}
 
 /**
  * @name deferComponent
  * @description Keeps a component's code out of the startup bundle. Call
  * `preload` before the first render when the first screen shows it, and right
  * after the first commit otherwise. It renders synchronously once loaded and
- * renders nothing until then. A failed load is logged and tried again on the
- * next mount.
+ * renders nothing until then. A failed load shows a message with a reload
+ * action and is tried again on the next mount.
  *
  * @example
  * const TrashView = deferComponent(async () => (await import("./trash-view")).TrashView);
@@ -25,7 +42,7 @@ export function deferComponent<Props extends object>(load: () => Promise<Compone
       },
       (error: Error) => {
         loading = null;
-        console.error("deferred surface failed to load", error);
+        reportLoadFailure(error);
       },
     );
     return loading;

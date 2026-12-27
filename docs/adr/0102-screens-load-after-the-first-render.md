@@ -37,8 +37,9 @@ they share with the shell into dozens of small startup files.
 
 - Navigating to one of these screens between the first commit and the end of its
   load shows an empty area until the load finishes. Nothing is loaded on demand.
-- A chunk that fails to load leaves its screen empty and is logged. The next
-  visit tries again, although a browser may keep the failed result until reload.
+- A chunk that fails to load leaves its screen empty, is logged and shows a
+  message with a reload action. The next visit tries again, although a browser
+  may keep the failed result until reload.
 - In the browser these chunks are precached best effort, not as files the
   install requires. A dropped request there leaves that screen unavailable
   offline until it loads once online.
