@@ -7,6 +7,7 @@ import {
   serializeProductMarkdown,
   parseStoredDocument,
 } from "@/features/editor/schema";
+import { isNodeLocked, isNoteSealed } from "@/features/lock/lock";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
 import type { EntityKind } from "../entities/manager-model";
 import { projectReferencingNotes } from "../references/panel-model";
@@ -105,6 +106,15 @@ function personPropertyRewrites(
   return operations;
 }
 
+/** Locked notes drop out of the backlink index, so their opened bodies are always checked. */
+function candidateNoteIds(state: RendererState, kind: EntityKind, sourceId: string): Set<string> {
+  const ids = new Set(projectReferencingNotes(state, kind, sourceId).map((entry) => entry.noteId));
+  for (const noteId of state.documents.keys()) {
+    if (isNodeLocked(state, noteId) && !isNoteSealed(state, noteId)) ids.add(noteId);
+  }
+  return ids;
+}
+
 export function buildMergeSaveDocuments(
   state: RendererState,
   kind: EntityKind,
@@ -117,8 +127,8 @@ export function buildMergeSaveDocuments(
   }
   const operations: WorkspaceOperation[] = [];
   const at = Date.now();
-  for (const backlink of projectReferencingNotes(state, kind, sourceId)) {
-    const record = state.documents.get(backlink.noteId);
+  for (const noteId of candidateNoteIds(state, kind, sourceId)) {
+    const record = state.documents.get(noteId);
     if (!record) {
       continue;
     }
@@ -135,7 +145,7 @@ export function buildMergeSaveDocuments(
     const document = parseStoredDocument(node);
     operations.push({
       type: "save_document",
-      noteId: backlink.noteId,
+      noteId,
       documentJson: node,
       markdown: serializeProductMarkdown(document),
       wordCount: countWords(document),

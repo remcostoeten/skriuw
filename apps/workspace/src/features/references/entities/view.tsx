@@ -36,6 +36,7 @@ import {
   type RelatedEntity,
 } from "./detail-model";
 import { buildMergeSaveDocuments } from "../prosemirror/entity-merge";
+import { withOpenedNotes } from "@/features/lock/lock";
 import { registerEntityCreate } from "./create-controller";
 import { ColorSwatchRow } from "./color-swatch-row";
 import { EntityEventList, useEntityEvents } from "./entity-events";
@@ -578,7 +579,7 @@ export function EntityView({ store, kind }: Props) {
               onToggleMerge={() => setMerging((open) => !open)}
               onCancelMerge={() => setMerging(false)}
               onMerge={(targetId) => {
-                mergeInto(selected, targetId);
+                withOpenedNotes(store, () => mergeInto(selected, targetId));
                 setSelectedId(targetId);
                 setMerging(false);
               }}

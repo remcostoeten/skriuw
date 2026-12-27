@@ -64,4 +64,5 @@ export const lock = {
   unlock: "Unlock",
   changeIntro: "The recovery code from setup keeps working after the change.",
   saving: "Saving…",
+  unlockToChangeLocked: "Unlock your locked notes so this change reaches them too",
 } as const;

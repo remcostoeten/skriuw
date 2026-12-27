@@ -69,4 +69,6 @@ export const lock: Translation<typeof english> = {
   unlock: "Ontgrendelen",
   changeIntro: "De herstelcode van het instellen blijft werken na de wijziging.",
   saving: "Opslaan…",
+  unlockToChangeLocked:
+    "Ontgrendel je vergrendelde notities, zodat de wijziging ook daar wordt doorgevoerd",
 };
