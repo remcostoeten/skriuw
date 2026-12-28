@@ -3,24 +3,21 @@
 import { useState, useSyncExternalStore } from "react";
 import { useAnalytics } from "@spoar/sdk/react";
 import { outlineButton } from "@/components/frame/control";
-
-function subscribe() {
-  return () => undefined;
-}
+import { declineRecording, recordingState, subscribeRecording } from "./recording-consent";
 
 export function RecordingChoice() {
   const analytics = useAnalytics();
-  const granted = useSyncExternalStore(
-    subscribe,
-    () => analytics.consent.status() === "granted",
-    () => false,
+  const state = useSyncExternalStore(
+    subscribeRecording,
+    () => recordingState(analytics),
+    () => "off",
   );
   const [stopped, setStopped] = useState(false);
 
   if (stopped) {
-    return <p role="status">Recording is off in this browser, and so are the page view counts.</p>;
+    return <p role="status">Recording is off in this browser.</p>;
   }
-  if (!granted) return null;
+  if (state !== "on") return null;
 
   return (
     <p>
@@ -28,7 +25,7 @@ export function RecordingChoice() {
         type="button"
         className={outlineButton}
         onClick={() => {
-          analytics.consent.revoke();
+          declineRecording();
           setStopped(true);
         }}
       >

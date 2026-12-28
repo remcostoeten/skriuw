@@ -1,25 +1,25 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useAnalytics } from "@spoar/sdk/react";
 import { outlineButton } from "@/components/frame/control";
-import { canAskToRecord, declineRecording } from "./recording-consent";
-
-function subscribe() {
-  return () => undefined;
-}
+import {
+  allowRecording,
+  declineRecording,
+  recordingState,
+  subscribeRecording,
+} from "./recording-consent";
 
 export function RecordingPrompt() {
   const analytics = useAnalytics();
-  const askable = useSyncExternalStore(
-    subscribe,
-    () => canAskToRecord(analytics),
-    () => false,
+  const state = useSyncExternalStore(
+    subscribeRecording,
+    () => recordingState(analytics),
+    () => "off",
   );
-  const [answered, setAnswered] = useState(false);
 
-  if (!askable || answered) return null;
+  if (state !== "ask") return null;
 
   return (
     <aside
@@ -39,24 +39,10 @@ export function RecordingPrompt() {
         </Link>
       </p>
       <div className="mt-3 flex gap-2">
-        <button
-          type="button"
-          className={outlineButton}
-          onClick={() => {
-            analytics.consent.grant();
-            setAnswered(true);
-          }}
-        >
+        <button type="button" className={outlineButton} onClick={() => allowRecording(analytics)}>
           Allow recording
         </button>
-        <button
-          type="button"
-          className={outlineButton}
-          onClick={() => {
-            declineRecording();
-            setAnswered(true);
-          }}
-        >
+        <button type="button" className={outlineButton} onClick={declineRecording}>
           No thanks
         </button>
       </div>

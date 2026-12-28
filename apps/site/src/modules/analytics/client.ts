@@ -8,6 +8,7 @@ import {
   speedInsights,
 } from "@spoar/sdk/plugins";
 import { replay } from "@spoar/sdk/replay";
+import { recordingDeclined, sendRecording } from "./recording-consent";
 import { z } from "zod";
 import type { DetectedOs } from "@/data/downloads";
 
@@ -55,7 +56,7 @@ export function createSiteAnalytics() {
       outboundLinks(),
       scrollDepth(),
       speedInsights(),
-      replay(),
+      ...(recordingDeclined() ? [] : [replay({ fetch: sendRecording })]),
     ],
   });
 }

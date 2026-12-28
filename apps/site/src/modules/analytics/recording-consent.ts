@@ -2,38 +2,104 @@ import type { useAnalytics } from "@spoar/sdk/react";
 
 export type RecordingClient = Pick<ReturnType<typeof useAnalytics>, "consent" | "isOptedOut">;
 
-const declinedKey = "replay-declined";
+export type RecordingState = "ask" | "on" | "off";
 
-/**
- * @name canAskToRecord
- * @description True while the visitor has not answered and recording could start: no opt-out, no
- * Do Not Track and no Global Privacy Control.
- *
- * @example
- * if (canAskToRecord(analytics)) showPrompt();
- */
-export function canAskToRecord(client: RecordingClient) {
-  if (client.consent.status() !== "unset" || client.isOptedOut()) return false;
-  if (navigator.doNotTrack === "1") return false;
-  if ("globalPrivacyControl" in navigator && navigator.globalPrivacyControl === true) return false;
+const DECLINED_KEY = "replay-declined";
+const listeners = new Set<() => void>();
+let declinedNow = false;
+
+function notify() {
+  for (const listener of listeners) listener();
+}
+
+function store() {
   try {
-    return localStorage.getItem(declinedKey) === null;
+    localStorage.setItem(DECLINED_KEY, "1");
   } catch {
-    return false;
+    return;
   }
 }
 
 /**
- * @name declineRecording
- * @description Remembers a no without `consent.revoke()`, which would also stop visit statistics.
+ * @name recordingDeclined
+ * @description True after a no or a stop in this browser, and wherever storage cannot be read.
  *
  * @example
- * declineRecording();
+ * const plugins = recordingDeclined() ? [] : [replay({ fetch: sendRecording })]
+ */
+export function recordingDeclined() {
+  try {
+    return declinedNow || localStorage.getItem(DECLINED_KEY) !== null;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * @name recordingState
+ * @description Whether to ask the visitor, whether recording is on, or neither.
+ *
+ * @example
+ * if (recordingState(client) === 'ask') showPrompt()
+ */
+export function recordingState(client: RecordingClient): RecordingState {
+  if (client.isOptedOut() || recordingDeclined()) return "off";
+  const status = client.consent.status();
+  if (status === "granted") return "on";
+  if (status === "denied" || navigator.doNotTrack === "1") return "off";
+  if ("globalPrivacyControl" in navigator && navigator.globalPrivacyControl === true) return "off";
+  return "ask";
+}
+
+/**
+ * @name subscribeRecording
+ * @description Calls the listener when the recording choice changes, here or in another tab.
+ *
+ * @example
+ * useSyncExternalStore(subscribeRecording, () => recordingState(client), () => 'off')
+ */
+export function subscribeRecording(listener: () => void) {
+  listeners.add(listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("storage", listener);
+  };
+}
+
+/**
+ * @name allowRecording
+ * @description Records visits from now on.
+ *
+ * @example
+ * allowRecording(client)
+ */
+export function allowRecording(client: RecordingClient) {
+  client.consent.grant();
+  notify();
+}
+
+/**
+ * @name declineRecording
+ * @description Says no or stops, without `consent.revoke()`, which would also stop page view counts.
+ *
+ * @example
+ * declineRecording()
  */
 export function declineRecording() {
-  try {
-    localStorage.setItem(declinedKey, "1");
-  } catch {
-    return;
-  }
+  declinedNow = true;
+  store();
+  notify();
+}
+
+/**
+ * @name sendRecording
+ * @description Uploads a chunk, or refuses it after a stop so the recorder ends without sending.
+ *
+ * @example
+ * replay({ fetch: sendRecording })
+ */
+export function sendRecording(...request: Parameters<typeof fetch>) {
+  if (recordingDeclined()) return Promise.resolve(new Response(null, { status: 403 }));
+  return fetch(...request);
 }
