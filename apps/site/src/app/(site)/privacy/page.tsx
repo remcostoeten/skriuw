@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero, PageSection } from "@/components/page/page-shell";
 import { contactUrl } from "@/data/content";
+import { RecordingChoice } from "@/modules/analytics/recording-choice";
 
 export const metadata: Metadata = {
   title: "Privacy",
@@ -15,7 +16,7 @@ export default function PrivacyPage() {
     <>
       <PageHero
         title="Privacy."
-        lede="Skriuw works without an account, and your notes stay on your device until you turn on a feature that sends them somewhere. Last updated 25 December 2026."
+        lede="Skriuw works without an account, and your notes stay on your device until you turn on a feature that sends them somewhere. Last updated 28 December 2026."
         actions={[]}
       />
 
@@ -94,6 +95,18 @@ export default function PrivacyPage() {
             The website uses Spoar to count page views and a few click events. The apps themselves
             do not.
           </p>
+          <p>
+            If you choose Allow recording, Spoar also records your visits to this website so they
+            can be played back: clicks, scrolling, pointer movement and the layout. Page text and
+            form fields are replaced with asterisks. Images keep their address. The app at
+            skriuw.com/app and shared notes are not recorded.
+          </p>
+          <p>
+            Nothing is recorded before you allow it. Recordings are stored with Cloudflare, only the
+            people who run Skriuw can watch them and they are not deleted automatically. Your choice
+            is remembered in your browser.
+          </p>
+          <RecordingChoice />
         </div>
       </PageSection>
 

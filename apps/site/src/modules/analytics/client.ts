@@ -7,6 +7,7 @@ import {
   scrollDepth,
   speedInsights,
 } from "@spoar/sdk/plugins";
+import { replay } from "@spoar/sdk/replay";
 import { z } from "zod";
 import type { DetectedOs } from "@/data/downloads";
 
@@ -54,6 +55,7 @@ export function createSiteAnalytics() {
       outboundLinks(),
       scrollDepth(),
       speedInsights(),
+      replay(),
     ],
   });
 }
