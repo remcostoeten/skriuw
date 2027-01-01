@@ -32,8 +32,9 @@ in the location or the notes.
   content says nothing changed. A failed pull keeps the events of the last
   good one.
 - **A dead link is replaced in place.** Subscribing again under the same name
-  replaces a link that stopped working, so no second copy of the calendar
-  appears.
+  replaces a link that its server refused (any 4xx answer except 408 and 429)
+  or that is gone from the key store. After any other error the old link may work again,
+  so the new one becomes a second calendar.
 - **Read-only.** A link offers no way to write back, so its events cannot be
   added, changed or deleted in Skriuw.
 - **Desktop only.** A browser may not fetch files from other sites unless they

@@ -143,12 +143,14 @@ fn failure(error: &reqwest::Error) -> String {
     .to_owned()
 }
 
+/// Every 4xx means a dead link, since Exchange answers one with 417, except
+/// the two that ask to come back later.
 fn refusal(status: StatusCode) -> String {
     match status {
-        StatusCode::UNAUTHORIZED
-        | StatusCode::FORBIDDEN
-        | StatusCode::NOT_FOUND
-        | StatusCode::GONE => REFUSED.into(),
+        StatusCode::REQUEST_TIMEOUT | StatusCode::TOO_MANY_REQUESTS => {
+            format!("The calendar link answered {status}.")
+        }
+        _ if status.is_client_error() => REFUSED.into(),
         _ => format!("The calendar link answered {status}."),
     }
 }
@@ -308,32 +310,22 @@ pub(super) fn reusable(
         .map(|(connection, _)| connection.clone())
 }
 
-/// What a pull of a link gave, read before anything is stored. Without a
-/// page nothing changed.
-pub(super) struct Pulled {
-    link: String,
-    page: Option<MirrorPage>,
-}
-
 /// Reads the events of a fetched link for the calendar of a connection.
 pub(super) fn read(
     connection: &CalendarConnection,
     link: &str,
     feed: &Feed,
-) -> Result<Pulled, String> {
+) -> Result<MirrorPage, String> {
     let calendar_id = calendar_of(connection).id;
     let etag = Some(feed.version.etag.as_str()).filter(|etag| !etag.is_empty());
     let events = feed_events(&calendar_id, &feed.ics, etag, now_ms())
         .map_err(|error| without_link(error, link))?;
-    Ok(Pulled {
-        link: link.to_owned(),
-        page: Some(MirrorPage {
-            calendar_id,
-            full: true,
-            events,
-            removed: Vec::new(),
-            sync_token: Some(feed.version.token()),
-        }),
+    Ok(MirrorPage {
+        calendar_id,
+        full: true,
+        events,
+        removed: Vec::new(),
+        sync_token: Some(feed.version.token()),
     })
 }
 
@@ -351,37 +343,34 @@ fn stored_calendar(
 }
 
 /// Fetches and reads the calendar behind the link when it changed since the
-/// last pull. It stores nothing, so a slow link holds up no other account.
+/// last pull, or `None` when it did not. It stores nothing, so a slow link
+/// holds up no other account.
 pub(super) fn pull(
     runtime: &WorkspaceRuntime,
     connection: &CalendarConnection,
-) -> Result<Pulled, String> {
-    let link = link_of(connection)?;
+    link: &str,
+) -> Result<Option<MirrorPage>, String> {
     let known = stored_calendar(runtime, connection)?
         .and_then(|stored| stored.sync_token)
         .map(|token| Version::from_token(&token));
-    match fetch(&link, known.as_ref())? {
+    match fetch(link, known.as_ref())? {
         Some(feed) if known.is_none_or(|known| known.hash != feed.version.hash) => {
-            read(connection, &link, &feed)
+            read(connection, link, &feed).map(Some)
         }
-        _ => Ok(Pulled { link, page: None }),
+        _ => Ok(None),
     }
 }
 
-/// Stores a pull, unless the connection got another link while it ran.
-/// Returns whether anything changed.
+/// Stores a pull. Returns whether anything changed.
 pub(super) fn keep(
     runtime: &WorkspaceRuntime,
     connection: &CalendarConnection,
-    pulled: Pulled,
+    page: Option<MirrorPage>,
 ) -> Result<bool, String> {
-    if link_of(connection)? != pulled.link {
-        return Ok(false);
-    }
     let calendar = calendar_of(connection);
     let listed =
         stored_calendar(runtime, connection)?.is_some_and(|stored| stored.name == calendar.name);
-    let changed = !listed || pulled.page.is_some();
+    let changed = !listed || page.is_some();
     store(runtime, move |storage| {
         if !listed {
             storage.replace_mirror_calendars(
@@ -390,9 +379,7 @@ pub(super) fn keep(
                 now_ms(),
             )?;
         }
-        pulled
-            .page
-            .map_or(Ok(()), |page| storage.apply_mirror_page(&page))
+        page.map_or(Ok(()), |page| storage.apply_mirror_page(&page))
     })?;
     Ok(changed)
 }
@@ -541,5 +528,17 @@ mod tests {
             assert_eq!(without_link(message, LINK), NOT_A_CALENDAR);
         }
         assert_eq!(without_link("No events.".into(), LINK), "No events.");
+    }
+
+    #[test]
+    fn only_a_refused_link_counts_as_dead() {
+        for status in [401, 403, 404, 410, 417] {
+            let status = StatusCode::from_u16(status).expect("a status");
+            assert_eq!(refusal(status), REFUSED);
+        }
+        for status in [408, 429, 500, 503] {
+            let status = StatusCode::from_u16(status).expect("a status");
+            assert_ne!(refusal(status), REFUSED);
+        }
     }
 }

@@ -196,6 +196,10 @@ export async function moveOccurrenceToCalendar(
     newId(),
     Date.now(),
   );
+  if (steps.length === 0) {
+    showToast({ message: t("calendar.eventNotMoved") });
+    return false;
+  }
   const ok = await runSteps(store, steps, t("calendar.eventNotMoved"));
   if (ok) showToast({ message: t("calendar.movedToCalendar", { name: to.name }) });
   return ok;

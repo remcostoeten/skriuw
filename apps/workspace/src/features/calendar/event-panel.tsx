@@ -378,6 +378,10 @@ export function EventPanel({ store, target, onClose }: Props) {
   function moveOneDate(): void {
     const { master, current } = loaded ?? { master: null, current: null };
     if (master === null || occurrence === null || draft === null || !from || !to) return;
+    if (from.access === "reader" || to.access === "reader") {
+      showToast({ message: t("calendar.dateNotMoved") });
+      return;
+    }
     const now = Date.now();
     const single = { ...draft, repeat: "none" as const, rrule: null, calendarId: to.id };
     const create: CalendarWriteStep =
@@ -403,6 +407,10 @@ export function EventPanel({ store, target, onClose }: Props) {
       newId(),
       now,
     );
+    if (move.length === 0) {
+      showToast({ message: t("calendar.eventNotMoved") });
+      return;
+    }
     if (copying) {
       void run(move, t("calendar.eventNotMoved"));
       return;

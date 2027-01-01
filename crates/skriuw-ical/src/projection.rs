@@ -133,10 +133,14 @@ impl<'a> EventRef<'a> {
         let property = self.first("RECURRENCE-ID")?;
         let raw = raw_times(property).into_iter().next()?;
         let at = event_time(property, &mut Vec::new());
-        if let (Some(EventTime::Zoned { tz, .. }), EventTime::Zoned { tz: series_tz, .. }) =
-            (&at, series_start)
-            && tz != series_tz
-        {
+        let elsewhere = match (&at, series_start) {
+            (Some(EventTime::Zoned { tz, .. }), EventTime::Zoned { tz: series_tz, .. }) => {
+                tz != series_tz
+            }
+            (Some(EventTime::Zoned { .. }), EventTime::Utc { .. }) => true,
+            _ => false,
+        };
+        if elsewhere {
             let utc = to_utc_ms(at.as_ref()?, "UTC").ok()?.utc_ms();
             return key_in_frame(&RawTime::Utc(local_from_ms(utc)), series_start);
         }

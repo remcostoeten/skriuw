@@ -4,14 +4,14 @@ mod oauth;
 
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, MutexGuard},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use keyring::Entry;
 use reqwest::{Method, StatusCode, blocking::Client};
 use serde_json::Value;
-use skriuw_domain::{CalendarConnection, MirrorCalendar};
+use skriuw_domain::{CalendarConnection, MirrorCalendar, MirrorPage};
 use skriuw_runtime::WorkspaceRuntime;
 use skriuw_storage::{StorageError, WorkspaceStorage};
 
@@ -174,6 +174,9 @@ pub(crate) struct CalendarAccounts {
     http: Client,
     access: Mutex<HashMap<String, (String, Instant)>>,
     syncing: Mutex<()>,
+    /// Held from fetching a link to storing it, so an older answer never
+    /// replaces a newer one. Taken before `syncing`.
+    links: Mutex<()>,
 }
 
 impl CalendarAccounts {
@@ -185,6 +188,7 @@ impl CalendarAccounts {
                 .unwrap_or_else(|_| Client::new()),
             access: Mutex::new(HashMap::new()),
             syncing: Mutex::new(()),
+            links: Mutex::new(()),
         }
     }
 
@@ -454,15 +458,28 @@ impl CalendarAccounts {
         runtime: &WorkspaceRuntime,
         connection: &CalendarConnection,
     ) -> Result<bool, String> {
-        let pulled = ics::pull(runtime, connection);
-        self.keep_link(runtime, connection, pulled)
+        let _links = self.hold_links()?;
+        let link = ics::link_of(connection);
+        let pulled = link
+            .clone()
+            .and_then(|link| ics::pull(runtime, connection, &link));
+        self.keep_link(runtime, connection, link.ok().as_deref(), pulled)
     }
 
+    fn hold_links(&self) -> Result<MutexGuard<'_, ()>, String> {
+        self.links
+            .lock()
+            .map_err(|_| "calendar link lock poisoned".to_owned())
+    }
+
+    /// Stores what pulling `link` gave, its failure included, unless the
+    /// connection was removed or got another link while it ran.
     fn keep_link(
         &self,
         runtime: &WorkspaceRuntime,
         connection: &CalendarConnection,
-        pulled: Result<ics::Pulled, String>,
+        link: Option<&str>,
+        pulled: Result<Option<MirrorPage>, String>,
     ) -> Result<bool, String> {
         let _guard = self
             .syncing
@@ -474,7 +491,10 @@ impl CalendarAccounts {
         else {
             return Ok(false);
         };
-        let result = pulled.and_then(|pulled| ics::keep(runtime, &current, pulled));
+        if ics::link_of(&current).ok().as_deref() != link {
+            return Ok(false);
+        }
+        let result = pulled.and_then(|page| ics::keep(runtime, &current, page));
         finish_pull(runtime, &current.id, result)
     }
 
@@ -609,6 +629,7 @@ impl CalendarAccounts {
         name: Option<&str>,
     ) -> Result<CalendarConnection, String> {
         let link = feed_address(url)?;
+        let _links = self.hold_links()?;
         let feed = ics::fetch_new(&link)?;
         let found = ics::name_of(&feed, name, &link);
         let connections: Vec<_> = store(runtime, |storage| storage.calendar_connections())?
@@ -647,9 +668,9 @@ impl CalendarAccounts {
                 last_error: None,
             },
         };
-        let pulled = ics::read(&connection, &link, &feed)?;
+        let page = ics::read(&connection, &link, &feed)?;
         self.save(runtime, &connection, &link, is_new)?;
-        let _ = self.keep_link(runtime, &connection, Ok(pulled));
+        let _ = self.keep_link(runtime, &connection, Some(&link), Ok(Some(page)));
         Ok(connection)
     }
 

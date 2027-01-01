@@ -22,7 +22,6 @@ const MAX_EVENTS: usize = 20_000;
 const MAX_SERIES_WORK: u32 = 50_000;
 const MAX_FEED_WORK: u32 = 20_000_000;
 const MAX_REMINDERS: usize = 10;
-const MAX_REMINDER_MINUTES: i64 = 40_320;
 const OUTLOOK_HOSTS: [&str; 3] = [
     "outlook.live.com",
     "outlook.office.com",
@@ -234,7 +233,6 @@ fn event_from(
             reminders: projection
                 .reminders
                 .iter()
-                .filter(|minutes| (0..=MAX_REMINDER_MINUTES).contains(*minutes))
                 .filter_map(|minutes| i32::try_from(*minutes).ok())
                 .take(MAX_REMINDERS)
                 .collect(),
@@ -263,6 +261,12 @@ fn local_id(calendar_id: &str, remote_id: &str) -> String {
     format!("{calendar_id}-f{}", hash(remote_id))
 }
 
+/// The remote id of an event or series. A copy and a changed date carry their
+/// own prefix, with the UID last, since a UID may hold any text.
+fn series_key(uid: &str) -> String {
+    format!("event#{uid}")
+}
+
 /// Every event of a calendar link, with ids that stay the same across pulls
 /// and do not depend on the order of the file: an event by its UID, a changed
 /// date by its UID and original start. Of two revisions of one event the
@@ -285,6 +289,9 @@ pub fn feed_events(
         .events()
         .filter_map(|event| project(&event, &[]).map(|found| (event, identified(found))))
         .collect();
+    if entries.is_empty() && document.events().next().is_some() {
+        return Err("Skriuw cannot read the events of this calendar.".into());
+    }
     entries.sort_by_cached_key(|(_, entry)| {
         (
             !repeats(entry),
@@ -322,11 +329,11 @@ pub fn feed_events(
         match series.get(entry.uid.as_str()) {
             None => {
                 series.insert(&entry.uid, &entry.start);
-                push(entry, entry.uid.clone(), None);
+                push(entry, series_key(&entry.uid), None);
             }
             Some(first) if **first == entry.start => {}
             Some(_) => {
-                let remote_id = format!("{}#copy-{}", entry.uid, time_text(&entry.start));
+                let remote_id = format!("copy#{}#{}", time_text(&entry.start), entry.uid);
                 push(entry, remote_id, None);
             }
         }
@@ -339,8 +346,8 @@ pub fn feed_events(
         let key = start
             .and_then(|start| event.original_start_in(start))
             .unwrap_or_else(|| own_key.clone());
-        let of = start.map(|_| (local_id(calendar_id, &entry.uid), key.clone()));
-        push(entry, format!("{}#{key}", entry.uid), of);
+        let of = start.map(|_| (local_id(calendar_id, &series_key(&entry.uid)), key.clone()));
+        push(entry, format!("date#{key}#{}", entry.uid), of);
     }
     Ok(events)
 }
@@ -616,6 +623,59 @@ END:VCALENDAR\r\n";
             together[1].event.series_id.as_ref(),
             Some(&together[0].event.id)
         );
+    }
+
+    #[test]
+    fn a_series_in_utc_finds_its_dates_written_in_a_zone() {
+        let events = pull(&calendar(&[
+            "UID:a\r\nDTSTART:20270105T080000Z\r\nRRULE:FREQ=WEEKLY",
+            "UID:a\r\nRECURRENCE-ID;TZID=Europe/Berlin:20270112T090000\r\nDTSTART:20270112T100000Z",
+        ]));
+        let moved = events
+            .iter()
+            .find(|found| found.event.series_id.is_some())
+            .expect("the moved date");
+        assert_eq!(
+            moved.event.original_start.as_deref(),
+            Some("2027-01-12T08:00:00")
+        );
+    }
+
+    #[test]
+    fn a_uid_that_looks_like_a_changed_date_hides_nothing() {
+        let events = pull(&calendar(&[
+            "UID:a\r\nDTSTART:20270105T090000Z\r\nRRULE:FREQ=WEEKLY",
+            "UID:a\r\nRECURRENCE-ID:20270112T090000Z\r\nDTSTART:20270112T100000Z",
+            "UID:a#2027-01-12T09:00:00\r\nDTSTART:20270113T090000Z",
+            "UID:date#2027-01-12T09:00:00#a\r\nDTSTART:20270114T090000Z",
+        ]));
+        let ids: HashSet<_> = events.iter().map(|found| &found.event.id).collect();
+        assert_eq!((events.len(), ids.len()), (4, 4));
+    }
+
+    #[test]
+    fn events_that_cannot_be_read_never_empty_the_calendar() {
+        let unreadable = calendar(&["UID:a\r\nDTSTART:soon", "UID:b\r\nSUMMARY:No start"]);
+        assert!(feed_events("cal", &unreadable, None, 1).is_err());
+        let partly = calendar(&["UID:a\r\nDTSTART:soon", "UID:b\r\nDTSTART:20270105T090000Z"]);
+        assert_eq!(pull(&partly).len(), 1);
+    }
+
+    #[test]
+    fn an_all_day_event_keeps_a_reminder_on_the_day_itself() {
+        let alarm = "BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:PT9H\r\nEND:VALARM";
+        let events = pull(&calendar(&[
+            &format!("UID:a\r\nDTSTART;VALUE=DATE:20270105\r\n{alarm}"),
+            &format!("UID:b\r\nDTSTART:20270105T090000Z\r\n{alarm}"),
+        ]));
+        let reminders = |uid: &str| {
+            events
+                .iter()
+                .find(|found| found.event.uid == uid)
+                .map(|found| found.event.details.reminders.clone())
+        };
+        assert_eq!(reminders("a"), Some(vec![-540]));
+        assert_eq!(reminders("b"), Some(Vec::new()));
     }
 
     #[test]

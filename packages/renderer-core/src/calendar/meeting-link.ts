@@ -19,7 +19,7 @@ const TEAMS_HOSTS: ReadonlySet<string> = new Set([
 ]);
 const TEAMS_CALL = /^\/(?:l\/meetup-join|meet)\/[^/]/i;
 const MEET_CALL = /^\/(?:[a-z]{3}-[a-z]{4}-[a-z]{3}|lookup\/[^/]+)\/?$/i;
-const ZOOM_CALL = /^\/(?:j|my|w)\/[^/]/i;
+const ZOOM_CALL = /^\/(?:(?:j|my|w)\/[^/]|wc\/(?:join\/\d+|\d+\/join)\/?$)/i;
 const WEBEX_ROOM = /^\/(?:meet|join|m)\/[^/]+\/?$/i;
 const WEBEX_INVITATION = /^\/[^/]+\/(?:(?:onstage|k2)\/)?[jg]\.php$/i;
 const WEBEX_MEETING =

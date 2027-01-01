@@ -22,6 +22,8 @@ test.each([
   ["zoom", "https://us02web.zoom.us/j/123456789?pwd=abc_"],
   ["zoom", "https://example.zoom.us/my/someone"],
   ["zoom", "https://example.zoom.us/w/123456789"],
+  ["zoom", "https://app.zoom.us/wc/join/123456789?pwd=abc"],
+  ["zoom", "https://app.zoom.us/wc/123456789/join"],
   ["zoom", "https://example.zoomgov.com/j/123456789?pwd=abc"],
   ["webex", "https://example.webex.com/example/j.php?MTID=m123"],
   ["webex", "https://example.webex.com/example/onstage/g.php?MTID=e123"],

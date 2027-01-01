@@ -11,6 +11,13 @@ test("a link leaves the text around it behind", () => {
     ["https://example.com/feed/abc123\n\nBob", "https://example.com/feed/abc123"],
     ["https://example.com/feed/abc123 and\nmore", "https://example.com/feed/abc123"],
     ["https://example.com/calendar.ics\nBob", "https://example.com/calendar.ics"],
+    [
+      "https://example.com/calendar.ics?token=abc\nThanks,",
+      "https://example.com/calendar.ics?token=abc",
+    ],
+    ["https://example.com/feed/abc\nBob", "https://example.com/feed/abc"],
+    ["<https://example.com/feed/abc!>", "https://example.com/feed/abc!"],
+    ["<https://example.com/feed/(abc)>.", "https://example.com/feed/(abc)"],
   ] as const;
   for (const [text, link] of cases) assert.equal(pastedLink(text), link);
   assert.equal(pastedLink("no link\nhere"), null);
@@ -21,6 +28,7 @@ test("a single link wrapped over lines is joined", () => {
     ["https://example.com/cal.ics?sig=abc\ndef", "https://example.com/cal.ics?sig=abcdef"],
     ["https://example.com/a\r\n  b\r\nc.ics\r\nBob", "https://example.com/abc.ics"],
     ["<https://example.com/feed/ab\ncd>\nBob", "https://example.com/feed/abcd"],
+    ["<https://example.com/feed/ab\ncd!>", "https://example.com/feed/abcd!"],
   ] as const;
   for (const [text, link] of cases) assert.equal(pastedLink(text), link);
 });
