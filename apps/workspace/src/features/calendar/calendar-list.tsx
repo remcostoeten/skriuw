@@ -6,6 +6,7 @@ import {
   useState,
   useSyncExternalStore,
   type MouseEvent,
+  type ReactNode,
 } from "react";
 import {
   createCalendarOperation,
@@ -27,6 +28,7 @@ import {
   googleCalendarConnections,
   googleCalendarDisconnect,
   googleCalendarSync,
+  icsCalendarConnect,
   readCalendarFile,
   saveTextFile,
   writeCalendarFile,
@@ -34,6 +36,8 @@ import {
 import { openExternalUrl } from "@/platform/runtime/external-links";
 import { isBrowserRuntime } from "@/platform/runtime/runtime";
 import {
+  CalendarDaysIcon,
+  CalendarIcon,
   CheckIcon,
   DownloadIcon,
   LinkIcon,
@@ -66,9 +70,11 @@ import { commitOperations } from "@/store/commit";
 import { updateSettings } from "@/store/settings";
 import { calendarDefaultId } from "@/features/settings/settings-model";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
-import { CALENDAR_COLORS, dotClass } from "./colors";
+import { CALENDAR_COLORS, dotClass, inkClass } from "./colors";
 import { requestCalendarPanel } from "./panel-controller";
+import { pastedLink } from "./pasted-link";
 import { calendarRanges, deviceZone, useRangeCalendars } from "./ranges";
+import { setCalendarHidden, setHiddenCalendars, useHiddenCalendars } from "./visibility";
 
 const FOCUS_SYNC_MS = 60_000;
 
@@ -118,7 +124,69 @@ function selectDefaultCalendar(state: RendererState): string | null {
   return calendarDefaultId(state.settings);
 }
 
+function VisibilityDot({ color, hidden }: { color: CalendarColor; hidden: boolean }) {
+  return (
+    <span
+      className={cn(
+        "size-2.5 shrink-0 rounded-full border-[1.5px] border-current",
+        hidden ? "text-foreground" : cn("bg-current", inkClass(color)),
+      )}
+    />
+  );
+}
+
+function CalendarVisibilityItems({
+  store,
+  calendar,
+  calendars,
+}: {
+  store: RendererStore;
+  calendar: CalendarRecord;
+  calendars: readonly CalendarRecord[];
+}) {
+  const t = useT();
+  const hiddenIds = useHiddenCalendars(store);
+  const hidden = hiddenIds.has(calendar.id);
+  const others = calendars.filter((other) => other.id !== calendar.id);
+
+  return (
+    <>
+      <ContextMenuItem
+        onClick={() => setCalendarHidden(store, calendar.id, !hidden)}
+        className="gap-2"
+      >
+        <span className="flex size-4 items-center justify-center">
+          <VisibilityDot color={calendar.color} hidden={!hidden} />
+        </span>
+        {hidden ? t("calendar.show") : t("calendar.hide")}
+      </ContextMenuItem>
+      {others.some((other) => !hiddenIds.has(other.id)) ? (
+        <ContextMenuItem
+          onClick={() =>
+            setHiddenCalendars(
+              store,
+              others.map((other) => other.id),
+            )
+          }
+          className="gap-2"
+        >
+          <CalendarIcon className="h-4 w-4" />
+          {t("calendar.showOnly")}
+        </ContextMenuItem>
+      ) : null}
+      {others.some((other) => hiddenIds.has(other.id)) ? (
+        <ContextMenuItem onClick={() => setHiddenCalendars(store, [])} className="gap-2">
+          <CalendarDaysIcon className="h-4 w-4" />
+          {t("calendar.showAll")}
+        </ContextMenuItem>
+      ) : null}
+      <ContextMenuSeparator />
+    </>
+  );
+}
+
 function CalendarRows({
+  store,
   calendars,
   renamingId,
   renameValue,
@@ -128,6 +196,7 @@ function CalendarRows({
   onExport,
   defaultId,
 }: {
+  store: RendererStore;
   calendars: readonly CalendarRecord[];
   defaultId: string | null;
   renamingId: string | null;
@@ -138,15 +207,26 @@ function CalendarRows({
   onExport?: (calendar: CalendarRecord) => void;
 }) {
   const t = useT();
+  const hiddenIds = useHiddenCalendars(store);
   return (
     <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
       {calendars.map((calendar) => (
         <li
           key={calendar.id}
           data-calendar-id={calendar.id}
-          className="group flex h-7 min-w-0 items-center gap-2.5 rounded-md px-1.5 text-[12.5px] transition-colors duration-75 hover:bg-theme-hover/60"
+          className="group flex h-7 min-w-0 items-center gap-2.5 rounded-md px-1.5 text-[12.5px] transition-colors duration-75 hover:bg-theme-hover/60 pointer-coarse:h-11"
         >
-          <span className={cn("size-2.5 shrink-0 rounded-full", dotClass(calendar.color))} />
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={!hiddenIds.has(calendar.id)}
+            aria-label={t("calendar.showNamed", { name: calendar.name })}
+            title={hiddenIds.has(calendar.id) ? t("calendar.show") : t("calendar.hide")}
+            onClick={() => setCalendarHidden(store, calendar.id, !hiddenIds.has(calendar.id))}
+            className="-mx-[7px] flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 hover:bg-theme-active focus-visible:bg-theme-active pointer-coarse:-mx-[17px] pointer-coarse:size-11"
+          >
+            <VisibilityDot color={calendar.color} hidden={hiddenIds.has(calendar.id)} />
+          </button>
           {renamingId === calendar.id ? (
             <input
               autoFocus
@@ -166,7 +246,14 @@ function CalendarRows({
               className="h-6 min-w-0 flex-1 rounded border border-border bg-theme-editor px-1.5 text-[12.5px] text-foreground outline-none focus-visible:border-foreground/50"
             />
           ) : (
-            <span className="min-w-0 flex-1 truncate">{calendar.name}</span>
+            <span
+              className={cn(
+                "min-w-0 flex-1 truncate",
+                hiddenIds.has(calendar.id) && "text-theme-secondary",
+              )}
+            >
+              {calendar.name}
+            </span>
           )}
           {calendar.access === "reader" ? (
             <span
@@ -242,33 +329,99 @@ function ConnectRow({
   );
 }
 
+const formField =
+  "h-7 w-full rounded-md border border-border bg-theme-editor px-2 text-[12.5px] text-foreground outline-none focus-visible:border-foreground/50";
+
+function useRowFocus(open: boolean, waiting: boolean) {
+  const slot = useRef<HTMLDivElement>(null);
+  const leaving = useRef(false);
+  useEffect(() => {
+    if (open) leaving.current = false;
+    if (!leaving.current || waiting) return;
+    leaving.current = false;
+    if (document.activeElement === document.body) slot.current?.querySelector("button")?.focus();
+  }, [open, waiting]);
+  function leave(): void {
+    leaving.current = slot.current?.contains(document.activeElement) ?? false;
+  }
+  return { slot, leave };
+}
+
+function ConnectForm({
+  busy,
+  disabled,
+  complete,
+  submitLabel,
+  busyLabel,
+  onSubmit,
+  onCancel,
+  children,
+}: {
+  busy: boolean;
+  disabled: boolean;
+  complete: boolean;
+  submitLabel: string;
+  busyLabel: string;
+  onSubmit: () => void;
+  onCancel: () => void;
+  children: ReactNode;
+}) {
+  const t = useT();
+  return (
+    <form
+      className="flex flex-col gap-1.5 rounded-md bg-theme-hover/60 px-1.5 py-1.5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!disabled && complete) onSubmit();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          if (!busy) onCancel();
+        }
+      }}
+    >
+      {children}
+      <div className="flex gap-1">
+        <button
+          type="submit"
+          className={cn(textButton, "aria-disabled:cursor-default aria-disabled:opacity-50")}
+          disabled={!busy && (disabled || !complete)}
+          aria-disabled={busy || undefined}
+        >
+          {busy ? busyLabel : submitLabel}
+        </button>
+        <button type="button" className={textButton} disabled={busy} onClick={onCancel}>
+          {t("calendar.cancel")}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 function AppleConnectForm({
   busy,
+  disabled,
   onCancel,
   onConnect,
 }: {
   busy: boolean;
+  disabled: boolean;
   onCancel: () => void;
   onConnect: (account: string, password: string) => void;
 }) {
   const t = useT();
   const [account, setAccount] = useState("");
   const [password, setPassword] = useState("");
-  const field =
-    "h-7 w-full rounded-md border border-border bg-theme-editor px-2 text-[12.5px] text-foreground outline-none focus-visible:border-foreground/50";
   return (
-    <form
-      className="flex flex-col gap-1.5 rounded-md bg-theme-hover/60 px-1.5 py-1.5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!busy) onConnect(account, password);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") {
-          event.preventDefault();
-          onCancel();
-        }
-      }}
+    <ConnectForm
+      busy={busy}
+      disabled={disabled}
+      complete={account.trim() !== "" && password.trim() !== ""}
+      submitLabel={t("calendar.connect")}
+      busyLabel={t("calendar.connecting")}
+      onSubmit={() => onConnect(account, password)}
+      onCancel={onCancel}
     >
       <input
         autoFocus
@@ -278,7 +431,7 @@ function AppleConnectForm({
         aria-label={t("calendar.appleId")}
         value={account}
         onChange={(event) => setAccount(event.target.value)}
-        className={field}
+        className={formField}
       />
       <input
         type="password"
@@ -287,7 +440,7 @@ function AppleConnectForm({
         aria-label={t("calendar.appPassword")}
         value={password}
         onChange={(event) => setPassword(event.target.value)}
-        className={field}
+        className={formField}
       />
       <p className="m-0 text-[11px] leading-snug text-theme-secondary">
         {t("calendar.appleSeparatePassword")}{" "}
@@ -300,19 +453,65 @@ function AppleConnectForm({
         </button>
         {t("calendar.appleWhere")}
       </p>
-      <div className="flex gap-1">
-        <button
-          type="submit"
-          className={textButton}
-          disabled={busy || account.trim() === "" || password.trim() === ""}
-        >
-          {busy ? t("calendar.connecting") : t("calendar.connect")}
-        </button>
-        <button type="button" className={textButton} onClick={onCancel}>
-          {t("calendar.cancel")}
-        </button>
-      </div>
-    </form>
+    </ConnectForm>
+  );
+}
+
+function LinkConnectForm({
+  busy,
+  disabled,
+  onCancel,
+  onConnect,
+}: {
+  busy: boolean;
+  disabled: boolean;
+  onCancel: () => void;
+  onConnect: (url: string, name: string | null) => void;
+}) {
+  const t = useT();
+  const [url, setUrl] = useState("");
+  const [name, setName] = useState("");
+  return (
+    <ConnectForm
+      busy={busy}
+      disabled={disabled}
+      complete={url.trim() !== ""}
+      submitLabel={t("calendar.linkConnect")}
+      busyLabel={t("calendar.linkConnecting")}
+      onSubmit={() => onConnect(url.trim(), name.trim() || null)}
+      onCancel={onCancel}
+    >
+      <input
+        autoFocus
+        type="text"
+        inputMode="url"
+        autoComplete="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        placeholder={t("calendar.linkAddress")}
+        aria-label={t("calendar.linkAddress")}
+        value={url}
+        onChange={(event) => setUrl(event.target.value)}
+        onPaste={(event) => {
+          const text = event.clipboardData.getData("text/plain").trim();
+          const link = /[\s<>"]/.test(text) ? pastedLink(text) : null;
+          if (link === null) return;
+          event.preventDefault();
+          setUrl(link);
+        }}
+        className={formField}
+      />
+      <input
+        type="text"
+        autoComplete="off"
+        placeholder={t("calendar.linkName")}
+        aria-label={t("calendar.linkName")}
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        className={formField}
+      />
+      <p className="m-0 text-[11px] leading-snug text-theme-secondary">{t("calendar.linkNote")}</p>
+    </ConnectForm>
   );
 }
 
@@ -331,9 +530,10 @@ function useConnections(): [readonly CalendarConnection[], () => void] {
 
 /**
  * @name CalendarList
- * @description The calendars of this workspace and the connected Google,
- * Outlook and Apple accounts, with context menus, local calendar
- * creation/renaming/recoloring, .ics import/export, and account sync.
+ * @description The calendars of this workspace, the connected Google, Outlook
+ * and Apple accounts and the subscribed links, each shown or hidden by its dot,
+ * with context menus, local calendar creation/renaming/recoloring, .ics
+ * import/export, and account sync.
  * @example <CalendarList store={store} />
  */
 export const CalendarList = memo(function CalendarList({ store }: { store: RendererStore }) {
@@ -341,7 +541,8 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
   const calendars = useRangeCalendars();
   const [connections, reload] = useConnections();
   const defaultId = useRendererSelector(store, selectDefaultCalendar);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [running, setRunning] = useState<readonly string[]>([]);
+  const busy = running.length > 0;
   const [confirming, setConfirming] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState("");
@@ -349,6 +550,9 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
   const [renameValue, setRenameValue] = useState("");
   const [menuCalendarId, setMenuCalendarId] = useState<string | null>(null);
   const [appleOpen, setAppleOpen] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const appleFocus = useRowFocus(appleOpen, busy);
+  const linkFocus = useRowFocus(linkOpen, busy);
 
   useEffect(() => {
     if (connections.length === 0) return;
@@ -363,7 +567,7 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
   }, [connections.length, reload]);
 
   async function act(key: string, work: () => Promise<unknown>, failure: string): Promise<void> {
-    setBusy(key);
+    setRunning((current) => [...current, key]);
     try {
       await work();
     } catch (error) {
@@ -373,7 +577,7 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
           : String(error);
       showToast({ message: `${failure}: ${reason}` });
     } finally {
-      setBusy(null);
+      setRunning((current) => current.toSpliced(current.indexOf(key), 1));
       setConfirming(null);
       reload();
       calendarRanges.invalidate();
@@ -461,10 +665,23 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
     );
   }
 
+  function closeApple(): void {
+    appleFocus.leave();
+    setAppleOpen(false);
+  }
+
+  function closeLink(): void {
+    linkFocus.leave();
+    setLinkOpen(false);
+  }
+
   function removeCalendar(calendar: CalendarRecord): void {
     void act(
       calendar.id,
-      () => commitOperations(store, [deleteCalendarOperation(calendar.id, Date.now())]),
+      async () => {
+        await commitOperations(store, [deleteCalendarOperation(calendar.id, Date.now())]);
+        setCalendarHidden(store, calendar.id, false);
+      },
       t("calendar.notDeleted"),
     );
   }
@@ -510,6 +727,7 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
           </div>
           {local.length > 0 ? (
             <CalendarRows
+              store={store}
               calendars={local}
               renamingId={renamingId}
               renameValue={renameValue}
@@ -561,7 +779,7 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
                       type="button"
                       autoFocus
                       className={cn(textButton, "text-destructive hover:text-destructive")}
-                      disabled={busy !== null}
+                      disabled={busy}
                       onClick={() =>
                         void act(
                           connection.id,
@@ -570,7 +788,7 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
                         )
                       }
                     >
-                      {busy === connection.id
+                      {running.includes(connection.id)
                         ? t("calendar.disconnecting")
                         : t("calendar.disconnect")}
                     </button>
@@ -596,7 +814,7 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
                     aria-label={t("calendar.syncNowStatus", { status: syncedText(connection) })}
                     title={t("calendar.syncNowStatus", { status: syncedText(connection) })}
                     className={iconButton}
-                    disabled={busy !== null}
+                    disabled={busy}
                     onClick={() =>
                       void act(
                         connection.id,
@@ -607,7 +825,7 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
                   >
                     <RefreshIcon
                       size={12}
-                      className={cn(busy === connection.id && "animate-spin")}
+                      className={cn(running.includes(connection.id) && "animate-spin")}
                     />
                   </button>
                   <button
@@ -615,7 +833,7 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
                     aria-label={t("calendar.disconnectAccount", { account: connection.account })}
                     title={t("calendar.disconnect")}
                     className={iconButton}
-                    disabled={busy !== null}
+                    disabled={busy}
                     onClick={() => setConfirming(connection.id)}
                   >
                     <UnlinkIcon size={12} />
@@ -623,6 +841,7 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
                 </div>
               )}
               <CalendarRows
+                store={store}
                 calendars={calendars.filter((calendar) => calendar.connectionId === connection.id)}
                 renamingId={renamingId}
                 renameValue={renameValue}
@@ -651,18 +870,18 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
             <button
               type="button"
               className={actionRow}
-              disabled={busy !== null}
+              disabled={busy}
               onClick={() => fileInput.current?.click()}
             >
               <UploadIcon size={13} className="shrink-0" />
               <span className="truncate">
-                {busy === "import" ? t("calendar.importing") : t("calendar.importIcs")}
+                {running.includes("import") ? t("calendar.importing") : t("calendar.importIcs")}
               </span>
             </button>
             <ConnectRow
               label={t("calendar.connectGoogle")}
-              waiting={busy === "connect-google"}
-              disabled={busy !== null}
+              waiting={running.includes("connect-google")}
+              disabled={busy}
               onClick={() =>
                 void act(
                   "connect-google",
@@ -673,8 +892,8 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
             />
             <ConnectRow
               label={t("calendar.connectOutlook")}
-              waiting={busy === "connect-outlook"}
-              disabled={busy !== null}
+              waiting={running.includes("connect-outlook")}
+              disabled={busy}
               onClick={() =>
                 void act(
                   "connect-outlook",
@@ -683,28 +902,61 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
                 )
               }
             />
-            {isBrowserRuntime() ? null : appleOpen ? (
-              <AppleConnectForm
-                busy={busy === "connect-apple"}
-                onCancel={() => setAppleOpen(false)}
-                onConnect={(account, password) =>
-                  void act(
-                    "connect-apple",
-                    async () => {
-                      await caldavCalendarConnect(account, password);
-                      setAppleOpen(false);
-                    },
-                    t("calendar.appleNotConnected"),
-                  )
-                }
-              />
-            ) : (
-              <ConnectRow
-                label={t("calendar.connectApple")}
-                waiting={false}
-                disabled={busy !== null}
-                onClick={() => setAppleOpen(true)}
-              />
+            {isBrowserRuntime() ? null : (
+              <div ref={appleFocus.slot}>
+                {appleOpen ? (
+                  <AppleConnectForm
+                    busy={running.includes("connect-apple")}
+                    disabled={busy}
+                    onCancel={closeApple}
+                    onConnect={(account, password) =>
+                      void act(
+                        "connect-apple",
+                        async () => {
+                          await caldavCalendarConnect(account, password);
+                          closeApple();
+                        },
+                        t("calendar.appleNotConnected"),
+                      )
+                    }
+                  />
+                ) : (
+                  <ConnectRow
+                    label={t("calendar.connectApple")}
+                    waiting={false}
+                    disabled={busy}
+                    onClick={() => setAppleOpen(true)}
+                  />
+                )}
+              </div>
+            )}
+            {isBrowserRuntime() ? null : (
+              <div ref={linkFocus.slot}>
+                {linkOpen ? (
+                  <LinkConnectForm
+                    busy={running.includes("connect-link")}
+                    disabled={busy}
+                    onCancel={closeLink}
+                    onConnect={(url, name) =>
+                      void act(
+                        "connect-link",
+                        async () => {
+                          await icsCalendarConnect(url, name);
+                          closeLink();
+                        },
+                        t("calendar.linkNotConnected"),
+                      )
+                    }
+                  />
+                ) : (
+                  <ConnectRow
+                    label={t("calendar.linkSubscribe")}
+                    waiting={false}
+                    disabled={busy}
+                    onClick={() => setLinkOpen(true)}
+                  />
+                )}
+              </div>
             )}
           </div>
         </section>
@@ -713,6 +965,7 @@ export const CalendarList = memo(function CalendarList({ store }: { store: Rende
         {menuCalendar ? (
           <>
             <ContextMenuLabel className="max-w-52 truncate">{menuCalendar.name}</ContextMenuLabel>
+            <CalendarVisibilityItems store={store} calendar={menuCalendar} calendars={calendars} />
             {menuCalendar.access !== "reader" ? (
               <ContextMenuItem
                 onClick={() =>

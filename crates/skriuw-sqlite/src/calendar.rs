@@ -14,6 +14,8 @@ use crate::{
 
 const ENDLESS: &str = "9999-12-31";
 const DAY_MS: i64 = 86_400_000;
+/// `ENDLESS` in days since 1970. A later day would sort before it as text.
+const ENDLESS_DAY: i64 = 2_932_896;
 
 /// Where a calendar write comes from. A local write of a row that was never
 /// sent keeps it on this device; a remote write always clears the mark.
@@ -30,7 +32,7 @@ impl CalendarOrigin {
 }
 
 fn date_of_ms(ms: i64) -> String {
-    let days = ms.div_euclid(DAY_MS);
+    let days = ms.div_euclid(DAY_MS).min(ENDLESS_DAY);
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z.rem_euclid(146_097);

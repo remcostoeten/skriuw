@@ -82,6 +82,22 @@ pub async fn caldav_calendar_connect(
     Ok(connection)
 }
 
+/// Subscribes to a calendar link, read-only.
+#[tauri::command]
+pub async fn ics_calendar_connect(
+    url: String,
+    name: Option<String>,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<CalendarConnection, String> {
+    let runtime = workspace_runtime(&state)?;
+    let calendars = state.calendars.clone();
+    let connection =
+        blocking(move || calendars.connect_ics(&runtime, &url, name.as_deref())).await?;
+    publish_calendar_change(&app);
+    Ok(connection)
+}
+
 #[tauri::command]
 pub async fn google_calendar_disconnect(
     id: String,

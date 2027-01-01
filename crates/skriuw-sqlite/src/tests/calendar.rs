@@ -227,6 +227,62 @@ fn an_endless_series_ends_on_the_last_day_and_a_single_event_on_its_own() {
 }
 
 #[test]
+fn a_mirrored_series_until_the_end_of_time_is_still_read() {
+    use skriuw_domain::{CalendarConnection, MirrorCalendar, MirrorEvent, MirrorPage};
+    let storage = SqliteWorkspace::open_in_memory().expect("open");
+    storage
+        .save_calendar_connection(&CalendarConnection {
+            id: "link".into(),
+            provider: "ics".into(),
+            account: "Team".into(),
+            created_at: 1,
+            last_synced_at: None,
+            last_error: None,
+        })
+        .expect("connection");
+    storage
+        .replace_mirror_calendars(
+            "link",
+            &[MirrorCalendar {
+                id: "team".into(),
+                connection_id: "link".into(),
+                remote_id: "link".into(),
+                name: "Team".into(),
+                color: "teal".into(),
+                access: "reader".into(),
+                default_zone: "UTC".into(),
+                sync_token: None,
+            }],
+            2,
+        )
+        .expect("calendar");
+    let mut time = weekly_time();
+    time.rrule = Some("FREQ=WEEKLY;UNTIL=99991231T235959Z".into());
+    storage
+        .apply_mirror_page(&MirrorPage {
+            calendar_id: "team".into(),
+            full: true,
+            events: vec![MirrorEvent {
+                event: event("weekly", "team", time),
+                remote_id: "weekly".into(),
+                remote_etag: None,
+            }],
+            removed: vec![],
+            sync_token: None,
+        })
+        .expect("page");
+    assert_eq!(
+        rows(
+            &storage,
+            "SELECT last_day FROM mirror_calendar_series_bounds"
+        ),
+        ["9999-12-31"]
+    );
+    let march = range(&storage, "2027-03-01", "2027-03-15");
+    assert_eq!(march.occurrences.len(), 2);
+}
+
+#[test]
 fn a_master_delete_keeps_its_overrides_as_rows() {
     let storage = SqliteWorkspace::open_in_memory().expect("open");
     seeded(&storage);
@@ -1079,7 +1135,7 @@ fn a_connected_calendar_reads_with_local_ones_and_never_leaves_the_device() {
         sync_token: None,
     };
     storage
-        .replace_mirror_calendars("acct", &[shared], 2)
+        .replace_mirror_calendars("acct", std::slice::from_ref(&shared), 2)
         .expect("calendars");
     let mut review = event("gc1-r1", "gc1", day_time("2026-12-03", "2026-12-04"));
     review.uid = "r1".into();
@@ -1115,6 +1171,16 @@ fn a_connected_calendar_reads_with_local_ones_and_never_leaves_the_device() {
             .as_deref(),
         Some("token-1")
     );
+    storage
+        .replace_mirror_calendars("acct", &[shared], 3)
+        .expect("same calendars again");
+    assert_eq!(
+        storage.mirror_calendars("acct").expect("list")[0]
+            .sync_token
+            .as_deref(),
+        Some("token-1")
+    );
+    assert!(storage.mirror_event_ref("gc1-r1").expect("ref").is_some());
     assert_eq!(
         storage
             .mirror_event_ref("gc1-r1")
@@ -1144,6 +1210,32 @@ fn a_connected_calendar_reads_with_local_ones_and_never_leaves_the_device() {
             .occurrences
             .iter()
             .all(|occurrence| occurrence.key != "gc1-r1")
+    );
+    let empty = MirrorPage {
+        calendar_id: "gc1".into(),
+        full: true,
+        events: vec![],
+        removed: vec![],
+        sync_token: None,
+    };
+    let mut lunch = event("gc1-r2", "gc1", day_time("2026-12-05", "2026-12-06"));
+    lunch.uid = "r2".into();
+    storage
+        .apply_mirror_page(&MirrorPage {
+            events: vec![MirrorEvent {
+                event: lunch,
+                remote_id: "r2".into(),
+                remote_etag: None,
+            }],
+            sync_token: Some("token-3".into()),
+            ..empty.clone()
+        })
+        .expect("page");
+    storage.apply_mirror_page(&empty).expect("empty page");
+    assert!(storage.mirror_event_ref("gc1-r2").expect("ref").is_none());
+    assert_eq!(
+        storage.mirror_calendars("acct").expect("list")[0].sync_token,
+        None
     );
     storage
         .delete_calendar_connection("acct")

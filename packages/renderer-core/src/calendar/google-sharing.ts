@@ -1,10 +1,12 @@
 import type { GoogleAttendee, GoogleVisibility } from "./google-writes";
+import { meetingLink, type MeetingLink } from "./meeting-link";
 
 export type GoogleSharing = {
   organizer: string | null;
   organizedByMe: boolean;
   visibility: GoogleVisibility;
   attendees: GoogleAttendee[];
+  call: MeetingLink | null;
 };
 
 const VISIBILITIES: readonly GoogleVisibility[] = ["default", "public", "private", "confidential"];
@@ -34,8 +36,9 @@ function attendeeOf(value: unknown): GoogleAttendee | null {
 
 /**
  * @name sharingOf
- * @description Who organizes a Google event, who is invited and who can see
- * it, read from the event as the Google API returns it.
+ * @description Who organizes a Google event, who is invited, who can see it
+ * and the call Google attached to it, read from the event as the Google API
+ * returns it.
  * @example sharingOf(await googleCalendarEvent(eventId))
  */
 export function sharingOf(raw: Record<string, unknown> | null): GoogleSharing {
@@ -44,11 +47,17 @@ export function sharingOf(raw: Record<string, unknown> | null): GoogleSharing {
   const attendees = Array.isArray(raw?.attendees)
     ? raw.attendees.map(attendeeOf).filter((item): item is GoogleAttendee => item !== null)
     : [];
+  const entryPoints = record(raw?.conferenceData)?.entryPoints;
+  const videos = (Array.isArray(entryPoints) ? entryPoints : [])
+    .map(record)
+    .filter((entry) => entry?.entryPointType === "video")
+    .map((entry) => text(entry?.uri) ?? "");
   return {
     organizer: text(organizer?.displayName) ?? text(organizer?.email) ?? null,
     organizedByMe: organizer?.self === true,
     visibility: visibility && VISIBILITIES.includes(visibility) ? visibility : "default",
     attendees,
+    call: meetingLink(text(raw?.hangoutLink) ?? "", videos.join("\n")),
   };
 }
 

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { EventDraft } from "@skriuw/renderer-core/calendar/editing";
 import type { GoogleSharing } from "@skriuw/renderer-core/calendar/google-sharing";
+import type { MeetingLink } from "@skriuw/renderer-core/calendar/meeting-link";
 import {
   CalendarIcon,
   ClockIcon,
@@ -16,6 +17,7 @@ import type { EventMention } from "@skriuw/renderer-core/references/calendar-men
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { dotClass } from "./colors";
 import { EventMentionedIn } from "./event-mentioned-in";
+import { JoinCallButton } from "./event-panel-fields";
 import { ReferenceText } from "./event-text-field";
 import { useT } from "@/shared/i18n/use-t";
 import { t } from "@/shared/i18n/translate";
@@ -24,6 +26,7 @@ type Props = {
   store: RendererStore;
   mention: EventMention | null;
   draft: EventDraft;
+  call: MeetingLink | null;
   calendarName: string;
   calendarColor: string | undefined;
   repeatLabel: string | null;
@@ -85,12 +88,13 @@ function Line({ icon, children }: { icon: ReactNode; children: ReactNode }) {
  * @name EventOverview
  * @description Read view of an event in the calendar panel: when it is, its
  * calendar and the details that are set, with empty fields left out.
- * @example <EventOverview store={store} mention={null} draft={draft} calendarName="Gezin" calendarColor="blue" repeatLabel={null} reminderLabel={null} linkLabel={null} sharing={null} />
+ * @example <EventOverview store={store} mention={null} draft={draft} call={null} calendarName="Gezin" calendarColor="blue" repeatLabel={null} reminderLabel={null} linkLabel={null} sharing={null} />
  */
 export function EventOverview({
   store,
   mention,
   draft,
+  call,
   calendarName,
   calendarColor,
   repeatLabel,
@@ -126,6 +130,7 @@ export function EventOverview({
             </div>
           ) : null}
         </Line>
+        {call ? <JoinCallButton call={call} /> : null}
         {repeatLabel ? <Line icon={<RepeatIcon size={13} />}>{repeatLabel}</Line> : null}
         <Line icon={<CalendarIcon size={13} />}>
           {calendarName}

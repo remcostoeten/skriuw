@@ -6,11 +6,15 @@ import {
   type GoogleSharing,
 } from "@skriuw/renderer-core/calendar/google-sharing";
 import type { GoogleVisibility } from "@skriuw/renderer-core/calendar/google-writes";
+import type { MeetingLink, MeetingProvider } from "@skriuw/renderer-core/calendar/meeting-link";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { googleCalendarEvent } from "@/platform/runtime/commands";
-import { CloseIcon } from "@/shared/icons/static";
+import { openExternalUrl } from "@/platform/runtime/external-links";
+import { CloseIcon, VideoIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
+import { Button } from "@/shared/ui/button";
 import { Select } from "@/shared/ui/select";
+import { showToast } from "@/shared/ui/toast";
 import { useT } from "@/shared/i18n/use-t";
 import { t } from "@/shared/i18n/translate";
 
@@ -53,6 +57,34 @@ const RESPONSES: Record<string, string> = {
   },
 };
 
+const JOIN_LABELS = {
+  teams: "calendar.joinTeams",
+  meet: "calendar.joinMeet",
+  zoom: "calendar.joinZoom",
+  webex: "calendar.joinWebex",
+} as const satisfies Record<MeetingProvider, string>;
+
+/**
+ * @name JoinCallButton
+ * @description Opens an event's video call in the system browser.
+ * @example <JoinCallButton call={{ url: "https://meet.google.com/abc-defg-hij", provider: "meet" }} />
+ */
+export function JoinCallButton({ call }: { call: MeetingLink }) {
+  const t = useT();
+  return (
+    <Button
+      variant="primary"
+      className="min-h-8 w-full text-[12.5px] pointer-coarse:min-h-10"
+      onClick={() => {
+        openExternalUrl(call.url).catch(() => showToast({ message: t("calendar.joinFailed") }));
+      }}
+    >
+      <VideoIcon size={14} />
+      {t(JOIN_LABELS[call.provider])}
+    </Button>
+  );
+}
+
 type SharingState = {
   shown: GoogleSharing | null;
   changed: boolean;
@@ -63,8 +95,8 @@ type SharingState = {
 
 /**
  * @name useGoogleSharing
- * @description Reads the organizer, guests and visibility of a Google event
- * live when the panel opens, and holds the edits until the panel saves.
+ * @description Reads the organizer, guests, visibility and call of a Google
+ * event live when the panel opens, and holds the edits until the panel saves.
  * @example const sharing = useGoogleSharing(google ? eventId : null)
  */
 export function useGoogleSharing(eventId: string | null): SharingState {

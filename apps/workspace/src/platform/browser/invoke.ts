@@ -191,6 +191,8 @@ export async function invokeBrowser<T>(command: string, args: unknown): Promise<
       ) as Promise<T>;
     case "caldav_calendar_connect":
       throw new Error(t("shared.appleCalendarNeedsDesktopApp"));
+    case "ics_calendar_connect":
+      throw new Error(t("shared.calendarLinkNeedsDesktopApp"));
     case "google_calendar_disconnect":
       return browserGoogleDisconnect((args as { id: string }).id) as Promise<T>;
     case "google_calendar_sync":

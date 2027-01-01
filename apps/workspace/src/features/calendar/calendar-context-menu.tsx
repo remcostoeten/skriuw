@@ -49,6 +49,7 @@ import { openCalendarDay, openCalendarToday, openCalendarView } from "./navigati
 import type { NewEventRequest } from "./panel-controller";
 import { CALENDAR_PROVIDER_NAMES } from "./providers";
 import { calendarRanges, deviceZone, useRangeCalendars } from "./ranges";
+import { setCalendarHidden } from "./visibility";
 
 export const CALENDAR_HOUR_PX = 44;
 
@@ -255,6 +256,11 @@ export function CalendarContextMenu({
       if (ok) onEventDeleted?.(occurrence.key);
     }
 
+    async function moveToCalendar(calendarId: string): Promise<void> {
+      const ok = await moveOccurrenceToCalendar(store, calendars, occurrence, calendarId);
+      if (ok) setCalendarHidden(store, calendarId, false);
+    }
+
     return (
       <>
         <ContextMenuLabel className="max-w-56 truncate">
@@ -354,9 +360,7 @@ export function CalendarContextMenu({
               {calendarTargets.map((calendar) => (
                 <ContextMenuItem
                   key={calendar.id}
-                  onClick={() =>
-                    void moveOccurrenceToCalendar(store, calendars, occurrence, calendar.id)
-                  }
+                  onClick={() => void moveToCalendar(calendar.id)}
                   className="gap-2"
                 >
                   <span className={cn("size-2 shrink-0 rounded-full", dotClass(calendar.color))} />

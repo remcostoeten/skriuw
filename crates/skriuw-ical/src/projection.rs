@@ -1,14 +1,14 @@
 use std::collections::BTreeMap;
 
 use skriuw_recurrence::{
-    DateKey, EventTime, LocalDateTime, RuleText, ZoneName, canonical_zone, parse_rule,
+    DateKey, EventTime, LocalDateTime, RuleText, ZoneName, canonical_zone, parse_rule, to_utc_ms,
 };
 
 use crate::{
     document::{Component, Document},
     line::Property,
     text::unescape_text,
-    value::{RawTime, duration_seconds, key_in_frame, raw_times},
+    value::{RawTime, duration_seconds, key_in_frame, local_from_ms, raw_times},
 };
 
 const MAX_ALL_DAY_REMINDER_AFTER_MINUTES: i64 = 1_440;
@@ -74,9 +74,12 @@ pub enum ZoneResolution {
 
 /// Resolves the TZIDs a document uses: an IANA id as is, the last two path
 /// segments of an id such as `/freeassociation.sourceforge.net/Europe/Amsterdam`,
-/// or a Windows name. Anything else is custom.
+/// a Windows name, or Exchange's own id for UTC. Anything else is custom.
 #[must_use]
 pub fn resolve_zone(tzid: &str) -> ZoneResolution {
+    if tzid.eq_ignore_ascii_case("tzone://Microsoft/Utc") {
+        return ZoneResolution::Iana("UTC".into());
+    }
     let segments: Vec<&str> = tzid.rsplit('/').take(2).collect();
     let tail = (segments.len() == 2).then(|| format!("{}/{}", segments[1], segments[0]));
     for candidate in std::iter::once(tzid.to_owned()).chain(tail) {
@@ -120,6 +123,28 @@ impl<'a> EventRef<'a> {
     #[must_use]
     pub fn component(&self) -> &'a Component {
         self.component
+    }
+
+    /// The date an override replaces, as its series writes it. The override
+    /// may have moved to another zone or become an all-day event, so its own
+    /// start cannot tell.
+    #[must_use]
+    pub fn original_start_in(&self, series_start: &EventTime) -> Option<String> {
+        let property = self.first("RECURRENCE-ID")?;
+        let raw = raw_times(property).into_iter().next()?;
+        let at = event_time(property, &mut Vec::new());
+        let elsewhere = match (&at, series_start) {
+            (Some(EventTime::Zoned { tz, .. }), EventTime::Zoned { tz: series_tz, .. }) => {
+                tz != series_tz
+            }
+            (Some(EventTime::Zoned { .. }), EventTime::Utc { .. }) => true,
+            _ => false,
+        };
+        if elsewhere {
+            let utc = to_utc_ms(at.as_ref()?, "UTC").ok()?.utc_ms();
+            return key_in_frame(&RawTime::Utc(local_from_ms(utc)), series_start);
+        }
+        key_in_frame(&raw, series_start)
     }
 }
 

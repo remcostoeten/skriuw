@@ -44,6 +44,7 @@ export const shared: Translation<typeof english> = {
   revealNeedsDesktopApp:
     "Om een bestand in de bestandsbeheerder te tonen heb je de desktop-app nodig.",
   appleCalendarNeedsDesktopApp: "Apple Agenda werkt in de desktop-app.",
+  calendarLinkNeedsDesktopApp: "Agendalinks werken in de desktop-app.",
   capabilityUnavailable: "De functie {{command}} is niet beschikbaar in de browser.",
   handedToOtherTab: "Dit tabblad heeft de werkruimte overgedragen aan een ander Skriuw-tabblad.",
   mediaNotSynced: "Deze media is nog niet naar dit apparaat gesynchroniseerd.",

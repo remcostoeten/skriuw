@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
@@ -17,11 +18,12 @@ import {
 } from "@skriuw/renderer-core/calendar/layout";
 import type { OccurrenceMoveChange } from "@skriuw/renderer-core/calendar/editing";
 import { shiftDay, type DateKey } from "@skriuw/renderer-core/journal/dates";
+import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { CALENDAR_HOUR_PX } from "./calendar-context-menu";
 import { chipClass, inkClass } from "./colors";
 import type { NewEventRequest } from "./panel-controller";
-import { deviceZone, useCalendarOccurrences, useRangeCalendars } from "./ranges";
+import { calendarRanges, deviceZone, useCalendarOccurrences, useRangeCalendars } from "./ranges";
 import { useT } from "@/shared/i18n/use-t";
 import { localDateFormat } from "@/shared/i18n/format";
 
@@ -40,6 +42,7 @@ export type CalendarDraftPreview = {
 };
 
 type Props = CalendarActions & {
+  store: RendererStore;
   days: readonly DateKey[];
   today: DateKey;
   selectedKey: string | null;
@@ -245,6 +248,7 @@ function sameDragPreview(left: DragPreview | null, right: DragPreview | null): b
 }
 
 export const WeekGrid = memo(function WeekGrid({
+  store,
   days,
   today,
   selectedKey,
@@ -257,7 +261,7 @@ export const WeekGrid = memo(function WeekGrid({
   const t = useT();
   const first = days[0] ?? today;
   const last = days[days.length - 1] ?? today;
-  const occurrences = useCalendarOccurrences(first, shiftDay(last, 1));
+  const occurrences = useCalendarOccurrences(store, first, shiftDay(last, 1));
   const colors = useColors();
   const zone = useMemo(() => deviceZone(), []);
   const scroller = useRef<HTMLDivElement>(null);
@@ -268,9 +272,10 @@ export const WeekGrid = memo(function WeekGrid({
   const [pendingMoves, setPendingMoves] = useState<Record<string, PendingMove>>({});
 
   // Clear optimistic pending move snapshots once fresh occurrences arrive from SQLite/sync.
+  const rangesVersion = useSyncExternalStore(calendarRanges.subscribe, calendarRanges.version);
   useEffect(() => {
     setPendingMoves((current) => (Object.keys(current).length === 0 ? current : {}));
-  }, [occurrences]);
+  }, [rangesVersion]);
 
   const byDay = useMemo(() => occurrencesByDay(occurrences, days, zone), [days, occurrences, zone]);
 

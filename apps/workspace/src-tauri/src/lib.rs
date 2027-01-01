@@ -370,6 +370,7 @@ pub fn run() {
             commands::calendar::google_calendar_connections,
             commands::calendar::google_calendar_connect,
             commands::calendar::caldav_calendar_connect,
+            commands::calendar::ics_calendar_connect,
             commands::calendar::google_calendar_disconnect,
             commands::calendar::google_calendar_sync,
             commands::calendar::google_calendar_write,

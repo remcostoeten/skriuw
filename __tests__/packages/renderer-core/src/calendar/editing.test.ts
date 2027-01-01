@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { CalendarEvent, EventOccurrence } from "@skriuw/renderer-core/contracts/workspace";
+import type {
+  CalendarEvent,
+  CalendarRecord,
+  EventOccurrence,
+} from "@skriuw/renderer-core/contracts/workspace";
 import {
   createCalendarOperation,
   createEventOperations,
+  DEFAULT_CALENDAR_ID,
   deleteCalendarOperation,
   deleteOneDateOperations,
   draftFromOccurrence,
@@ -86,6 +91,41 @@ test("a first event also creates a calendar", () => {
     local: "2026-12-02T09:00:00",
     tz: "UTC",
   });
+});
+
+test("an event for the missing default calendar creates it next to read-only ones", () => {
+  const feed: CalendarRecord = {
+    id: "feed",
+    kind: "ics",
+    access: "reader",
+    connectionId: "link",
+    remoteCalendarId: "feed",
+    name: "Feed",
+    color: "teal",
+    defaultZone: "UTC",
+    defaultReminders: [],
+    createdAt: 1,
+    updatedAt: 1,
+  };
+  const draft = newEventDraft("2026-12-02", 9, DEFAULT_CALENDAR_ID, "UTC");
+  const [calendar, event] = createEventOperations(draft, [feed], "e1", 5);
+  assert.ok(calendar?.type === "create_calendar");
+  assert.equal(calendar.calendar.id, DEFAULT_CALENDAR_ID);
+  assert.ok(event?.type === "create_calendar_event");
+  assert.equal(event.event.calendarId, DEFAULT_CALENDAR_ID);
+
+  const existing: CalendarRecord = {
+    ...feed,
+    id: DEFAULT_CALENDAR_ID,
+    kind: "local",
+    access: "owner",
+    connectionId: null,
+    remoteCalendarId: null,
+  };
+  assert.deepEqual(
+    createEventOperations(draft, [feed, existing], "e2", 5).map((operation) => operation.type),
+    ["create_calendar_event"],
+  );
 });
 
 test("an all-day draft stores an exclusive end date", () => {

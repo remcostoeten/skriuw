@@ -341,7 +341,7 @@ export async function browserGoogleSync(fromUser = true): Promise<boolean> {
     let changed = false;
     let failure: unknown = null;
     const connections = (await browserGoogleConnections()).filter(
-      (connection) => connection.provider !== "caldav",
+      (connection) => connection.provider !== "caldav" && connection.provider !== "ics",
     );
     for (const connection of connections) {
       try {

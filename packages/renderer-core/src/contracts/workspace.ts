@@ -605,7 +605,7 @@ export type CalendarEventDetail = {
 };
 
 /** The service a connected calendar account lives at. */
-export type CalendarProvider = "google" | "outlook" | "caldav";
+export type CalendarProvider = "google" | "outlook" | "caldav" | "ics";
 
 /** A connected calendar account on this device. */
 export type CalendarConnection = {

@@ -109,6 +109,17 @@ export function caldavCalendarConnect(
   return invoke<CalendarConnection>("caldav_calendar_connect", { account, password });
 }
 
+/**
+ * @name icsCalendarConnect
+ * @description Subscribes to a calendar link (`https` or `webcal`) and pulls its
+ * events, read-only. Without a name the calendar keeps the one in the file.
+ * Desktop only.
+ * @example await icsCalendarConnect("webcal://example.com/work.ics", "Work")
+ */
+export function icsCalendarConnect(url: string, name: string | null): Promise<CalendarConnection> {
+  return invoke<CalendarConnection>("ics_calendar_connect", { url, name });
+}
+
 export function googleCalendarDisconnect(id: string): Promise<void> {
   return invoke<void>("google_calendar_disconnect", { id });
 }
