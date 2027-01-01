@@ -39,6 +39,7 @@ export function movesInPlace(from: CalendarRecord, to: CalendarRecord): boolean 
  * order. In place it is one move; across a local and a Google calendar, or
  * two accounts, it creates `content` in the target first and deletes
  * the original after, so a failed delete leaves a copy and never loses it.
+ * A read-only calendar on either side plans nothing.
  * @example calendarMoveSteps(master, content, local, google, "id", Date.now())
  */
 export function calendarMoveSteps(
@@ -49,7 +50,7 @@ export function calendarMoveSteps(
   id: string,
   now: number,
 ): CalendarWriteStep[] {
-  if (from.id === to.id) return [];
+  if (from.id === to.id || from.access === "reader" || to.access === "reader") return [];
   if (movesInPlace(from, to)) {
     if (to.kind === "google") return [{ kind: "move", eventId: master.id, calendarId: to.id }];
     return [

@@ -61,7 +61,7 @@ export const AgendaList = memo(function AgendaList({
     [date, days],
   );
   const end = shiftDay(date, days);
-  const occurrences = useCalendarOccurrences(date, end);
+  const occurrences = useCalendarOccurrences(store, date, end);
   const calendars = useRangeCalendars();
   const colors = useMemo(
     () => new Map(calendars.map((calendar) => [calendar.id, calendar.color])),

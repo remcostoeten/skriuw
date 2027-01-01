@@ -168,6 +168,7 @@ export function CalendarView({
       case "week":
         return wrapCalendarSurface(
           <WeekGrid
+            store={store}
             days={week}
             today={today}
             selectedKey={selectedKey}
@@ -228,6 +229,7 @@ export function CalendarView({
             <div className="flex w-[17rem] shrink-0 flex-col border-l border-border">
               {wrapCalendarSurface(
                 <WeekGrid
+                  store={store}
                   days={dayList}
                   today={today}
                   selectedKey={selectedKey}

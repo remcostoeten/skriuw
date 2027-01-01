@@ -197,6 +197,11 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         name: "image_text",
         sql: include_str!("../migrations/0038_image_text.sql"),
     },
+    Migration {
+        version: 39,
+        name: "calendar_links",
+        sql: include_str!("../migrations/0039_calendar_links.sql"),
+    },
 ];
 
 pub(crate) struct Migration {
@@ -365,6 +370,25 @@ pub(crate) fn checksum(sql: &str) -> String {
 mod tests {
     use super::{MIGRATIONS, checksum};
 
+    const MIRROR_TABLES: [&str; 4] = [
+        "mirror_calendars",
+        "mirror_calendar_events",
+        "mirror_calendar_event_details",
+        "mirror_calendar_series_bounds",
+    ];
+
+    fn rows(connection: &rusqlite::Connection, table: &str) -> Vec<Vec<rusqlite::types::Value>> {
+        let mut statement = connection
+            .prepare(&format!("SELECT * FROM {table} ORDER BY 1"))
+            .expect("prepare");
+        let columns = statement.column_count();
+        statement
+            .query_map([], |row| (0..columns).map(|index| row.get(index)).collect())
+            .expect("query")
+            .collect::<Result<_, _>>()
+            .expect("rows")
+    }
+
     #[test]
     fn widening_calendar_providers_keeps_mirrored_events() {
         let connection = rusqlite::Connection::open_in_memory().expect("open");
@@ -381,9 +405,12 @@ mod tests {
                      VALUES ('gc1', 'acct', 'primary', 'Me', 'blue', 'owner', 'UTC', 'token', 1, 1);
                  INSERT INTO mirror_calendar_events (id, calendar_id, uid, start_kind, start_local, end_local, first_day, last_day, title, location, transparency, status, created_at, updated_at, remote_id)
                      VALUES ('gc1-e', 'gc1', 'e', 'date', '2026-12-01', '2026-12-02', '2026-12-01', '2026-12-01', 'Party', '', 'busy', 'confirmed', 1, 1, 'e');
-                 INSERT INTO mirror_calendar_event_details VALUES ('gc1-e', 'Cake');",
+                 INSERT INTO mirror_calendar_event_details VALUES ('gc1-e', 'Cake');
+                 INSERT INTO mirror_calendar_series_bounds VALUES ('gc1-e', '2026-12-01', '9999-12-31', 1, '2026a');",
             )
             .expect("seed");
+        let mirrored = MIRROR_TABLES.map(|table| rows(&connection, table));
+        assert!(mirrored.iter().all(|table| table.len() == 1));
         connection
             .execute_batch(MIGRATIONS[33].sql)
             .expect("widen providers");
@@ -394,19 +421,53 @@ mod tests {
                 })
                 .expect("count")
         };
-        assert_eq!(count("mirror_calendars"), 1);
-        assert_eq!(count("mirror_calendar_events"), 1);
-        assert_eq!(count("mirror_calendar_event_details"), 1);
+        assert_eq!(
+            MIRROR_TABLES.map(|table| rows(&connection, table)),
+            mirrored
+        );
         connection
             .execute(
                 "INSERT INTO calendar_connections VALUES ('work', 'outlook', 'me@outlook.com', 2, NULL, NULL)",
                 [],
             )
             .expect("outlook connection");
+        for migration in &MIGRATIONS[34..39] {
+            connection.execute_batch(migration.sql).expect("migration");
+        }
+        assert_eq!(
+            MIRROR_TABLES.map(|table| rows(&connection, table)),
+            mirrored
+        );
+        let providers: Vec<(String, String, String, i64)> = connection
+            .prepare(
+                "SELECT id, provider, account, created_at FROM calendar_connections ORDER BY id",
+            )
+            .expect("prepare")
+            .query_map([], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+            })
+            .expect("query")
+            .collect::<Result<_, _>>()
+            .expect("connections");
+        assert_eq!(
+            providers,
+            [
+                ("acct".into(), "google".into(), "me@example.com".into(), 1),
+                ("work".into(), "outlook".into(), "me@outlook.com".into(), 2),
+            ]
+        );
+        let connect = |id: &str, provider: &str| {
+            connection.execute(
+                "INSERT INTO calendar_connections (id, provider, account, created_at) VALUES (?1, ?2, 'Team', 3)",
+                [id, provider],
+            )
+        };
+        connect("link", "ics").expect("calendar link");
+        assert!(connect("other", "unknown").is_err());
         connection
             .execute("DELETE FROM calendar_connections WHERE id = 'acct'", [])
             .expect("disconnect");
-        assert_eq!(count("mirror_calendar_events"), 0);
+        assert!(MIRROR_TABLES.iter().all(|table| count(table) == 0));
         assert_eq!(
             connection
                 .query_row("PRAGMA foreign_key_check", [], |_| Ok(()))
@@ -576,6 +637,10 @@ mod tests {
             (
                 38,
                 "694b1c2159e4a114782d585a1ca81f5c320873f03e15a65600f82c724e0a97bb",
+            ),
+            (
+                39,
+                "23a9c7ed7339f5327b73e7c5c76d6a7d13b047830ce9d530ce7c01dbf36e0ddb",
             ),
         ];
         assert_eq!(MIGRATIONS.len(), SHIPPED.len(), "append new checksums here");

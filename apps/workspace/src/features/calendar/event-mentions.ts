@@ -1,6 +1,7 @@
 import type {
   CalendarEvent,
   CalendarEventDetail,
+  CalendarRecord,
   EventOccurrence,
 } from "@skriuw/renderer-core/contracts/workspace";
 import { createEventOperations, DEFAULT_CALENDAR_ID } from "@skriuw/renderer-core/calendar/editing";
@@ -23,6 +24,7 @@ import { showToast } from "@/shared/ui/toast";
 import { commitOperations } from "@/store/commit";
 import { eventTextPieces, type NamedEntity } from "./event-text";
 import { calendarRanges, deviceZone } from "./ranges";
+import { setCalendarHidden } from "./visibility";
 import { t } from "@/shared/i18n/translate";
 import { formatLocale } from "@/shared/i18n/format";
 
@@ -201,10 +203,9 @@ export function createEventMentionSource(store: RendererStore): EventMentionSour
     return started;
   }
 
-  function writableCalendarId(): { id: string; known: boolean } {
-    const local = store.getState().calendars.filter((calendar) => calendar.kind === "local");
-    const calendar = local.find((item) => item.access !== "reader");
-    return calendar ? { id: calendar.id, known: true } : { id: DEFAULT_CALENDAR_ID, known: false };
+  function knownCalendars(): readonly CalendarRecord[] {
+    const loaded = calendarRanges.calendars();
+    return loaded.length > 0 ? loaded : store.getState().calendars;
   }
 
   return {
@@ -291,16 +292,18 @@ export function createEventMentionSource(store: RendererStore): EventMentionSour
       });
     },
     create(text) {
-      const calendar = writableCalendarId();
-      const draft = quickEventDraft(text, contextDay(), calendar.id, deviceZone());
+      const calendars = knownCalendars();
+      const calendarId =
+        calendars.find((calendar) => calendar.kind === "local" && calendar.access !== "reader")
+          ?.id ?? DEFAULT_CALENDAR_ID;
+      const draft = quickEventDraft(text, contextDay(), calendarId, deviceZone());
       if (draft === null) return null;
       const id = newId();
-      const calendars = calendar.known ? store.getState().calendars : [];
       const moment = { day: draft.startDay, time: draft.allDay ? null : draft.startTime };
       const created: EventMentionSuggestion = {
         mentionId: id,
         label: eventLabel(draft.title, moment),
-        color: colorOf(calendar.id),
+        color: colorOf(calendarId),
       };
       details.set(id, {
         view: { label: created.label, missing: false, color: created.color },
@@ -308,6 +311,7 @@ export function createEventMentionSource(store: RendererStore): EventMentionSour
         stale: false,
       });
       commitOperations(store, createEventOperations(draft, calendars, id, Date.now()))
+        .then(() => setCalendarHidden(store, calendarId, false))
         .catch((failure: unknown) => {
           details.delete(id);
           showToast({ message: t("calendar.eventNotSavedReason", { reason: String(failure) }) });

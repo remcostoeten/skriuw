@@ -1,9 +1,21 @@
+import {
+  onAction,
+  registerActionTypes,
+  sendNotification,
+  type ActionPerformed,
+} from "@tauri-apps/plugin-notification";
 import { formatClock } from "@skriuw/renderer-core/calendar/layout";
+import {
+  meetingLink,
+  type MeetingLink,
+  type MeetingProvider,
+} from "@skriuw/renderer-core/calendar/meeting-link";
 import { dueReminders, type DueReminder } from "@skriuw/renderer-core/calendar/reminders";
 import { calendarHash } from "@skriuw/renderer-core/calendar/route";
 import { dateKeyOf, shiftDay, todayKey } from "@skriuw/renderer-core/journal/dates";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import { showsCalendar } from "@/features/settings/settings-model";
+import { openExternalUrl } from "@/platform/runtime/external-links";
 import {
   allowNotifications,
   firedReminders,
@@ -11,6 +23,7 @@ import {
   showNotification,
 } from "@/platform/runtime/notifications";
 import { t } from "@/shared/i18n/translate";
+import { showToast } from "@/shared/ui/toast";
 import { isBrowserRuntime } from "@/platform/runtime/runtime";
 import {
   pushRemindersSupported,
@@ -26,27 +39,90 @@ const FIRED_KEY = "skriuw.calendar.reminders.fired";
 const PUSH_HORIZON_DAYS = 14;
 const MAX_TITLE_LENGTH = 200;
 const CALENDAR_HASH_PREFIX = "#/calendar/";
+const CALL_ACTIONS = "calendar-call";
+const JOIN_ACTION = "join";
+
+const SERVICE_NAMES: Record<MeetingProvider, string> = {
+  teams: "Teams",
+  meet: "Google Meet",
+  zoom: "Zoom",
+  webex: "Webex",
+};
+
+let joinListener: Promise<unknown> | null = null;
 
 function clockOf(utc: number): string {
   const date = new Date(utc);
   return formatClock(date.getHours() * 60 + date.getMinutes());
 }
 
-function reminderMessage(reminder: DueReminder): ReminderMessage {
+/**
+ * @name reminderMessage
+ * @description The notification of a reminder. It names the service of a
+ * video call and never carries the call's link, because this message is also
+ * what the push schedule uploads.
+ * @example await showNotification(reminderMessage(reminder));
+ */
+export function reminderMessage(reminder: DueReminder): ReminderMessage {
   const { occurrence } = reminder;
+  const call = meetingLink(occurrence.location, occurrence.description);
+  const when =
+    occurrence.start.kind === "date"
+      ? t("calendar.allDay")
+      : reminderBody(reminder, clockOf(occurrence.startUtc));
   const date =
     occurrence.start.kind === "date"
       ? occurrence.start.date
       : dateKeyOf(new Date(occurrence.startUtc));
   return {
     title: (occurrence.title || t("calendar.untitledEvent")).slice(0, MAX_TITLE_LENGTH),
-    body:
-      occurrence.start.kind === "date"
-        ? t("calendar.allDay")
-        : reminderBody(reminder, clockOf(occurrence.startUtc)),
+    body: call ? t("calendar.joinReminder", { when, service: SERVICE_NAMES[call.provider] }) : when,
     tag: reminder.id,
     url: calendarHash("day", date, occurrence.key),
   };
+}
+
+function joinCall({ actionId, notification }: ActionPerformed): void {
+  const url = notification?.extra["call"];
+  if (actionId !== JOIN_ACTION || typeof url !== "string") return;
+  openExternalUrl(url).catch(() => showToast({ message: t("calendar.joinFailed") }));
+}
+
+async function offerJoin(): Promise<void> {
+  joinListener ??= onAction(joinCall);
+  try {
+    await joinListener;
+  } catch (error) {
+    joinListener = null;
+    throw error;
+  }
+  await registerActionTypes([
+    { id: CALL_ACTIONS, actions: [{ id: JOIN_ACTION, title: t("calendar.joinAction") }] },
+  ]);
+}
+
+async function showCallReminder(message: ReminderMessage, call: MeetingLink): Promise<void> {
+  if (!(await allowNotifications())) return;
+  try {
+    await offerJoin();
+  } catch (error) {
+    console.warn("reminder without join action", error);
+    await showNotification(message);
+    return;
+  }
+  sendNotification({
+    title: message.title,
+    body: message.body,
+    actionTypeId: CALL_ACTIONS,
+    extra: { call: call.url },
+  });
+}
+
+function showReminder(reminder: DueReminder): Promise<void> {
+  const { location, description } = reminder.occurrence;
+  const call = isBrowserRuntime() ? null : meetingLink(location, description);
+  const message = reminderMessage(reminder);
+  return call ? showCallReminder(message, call) : showNotification(message);
 }
 
 function pushHorizon(): { from: string; to: string } {
@@ -142,9 +218,7 @@ export function startCalendarReminders(store: RendererStore): () => void {
     if (due.length === 0) return;
     fired.add(due.map((reminder) => reminder.id));
     for (const reminder of due) {
-      showNotification(reminderMessage(reminder)).catch((error: unknown) =>
-        console.warn("reminder failed", error),
-      );
+      showReminder(reminder).catch((error: unknown) => console.warn("reminder failed", error));
     }
   }
 

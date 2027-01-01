@@ -100,7 +100,7 @@ export const MonthGrid = memo(function MonthGrid({
   const cellKeys = useMemo(() => cells.map((cell) => cell.key), [cells]);
   const first = cells[0]?.key ?? date;
   const last = cells[cells.length - 1]?.key ?? date;
-  const occurrences = useCalendarOccurrences(first, shiftDay(last, 1));
+  const occurrences = useCalendarOccurrences(store, first, shiftDay(last, 1));
   const calendars = useRangeCalendars();
   const entryDates = useRendererSelector(store, selectEntryDateKeys, sameDateKeySet);
   const taskRows = useRendererSelector(store, projectTaskRows, taskRowsEqual);

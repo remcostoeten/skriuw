@@ -271,10 +271,12 @@ export function draftFromOccurrence(
 
 function calendarOperation(
   calendars: readonly CalendarRecord[],
+  calendarId: string,
   zone: string,
   now: number,
 ): WorkspaceOperation[] {
-  if (calendars.length > 0) return [];
+  if (calendarId !== DEFAULT_CALENDAR_ID) return [];
+  if (calendars.some((calendar) => calendar.id === calendarId)) return [];
   return [
     {
       type: "create_calendar",
@@ -300,8 +302,8 @@ function reminders(draft: EventDraft, calendars: readonly CalendarRecord[]): num
 
 /**
  * @name createEventOperations
- * @description The operations that store a new event, with a first calendar
- * when the workspace has none.
+ * @description The operations that store a new event, with the default local
+ * calendar when the event goes there and it does not exist yet.
  * @example createEventOperations(draft, [], "id", Date.now())
  */
 export function createEventOperations(
@@ -312,7 +314,7 @@ export function createEventOperations(
 ): WorkspaceOperation[] {
   const calendarId = calendars.length === 0 ? DEFAULT_CALENDAR_ID : draft.calendarId;
   return [
-    ...calendarOperation(calendars, draft.zone, now),
+    ...calendarOperation(calendars, calendarId, draft.zone, now),
     {
       type: "create_calendar_event",
       event: {

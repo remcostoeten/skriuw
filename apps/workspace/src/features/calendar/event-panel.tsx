@@ -16,6 +16,7 @@ import {
   type EventDraft,
   type EventRepeat,
 } from "@skriuw/renderer-core/calendar/editing";
+import { meetingLink } from "@skriuw/renderer-core/calendar/meeting-link";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import {
   googleDelete,
@@ -45,10 +46,16 @@ import { occurrenceMention } from "@skriuw/renderer-core/references/calendar-ref
 import { EventOverview } from "./event-overview";
 import { ReferenceTextField } from "./event-text-field";
 import { editedContent, loadEventDetail, runSteps, type LoadedEventDetail } from "./event-actions";
-import { GoogleSharingFields, LinkField, useGoogleSharing } from "./event-panel-fields";
+import {
+  GoogleSharingFields,
+  JoinCallButton,
+  LinkField,
+  useGoogleSharing,
+} from "./event-panel-fields";
 import { CALENDAR_PROVIDER_NAMES } from "./providers";
 import type { PanelTarget } from "./panel-controller";
 import { deviceZone, useRangeCalendars } from "./ranges";
+import { setCalendarHidden } from "./visibility";
 import { useT } from "@/shared/i18n/use-t";
 import { t } from "@/shared/i18n/translate";
 import { draftProblemText } from "./text";
@@ -341,6 +348,11 @@ export function EventPanel({ store, target, onClose }: Props) {
       ? (loaded.current?.id ?? loaded.master?.id ?? null)
       : null;
   const sharing = useGoogleSharing(sharingEventId);
+  const call =
+    occurrence === null || occurrence.status === "cancelled" || draft === null
+      ? null
+      : (meetingLink(draft.location, draft.description) ??
+        (sharingEventId === null ? null : (sharing.shown?.call ?? null)));
 
   function withSharing(steps: CalendarWriteStep[]): CalendarWriteStep[] {
     const shown = sharing.shown;
@@ -358,7 +370,9 @@ export function EventPanel({ store, target, onClose }: Props) {
     setSaving(true);
     const ok = await runSteps(store, steps, message);
     setSaving(false);
-    if (ok) onClose();
+    if (!ok) return;
+    if (draft && (occurrence === null || moving)) setCalendarHidden(store, draft.calendarId, false);
+    onClose();
   }
 
   function moveOneDate(): void {
@@ -611,6 +625,7 @@ export function EventPanel({ store, target, onClose }: Props) {
           store={store}
           mention={occurrence === null ? null : occurrenceMention(occurrence)}
           draft={draft}
+          call={call}
           calendarName={from?.name ?? t("calendar.calendar")}
           calendarColor={from?.color}
           repeatLabel={oneDateOnly ? null : repeatLabel(draft.repeat)}
@@ -691,6 +706,7 @@ export function EventPanel({ store, target, onClose }: Props) {
               </Row>
             )}
           </div>
+          {call ? <JoinCallButton call={call} /> : null}
           {oneDateOnly ? null : (
             <Row label={t("calendar.repeat")}>
               <Select

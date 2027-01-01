@@ -1,4 +1,5 @@
 mod caldav;
+mod ics;
 mod oauth;
 
 use std::{
@@ -16,8 +17,8 @@ use skriuw_storage::{StorageError, WorkspaceStorage};
 
 pub(crate) use skriuw_calendar_io::GoogleCalendarWrite;
 use skriuw_calendar_io::{
-    CALDAV, GOOGLE, GOOGLE_API, GRAPH_API, OUTLOOK, OUTLOOK_PREFER, apply_calendar_list,
-    apply_events, encode, events_url, outlook_events_url, outlook_missing_masters,
+    CALDAV, GOOGLE, GOOGLE_API, GRAPH_API, ICS, OUTLOOK, OUTLOOK_PREFER, apply_calendar_list,
+    apply_events, encode, events_url, feed_address, outlook_events_url, outlook_missing_masters,
     outlook_sync_token, plan_read, plan_write, provider_of, write_calendar,
 };
 
@@ -58,6 +59,30 @@ fn now_ms() -> i64 {
         })
 }
 
+/// Notes how a pull went on the connection as it is stored now, so a pull
+/// that outlives a disconnect never brings the connection back. Returns
+/// whether it still exists.
+fn record_pull(
+    storage: &dyn WorkspaceStorage,
+    id: &str,
+    error: Option<String>,
+    now: i64,
+) -> Result<bool, StorageError> {
+    let Some(mut connection) = storage
+        .calendar_connections()?
+        .into_iter()
+        .find(|connection| connection.id == id)
+    else {
+        return Ok(false);
+    };
+    if error.is_none() {
+        connection.last_synced_at = Some(now);
+    }
+    connection.last_error = error;
+    storage.save_calendar_connection(&connection)?;
+    Ok(true)
+}
+
 /// A connected account as the service needs it: where its secret lives and
 /// how to talk to it.
 #[derive(Debug, Clone)]
@@ -75,6 +100,7 @@ impl Account {
             name: match provider {
                 OUTLOOK => "Outlook",
                 CALDAV => "Apple Calendar",
+                ICS => "The calendar link",
                 _ => "Google",
             },
         }
@@ -84,6 +110,7 @@ impl Account {
         let key = match self.provider.as_str() {
             OUTLOOK => format!("outlook-calendar:{}", self.id),
             CALDAV => format!("caldav-calendar:{}", self.id),
+            ICS => format!("ics-calendar:{}", self.id),
             _ => format!("google-calendar:{}", self.id),
         };
         Entry::new(VAULT_SERVICE, &key)
@@ -110,6 +137,21 @@ fn store<T: Send + 'static>(
         .map_err(|error| error.to_string())
 }
 
+/// Records the result of a pull and passes it on, or reports no change when
+/// the connection was removed while it ran.
+fn finish_pull(
+    runtime: &WorkspaceRuntime,
+    id: &str,
+    result: Result<bool, String>,
+) -> Result<bool, String> {
+    let id = id.to_owned();
+    let error = result.as_ref().err().cloned();
+    let exists = store(runtime, move |storage| {
+        record_pull(storage, &id, error, now_ms())
+    })?;
+    if exists { result } else { Ok(false) }
+}
+
 fn account_of(runtime: &WorkspaceRuntime, connection_id: &str) -> Result<Account, String> {
     let id = connection_id.to_owned();
     let provider = store(runtime, move |storage| {
@@ -126,7 +168,8 @@ struct Page {
 
 /// The calendar accounts of the desktop: Google and Outlook hold access
 /// tokens in memory and refresh tokens in the system key store; Apple and
-/// other CalDAV accounts keep their app password there.
+/// other CalDAV accounts keep their app password there, and a calendar link
+/// its address.
 pub(crate) struct CalendarAccounts {
     http: Client,
     access: Mutex<HashMap<String, (String, Instant)>>,
@@ -368,11 +411,11 @@ impl CalendarAccounts {
     fn sync_connection(
         &self,
         runtime: &WorkspaceRuntime,
-        mut connection: CalendarConnection,
+        connection: &CalendarConnection,
     ) -> Result<bool, String> {
         let account = Account::of(&connection.id, &connection.provider);
         let result = if account.provider == CALDAV {
-            caldav::sync(&self.http, runtime, &connection).map_err(ApiError::Other)
+            caldav::sync(&self.http, runtime, connection).map_err(ApiError::Other)
         } else {
             (|| -> Result<bool, ApiError> {
                 let list = if account.provider == OUTLOOK {
@@ -397,34 +440,66 @@ impl CalendarAccounts {
                 Ok(changed)
             })()
         };
-        match &result {
-            Ok(_) => {
-                connection.last_synced_at = Some(now_ms());
-                connection.last_error = None;
-            }
-            Err(error) => connection.last_error = Some(error.message()),
-        }
-        let saved = connection.clone();
-        store(runtime, move |storage| {
-            storage.save_calendar_connection(&saved)
-        })?;
-        result.map_err(|error| error.message())
+        finish_pull(
+            runtime,
+            &connection.id,
+            result.map_err(|error| error.message()),
+        )
     }
 
-    /// Pulls every connected account. Returns whether any calendar changed.
-    pub(crate) fn sync_all(&self, runtime: &WorkspaceRuntime) -> Result<bool, String> {
+    /// Pulls a calendar link. Only storing it takes the lock, since the host
+    /// of a link can be slow.
+    fn sync_link(
+        &self,
+        runtime: &WorkspaceRuntime,
+        connection: &CalendarConnection,
+    ) -> Result<bool, String> {
+        let pulled = ics::pull(runtime, connection);
+        self.keep_link(runtime, connection, pulled)
+    }
+
+    fn keep_link(
+        &self,
+        runtime: &WorkspaceRuntime,
+        connection: &CalendarConnection,
+        pulled: Result<ics::Pulled, String>,
+    ) -> Result<bool, String> {
         let _guard = self
             .syncing
             .lock()
             .map_err(|_| "calendar sync lock poisoned".to_owned())?;
-        let connections = store(runtime, |storage| storage.calendar_connections())?;
+        let Some(current) = store(runtime, |storage| storage.calendar_connections())?
+            .into_iter()
+            .find(|current| current.id == connection.id)
+        else {
+            return Ok(false);
+        };
+        let result = pulled.and_then(|pulled| ics::keep(runtime, &current, pulled));
+        finish_pull(runtime, &current.id, result)
+    }
+
+    /// Pulls every connected account. Returns whether any calendar changed.
+    pub(crate) fn sync_all(&self, runtime: &WorkspaceRuntime) -> Result<bool, String> {
         let mut changed = false;
         let mut failure = None;
-        for connection in connections {
-            match self.sync_connection(runtime, connection) {
-                Ok(any) => changed |= any,
-                Err(error) => failure = Some(error),
-            }
+        let mut note = |result: Result<bool, String>| match result {
+            Ok(any) => changed |= any,
+            Err(error) => failure = Some(error),
+        };
+        let guard = self
+            .syncing
+            .lock()
+            .map_err(|_| "calendar sync lock poisoned".to_owned())?;
+        let (links, accounts): (Vec<_>, Vec<_>) =
+            store(runtime, |storage| storage.calendar_connections())?
+                .into_iter()
+                .partition(|connection| connection.provider == ICS);
+        for connection in &accounts {
+            note(self.sync_connection(runtime, connection));
+        }
+        drop(guard);
+        for connection in &links {
+            note(self.sync_link(runtime, connection));
         }
         match failure {
             Some(error) if !changed => Err(error),
@@ -442,6 +517,7 @@ impl CalendarAccounts {
         let existing = store(runtime, |storage| storage.calendar_connections())?
             .into_iter()
             .find(|connection| connection.account == address && connection.provider == provider);
+        let is_new = existing.is_none();
         let connection = existing.unwrap_or_else(|| CalendarConnection {
             id: uuid::Uuid::new_v4().simple().to_string(),
             provider: provider.into(),
@@ -450,21 +526,38 @@ impl CalendarAccounts {
             last_synced_at: None,
             last_error: None,
         });
-        Account::of(&connection.id, provider)
-            .vault()?
-            .set_password(secret)
-            .map_err(|error| format!("The system key store refused the sign-in: {error}"))?;
-        self.forget_token(&connection.id)?;
-        let saved = connection.clone();
-        store(runtime, move |storage| {
-            storage.save_calendar_connection(&saved)
-        })?;
+        self.save(runtime, &connection, secret, is_new)?;
         let _guard = self
             .syncing
             .lock()
             .map_err(|_| "calendar sync lock poisoned".to_owned())?;
-        let _ = self.sync_connection(runtime, connection.clone());
+        let _ = self.sync_connection(runtime, &connection);
         Ok(connection)
+    }
+
+    /// Keeps the secret and the connection. A new connection that cannot be
+    /// stored leaves no secret behind.
+    fn save(
+        &self,
+        runtime: &WorkspaceRuntime,
+        connection: &CalendarConnection,
+        secret: &str,
+        is_new: bool,
+    ) -> Result<(), String> {
+        let vault = Account::of(&connection.id, &connection.provider).vault()?;
+        vault
+            .set_password(secret)
+            .map_err(|error| format!("The system key store refused the sign-in: {error}"))?;
+        let saved = connection.clone();
+        let stored = self.forget_token(&connection.id).and_then(|()| {
+            store(runtime, move |storage| {
+                storage.save_calendar_connection(&saved)
+            })
+        });
+        if stored.is_err() && is_new {
+            let _ = vault.delete_credential();
+        }
+        stored
     }
 
     /// Signs in to Google or Microsoft in the browser and pulls the
@@ -505,6 +598,61 @@ impl CalendarAccounts {
         self.save_new(runtime, CALDAV, address, &password)
     }
 
+    /// Subscribes to a calendar link: checks that it holds a calendar, keeps
+    /// the link in the system key store and pulls its events. A link that is
+    /// connected already keeps its connection, and its name without a new one.
+    /// So does one that replaces a broken link of the same name.
+    pub(crate) fn connect_ics(
+        &self,
+        runtime: &WorkspaceRuntime,
+        url: &str,
+        name: Option<&str>,
+    ) -> Result<CalendarConnection, String> {
+        let link = feed_address(url)?;
+        let feed = ics::fetch_new(&link)?;
+        let found = ics::name_of(&feed, name, &link);
+        let connections: Vec<_> = store(runtime, |storage| storage.calendar_connections())?
+            .into_iter()
+            .filter(|connection| connection.provider == ICS)
+            .map(|connection| {
+                let stored = ics::link_of(&connection).ok();
+                (connection, stored)
+            })
+            .collect();
+        let existing = ics::reusable(&connections, &link, &found);
+        let is_new = existing.is_none();
+        let taken: Vec<String> = connections
+            .into_iter()
+            .map(|(connection, _)| connection)
+            .filter(|connection| existing.as_ref().is_none_or(|own| own.id != connection.id))
+            .map(|connection| connection.account)
+            .collect();
+        let renamed = name.is_some_and(|name| !name.trim().is_empty());
+        let connection = match existing {
+            Some(existing) => CalendarConnection {
+                account: if renamed {
+                    ics::free_name(&found, &taken)
+                } else {
+                    existing.account.clone()
+                },
+                last_error: None,
+                ..existing
+            },
+            None => CalendarConnection {
+                id: uuid::Uuid::new_v4().simple().to_string(),
+                provider: ICS.into(),
+                account: ics::free_name(&found, &taken),
+                created_at: now_ms(),
+                last_synced_at: None,
+                last_error: None,
+            },
+        };
+        let pulled = ics::read(&connection, &link, &feed)?;
+        self.save(runtime, &connection, &link, is_new)?;
+        let _ = self.keep_link(runtime, &connection, Ok(pulled));
+        Ok(connection)
+    }
+
     pub(crate) fn disconnect(&self, runtime: &WorkspaceRuntime, id: &str) -> Result<(), String> {
         if let Ok(entry) = account_of(runtime, id).and_then(|account| account.vault()) {
             let _ = entry.delete_credential();
@@ -527,6 +675,9 @@ impl CalendarAccounts {
             write_calendar(storage, &probe).map_err(StorageError::InvalidOperation)
         })?;
         let account = account_of(runtime, &calendar.connection_id)?;
+        if account.provider == ICS {
+            return Err("This calendar comes from a link and is read-only.".into());
+        }
         if account.provider == CALDAV {
             let connection = store(runtime, |storage| storage.calendar_connections())?
                 .into_iter()
@@ -537,7 +688,7 @@ impl CalendarAccounts {
                 .syncing
                 .lock()
                 .map_err(|_| "calendar sync lock poisoned".to_owned())?;
-            let _ = self.sync_connection(runtime, connection);
+            let _ = self.sync_connection(runtime, &connection);
             return Ok(());
         }
         let plan = store(runtime, move |storage| {
@@ -574,6 +725,9 @@ impl CalendarAccounts {
             plan_read(storage, &event_id).map_err(StorageError::InvalidOperation)
         })?;
         let account = account_of(runtime, &plan.calendar.connection_id)?;
+        if account.provider == ICS {
+            return Err("A calendar link gives no guests.".into());
+        }
         self.call(&account, Method::GET, &plan.url, None)
             .map_err(|error| error.message())
     }
@@ -602,5 +756,50 @@ impl CalendarAccounts {
         if let Err(error) = spawned {
             eprintln!("calendar account sync could not start: {error}");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use skriuw_sqlite::SqliteWorkspace;
+
+    use super::*;
+
+    #[test]
+    fn a_pull_never_brings_a_removed_connection_back() {
+        let storage = SqliteWorkspace::open_in_memory().expect("open");
+        let connection = CalendarConnection {
+            id: "link".into(),
+            provider: ICS.into(),
+            account: "Work".into(),
+            created_at: 1,
+            last_synced_at: None,
+            last_error: None,
+        };
+        storage
+            .save_calendar_connection(&connection)
+            .expect("connect");
+        let stored = || {
+            storage
+                .calendar_connections()
+                .expect("connections")
+                .into_iter()
+                .next()
+        };
+        let record = |error, now| record_pull(&storage, "link", error, now).expect("record");
+        assert!(record(Some("No answer.".into()), 5));
+        let failed = stored().expect("connection");
+        assert_eq!(failed.last_error.as_deref(), Some("No answer."));
+        assert_eq!(failed.last_synced_at, None);
+
+        assert!(record(None, 6));
+        let synced = stored().expect("connection");
+        assert_eq!((synced.last_error, synced.last_synced_at), (None, Some(6)));
+
+        storage
+            .delete_calendar_connection("link")
+            .expect("disconnect");
+        assert!(!record(None, 7));
+        assert!(stored().is_none());
     }
 }

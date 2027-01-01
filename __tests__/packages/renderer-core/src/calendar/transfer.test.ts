@@ -136,3 +136,13 @@ test("Outlook and Apple calendars of one account copy and delete instead of movi
     );
   }
 });
+
+test("a read-only calendar is never written to, as the source or the target of a move", () => {
+  for (const kind of ["ics", "google", "outlook", "caldav"]) {
+    const link: CalendarRecord = { ...calendar("link", kind, "gc1"), access: "reader" };
+    for (const writable of [home, personal]) {
+      assert.deepEqual(calendarMoveSteps(master, content, writable, link, "new", 5), []);
+      assert.deepEqual(calendarMoveSteps(master, content, link, writable, "new", 5), []);
+    }
+  }
+});

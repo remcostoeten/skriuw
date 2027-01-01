@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod caldav;
+mod feed;
 mod files;
 mod google_mapping;
 mod outlook_mapping;
@@ -19,6 +20,7 @@ pub use caldav::{
     absolute, apply_caldav_edit, caldav_calendar, caldav_events, events_query, parse_multistatus,
     plan_caldav_write,
 };
+pub use feed::{feed_address, feed_events, feed_name};
 pub use files::{events_from_file, file_from_events};
 pub use google_mapping::{
     GoogleCalendarEntry, GoogleEvent, GoogleTime, Pulled, calendar_local_id, event_local_id,
@@ -131,6 +133,8 @@ fn find_calendar(storage: &dyn WorkspaceStorage, id: &str) -> Result<MirrorCalen
 pub const GOOGLE: &str = "google";
 pub const OUTLOOK: &str = "outlook";
 pub const CALDAV: &str = "caldav";
+/// A read-only calendar pulled from an `.ics` link.
+pub const ICS: &str = "ics";
 
 /// The provider of a connected account, `google` when it is unknown.
 pub fn provider_of(storage: &dyn WorkspaceStorage, connection_id: &str) -> Result<String, String> {

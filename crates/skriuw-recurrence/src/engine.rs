@@ -3,6 +3,7 @@ use jiff::civil::{Date, DateTime, Time, Weekday};
 use crate::{
     civil::{add_days, days, week_number, week_start},
     rule::{Frequency, Rule, Until},
+    time::EventTime,
 };
 
 pub(crate) enum Step {
@@ -261,6 +262,13 @@ pub(crate) fn walk(
             continue;
         }
         let total = dates.len() * plan.times.len();
+        let positions = plan.positions(total);
+        if positions.is_empty() && !rule.by_set_pos.is_empty() {
+            if !visit(Step::Empty(first)) {
+                return;
+            }
+            continue;
+        }
         let mut emit = |position: usize| {
             let wall = dates[position / plan.times.len()]
                 .to_datetime(plan.times[position % plan.times.len()]);
@@ -281,12 +289,40 @@ pub(crate) fn walk(
         let completed = if rule.by_set_pos.is_empty() {
             (0..total).all(&mut emit)
         } else {
-            plan.positions(total).into_iter().all(&mut emit)
+            positions.into_iter().all(&mut emit)
         };
         if !completed {
             return;
         }
     }
+}
+
+/// What it takes to find the last date of a rule with a COUNT: the days it
+/// spans and the steps in them, or `None` when that is more than `most`.
+pub fn count_work(rule: &Rule, start: &EventTime, most: u32) -> Option<u32> {
+    let times: usize = [&rule.by_hour, &rule.by_minute, &rule.by_second]
+        .iter()
+        .map(|list| list.len().max(1))
+        .product();
+    let mut steps = u32::try_from(times).ok().filter(|steps| *steps <= most)?;
+    let mut work = steps;
+    let start = start.wall();
+    walk(
+        rule,
+        start,
+        start.date(),
+        |_| false,
+        |step| {
+            let date = match step {
+                Step::Empty(date) => date,
+                Step::Hit(wall) => wall.date(),
+            };
+            steps += 1;
+            work = steps + u32::try_from(days(date) - days(start.date())).unwrap_or(0);
+            work <= most
+        },
+    );
+    (work <= most).then_some(work)
 }
 
 pub(crate) fn until_wall(until: Until) -> Option<DateTime> {

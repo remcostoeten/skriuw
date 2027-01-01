@@ -39,6 +39,7 @@ export const shared = {
   downloadNeedsDesktopApp: "Downloading an image from a web address needs the desktop app.",
   revealNeedsDesktopApp: "Showing a file in the file manager needs the desktop app.",
   appleCalendarNeedsDesktopApp: "Apple Calendar works in the desktop app.",
+  calendarLinkNeedsDesktopApp: "Calendar links work in the desktop app.",
   capabilityUnavailable: "The {{command}} capability is not available in the browser runtime.",
   handedToOtherTab: "This tab handed the workspace to another Skriuw tab.",
   mediaNotSynced: "This media has not synced to this device yet.",

@@ -8,6 +8,7 @@ import type {
 import {
   allDatesDraft,
   createEventOperations,
+  DEFAULT_CALENDAR_ID,
   deleteEventOperations,
   deleteOneDateOperations,
   draftFromOccurrence,
@@ -40,6 +41,7 @@ import { googleCalendarWrite, readCalendarEvent } from "@/platform/runtime/comma
 import { showToast } from "@/shared/ui/toast";
 import { commitOperations } from "@/store/commit";
 import { calendarRanges, deviceZone } from "./ranges";
+import { setCalendarHidden } from "./visibility";
 import { t } from "@/shared/i18n/translate";
 
 export type LoadedEventDetail = {
@@ -230,14 +232,16 @@ async function createCopy(
     calendars.find(
       (calendar) => calendar.id === draft.calendarId && calendar.access !== "reader",
     ) ?? calendars.find((calendar) => calendar.access !== "reader");
-  const targetDraft = writableCalendar ? { ...draft, calendarId: writableCalendar.id } : draft;
-  return isRemoteCalendar(calendars, targetDraft.calendarId)
+  const targetDraft = { ...draft, calendarId: writableCalendar?.id ?? DEFAULT_CALENDAR_ID };
+  const ok = await (isRemoteCalendar(calendars, targetDraft.calendarId)
     ? runWrite(store, googleSave(targetDraft, null, "all"), t("calendar.copyFailed"))
     : runWrite(
         store,
         createEventOperations(targetDraft, calendars, newId(), Date.now()),
         t("calendar.eventNotCopied"),
-      );
+      ));
+  if (ok) setCalendarHidden(store, targetDraft.calendarId, false);
+  return ok;
 }
 
 let copiedEvent: EventOccurrence | null = null;

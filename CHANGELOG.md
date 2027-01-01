@@ -59,6 +59,14 @@ repository root, tagged `v2-v*`), which continues the version line the v1 deskto
   delete there are sent to Google. Skriuw pulls every five minutes, when the
   window gets focus and on Sync now. Google events stay on this device; the
   sign-in lives in the system key store.
+- **Calendar links:** on desktop, paste an `https` or `webcal` link to an
+  `.ics` file, such as a shared Outlook calendar, to see it as a read-only
+  calendar. Skriuw checks it every five minutes and keeps the link in the
+  system key store ([ADR-0109](docs/adr/0109-calendar-links.md)).
+- **Show and hide calendars:** each calendar can be hidden from the calendar
+  views. Its reminders still fire.
+- **Join a call:** an event with a Teams, Meet, Zoom or Webex link in its
+  location or notes has a Join button.
 
 ### Changed
 

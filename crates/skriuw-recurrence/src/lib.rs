@@ -13,6 +13,7 @@ mod until;
 mod windows_zones;
 mod zone;
 
+pub use engine::count_work;
 pub use rule::{
     Frequency, Rule, RuleSyntaxError, RuleText, UnsupportedRule, Until, WeekdayRule, parse_rule,
     print_rule, rule_equivalent,
