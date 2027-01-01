@@ -1,4 +1,4 @@
-# ADR-0109: A calendar link is a read-only provider on the same mirror
+# ADR-0103: A calendar link is a read-only provider on the same mirror
 
 - Status: accepted
 - Date: 2027-01-01

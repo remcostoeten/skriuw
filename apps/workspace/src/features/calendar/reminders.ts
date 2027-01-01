@@ -83,9 +83,9 @@ export function reminderMessage(reminder: DueReminder): ReminderMessage {
 }
 
 function joinCall({ actionId, notification }: ActionPerformed): void {
-  const url = notification?.extra["call"];
-  if (actionId !== JOIN_ACTION || typeof url !== "string") return;
-  openExternalUrl(url).catch(() => showToast({ message: t("calendar.joinFailed") }));
+  const call = meetingLink(String(notification?.extra["call"] ?? ""), "");
+  if (actionId !== JOIN_ACTION || call === null) return;
+  openExternalUrl(call.url).catch(() => showToast({ message: t("calendar.joinFailed") }));
 }
 
 async function offerJoin(): Promise<void> {

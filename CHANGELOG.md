@@ -62,7 +62,7 @@ repository root, tagged `v2-v*`), which continues the version line the v1 deskto
 - **Calendar links:** on desktop, paste an `https` or `webcal` link to an
   `.ics` file, such as a shared Outlook calendar, to see it as a read-only
   calendar. Skriuw checks it every five minutes and keeps the link in the
-  system key store ([ADR-0109](docs/adr/0109-calendar-links.md)).
+  system key store ([ADR-0103](docs/adr/0103-calendar-links.md)).
 - **Show and hide calendars:** each calendar can be hidden from the calendar
   views. Its reminders still fire.
 - **Join a call:** an event with a Teams, Meet, Zoom or Webex link in its
