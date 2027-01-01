@@ -53,4 +53,5 @@ between the bindings, the first render and just after the paint from launch to
 launch, and it stays with accelerated compositing disabled and with the raw
 editor chunk not loaded. JavaScript garbage collection stayed below 15 ms per
 cycle (`JSC_logGC=1`), so it is not the cause. Identifying it needs a WebKit
-profiler session.
+profiler session. See
+[Startup without the sign-in fingerprint](2027-01-01-startup-fingerprint.md).

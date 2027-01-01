@@ -8,6 +8,8 @@ import { t } from "@/shared/i18n/translate";
 import { showToast } from "@/shared/ui/toast";
 import { accountLifecycle } from "../account-lifecycle";
 import { authConfiguration } from "../config";
+import { onDemandSentinel } from "./on-demand-sentinel";
+import { sessionFetch } from "./session-fetch";
 import { signInWithSystemBrowser } from "../oauth/desktop";
 import { linkProvider } from "../oauth/link";
 import { oauthFailure, oauthFailureResult } from "../oauth/outcome";
@@ -103,10 +105,11 @@ function configuredAdapter(baseURL: string): AuthAdapter {
     // Server-side Sentinel answers an abuse verdict with a 423 proof-of-work
     // challenge. Without this the drawer would surface that as an opaque
     // failure the user cannot act on.
-    plugins: [sentinelClient({ autoSolveChallenge: true })],
+    plugins: [onDemandSentinel(sentinelClient)],
     // The redirect plugin follows the callback URL mid sign-in, unloading the app before sync connects.
     disableDefaultFetchPlugins: true,
     fetchOptions: {
+      customFetchImpl: sessionFetch,
       auth: { type: "Bearer", token: currentSessionToken },
       async onSuccess(context) {
         const received = context.response.headers.get("set-auth-token");
