@@ -317,14 +317,16 @@ fn settings_preserve_unknown_fields_losslessly() {
 }
 
 #[test]
-fn settings_written_with_the_retired_reduce_motion_field_still_load() {
+fn settings_written_with_retired_fields_still_load() {
     let settings = serde_json::from_value::<WorkspaceSettings>(json!({
         "theme": "paper",
-        "reduceMotion": true
+        "reduceMotion": true,
+        "showPageIcons": false
     }))
     .expect("legacy document");
     settings.validate().expect("legacy settings");
     assert_eq!(settings.extensions["reduceMotion"], json!(true));
+    assert_eq!(settings.extensions["showPageIcons"], json!(false));
 }
 
 #[test]

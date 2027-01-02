@@ -75,7 +75,6 @@ const settings: WorkspaceSettings = {
   settingsVersion: 1,
   theme: "dark",
   compactSidebar: true,
-  showPageIcons: false,
   rememberLastNote: true,
   editorFont: "sans",
   editorLineHeight: "normal",

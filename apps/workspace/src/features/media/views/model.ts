@@ -137,7 +137,8 @@ export function mediaRatio(
 
 /**
  * @name mediaFacts
- * @description One line with a file's format, dimensions when known, and size.
+ * @description One line with a file's format, dimensions when known, size and
+ * folder.
  *
  * @example
  * mediaFacts(entry); // "JPEG, 2400 × 1600, 1.2 MB"
@@ -149,6 +150,7 @@ export function mediaFacts(entry: MediaLibraryEntry): string {
     imageFormatLabel(entry.mimeType),
     ...dimensions,
     formatSizeBytes(entry.byteSize),
+    ...(entry.folder ? [t("media.inFolder", { folder: entry.folder })] : []),
     ...(entry.missingBlob ? [t("media.fileMissingFact")] : []),
   ].join(", ");
 }

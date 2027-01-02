@@ -163,14 +163,6 @@ impl AiHistoryRecorder {
         AiHistoryQuiescence { recorder: self }
     }
 
-    pub(crate) fn settings(&self) -> Result<AiHistorySettings, String> {
-        self.with_storage(|storage| {
-            storage
-                .ai_history_settings()
-                .map_err(|error| error.to_string())
-        })
-    }
-
     pub(crate) fn set_settings(
         &self,
         settings: AiHistorySettings,
@@ -410,7 +402,6 @@ mod tests {
         drop(nested);
         recorder.record(summary("run-3", AiRunStatus::Done), &request());
         let refusals = [
-            recorder.settings().map(|_| ()),
             recorder
                 .set_settings(AiHistorySettings {
                     retain_prompts: false,
@@ -481,6 +472,9 @@ mod tests {
         assert!(!applied.retain_prompts);
         assert_eq!(applied.retention.max_runs, 1);
         assert_eq!(applied.retention.max_age_days, 1);
-        assert_eq!(recorder.settings().expect("settings"), applied);
+        let view = recorder
+            .view(&AiRunFilter::default(), 0, None)
+            .expect("view");
+        assert_eq!(view.settings, applied);
     }
 }

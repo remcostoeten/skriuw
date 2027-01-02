@@ -95,7 +95,7 @@ no-runtime-typeof	apps/workspace/src/features/notes	6
 no-runtime-typeof	apps/workspace/src/features/onboarding	5
 no-runtime-typeof	apps/workspace/src/features/references	9
 no-runtime-typeof	apps/workspace/src/features/search	1
-no-runtime-typeof	apps/workspace/src/features/settings	5
+no-runtime-typeof	apps/workspace/src/features/settings	4
 no-runtime-typeof	apps/workspace/src/features/settings-dialog	3
 no-runtime-typeof	apps/workspace/src/features/sharing	16
 no-runtime-typeof	apps/workspace/src/features/sync	6

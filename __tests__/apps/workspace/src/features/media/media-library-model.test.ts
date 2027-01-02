@@ -5,13 +5,11 @@ import type { WorkspaceImage } from "@skriuw/renderer-core/contracts/workspace";
 import {
   clampMediaText,
   countUnusedMedia,
-  describeMediaUsage,
   imageFormatLabel,
   isUnusedMedia,
   listMediaFolders,
   mediaDisplayName,
   projectMediaLibrary,
-  selectMediaRange,
 } from "@/features/media/media-library-model";
 
 function image(overrides: Partial<WorkspaceImage>): WorkspaceImage {
@@ -126,44 +124,6 @@ test("falls back to a placeholder title for unknown notes", () => {
     documents({ gone: ["image-1"] }),
   );
   assert.equal(entries[0].usages[0].title, "Untitled note");
-});
-
-test("describes usage including the unused case", () => {
-  const unused = projectMediaLibrary([blob({})], new Map(), NOTES);
-  assert.equal(describeMediaUsage(unused[0]), "Not used in any note");
-
-  const single = projectMediaLibrary(
-    [blob({})],
-    new Map([["image-1", image({})]]),
-    NOTES,
-    documents({ "note-1": ["image-1"] }),
-  );
-  assert.equal(describeMediaUsage(single[0]), "Used once in Roadmap (inline)");
-
-  const entry = {
-    contentHash: "a".repeat(64),
-    name: "",
-    alt: "",
-    folder: "",
-    mimeType: "image/png",
-    byteSize: 1,
-    modifiedAt: 1,
-    createdAt: 1,
-    width: null,
-    height: null,
-    missingBlob: false,
-    usages: ["A", "B", "C", "D", "E"].map((title, index) => ({
-      noteId: `note-${index}`,
-      title,
-      count: 1,
-      surface: "note" as const,
-      placement: "inline" as const,
-    })),
-  };
-  assert.equal(
-    describeMediaUsage(entry),
-    "Used 5 times in A (inline), B (inline), C (inline) and 2 more",
-  );
 });
 
 test("classifies note covers and journal references", () => {
@@ -316,15 +276,6 @@ test("clamps typed text to the domain byte budget without splitting characters",
   assert.equal(clamped, "😀😀");
   assert.ok(new TextEncoder().encode(clamped).length <= 9);
   assert.equal(clampMediaText("ab cd", 3), "ab");
-});
-
-test("selects the shown range between the anchor and the target in either direction", () => {
-  const shown = ["a", "b", "c", "d", "e"];
-  assert.deepEqual(selectMediaRange(shown, "b", "d"), ["b", "c", "d"]);
-  assert.deepEqual(selectMediaRange(shown, "d", "b"), ["b", "c", "d"]);
-  assert.deepEqual(selectMediaRange(shown, null, "c"), ["c"]);
-  assert.deepEqual(selectMediaRange(shown, "gone", "c"), ["c"]);
-  assert.deepEqual(selectMediaRange(shown, "a", "gone"), []);
 });
 
 test("lists folders that hold files with their counts, sorted by name", () => {

@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import {
   calendarHash,
+  canonicalCalendarHash,
   parseCalendarHash,
   stepCalendarDate,
   type CalendarLocation,
@@ -14,6 +15,12 @@ import {
   todayKey,
   type DateKey,
 } from "@skriuw/renderer-core/journal/dates";
+import { journalDayHash } from "@skriuw/renderer-core/route/app-route";
+import {
+  journalViewMode,
+  setJournalViewMode,
+  type JournalViewMode,
+} from "@/features/journal/view-mode";
 import { calendarLastView } from "@/features/settings/settings-model";
 import { replaceRouteHash } from "@/shared/routing/app-route";
 import { updateSettings } from "@/store/settings";
@@ -128,4 +135,44 @@ export function openCalendarToday(store: RendererStore): void {
 export function openCalendarDay(store: RendererStore, date: DateKey): void {
   rememberView(store, "day");
   window.location.hash = calendarHash("day", date);
+}
+
+/**
+ * @name openJournalView
+ * @description Opens a journal view on the date the calendar shows. Page is the
+ * calendar's day view; Stream and Month live on the journal route.
+ * @example openJournalView(store, "stream");
+ */
+export function openJournalView(store: RendererStore, mode: JournalViewMode): void {
+  if (mode === "page") {
+    openCalendarView(store, "day");
+    return;
+  }
+  window.location.hash = journalDayHash(currentCalendarLocation(store).date);
+  setJournalViewMode(mode);
+}
+
+/**
+ * @name canonicalizeCalendarRoute
+ * @description Replaces the hash with the one the preview setting and the journal
+ * view call for. Showing the calendar sets the journal view back to Page, so
+ * journal links followed from it open the day view.
+ * @example canonicalizeCalendarRoute(store, true);
+ */
+export function canonicalizeCalendarRoute(store: RendererStore, preview: boolean): void {
+  const today = todayKey();
+  const lastView = calendarLastView(store.getState().settings);
+  if (preview && parseCalendarHash(readHash(), today, lastView) !== null) {
+    setJournalViewMode("page");
+  }
+  const next = canonicalCalendarHash(
+    readHash(),
+    preview,
+    today,
+    lastView,
+    journalViewMode() !== "page",
+  );
+  if (next !== null) {
+    replaceRouteHash(next);
+  }
 }

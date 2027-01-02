@@ -1,16 +1,12 @@
 import { useState, type ReactNode } from "react";
 import { GLYPH_NAMES, ICON_NAMES } from "@skriuw/icons";
 import { AppIcon } from "@/shared/icons/app-icon";
-import { CalendarDaysIcon } from "@/shared/icons/animated/calendar-days";
-import { FolderOpenIcon } from "@/shared/icons/animated/folder-open";
-import { TagsIcon } from "@/shared/icons/animated/tags";
 import { FluentIcon } from "@/shared/icons/static";
 import { showToast } from "@/shared/ui/toast";
 import { iconName, iconSource, iconSvg, iconUsage, type IconSubject } from "@storybook/icon-export";
 import appIconSource from "@/shared/icons/app-icon.tsx?raw";
 import fluentSource from "@/shared/icons/static.tsx?raw";
-import calendarDaysSource from "@/shared/icons/animated/calendar-days.tsx?raw";
-import { Variant, type Story } from "@skriuw/storybook-shell";
+import type { Story } from "@skriuw/storybook-shell";
 
 const GRID = "grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-1";
 
@@ -160,25 +156,5 @@ export const iconStories: Story[] = [
     group: "Icons",
     title: "Fluent glyphs",
     render: () => <GlyphGallery />,
-  },
-  {
-    id: "motion-icons",
-    api: [
-      {
-        source: calendarDaysSource,
-        type: "CalendarDaysIconProps",
-        label: "CalendarDaysIcon",
-        file: "shared/icons/animated/calendar-days.tsx",
-      },
-    ],
-    group: "Icons",
-    title: "Legacy motion icons",
-    render: () => (
-      <Variant label="Hover to animate">
-        <CalendarDaysIcon size={24} />
-        <FolderOpenIcon size={24} />
-        <TagsIcon size={24} />
-      </Variant>
-    ),
   },
 ];

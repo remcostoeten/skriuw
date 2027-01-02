@@ -1,4 +1,5 @@
 import { t } from "@/shared/i18n/translate";
+import type { AppRoute } from "@skriuw/renderer-core/route/app-route";
 import type { ShortcutActionId } from "@/commands/definitions";
 import { onRoute, type AppCommand } from "@/commands/registry";
 import { ImageIcon, UploadIcon } from "@/shared/icons/static";
@@ -34,8 +35,17 @@ const VIEW_COMMANDS: readonly {
   },
 ];
 
-export function mediaCommands(): AppCommand[] {
+export function mediaCommands(navigate: (route: AppRoute) => void): AppCommand[] {
   return [
+    {
+      id: "go-to-media",
+      label: t("media.goToMedia"),
+      group: "Navigation",
+      keywords: ["media", "library", "gallery", "images", "videos", "files"],
+      icon: <ImageIcon size={15} />,
+      visible: (_state, ui) => ui.route !== "media",
+      run: () => navigate("media"),
+    },
     ...VIEW_COMMANDS.map(({ mode, label, shortcut }): AppCommand => ({
       id: `media-view-${mode}`,
       label,

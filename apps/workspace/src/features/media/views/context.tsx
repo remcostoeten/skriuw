@@ -1,8 +1,15 @@
 import { useT } from "@/shared/i18n/use-t";
-import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { createPortal } from "react-dom";
 import { mediaDisplayName, type MediaLibraryEntry } from "@/features/media/media-library-model";
-import type { MediaLibrary } from "@/features/media/use-media-library";
 import { cn } from "@skriuw/shared/helpers/cn";
 import {
   JOURNAL_GROUP_ID,
@@ -19,12 +26,19 @@ import {
   NameAndAlt,
   UsageLinks,
   formatDay,
-  quietButton,
   usePaged,
   type MediaViewProps,
   type OpenUsage,
 } from "./parts";
+import { MediaTile } from "./folders";
 import { Picture } from "./picture";
+import {
+  SelectionControls,
+  SelectionMark,
+  useMediaSelection,
+  type MediaSelection,
+} from "./selection";
+import { quietButton } from "./styles";
 import { tileNeighbour } from "./tile-focus";
 import { Viewer } from "./viewer";
 
@@ -52,6 +66,7 @@ export function ContextView({ library, onOpenUsage, headerSlot }: MediaViewProps
   const [full, setFull] = useState<Shown | null>(null);
   const [marked, setMarked] = useState<ReadonlySet<string> | null>(null);
   const unusedRef = useRef<HTMLElement>(null);
+  const selection = useMediaSelection(library.entries);
   const shownGroups = allGroups ? groups : page.shown;
   const markedEntries = deletable.filter((entry) => marked?.has(entry.contentHash));
   const fullEntries =
@@ -63,7 +78,12 @@ export function ContextView({ library, onOpenUsage, headerSlot }: MediaViewProps
     if (jumps > 0) unusedRef.current?.scrollIntoView({ block: "start" });
   }, [jumps]);
 
-  function pick(group: string, entry: MediaLibraryEntry): void {
+  function pick(
+    group: string,
+    ordered: readonly MediaLibraryEntry[],
+    entry: MediaLibraryEntry,
+    event: MouseEvent,
+  ): void {
     if (group === UNUSED_GROUP_ID && marked) {
       if (!isDeletableMedia(entry)) return;
       const next = new Set(marked);
@@ -71,22 +91,60 @@ export function ContextView({ library, onOpenUsage, headerSlot }: MediaViewProps
       setMarked(next);
       return;
     }
+    if (selection.pick(event, ordered, entry.contentHash)) {
+      setOpen(null);
+      setMarked(null);
+      return;
+    }
     const same = open?.group === group && open.hash === entry.contentHash;
     setOpen(same ? null : { group, hash: entry.contentHash });
   }
 
-  const strip = { library, onOpenUsage, open, onPick: pick, onFull: setFull };
-  const controls = unused.length > 0 && (
-    <button
-      type="button"
-      className={cn(quietButton, "ml-auto")}
-      onClick={() => {
-        setAllGroups(true);
-        setJumps((count) => count + 1);
-      }}
-    >
-      {t("media.unusedCount", { count: unused.length })}
-    </button>
+  function toggleSelected(hash: string): void {
+    setOpen(null);
+    setMarked(null);
+    selection.toggle(hash);
+  }
+
+  const strip = {
+    library,
+    selection,
+    onToggleSelected: toggleSelected,
+    onOpenUsage,
+    open,
+    onPick: pick,
+    onFull: setFull,
+  };
+  const controls = selection.selecting ? (
+    <SelectionControls library={library} selection={selection} />
+  ) : (
+    <span className="ml-auto flex shrink-0 items-center gap-1">
+      {unused.length > 0 && (
+        <button
+          type="button"
+          className={quietButton}
+          onClick={() => {
+            setAllGroups(true);
+            setJumps((count) => count + 1);
+          }}
+        >
+          {t("media.unusedCount", { count: unused.length })}
+        </button>
+      )}
+      {library.entries.length > 0 && (
+        <button
+          type="button"
+          className={quietButton}
+          onClick={() => {
+            setOpen(null);
+            setMarked(null);
+            selection.start();
+          }}
+        >
+          {t("settingsMedia.select")}
+        </button>
+      )}
+    </span>
   );
 
   return (
@@ -96,6 +154,7 @@ export function ContextView({ library, onOpenUsage, headerSlot }: MediaViewProps
         if (event.key === "Escape" && !event.defaultPrevented) {
           setOpen(null);
           setMarked(null);
+          selection.clear();
         }
         if (event.ctrlKey || event.metaKey || event.altKey) return;
         tileNeighbour(event)?.focus();
@@ -140,6 +199,7 @@ export function ContextView({ library, onOpenUsage, headerSlot }: MediaViewProps
                   className={cn(quietButton, "mt-2 -ml-2.5")}
                   onClick={() => {
                     setOpen(null);
+                    selection.clear();
                     setMarked(
                       marked === null ? new Set(deletable.map((entry) => entry.contentHash)) : null,
                     );
@@ -217,13 +277,31 @@ type StripProps = {
   entries: readonly MediaLibraryEntry[];
   marked: ReadonlySet<string> | null;
   open: Shown | null;
-  library: MediaLibrary;
+  library: MediaViewProps["library"];
+  selection: MediaSelection;
+  onToggleSelected: (hash: string) => void;
   onOpenUsage: OpenUsage;
-  onPick: (group: string, entry: MediaLibraryEntry) => void;
+  onPick: (
+    group: string,
+    ordered: readonly MediaLibraryEntry[],
+    entry: MediaLibraryEntry,
+    event: MouseEvent,
+  ) => void;
   onFull: (shown: Shown) => void;
 };
 
-function Strip({ group, entries, marked, open, library, onOpenUsage, onPick, onFull }: StripProps) {
+function Strip({
+  group,
+  entries,
+  marked,
+  open,
+  library,
+  selection,
+  onToggleSelected,
+  onOpenUsage,
+  onPick,
+  onFull,
+}: StripProps) {
   const t = useT();
   const [limit, setLimit] = useState(STRIP_PAGE_SIZE);
   const shown = entries.slice(0, limit);
@@ -242,18 +320,37 @@ function Strip({ group, entries, marked, open, library, onOpenUsage, onPick, onF
         {shown.map((entry) => {
           const active = entry.contentHash === currentHash;
           const dimmed = marked ? marked.has(entry.contentHash) : current !== undefined && !active;
+          const selected = selection.selected.has(entry.contentHash);
           return (
-            <li key={entry.contentHash} className="max-w-full">
+            <MediaTile
+              key={entry.contentHash}
+              library={library}
+              contentHash={entry.contentHash}
+              selection={selection.selected}
+              onToggleSelected={() => onToggleSelected(entry.contentHash)}
+              className="relative max-w-full"
+            >
               <button
                 type="button"
                 data-tile
                 aria-label={mediaDisplayName(entry)}
-                aria-expanded={marked ? undefined : active}
-                aria-pressed={marked ? marked.has(entry.contentHash) : undefined}
+                aria-expanded={marked || selection.selecting ? undefined : active}
+                aria-pressed={
+                  marked
+                    ? marked.has(entry.contentHash)
+                    : selection.selecting
+                      ? selected
+                      : undefined
+                }
                 className="group relative block h-[148px] max-w-full cursor-pointer overflow-hidden rounded-md border-0 bg-theme-hover p-0"
                 style={{ aspectRatio: mediaRatio(entry) }}
-                onClick={() => onPick(group, entry)}
-                onDoubleClick={() => !marked && onFull({ group, hash: entry.contentHash })}
+                onMouseDown={(event) => {
+                  if (event.shiftKey) event.preventDefault();
+                }}
+                onClick={(event) => onPick(group, entries, entry, event)}
+                onDoubleClick={() =>
+                  !marked && !selection.selecting && onFull({ group, hash: entry.contentHash })
+                }
               >
                 <Picture
                   entry={entry}
@@ -263,7 +360,12 @@ function Strip({ group, entries, marked, open, library, onOpenUsage, onPick, onF
                   )}
                 />
               </button>
-            </li>
+              {selection.selecting && (
+                <span className="pointer-events-none absolute top-2 left-2">
+                  <SelectionMark chosen={selected} />
+                </span>
+              )}
+            </MediaTile>
           );
         })}
       </ul>

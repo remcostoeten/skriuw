@@ -31,6 +31,11 @@ switches between them, `Shift+W` goes to the next one, and the palette has a com
 for each. The choice is stored in `localStorage` as `skriuw.journal-view`; an
 unknown value reads as Page.
 
+With the calendar preview on, Page is the calendar's day view. Stream and Month
+keep the `#/journal/<date>` route, choosing Page moves to `#/calendar/day/<date>`,
+and `#/journal` without a date opens the calendar. `Shift+W` from any calendar
+view opens Stream. Showing the calendar sets the stored view back to Page.
+
 | View | Layout | Search | Totals, tags and mood trend |
 | --- | --- | --- | --- |
 | Page | One day: seven days, the entry, mood and word goal, then On this day | Look back, with a calendar and every entry by month | Look back |

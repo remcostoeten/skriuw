@@ -28,6 +28,7 @@ import {
   openCalendarDate,
   openCalendarDay,
   openCalendarToday,
+  openJournalView,
   useCalendarLocation,
 } from "./navigation";
 import { requestCalendarPanel } from "./panel-controller";
@@ -35,6 +36,11 @@ import { requestCalendarPanel } from "./panel-controller";
 type Props = {
   store: RendererStore;
 };
+
+const JOURNAL_VIEWS = [
+  { mode: "stream", label: "journal.streamCommand" },
+  { mode: "month", label: "journal.monthCommand" },
+] as const;
 
 /**
  * The calendar's own sidebar: a mini month that moves the shown date, plus
@@ -132,6 +138,18 @@ export const CalendarSidebar = memo(function CalendarSidebar({ store }: Props) {
           </ContextMenuItem>
         </ContextMenuContent>
       </ContextMenu>
+      <div className="flex flex-col border-t border-sidebar-border p-2">
+        {JOURNAL_VIEWS.map(({ mode, label }) => (
+          <button
+            key={mode}
+            type="button"
+            className="flex h-8 shrink-0 cursor-pointer items-center rounded-md border-0 bg-transparent px-2 text-left text-[13px] text-sidebar-foreground/75 transition-colors duration-150 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground focus-visible:bg-sidebar-accent focus-visible:text-sidebar-foreground focus-visible:outline-none pointer-coarse:h-11"
+            onClick={() => openJournalView(store, mode)}
+          >
+            {t(label)}
+          </button>
+        ))}
+      </div>
       <CalendarList store={store} />
     </aside>
   );

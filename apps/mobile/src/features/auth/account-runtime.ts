@@ -2,6 +2,7 @@ import type { BridgePort, WorkspaceSyncStatus } from "@skriuw/renderer-core/brid
 import type { NativeBridge, RemoteWorkspaceChange } from "../../bridge/native-adapter";
 import { createSyncLifecycle, type LifecyclePort } from "../sync/lifecycle";
 import type { MobileSyncPort } from "../sync/port";
+import type { RecoverySurfaceOptions } from "../sync/recovery";
 import {
   createWakeChannel,
   type WakeChannel,
@@ -48,6 +49,8 @@ export type AccountRuntime = Pick<
   state: () => AccountState;
   /** Returns an unsubscribe. */
   subscribe: (listener: () => void) => () => void;
+  /** The changes sync refused, read and resolved on the account's workspace. */
+  recovery: RecoverySurfaceOptions["port"];
   /** Remote changes the coordinator applied, for the store reconciler. */
   onWorkspaceChange: (listener: (change: RemoteWorkspaceChange) => void) => () => void;
   /** Restores a stored session and starts the sync lifecycle. Returns the teardown. */
@@ -174,6 +177,7 @@ export function createAccountRuntime(options: AccountRuntimeOptions): AccountRun
 
   return {
     state: () => state,
+    recovery: bridge,
 
     subscribe(listener) {
       listeners.add(listener);

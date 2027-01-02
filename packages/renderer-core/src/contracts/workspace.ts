@@ -78,7 +78,6 @@ export type WorkspaceSettings = {
   settingsVersion: number;
   theme: string;
   compactSidebar: boolean;
-  showPageIcons: boolean;
   rememberLastNote: boolean;
   editorFont: string;
   editorLineHeight: string;

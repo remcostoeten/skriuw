@@ -238,24 +238,6 @@ export function mediaPlacementLabel(placement: MediaUsage["placement"]): string 
   return t(placement === "cover" ? "media.placementCover" : "media.placementInline");
 }
 
-export function describeMediaUsage(entry: MediaLibraryEntry): string {
-  if (entry.usages.length === 0) {
-    return t("settingsMedia.notUsed");
-  }
-  const references = entry.usages.reduce((total, usage) => total + usage.count, 0);
-  const shown = entry.usages
-    .slice(0, 3)
-    .map((usage) => `${usage.title} (${mediaPlacementLabel(usage.placement)})`)
-    .join(", ");
-  const more =
-    entry.usages.length > 3 ? t("settingsMedia.andMore", { count: entry.usages.length - 3 }) : "";
-  const times =
-    references === 1
-      ? t("settingsMedia.once")
-      : t("settingsMedia.timesUsed", { count: references });
-  return t("settingsMedia.usedIn", { times, shown, more });
-}
-
 /**
  * @name listMediaFolders
  * @description Returns every folder that holds at least one file, with its
@@ -274,27 +256,6 @@ export function listMediaFolders(
   return [...counts]
     .map(([name, count]) => ({ name, count }))
     .sort((left, right) => left.name.localeCompare(right.name));
-}
-
-/**
- * @name selectMediaRange
- * @description Returns the content hashes from `anchor` to `target` inclusive,
- * in the order shown. Falls back to the target alone when the anchor is not
- * shown.
- *
- * @example
- * selectMediaRange(["a", "b", "c", "d"], "b", "d"); // ["b", "c", "d"]
- */
-export function selectMediaRange(
-  ordered: readonly string[],
-  anchor: string | null,
-  target: string,
-): string[] {
-  const end = ordered.indexOf(target);
-  const start = anchor === null ? -1 : ordered.indexOf(anchor);
-  if (end === -1) return [];
-  if (start === -1) return [target];
-  return ordered.slice(Math.min(start, end), Math.max(start, end) + 1);
 }
 
 /**

@@ -1,5 +1,5 @@
 import { useT } from "@/shared/i18n/use-t";
-import { useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import { FolderIcon, FolderPlusIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { settingsSegmentGroup, settingsTransition } from "@/shared/ui/settings-controls";
@@ -61,7 +61,11 @@ export function MediaFolderBar({
   }
 
   return (
-    <div className="mt-2.5 flex items-center gap-2" aria-label={t("settingsMedia.folders")}>
+    <div
+      role="group"
+      aria-label={t("settingsMedia.folders")}
+      className="flex shrink-0 items-center gap-2 px-4 py-2 max-[899px]:px-3"
+    >
       <span className={cn(settingsSegmentGroup, "min-w-0 overflow-x-auto")}>
         <button
           type="button"
@@ -122,6 +126,9 @@ function NewFolderInput({
 }) {
   const t = useT();
   const [name, setName] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  // A menu that opened this input traps focus until its own effects clean up.
+  useEffect(() => inputRef.current?.focus(), []);
   return (
     <form
       className="flex shrink-0 items-center gap-1.5"
@@ -136,7 +143,7 @@ function NewFolderInput({
       }}
     >
       <input
-        autoFocus
+        ref={inputRef}
         type="text"
         value={name}
         aria-label={t("settingsMedia.folderName")}

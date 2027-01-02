@@ -43,7 +43,6 @@ const MEMORY_SETTINGS: WorkspaceSettings = {
   theme: "midnight",
   compactSidebar: false,
   showTreeGuides: false,
-  showPageIcons: true,
   rememberLastNote: true,
   editorFont: "inter",
   editorLineHeight: "comfortable",

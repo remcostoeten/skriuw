@@ -63,7 +63,7 @@ A rich text editor that saves plain Markdown, with a raw source view, Vim mode, 
   - Images round-trip through Markdown export/import with an `images/` directory, workspace archives, and scheduled recovery backups.
   - Remote Markdown images stay as portable source but are blocked from loading. Imports can instead download them once into the workspace after asking.
 - **Note cover images**: pick one of twelve built-in gradients, choose any existing workspace asset, upload a new image, or paste an image address that the desktop shell downloads once into the local store. You can keep the cover aligned to the writing column or let it span the full editor pane without gutters. Drag or use arrow keys to pan, scroll or use `+`/`-` to zoom, or pick one of nine focal-point presets. Transforms, covers, and layout reuse the local content-addressed image store and travel with workspace archives and recovery backups.
-- **Workspace media gallery**: the Media page shows every image and video used inline, as a cover, or in the journal, plus the files no note uses. It has three views: Wall lays pictures out edge to edge, Desk keeps the selected file's details in an inspector, and Context groups files under the note that uses them. Press `1`, `2` or `3` to switch view and `A` to add files; the keys show beside their buttons and can be changed in Settings → Shortcuts. The last view is remembered on the device. Each file has a full-screen preview, an editable name and description, and links to every note that uses it. Unused files can be deleted one by one or together, and the desktop app can show a file in the file manager. Desktop Settings keeps its own media list. The cover picker searches, filters, sorts, and marks current, used, and reused assets.
+- **Workspace media library**: the Media page is the one place to manage stored files. It shows every image and video used inline, as a cover, or in the journal, plus the files no note uses. It has three views: Wall lays pictures out edge to edge, Desk keeps the selected file's details in an inspector, and Context groups files under the note that uses them. Press `1`, `2` or `3` to switch view and `A` to add files; the keys show beside their buttons and can be changed in Settings → Shortcuts. The last view is remembered on the device. Each file has a full-screen preview, an editable name and description, and links to every note that uses it. Open it from the account menu, with “Go to media” in the command palette, or from Settings → Media. Files can be put in folders, shared by all three views: drag them onto a folder, or use Move to in a file's details, its right-click menu (`Ctrl`/`Cmd` + `.`), or the selection bar. `Ctrl`/`Cmd`-click toggles a file, `Shift`-click selects a range, and Select covers touch. Unused files can be deleted one by one or together; files used in a note are kept. The desktop app can show a file in the file manager. The cover picker searches, filters, sorts, and marks current, used, and reused assets.
 - **Audio notes**: `/record` or "Record audio in note" records into the note, with Space to pause, Enter to add and Escape to discard. On the desktop "Transcribe" under a recording turns it into text with your dictation model, and you check the text before it is inserted. Locked notes cannot hold recordings. See [ADR-0085](adr/0085-audio-notes.md).
 - **Video, audio, and file embeds**: `/video`, `/audio`, and `/file` insert a block that takes a URL or an upload, and dropping or pasting a file does the same. MP4/WebM video, audio, PDF and office documents are stored files: content-addressed on disk like images, visible in the media gallery, and carried by archives and backups. A document shows as a card with its name, type and size, and gives you a copy on request. Embeds round-trip through Markdown as an ordinary link, so other editors still show a link. See [ADR-0084](adr/0084-note-attachments.md).
 - **Embedded diagrams**: `/diagram` inserts a borderless, keyboard-accessible flowchart whose nodes can be renamed, connected, styled, arranged, and repositioned by pointer or keyboard.
@@ -177,7 +177,7 @@ One entry per day, written in the same editor as notes, with a mood, a calendar,
 - **Start from a template**: an empty day offers the built-in and personal note templates. The one you pick fills the entry, stamps it with that day's date, and is remembered, so the next empty day starts from it in a single press. Browsing days never applies a template, so unwritten days stay empty ([details](specs/journal-daily.md)).
 - **Weekly and monthly review**: the palette command creates a note with the period's entries, moods, completed and still open tasks, without any model.
 - **Automatic journal titles**: off by default, under Settings, AI, Automation. When on, the default model names journal entries that have no title yet, one at a time in the background, newest first. Only past days with at least twenty words are sent; locked entries never are, and an entry you titled yourself is never changed. Each request shows up in AI history, and a failure pauses the work with a notice instead of retrying. See [ADR-0063](adr/0063-opt-in-automatic-journal-titles.md).
-- **Calendar preview**: off by default, under Settings, Editor, Journal. When on, the Journal rail item becomes Calendar at `#/calendar/<view>/<date>`, with Day, Week, Month and Agenda views on `D`, `W`, `M` and `S`. `[` and `]` step by the view's unit, `T` goes to today, and every old journal link opens the day view. Week is a time grid of seven days; Month shows up to three events and due tasks a day, a dot for a journal entry and a count of the rest; Agenda lists the next eight weeks of events and due tasks, with open overdue tasks grouped under today; Day shows the journal page with the day's hours beside it. A mini month in the sidebar picks the date. The calendar keeps the journal's other keys.
+- **Calendar preview**: off by default, under Settings, Editor, Journal. When on, the Journal rail item becomes Calendar at `#/calendar/<view>/<date>`, with Day, Week, Month and Agenda views on `D`, `W`, `M` and `S`. `[` and `]` step by the view's unit, `T` goes to today, and every old journal link opens the day view. The day view is the journal's Page; Stream and Month stay available through `Shift+W`, the palette, and **Journal stream** and **Journal month** in the calendar sidebar. While one of them is showing, a link to a day opens it there; choosing Page or going back to the calendar restores the day view. Week is a time grid of seven days; Month shows up to three events and due tasks a day, a dot for a journal entry and a count of the rest; Agenda lists the next eight weeks of events and due tasks, with open overdue tasks grouped under today; Day shows the journal page with the day's hours beside it. A mini month in the sidebar picks the date. The calendar keeps the journal's other keys.
   - Click an hour, an all-day header or the plus button to add an event. An event has a title, a start and an end or a whole day, a repeat (every day, week, month or year), a calendar, a location and notes. The first event creates a calendar named Calendar.
   - Click an event to edit or delete it. For a repeating event, **Save this date** and **Delete this date** change only that date; **This and following** and **Delete this and following** end the series before that date and start a new one there; **Save all dates** and **Delete all dates** change the series. Moving the time of one date when saving all dates moves every date by the same amount.
   - An event can change calendar after it is made, in the panel or under Calendar in its context menu, also between Skriuw and Google calendars. Between two Skriuw calendars, or two calendars of one Google account, the event moves as it is; otherwise it is copied there and removed here, and the changed single dates of a series stay behind. **Move this date** takes one date out of a series into another calendar.
@@ -252,7 +252,7 @@ The desktop app around the editor: first run, encrypted sync, the command palett
 - **Animated icons**: every icon is a Fluent Regular glyph shared by desktop and mobile. 28 of them play a short motion on hover (desktop) or press (mobile) and always settle back on the exact static glyph. A settings toggle keeps them static. See [ADR-0049](adr/0049-shared-icon-system.md).
 - **Data & Recovery settings**: export, import, backup-now, restore, and a guarded clear-all-data reset are all in the UI. The CLI is optional, not required.
 - **Account deletion**: Account & sync can permanently delete the cloud account, synced workspace, shared notes, and every Skriuw workspace on this device. Offline copies on other devices remain until cleared there. See [ADR-0056](adr/0056-account-deletion.md).
-- **Storage settings**: settings show every stored image with its size and the notes that use it, and open the database or blobs folder in the file manager. They can also relocate the whole workspace (database, images, history, backups) to a new folder with a verified copy and an automatic restart.
+- **Storage settings**: settings show how many media files are stored, their total size and how many are unused, link to the Media page, remove all unused files, and open the database or blobs folder in the file manager. They can also relocate the whole workspace (database, images, history, backups) to a new folder with a verified copy and an automatic restart.
 - **Agent access over MCP**: Settings → Agents turns on a local MCP server that Claude Code and other agents connect to with a copied command. While Skriuw is open, an agent can list and search the workspace, read and write notes in Markdown, create and move folders, trash and restore items, create and update tasks (standalone or as checklist lines inside a note), build databases shown as tables or boards with custom lanes, and create, read and update Excalidraw drawings. Every change goes through the same path as an edit in the window, so it syncs and appears live. The server listens on `127.0.0.1` only, needs a bearer token that can be rotated, and never reads or writes locked notes. See [ADR-0064](adr/0064-local-mcp-server-for-agents.md).
 - **Auto-updates**: the app has a built-in updater on top of a tag-driven, cross-platform release pipeline.
 - **Current install channels**: APT and dnf repositories, Homebrew, winget, Scoop, the AUR, Flatpak, and Nix, plus a container image of the browser app. macOS, Windows, and Linux release assets are available directly.
@@ -300,6 +300,8 @@ It is an Expo application over the same Rust core. `crates/skriuw-mobile` expose
 
 The app opens on Home: today's journal entry and tasks, pinned and recent notes, folders, and the way to tags, people and trash. A fixed tab bar holds Home, Journal, Tasks and Search with New note in the middle, and back returns to the screen a note was opened from. See [ADR-0074](adr/0074-mobile-home-and-four-tabs.md).
 
+When you are signed in, the account sheet lists the changes that sync could not upload, under the sync status. Each one shows what it touched and why it stopped. You can retry it, unless no retry can succeed, or discard it after a confirmation in the same place. Discarded changes stay listed.
+
 Navigation, toolbar, tab bar, sheets and lists are React Native views over the same store the desktop renderer uses. The editor is the desktop ProseMirror surface itself, mounted once in a persistent webview that swaps documents by message and is never remounted. See [ADR-0048](adr/0048-native-mobile-shell-over-shared-core.md) and the [mobile app contract](specs/mobile-app.md).
 
 No store build exists on either platform, and iOS has never been launched anywhere. The matrix records what is built and what evidence supports it.
@@ -310,16 +312,16 @@ No store build exists on either platform, and iOS has never been launched anywhe
 | Pinned notes, note templates | ✓ | ✓ | ✓ |
 | ProseMirror editor with full document fidelity | ✓ | ✓ | ✓ |
 | Properties, covers, tags, people, note links, Mermaid fences | ✓ | ✓ | ✓ |
-| Full-text search and saved searches | ✓ | ✓ | ✓¹ |
+| Full-text search and saved searches | ✓ | ✓ | ✓ |
 | Journal: daily entries, mood, calendar, quick capture | ✓ | ✓ | ✓ |
 | Tasks view with explicit promotion | ✓ | ✓ | ✓ |
 | Sign-in, E2EE sync, recovery, per-account workspaces | ✓ | ✓ | ✓ |
 | Locked notes with PIN or passphrase | ✓ | ✓ | ✓ |
-| Biometric unlock | ✗ | ✗ | ✓² |
+| Biometric unlock | ✗ | ✗ | ✓ |
 | Share to Skriuw | ✗ | ✓ | Android only |
 | Home-screen quick actions, system theme, safe areas | ✗ | ✓ | ✓ |
 | Hardware back gesture | ✗ | ✓ | ✓ |
-| Every built-in theme | ✓ | ✓ | ✓ |
+| All built-in themes | ✓ | ✓ | ✓ |
 | Git version history | ✓ | ✗ | ✗ |
 | Local AI via Ollama | ✓ | ✗ | ✗ |
 | Remote AI writing actions | ✓ | ✓ | ✗ |
@@ -329,10 +331,6 @@ No store build exists on either platform, and iOS has never been launched anywhe
 | Vim mode | ✓ | ✓ | ✗ |
 | Diagram builder and drawing | ✓ | ✓ | ✗ |
 | Tablet layouts | ✗ | ✓ | ✗ |
-
-¹ Built and reviewed, not yet on the default branch (PR #413).
-
-² Implemented. The build needs `expo-secure-store` added as a dependency before it can run.
 
 Held against the performance contract, the mobile client's shared layer meets its invariants: note navigation makes no bridge call, and a keystroke wakes no view outside the editor, at 1,000 and at 5,000 notes. The reference-device cold-start budget (R-P4) has not been measured on any phone.
 
@@ -361,5 +359,5 @@ The [performance contract](performance-contract.md) sets budgets of P95 below 8 
 The tests, decision records, and benchmarks behind these features.
 
 - More than 1,300 tests cover the backend, desktop, renderer, store, and UI architecture layers. A keyboard-driven end-to-end suite covers the complete workflow.
-- [docs/adr](adr) holds 63 architecture decision records that document why the system is shaped the way it is.
+- [docs/adr](adr) holds the architecture decision records that document why the system is shaped the way it is.
 - Benchmark evidence for performance claims lives in [docs/benchmarks](benchmarks).

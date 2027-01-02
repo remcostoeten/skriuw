@@ -7,12 +7,15 @@ import type { ShortcutActionId } from "@/commands/definitions";
 import { useShortcutHints } from "@/commands/hints";
 import { journalEntryDateKey } from "@skriuw/renderer-core/journal/days";
 import { openJournalDay } from "@/features/journal/navigation";
+import { MediaFolderBar } from "@/features/media/media-folder-bar";
 import type { MediaUsage } from "@/features/media/media-library-model";
+import { useMediaFolders } from "@/features/media/use-media-folders";
 import { useMediaLibrary } from "@/features/media/use-media-library";
 import { ContextView } from "@/features/media/views/context";
 import { DeskView } from "@/features/media/views/desk";
 import type { MediaFilter } from "@/features/media/views/model";
-import { quietButton, solidButton, type MediaViewProps } from "@/features/media/views/parts";
+import type { MediaViewProps } from "@/features/media/views/parts";
+import { quietButton, solidButton } from "@/features/media/views/styles";
 import { WallView } from "@/features/media/views/wall";
 import { activateNote } from "@/features/notes/navigation";
 import { isBrowserRuntime } from "@/platform/runtime/runtime";
@@ -71,7 +74,8 @@ type Props = {
 
 export function MediaLibraryView({ store }: Props) {
   const t = useT();
-  const library = useMediaLibrary(store);
+  const folders = useMediaFolders(useMediaLibrary(store));
+  const { library } = folders;
   const mode = useSyncExternalStore(subscribeMediaViewMode, mediaViewMode);
   const hints = useShortcutHints(store, SHORTCUT_IDS);
   const [filter, setFilter] = useState<MediaFilter>("all");
@@ -168,6 +172,7 @@ export function MediaLibraryView({ store }: Props) {
         </span>
         <WindowControlsSlot className="ml-auto self-start" />
       </header>
+      {library.status === "ready" && <MediaFolderBar {...folders.bar} />}
       {library.status === "failed" ? (
         <div
           role="alert"
@@ -178,15 +183,24 @@ export function MediaLibraryView({ store }: Props) {
             {t("media.tryAgain")}
           </button>
         </div>
-      ) : library.status === "ready" ? (
+      ) : library.status !== "ready" ? null : folders.scope.kind !== "all" &&
+        library.entries.length === 0 ? (
+        <p
+          role="status"
+          className="m-0 grid flex-1 place-content-center px-6 text-center text-[13px] leading-6 text-muted-foreground"
+        >
+          {folders.scope.kind === "folder" ? t("media.folderEmptyHint") : t("media.everyFileFiled")}
+        </p>
+      ) : (
         <View
+          key={folders.key}
           library={library}
           filter={filter}
           onFilterChange={setFilter}
           onOpenUsage={openUsage}
           headerSlot={headerSlot}
         />
-      ) : null}
+      )}
     </main>
   );
 }

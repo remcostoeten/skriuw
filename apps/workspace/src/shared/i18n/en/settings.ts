@@ -31,7 +31,7 @@ export const settings = {
   ai: "AI",
   aiDescription: "Providers and writing tools",
   aiKeywords:
-    "artificial intelligence providers models writing tools prompts prompt library built-in custom system prompt rewrite improve grammar shorten lengthen tone simplify translate summarize title outline continue duplicate reset modified default model switcher ollama anthropic claude openai gpt openrouter gemini groq local remote playground prompt test stream usage history runs tokens token count cost spend estimate estimated retention prune clear history metadata only voice dictation dictate speech microphone transcribe transcription whisper",
+    "artificial intelligence providers models writing tools prompts prompt library built-in custom system prompt rewrite improve grammar shorten lengthen tone simplify translate summarize title outline continue duplicate reset modified default model switcher ollama anthropic claude openai gpt openrouter gemini groq local remote playground prompt test stream usage history runs tokens token count cost spend estimate estimated retention prune clear history metadata only",
   dictation: "Dictation",
   dictationDescription: "Voice to text, models and output style",
   dictationKeywords:
@@ -43,11 +43,11 @@ export const settings = {
   shortcuts: "Shortcuts",
   shortcutsDescription: "Keyboard bindings",
   shortcutsKeywords: "keys hotkeys remap commands {{definitions}}",
-  mediaSummary: "Images stored in this workspace.",
+  mediaSummary: "Storage used by images and videos.",
   media: "Media",
-  mediaDescription: "Images stored in this workspace",
+  mediaDescription: "Media storage and cleanup",
   mediaKeywords:
-    "media library images pictures photos png jpeg gif webp blobs attachments unused delete remove usage notes gallery",
+    "media library storage images pictures photos videos png jpeg gif webp blobs attachments unused delete remove cleanup orphan sweep file manager folder gallery",
   account: "Account & sync",
   accountDescription: "Cloud sign-in and workspace sync",
   accountKeywords:

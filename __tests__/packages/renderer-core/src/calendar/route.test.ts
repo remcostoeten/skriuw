@@ -62,6 +62,16 @@ test("canonical hashes with the preview on", () => {
   assert.equal(on("#/calendar/day/2026-11-30?e=abc"), null);
 });
 
+test("Stream and Month keep dated journal links with the preview on", () => {
+  function overview(hash: string) {
+    return canonicalCalendarHash(hash, true, TODAY, "week", true);
+  }
+  assert.equal(overview("#/journal/2026-11-30"), null);
+  assert.equal(overview("#/journal"), `#/calendar/day/${TODAY}`);
+  assert.equal(overview("#/journal/not-a-day"), `#/calendar/day/${TODAY}`);
+  assert.equal(overview("#/calendar/day/2026-11-30"), null);
+});
+
 test("canonical hashes with the preview off", () => {
   function off(hash: string) {
     return canonicalCalendarHash(hash, false, TODAY, "week");

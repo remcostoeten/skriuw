@@ -133,22 +133,6 @@ export type RemoteAiProviderState = {
   supportsModelListing: boolean;
 };
 
-export type RemoteAiModel = {
-  providerId: string;
-  modelId: string;
-  label: string;
-  contextWindowTokens: number;
-  inputPriceMicrosPerMtok: number;
-  outputPriceMicrosPerMtok: number;
-};
-
-export type RemoteAiCatalog = {
-  version: number;
-  pricingAsOf: string;
-  models: RemoteAiModel[];
-  deprecated?: { providerId: string; modelId: string }[];
-};
-
 export type RemoteAiModelSource = "catalog" | "fetched";
 
 export type RemoteAiModelListing = {

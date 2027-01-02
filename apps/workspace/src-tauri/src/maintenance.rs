@@ -180,7 +180,8 @@ impl MaintenanceCoordinator {
         self.history_wake.notify();
     }
 
-    pub fn status(&self) -> Option<&'static str> {
+    #[cfg(test)]
+    fn status(&self) -> Option<&'static str> {
         self.operation.lock().ok().and_then(|operation| *operation)
     }
 

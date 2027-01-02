@@ -3061,10 +3061,6 @@
           "type": "boolean",
           "default": true
         },
-        "showPageIcons": {
-          "type": "boolean",
-          "default": true
-        },
         "theme": {
           "type": "string",
           "default": "midnight"

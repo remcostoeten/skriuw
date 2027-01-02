@@ -15,7 +15,7 @@ import { cn } from "@skriuw/shared/helpers/cn";
 import { Dialog, useDialogClose } from "@/shared/ui/dialog";
 import { showToast } from "@/shared/ui/toast";
 import { useMediaUrl } from "./picture";
-import { quietButton } from "./parts";
+import { quietButton } from "./styles";
 
 type Props = {
   entries: readonly MediaLibraryEntry[];

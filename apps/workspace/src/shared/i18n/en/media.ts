@@ -98,4 +98,9 @@ export const media = {
   fileMissing: "File missing",
   saveFileFailed: "Could not save the file",
   saveCopy: "Save a copy",
+  goToMedia: "Go to media",
+  moveToFolder: "Move to folder",
+  folderEmptyHint: "This folder is empty. Open All files and drag files onto it, or use Move to.",
+  everyFileFiled: "Every file is in a folder.",
+  inFolder: "in {{folder}}",
 } as const;

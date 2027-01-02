@@ -137,6 +137,7 @@ export function createRecoverySurface(options: RecoverySurfaceOptions): Recovery
   let view: RecoveryView = { kind: "loading" };
   let busyId: string | null = null;
   let confirmingDiscardId: string | null = null;
+  let resolved = 0;
 
   function publish(next: RecoveryView): void {
     view = next;
@@ -187,10 +188,12 @@ export function createRecoverySurface(options: RecoverySurfaceOptions): Recovery
     }
     try {
       const payload = await run(blockedId);
+      resolved += 1;
       busyId = null;
       confirmingDiscardId = null;
       present(payload);
     } catch (error) {
+      resolved += 1;
       fail(error);
     }
   }
@@ -199,10 +202,12 @@ export function createRecoverySurface(options: RecoverySurfaceOptions): Recovery
     view: () => view,
 
     async refresh() {
+      const startedAt = resolved;
       try {
-        present(await options.port.listBlockedSyncOperations());
+        const payload = await options.port.listBlockedSyncOperations();
+        if (startedAt === resolved) present(payload);
       } catch (error) {
-        fail(error);
+        if (startedAt === resolved) fail(error);
       }
     },
 

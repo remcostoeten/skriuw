@@ -34,7 +34,7 @@ export const settings: Translation<typeof english> = {
   ai: "AI",
   aiDescription: "Aanbieders en schrijfhulpen",
   aiKeywords:
-    "kunstmatige intelligentie aanbieders modellen schrijfhulpen prompts promptbibliotheek ingebouwd eigen systeemprompt herschrijven verbeteren grammatica inkorten verlengen toon vereenvoudigen vertalen samenvatten titel overzicht doorschrijven dupliceren herstellen standaardmodel ollama anthropic claude openai gpt openrouter gemini groq lokaal online speeltuin testen geschiedenis verbruik runs tokens kosten schatting bewaartermijn spraak dicteren microfoon transcriptie whisper",
+    "kunstmatige intelligentie aanbieders modellen schrijfhulpen prompts promptbibliotheek ingebouwd eigen systeemprompt herschrijven verbeteren grammatica inkorten verlengen toon vereenvoudigen vertalen samenvatten titel overzicht doorschrijven dupliceren herstellen standaardmodel ollama anthropic claude openai gpt openrouter gemini groq lokaal online speeltuin testen geschiedenis verbruik runs tokens kosten schatting bewaartermijn",
   dictation: "Dicteren",
   dictationDescription: "Spraak naar tekst, modellen en uitvoerstijl",
   dictationKeywords:
@@ -46,11 +46,11 @@ export const settings: Translation<typeof english> = {
   shortcuts: "Sneltoetsen",
   shortcutsDescription: "Toetsenbindingen",
   shortcutsKeywords: "toetsen sneltoetsen opnieuw koppelen opdrachten {{definitions}}",
-  mediaSummary: "Afbeeldingen in deze werkruimte.",
+  mediaSummary: "Opslag van afbeeldingen en video's.",
   media: "Media",
-  mediaDescription: "Afbeeldingen in deze werkruimte",
+  mediaDescription: "Media-opslag en opruimen",
   mediaKeywords:
-    "mediabibliotheek afbeeldingen foto's png jpeg gif webp bijlagen ongebruikt verwijderen verbruik notities galerij media images",
+    "mediabibliotheek opslag afbeeldingen foto's video's media images png jpeg gif webp bijlagen ongebruikt verwijderen opruimen wezen bestandsbeheer map galerij",
   account: "Account en synchronisatie",
   accountDescription: "Aanmelden bij de cloud en werkruimtesynchronisatie",
   accountKeywords:

@@ -98,7 +98,9 @@ function journalDate(hash: string): DateKey | null | undefined {
  * @name canonicalCalendarHash
  * @description The hash a journal or calendar hash should be replaced with for
  * the current preview setting, or null when it is already canonical or belongs
- * to another route.
+ * to another route. The calendar's day view stands in for the journal page, so
+ * while the journal shows Stream or Month (`journalOverview`) a dated journal
+ * hash keeps the journal route. A bare `#/journal` always opens the calendar.
  * @example canonicalCalendarHash("#/journal/2026-11-30", true, "2026-12-01", "week") // "#/calendar/day/2026-11-30"
  */
 export function canonicalCalendarHash(
@@ -106,6 +108,7 @@ export function canonicalCalendarHash(
   preview: boolean,
   today: DateKey,
   lastView: CalendarViewName,
+  journalOverview = false,
 ): string | null {
   const location = parseCalendarHash(hash, today, lastView);
   if (location !== null) {
@@ -122,7 +125,7 @@ export function canonicalCalendarHash(
     return null;
   }
   const journal = journalDate(hash);
-  if (journal === undefined) {
+  if (journal === undefined || (journal !== null && journalOverview)) {
     return null;
   }
   return calendarHash("day", journal ?? today);

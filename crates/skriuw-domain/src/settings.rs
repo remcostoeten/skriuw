@@ -12,8 +12,6 @@ pub struct WorkspaceSettings {
     #[serde(default)]
     pub compact_sidebar: bool,
     #[serde(default = "default_enabled")]
-    pub show_page_icons: bool,
-    #[serde(default = "default_enabled")]
     pub remember_last_note: bool,
     #[serde(default = "default_editor_font")]
     pub editor_font: String,
@@ -33,7 +31,6 @@ impl Default for WorkspaceSettings {
             settings_version: default_settings_version(),
             theme: default_theme(),
             compact_sidebar: false,
-            show_page_icons: default_enabled(),
             remember_last_note: default_enabled(),
             editor_font: default_editor_font(),
             editor_line_height: default_editor_line_height(),

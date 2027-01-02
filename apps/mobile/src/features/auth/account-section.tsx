@@ -3,6 +3,8 @@ import { ActivityIndicator, StyleSheet, Text, TextInput, View } from "react-nati
 import { useAnnouncement } from "../../shell/announce";
 import { MINIMUM_TOUCH_TARGET } from "../../shell/metrics";
 import { useTheme } from "../../shell/theme";
+import type { WorkspaceSyncStatus } from "../sync/port";
+import { RecoverySection } from "../sync/recovery-section";
 import { describeSyncStatus } from "../sync/status";
 import type { RendererState } from "@skriuw/renderer-core/store/types";
 import { syncUpdateNotice } from "@skriuw/renderer-core/sync/update-notice";
@@ -69,6 +71,8 @@ function AccountBody({ runtime }: BodyProps) {
       summary={accountSummary(account.account)}
       connection={connectionSummary(account.connection, describeSyncStatus(sync))}
       warning={account.warning}
+      sync={sync}
+      recoverable={account.connection.kind !== "reopen-required"}
     />
   );
 }
@@ -174,13 +178,16 @@ type SignedInProps = {
   summary: { title: string; subtitle: string | null };
   connection: { summary: string; detail: string | null; retry: boolean; busy: boolean };
   warning: string | null;
+  sync: WorkspaceSyncStatus;
+  /** False while the workspace is being swapped for another account's. */
+  recoverable: boolean;
 };
 
 function selectSyncCapability(state: RendererState) {
   return state.syncCapability;
 }
 
-function SignedIn({ runtime, summary, connection, warning }: SignedInProps) {
+function SignedIn({ runtime, summary, connection, warning, sync, recoverable }: SignedInProps) {
   const theme = useTheme();
   const notice = syncUpdateNotice(useWorkspaceSelector(selectSyncCapability));
   return (
@@ -231,6 +238,7 @@ function SignedIn({ runtime, summary, connection, warning }: SignedInProps) {
           </Text>
         </PressableScale>
       ) : null}
+      {recoverable ? <RecoverySection port={runtime.recovery} sync={sync} /> : null}
       <PressableScale
         accessibilityRole="button"
         accessibilityHint="Stops sync. Notes on this device are kept."

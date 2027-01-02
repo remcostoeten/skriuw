@@ -9,30 +9,26 @@ import {
   type MediaUsage,
 } from "@/features/media/media-library-model";
 import { mediaUsageDetail } from "@/features/media/media-usage";
+import type { FolderedMediaLibrary } from "@/features/media/use-media-folders";
 import type { MediaLibrary } from "@/features/media/use-media-library";
 import { isBrowserRuntime } from "@/platform/runtime/runtime";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { InlineConfirm } from "@/shared/ui/inline-confirm";
 import { useNearViewport } from "@/shared/viewport/use-near-viewport";
+import { FolderPicker } from "./folders";
 import { MEDIA_FILTERS, isDeletableMedia, type MediaFilter } from "./model";
+import { dangerButton, quietButton } from "./styles";
 
 export type OpenUsage = (usage: MediaUsage) => void;
 
 export type MediaViewProps = {
-  library: MediaLibrary;
+  library: FolderedMediaLibrary;
   filter: MediaFilter;
   onFilterChange: (filter: MediaFilter) => void;
   onOpenUsage: OpenUsage;
   /** Header element the view portals its own controls into. */
   headerSlot: HTMLElement | null;
 };
-
-export const quietButton =
-  "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-2.5 text-[13px] text-muted-foreground transition-[color,background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-theme-hover hover:text-foreground active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 motion-reduce:active:scale-100 pointer-coarse:h-11 pointer-coarse:px-3";
-
-export const dangerButton = cn(quietButton, "hover:bg-destructive/15 hover:text-destructive");
-
-export const solidButton = cn(quietButton, "bg-theme-hover text-foreground hover:bg-theme-active");
 
 export function formatDay(timestamp: number): string {
   return new Date(timestamp).toLocaleDateString(formatLocale(), {
@@ -210,7 +206,7 @@ export function DeleteButton({ count, label, onConfirm }: DeleteButtonProps) {
 
 type FileActionsProps = {
   entry: MediaLibraryEntry;
-  library: MediaLibrary;
+  library: FolderedMediaLibrary;
   onDeleted?: () => void;
 };
 
@@ -223,6 +219,12 @@ export function FileActions({ entry, library, onDeleted }: FileActionsProps) {
           {t("settingsMedia.showInFileManager")}
         </button>
       )}
+      <FolderPicker
+        key={entry.contentHash}
+        library={library}
+        contentHashes={[entry.contentHash]}
+        current={entry.folder}
+      />
       {isDeletableMedia(entry) && (
         <DeleteButton
           count={1}

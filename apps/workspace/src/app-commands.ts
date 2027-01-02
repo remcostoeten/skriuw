@@ -60,7 +60,7 @@ export function createAppCommands(
     ...shellCommands(store, controls),
     ...databaseCommands(store),
     ...calendarCommands(store),
-    ...mediaCommands(),
+    ...mediaCommands(controls.navigate),
     ...aiCommands(
       aiEnabled,
       () => controls.openSettingsAt("ai"),

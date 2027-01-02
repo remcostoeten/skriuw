@@ -2,11 +2,8 @@ import { shortcutGroupTitle } from "@/commands/definitions";
 import { useT } from "@/shared/i18n/use-t";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
-import { activateNote } from "@/features/notes/navigation";
 import { appRouteHash } from "@skriuw/renderer-core/route/app-route";
 import { isBrowserRuntime } from "@/platform/runtime/runtime";
-import { journalEntryDateKey } from "@skriuw/renderer-core/journal/days";
-import { openJournalDay } from "@/features/journal/navigation";
 import { CloseIcon, SearchIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { Dialog } from "@/shared/ui/dialog";
@@ -315,13 +312,8 @@ export function SettingsDialog({
         return (
           <MediaSection
             store={store}
-            onOpenReference={(usage) => {
-              if (usage.surface === "journal") {
-                const dateKey = journalEntryDateKey(store.getState(), usage.noteId);
-                if (dateKey !== null) openJournalDay(dateKey);
-              } else {
-                activateNote(store, usage.noteId);
-              }
+            onOpenMedia={() => {
+              window.location.hash = appRouteHash("media");
               onOpenChange(false);
             }}
           />

@@ -52,34 +52,15 @@ function RadioDemo() {
   );
 }
 
-type RenameVariant = "entity" | "reference";
-
-const RENAME_VARIANTS: Record<
-  RenameVariant,
-  { className: string; inputClassName: string; idle: string }
-> = {
-  entity: {
-    className: "-ml-1.5 px-0",
-    inputClassName: "text-[19px] font-[650] tracking-[-0.02em]",
-    idle: "-ml-1 rounded-md px-1 text-left text-[19px] font-[650] tracking-[-0.02em]",
-  },
-  reference: {
-    className: "gap-0 px-0 py-0",
-    inputClassName: "ml-0 py-0.5",
-    idle: "py-1 text-left text-[13px]",
-  },
-};
-
-function InlineEditDemo({ variant, initial }: { variant: RenameVariant; initial: string }) {
-  const [title, setTitle] = useState(initial);
+function EntityRenameDemo() {
+  const [title, setTitle] = useState("Ada Lovelace");
   const [editing, setEditing] = useState(false);
-  const config = RENAME_VARIANTS[variant];
   return (
     <div className="flex w-80 min-w-0">
       {editing ? (
         <InlineEdit
-          className={config.className}
-          inputClassName={config.inputClassName}
+          className="-ml-1.5 px-0"
+          inputClassName="text-[19px] font-[650] tracking-[-0.02em]"
           defaultValue={title}
           ariaLabel={`Rename ${title}`}
           onSubmit={(value) => {
@@ -91,7 +72,7 @@ function InlineEditDemo({ variant, initial }: { variant: RenameVariant; initial:
       ) : (
         <button
           type="button"
-          className={`cursor-text ${config.idle}`}
+          className="-ml-1 cursor-text rounded-md px-1 text-left text-[19px] font-[650] tracking-[-0.02em]"
           onClick={() => setEditing(true)}
         >
           {title}
@@ -276,10 +257,7 @@ const OPTIONS: readonly SelectOption<Density>[] = [
     render: () => (
       <>
         <Variant label="Entity heading (features/references/entities/view.tsx) — click">
-          <InlineEditDemo variant="entity" initial="Ada Lovelace" />
-        </Variant>
-        <Variant label="Reference panel row (features/references/references/panel.tsx) — click">
-          <InlineEditDemo variant="reference" initial="project-alpha" />
+          <EntityRenameDemo />
         </Variant>
         <Variant label="Sidebar tree rename (not InlineEdit: borderless input in a bordered row) — double-click">
           <SidebarRenameDemo />

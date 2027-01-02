@@ -62,7 +62,6 @@ function snapshot(
       settingsVersion: 1,
       theme: "system",
       compactSidebar: false,
-      showPageIcons: true,
       rememberLastNote: true,
       editorFont: "sans",
       editorLineHeight: "1.6",

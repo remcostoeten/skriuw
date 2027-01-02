@@ -125,11 +125,6 @@ pub fn cancel_workspace_maintenance(state: State<'_, AppState>) -> bool {
 }
 
 #[tauri::command]
-pub fn workspace_maintenance_status(state: State<'_, AppState>) -> Option<&'static str> {
-    state.maintenance.status()
-}
-
-#[tauri::command]
 pub fn workspace_storage_path(state: State<'_, AppState>) -> String {
     state.storage_path.display().to_string()
 }

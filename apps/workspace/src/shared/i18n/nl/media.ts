@@ -107,4 +107,10 @@ export const media: Translation<typeof english> = {
   fileMissing: "Bestand ontbreekt",
   saveFileFailed: "Kon het bestand niet opslaan",
   saveCopy: "Kopie opslaan",
+  goToMedia: "Ga naar media",
+  moveToFolder: "Naar map verplaatsen",
+  folderEmptyHint:
+    "Deze map is leeg. Open Alle bestanden en sleep er bestanden op, of gebruik Verplaatsen naar.",
+  everyFileFiled: "Elk bestand zit in een map.",
+  inFolder: "in {{folder}}",
 };

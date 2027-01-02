@@ -1,8 +1,7 @@
 import { useT } from "@/shared/i18n/use-t";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { mediaDisplayName, type MediaLibraryEntry } from "@/features/media/media-library-model";
-import { CheckIcon } from "@/shared/icons/static";
 import { cn } from "@skriuw/shared/helpers/cn";
 import { filterMedia, isDeletableMedia, mediaFacts, mediaRatio } from "./model";
 import {
@@ -13,11 +12,13 @@ import {
   NameAndAlt,
   UsageLinks,
   formatDay,
-  quietButton,
   usePaged,
   type MediaViewProps,
 } from "./parts";
+import { MediaTile } from "./folders";
 import { Picture } from "./picture";
+import { SelectionControls, SelectionMark, useMediaSelection } from "./selection";
+import { quietButton } from "./styles";
 import { tileNeighbour } from "./tile-focus";
 import { Viewer } from "./viewer";
 
@@ -32,27 +33,11 @@ export function WallView({
   headerSlot,
 }: MediaViewProps) {
   const t = useT();
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const [picking, setPicking] = useState(false);
   const [openHash, setOpenHash] = useState<string | null>(null);
   const entries = useMemo(() => filterMedia(library.entries, filter), [library.entries, filter]);
   const { shown, more } = usePaged(entries);
   const deletable = entries.filter(isDeletableMedia);
-  const chosen = deletable.filter((entry) => selected.has(entry.contentHash));
-  const selecting = picking || chosen.length > 0;
-
-  function toggle(hash: string): void {
-    setSelected((current) => {
-      const next = new Set(current);
-      if (!next.delete(hash)) next.add(hash);
-      return next;
-    });
-  }
-
-  function clear(): void {
-    setPicking(false);
-    setSelected(new Set());
-  }
+  const selection = useMediaSelection(entries);
 
   function renderDetails(entry: MediaLibraryEntry) {
     return (
@@ -77,31 +62,8 @@ export function WallView({
     );
   }
 
-  const controls = selecting ? (
-    <>
-      <span className="shrink-0 text-[13px] tabular-nums text-foreground">
-        {t("media.filesSelected", { count: chosen.length })}
-      </span>
-      <button
-        type="button"
-        className={quietButton}
-        onClick={() => setSelected(new Set(deletable.map((entry) => entry.contentHash)))}
-      >
-        {t("media.selectAllCount", { count: deletable.length })}
-      </button>
-      <span className="ml-auto flex shrink-0 items-center gap-1">
-        <DeleteButton
-          count={chosen.length}
-          onConfirm={() => {
-            library.remove(chosen);
-            clear();
-          }}
-        />
-        <button type="button" className={quietButton} onClick={clear}>
-          {t("settingsMedia.done")}
-        </button>
-      </span>
-    </>
+  const controls = selection.selecting ? (
+    <SelectionControls library={library} selection={selection} />
   ) : (
     <>
       <MediaFilters filter={filter} onChange={onFilterChange} />
@@ -113,8 +75,8 @@ export function WallView({
             onConfirm={library.sweep}
           />
         )}
-        {deletable.length > 0 && (
-          <button type="button" className={quietButton} onClick={() => setPicking(true)}>
+        {entries.length > 0 && (
+          <button type="button" className={quietButton} onClick={selection.start}>
             {t("settingsMedia.select")}
           </button>
         )}
@@ -126,7 +88,7 @@ export function WallView({
     <div
       className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
       onKeyDown={(event) => {
-        if (event.key === "Escape" && !event.defaultPrevented) clear();
+        if (event.key === "Escape" && !event.defaultPrevented) selection.clear();
       }}
     >
       {headerSlot && createPortal(controls, headerSlot)}
@@ -141,19 +103,21 @@ export function WallView({
             tileNeighbour(event)?.focus();
             if (event.key !== "x" || !(event.target instanceof HTMLElement)) return;
             const hash = event.target.dataset.hash;
-            if (hash && deletable.some((entry) => entry.contentHash === hash)) toggle(hash);
+            if (hash) selection.toggle(hash);
           }}
         >
           {shown.map((entry) => (
             <WallTile
               key={entry.contentHash}
               entry={entry}
-              chosen={selected.has(entry.contentHash)}
-              checkShown={selecting || filter === "unused"}
-              onToggle={() => toggle(entry.contentHash)}
-              onOpen={() => {
-                if (selecting && isDeletableMedia(entry)) toggle(entry.contentHash);
-                else setOpenHash(entry.contentHash);
+              library={library}
+              selection={selection.selected}
+              checkShown={selection.selecting || filter === "unused"}
+              onToggle={() => selection.toggle(entry.contentHash)}
+              onOpen={(event) => {
+                if (!selection.pick(event, entries, entry.contentHash)) {
+                  setOpenHash(entry.contentHash);
+                }
               }}
             />
           ))}
@@ -176,19 +140,25 @@ export function WallView({
 
 type Props = {
   entry: MediaLibraryEntry;
-  chosen: boolean;
+  library: MediaViewProps["library"];
+  selection: ReadonlySet<string>;
   checkShown: boolean;
   onToggle: () => void;
-  onOpen: () => void;
+  onOpen: (event: MouseEvent) => void;
 };
 
-function WallTile({ entry, chosen, checkShown, onToggle, onOpen }: Props) {
+function WallTile({ entry, library, selection, checkShown, onToggle, onOpen }: Props) {
   const t = useT();
   const [measured, setMeasured] = useState(() => measuredRatios.get(entry.contentHash));
   const ratio = mediaRatio(entry, measured);
   const name = mediaDisplayName(entry);
+  const chosen = selection.has(entry.contentHash);
   return (
-    <li
+    <MediaTile
+      library={library}
+      contentHash={entry.contentHash}
+      selection={selection}
+      onToggleSelected={onToggle}
       className={cn(
         "group relative overflow-hidden transition-colors duration-150",
         chosen ? "bg-theme-active" : "bg-theme-hover",
@@ -204,6 +174,9 @@ function WallTile({ entry, chosen, checkShown, onToggle, onOpen }: Props) {
           "absolute inset-0 block cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
           chosen && "scale-90",
         )}
+        onMouseDown={(event) => {
+          if (event.shiftKey) event.preventDefault();
+        }}
         onClick={onOpen}
       >
         <Picture
@@ -219,27 +192,18 @@ function WallTile({ entry, chosen, checkShown, onToggle, onOpen }: Props) {
         </span>
         <span className="pointer-events-none absolute inset-0 bg-white/25 opacity-0 group-has-[[data-tile]:focus-visible]:opacity-100" />
       </button>
-      {isDeletableMedia(entry) && (
-        <button
-          type="button"
-          aria-label={t("settingsMedia.selectNamed", { name })}
-          aria-pressed={chosen}
-          className={cn(
-            "absolute top-0 left-0 grid size-10 cursor-pointer place-items-center border-0 bg-transparent p-0 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:size-11",
-            (chosen || checkShown) && "opacity-100",
-          )}
-          onClick={onToggle}
-        >
-          <span
-            className={cn(
-              "grid size-[18px] place-items-center rounded-full border-[1.5px] border-white",
-              chosen ? "bg-white text-black" : "bg-black/35 text-transparent",
-            )}
-          >
-            <CheckIcon size={12} />
-          </span>
-        </button>
-      )}
-    </li>
+      <button
+        type="button"
+        aria-label={t("settingsMedia.selectNamed", { name })}
+        aria-pressed={chosen}
+        className={cn(
+          "absolute top-0 left-0 grid size-10 cursor-pointer place-items-center border-0 bg-transparent p-0 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:size-11",
+          chosen || checkShown ? "opacity-100" : "pointer-coarse:hidden",
+        )}
+        onClick={onToggle}
+      >
+        <SelectionMark chosen={chosen} />
+      </button>
+    </MediaTile>
   );
 }

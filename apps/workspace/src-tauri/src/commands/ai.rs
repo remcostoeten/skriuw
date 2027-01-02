@@ -9,8 +9,8 @@ use skriuw_domain::{
     AiHistoryView, AiProviderError, AiProviderErrorCategory, AiRecoveryAction, AiRunFilter,
     AiTranscriptionModel, AiTranscriptionRequest, AiTranscriptionResult, AiTranscriptionTerminal,
     CredentialVaultDetection, CredentialVaultState, LocalAiError, LocalAiModel, LocalAiProgress,
-    LocalAiStatus, MAX_AI_IDENTIFIER_BYTES, RemoteAiCatalog, RemoteAiKeyTier,
-    RemoteAiModelDirectory, RemoteAiProviderState,
+    LocalAiStatus, MAX_AI_IDENTIFIER_BYTES, RemoteAiKeyTier, RemoteAiModelDirectory,
+    RemoteAiProviderState,
 };
 use skriuw_transcribe_local::local_transcription_models;
 use tauri::{
@@ -63,14 +63,6 @@ pub async fn ai_run_history(
     })
     .await
     .map_err(|error| error.to_string())?
-}
-
-#[tauri::command]
-pub async fn ai_history_settings(state: State<'_, AppState>) -> Result<AiHistorySettings, String> {
-    let history = Arc::clone(state.ai.history());
-    tauri::async_runtime::spawn_blocking(move || history.settings())
-        .await
-        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -309,18 +301,6 @@ pub async fn credential_vault_state(app: AppHandle) -> CredentialVaultDetection 
             state: CredentialVaultState::VaultLocked,
             detail: Some("Skriuw could not read your keyring's lock state.".to_owned()),
         })
-}
-
-/// The shipped catalog updated by the last served one. Reading it never
-/// reaches the network.
-#[tauri::command]
-pub async fn remote_ai_catalogue(
-    state: State<'_, AppState>,
-) -> Result<RemoteAiCatalog, AiProviderError> {
-    let models = Arc::clone(&state.ai_models);
-    tauri::async_runtime::spawn_blocking(move || models.catalog())
-        .await
-        .map_err(|error| catalogue_failure(&error.to_string()))?
 }
 
 fn catalogue_failure(message: &str) -> AiProviderError {

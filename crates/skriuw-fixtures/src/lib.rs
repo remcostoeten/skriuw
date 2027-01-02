@@ -468,27 +468,27 @@ mod tests {
         let expected = [
             (
                 "wide-1000",
-                "9d5f04f62463a832181e3c05875576bfaa5e7da9174c1a6de7306fd778c34254",
+                "0116b7fa0ff7491429f271b941b081e20270c57e386ebb8596194da81caa7f9f",
             ),
             (
                 "nested-1000",
-                "89bf19cb37635c7ead7ff98a7dad7b5d72928d705c090672924a6bdcbd3a1db3",
+                "566f81444f45202bcb5a308590ee022b9f0014f65b3e11b00864511ac35ba55f",
             ),
             (
                 "mixed-1000",
-                "b0f08c8b59649414f8204a452f607942dfc518fd3f3ae68a291f791e9e680dd2",
+                "a2e4ce77540788ab62461a14bcc1d623d39c8be12837f971df487962aa0c4825",
             ),
             (
                 "wide-5000",
-                "6cdc246ae8cd6437300d8ad4ffdb93eb31fda99beefdbb9eaed622b38bfa46f3",
+                "d712a322dd03598f897269c07ea65c26225b47ae0db27f5852271dbaf02e812f",
             ),
             (
                 "nested-5000",
-                "40c7b15e70d6642376948c13af5631592a58dc5854560720c1a1948649fbed75",
+                "682736eb900f51fb7b00684c6ff38174f56b1a946ea99da6fae367b5567e5e13",
             ),
             (
                 "mixed-5000",
-                "5191574f553ad784d01d9e79a9cad69d71ddccd888a49b34d07a0c972f0e28b9",
+                "4058ca88cd5c7f69020476d6cf566397b590cbc1f33c4fb0612d9f71e24e551a",
             ),
         ];
         for (spec, (name, digest)) in canonical_specs().into_iter().zip(expected) {

@@ -603,3 +603,27 @@ test("a second action is refused while one is in flight", async () => {
   await Promise.all([surface.retry("blocked-1"), surface.retry("blocked-2")]);
   assert.equal(peak, 1);
 });
+
+test("a read that started before an action cannot bring the resolved change back", async () => {
+  let release: (view: SyncRecoveryView) => void = () => undefined;
+  let reads = 0;
+  const { surface } = recoveryHarness({
+    listBlockedSyncOperations: () => {
+      reads += 1;
+      if (reads === 1) return Promise.resolve(blockedView());
+      return new Promise((resolve) => {
+        release = resolve;
+      });
+    },
+  });
+  await surface.refresh();
+
+  const stale = surface.refresh();
+  surface.askToDiscard("blocked-1");
+  await surface.confirmDiscard("blocked-1");
+  release(blockedView());
+  await stale;
+
+  const view = surface.view();
+  assert.equal(view.kind === "loaded" && view.blocked.length, 0);
+});

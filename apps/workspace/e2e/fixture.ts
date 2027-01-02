@@ -12,7 +12,6 @@ const settings: WorkspaceSettings = {
   onboardingVersion: 1,
   theme: "midnight",
   compactSidebar: false,
-  showPageIcons: true,
   rememberLastNote: true,
   editorFont: "inter",
   editorLineHeight: "comfortable",

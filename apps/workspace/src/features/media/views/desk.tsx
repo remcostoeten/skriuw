@@ -2,7 +2,6 @@ import { useT } from "@/shared/i18n/use-t";
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { mediaDisplayName, type MediaLibraryEntry } from "@/features/media/media-library-model";
-import type { MediaLibrary } from "@/features/media/use-media-library";
 import { formatSizeBytes } from "@/shared/format/bytes";
 import { AppIcon } from "@/shared/icons/app-icon";
 import { cn } from "@skriuw/shared/helpers/cn";
@@ -15,12 +14,13 @@ import {
   NameAndAlt,
   UsageLinks,
   formatDay,
-  quietButton,
   usePaged,
   type MediaViewProps,
   type OpenUsage,
 } from "./parts";
+import { FolderPicker, MediaTile } from "./folders";
 import { Picture, useMediaUrl } from "./picture";
+import { quietButton } from "./styles";
 import { tileNeighbour } from "./tile-focus";
 import { Viewer } from "./viewer";
 
@@ -143,7 +143,16 @@ export function DeskView({
             {shown.map((entry) => {
               const active = selectedSet.has(entry.contentHash);
               return (
-                <li key={entry.contentHash}>
+                <MediaTile
+                  key={entry.contentHash}
+                  library={library}
+                  contentHash={entry.contentHash}
+                  selection={selectedSet}
+                  onToggleSelected={() => {
+                    setPicking(true);
+                    toggle(entry.contentHash);
+                  }}
+                >
                   <button
                     type="button"
                     data-tile
@@ -169,7 +178,7 @@ export function DeskView({
                   >
                     <Picture entry={entry} className="h-full w-full rounded-md" />
                   </button>
-                </li>
+                </MediaTile>
               );
             })}
           </ul>
@@ -232,7 +241,7 @@ export function DeskView({
 
 type OneInspectorProps = {
   entry: MediaLibraryEntry;
-  library: MediaLibrary;
+  library: MediaViewProps["library"];
   onOpenUsage: OpenUsage;
   onFull: (hash: string) => void;
   onDeleted: () => void;
@@ -286,7 +295,7 @@ function InspectorPicture({ entry }: { entry: MediaLibraryEntry }) {
 
 type ManyInspectorProps = {
   entries: readonly MediaLibraryEntry[];
-  library: MediaLibrary;
+  library: MediaViewProps["library"];
   onDeleted: () => void;
 };
 
@@ -313,6 +322,14 @@ function ManyInspector({ entries, library, onDeleted }: ManyInspectorProps) {
           {kept > 0 && ` ${t("media.onlyUnusedDeletable")}`}
         </p>
       </div>
+      {entries.length > 0 && (
+        <span className="-mx-2.5 flex flex-col items-start">
+          <FolderPicker
+            library={library}
+            contentHashes={entries.map((entry) => entry.contentHash)}
+          />
+        </span>
+      )}
       {unused.length > 0 && (
         <span className="-mx-2.5 flex items-start">
           <DeleteButton

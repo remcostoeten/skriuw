@@ -21,7 +21,6 @@ const SETTINGS: WorkspaceSettings = {
   settingsVersion: 1,
   theme: "midnight",
   compactSidebar: false,
-  showPageIcons: true,
   rememberLastNote: true,
   editorFont: "inter",
   editorLineHeight: "comfortable",

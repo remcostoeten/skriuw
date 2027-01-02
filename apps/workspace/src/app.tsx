@@ -27,9 +27,9 @@ import { MetadataPanel } from "@/features/note-chrome/metadata-panel";
 import { ShortcutHelpOverlay } from "@/commands/shortcut-help-overlay";
 import { activateReference } from "@/features/references/shell";
 import { JournalView } from "@/features/journal/journal-view";
-import { canonicalCalendarHash } from "@skriuw/renderer-core/calendar/route";
-import { todayKey } from "@skriuw/renderer-core/journal/dates";
-import { calendarLastView, showsCalendar } from "@/features/settings/settings-model";
+import { canonicalizeCalendarRoute } from "@/features/calendar/navigation";
+import { subscribeJournalViewMode } from "@/features/journal/view-mode";
+import { showsCalendar } from "@/features/settings/settings-model";
 import {
   FOCUS_GRID_TEMPLATE,
   METADATA_RESIZE_BOUNDS,
@@ -51,7 +51,7 @@ import { NoteShareHost } from "@/features/sharing/share-dialog";
 import { TransferDialogs } from "@/features/transfer/transfer-dialogs";
 import { WorkspaceShortcuts } from "@/commands/workspace-shortcuts";
 import { useShortcutHints } from "@/commands/hints";
-import { replaceRouteHash, useAppRoute, useRouteFocus } from "@/shared/routing/app-route";
+import { useAppRoute, useRouteFocus } from "@/shared/routing/app-route";
 import {
   CloudSignInDrawer,
   GraphView,
@@ -219,17 +219,15 @@ function WorkspaceShell({ store }: Props) {
   const calendarPreview = useRendererSelector(store, selectShowsCalendar);
   useLayoutEffect(() => {
     function canonicalize(): void {
-      const next = canonicalCalendarHash(
-        window.location.hash,
-        calendarPreview,
-        todayKey(),
-        calendarLastView(store.getState().settings),
-      );
-      if (next !== null) replaceRouteHash(next);
+      canonicalizeCalendarRoute(store, calendarPreview);
     }
     canonicalize();
     window.addEventListener("hashchange", canonicalize);
-    return () => window.removeEventListener("hashchange", canonicalize);
+    const unsubscribe = subscribeJournalViewMode(canonicalize);
+    return () => {
+      window.removeEventListener("hashchange", canonicalize);
+      unsubscribe();
+    };
   }, [calendarPreview, store]);
   const shortcutHints = useShortcutHints(store, TOOLBAR_SHORTCUT_IDS);
   const ui: CommandUiState = {

@@ -241,11 +241,10 @@ pub const MAX_DOCUMENT_DEPTH: usize = 128;
 pub const MAX_OPERATION_GROUP: usize = 100_000;
 pub const MAX_OPERATION_GROUP_BYTES: usize = 512 * 1024 * 1024;
 
-pub const SETTINGS_FIELDS: [&str; 9] = [
+pub const SETTINGS_FIELDS: [&str; 8] = [
     "settingsVersion",
     "theme",
     "compactSidebar",
-    "showPageIcons",
     "rememberLastNote",
     "editorFont",
     "editorLineHeight",

@@ -112,7 +112,6 @@ export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
   theme: "midnight",
   compactSidebar: false,
   showTreeGuides: false,
-  showPageIcons: true,
   animatedIcons: true,
   rememberLastNote: true,
   editorFont: "inter",
@@ -343,34 +342,6 @@ export function calendarLastView(settings: WorkspaceSettings): CalendarViewName 
 export function calendarDefaultId(settings: WorkspaceSettings): string | null {
   const stored = settings["calendarDefaultId"];
   return typeof stored === "string" && stored !== "" ? stored : null;
-}
-
-/**
- * @name calendarDefaultReminders
- * @description Minutes before the start that new events remind at.
- *
- * @example
- * const reminders = calendarDefaultReminders(settings);
- */
-export function calendarDefaultReminders(settings: WorkspaceSettings): number[] {
-  const stored = settings["calendarDefaultReminders"];
-  return Array.isArray(stored)
-    ? stored.filter((value): value is number => Number.isInteger(value))
-    : [];
-}
-
-/**
- * @name calendarHiddenIds
- * @description Calendars hidden from the views on this device.
- *
- * @example
- * const shown = calendars.filter((calendar) => !calendarHiddenIds(settings).includes(calendar.id));
- */
-export function calendarHiddenIds(settings: WorkspaceSettings): string[] {
-  const stored = settings["calendarHiddenIds"];
-  return Array.isArray(stored)
-    ? stored.filter((value): value is string => typeof value === "string")
-    : [];
 }
 
 export function vimCursorStyle(settings: WorkspaceSettings): VimCursorStyle {

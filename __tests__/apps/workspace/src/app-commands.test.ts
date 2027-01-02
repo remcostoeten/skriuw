@@ -66,6 +66,7 @@ const REGISTERED_COMMAND_IDS = [
   "focus-pane-right",
   "focus-sidebar",
   "go-to-journal",
+  "go-to-media",
   "go-to-notes",
   "go-to-people",
   "go-to-tab-0",

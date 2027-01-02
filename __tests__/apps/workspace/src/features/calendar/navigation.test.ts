@@ -2,11 +2,14 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "vitest";
 import type { RendererStore } from "@skriuw/renderer-core/store/types";
 import {
+  canonicalizeCalendarRoute,
   openCalendarDate,
   openCalendarToday,
   openCalendarView,
+  openJournalView,
   stepCalendar,
 } from "@/features/calendar/navigation";
+import { journalViewMode, setJournalViewMode } from "@/features/journal/view-mode";
 import { todayKey } from "@skriuw/renderer-core/journal/dates";
 
 type FakeWindow = { pushes: number; replaces: number; location: { hash: string } };
@@ -33,6 +36,7 @@ function fakeWindow(hash: string): FakeWindow {
   globalThis.HashChangeEvent = class extends Event {} as unknown as typeof HashChangeEvent;
   globalThis.window = {
     location,
+    localStorage: { getItem: () => null, setItem: () => undefined },
     history: {
       replaceState: (_data: unknown, _title: string, next: string) => {
         state.replaces += 1;
@@ -90,4 +94,20 @@ test("steps follow the view and the fixed units", () => {
   openCalendarToday(store);
   assert.equal(fake.location.hash, `#/calendar/month/${todayKey()}`);
   assert.equal(fake.pushes, 0);
+});
+
+test("a journal view opened from the calendar stays until the page or the calendar returns", () => {
+  const fake = fakeWindow("#/calendar/week/2026-11-30");
+  const store = storeWith("week");
+  openJournalView(store, "stream");
+  canonicalizeCalendarRoute(store, true);
+  assert.equal(fake.location.hash, "#/journal/2026-11-30");
+
+  setJournalViewMode("page");
+  canonicalizeCalendarRoute(store, true);
+  assert.equal(fake.location.hash, "#/calendar/day/2026-11-30");
+
+  setJournalViewMode("month");
+  canonicalizeCalendarRoute(store, true);
+  assert.equal(journalViewMode(), "page");
 });

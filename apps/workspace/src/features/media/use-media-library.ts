@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { RendererState, RendererStore } from "@skriuw/renderer-core/store/types";
 import { useRendererSelector } from "@skriuw/renderer-core/store/use-renderer-selector";
 import { projectMediaLibrary, type MediaLibraryEntry } from "@/features/media/media-library-model";
-import { setMediaMetadata } from "@/features/media/media-metadata";
+import { moveMediaToFolder, setMediaMetadata } from "@/features/media/media-metadata";
 import { partitionUploads } from "@/features/media/views/model";
 import type { MediaBlobPayload } from "@/platform/ports/media";
 import {
@@ -28,6 +28,7 @@ export type MediaLibrary = {
   remove: (entries: readonly MediaLibraryEntry[]) => void;
   sweep: () => void;
   rename: (entry: MediaLibraryEntry, fields: Partial<MediaFields>) => void;
+  move: (contentHashes: readonly string[], folder: string) => void;
   reveal: (entry: MediaLibraryEntry) => void;
   revealFolder: () => void;
 };
@@ -163,6 +164,12 @@ export function useMediaLibrary(store: RendererStore): MediaLibrary {
     });
   }
 
+  function move(contentHashes: readonly string[], folder: string): void {
+    moveMediaToFolder(store, contentHashes, folder).catch((error) => {
+      showToast({ message: "Could not move the files", description: String(error) });
+    });
+  }
+
   function reveal(entry: MediaLibraryEntry): void {
     revealMediaBlob(entry.contentHash, entry.mimeType).catch((error) => {
       showToast({ message: t("media.showFileFailed"), description: String(error) });
@@ -183,6 +190,7 @@ export function useMediaLibrary(store: RendererStore): MediaLibrary {
     remove,
     sweep,
     rename,
+    move,
     reveal,
     revealFolder,
   };

@@ -6,8 +6,15 @@ import type { ShortcutActionId } from "@/commands/definitions";
 import { sequenceKeyPending } from "@/commands/sequence-pending";
 import { journalCommands } from "@/features/journal/commands";
 import { t } from "@/shared/i18n/translate";
+import { JOURNAL_VIEW_MODES, nextJournalViewMode } from "@/features/journal/view-mode";
 import { CalendarDaysIcon } from "@/shared/icons/static";
-import { openCalendarToday, openCalendarView, stepCalendar, type CalendarStep } from "./navigation";
+import {
+  openCalendarToday,
+  openCalendarView,
+  openJournalView,
+  stepCalendar,
+  type CalendarStep,
+} from "./navigation";
 
 const onCalendarRoute = onRoute("calendar");
 const onJournalOrCalendar: CommandPredicate = (_state, ui) =>
@@ -81,6 +88,17 @@ function calendarAware(store: RendererStore, command: AppCommand): AppCommand {
       run: () => (onCalendar() ? openCalendarToday(store) : command.run()),
     };
   }
+  const journalView =
+    command.id === "journal-next-view"
+      ? nextJournalViewMode("page")
+      : JOURNAL_VIEW_MODES.find((mode) => command.id === `journal-view-${mode}`);
+  if (journalView) {
+    return {
+      ...command,
+      enabled: onJournalOrCalendar,
+      run: () => (onCalendar() ? openJournalView(store, journalView) : command.run()),
+    };
+  }
   if (SHARED.has(command.id)) {
     return { ...command, enabled: onJournalOrCalendar };
   }
@@ -89,8 +107,8 @@ function calendarAware(store: RendererStore, command: AppCommand): AppCommand {
 
 /**
  * @name calendarCommands
- * @description The journal commands, with day stepping that follows the
- * calendar view on the calendar route, and the four calendar view commands.
+ * @description The journal commands, with day stepping and view switching that
+ * work from the calendar route, and the four calendar view commands.
  * @example createCommandRegistry([...calendarCommands(store)]);
  */
 export function calendarCommands(store: RendererStore): AppCommand[] {
