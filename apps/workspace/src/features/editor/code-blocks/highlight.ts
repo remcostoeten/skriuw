@@ -5,6 +5,7 @@ import elixir from "highlight.js/lib/languages/elixir";
 import go from "highlight.js/lib/languages/go";
 import javascript from "highlight.js/lib/languages/javascript";
 import json from "highlight.js/lib/languages/json";
+import latex from "highlight.js/lib/languages/latex";
 import markdown from "highlight.js/lib/languages/markdown";
 import php from "highlight.js/lib/languages/php";
 import plaintext from "highlight.js/lib/languages/plaintext";
@@ -53,6 +54,7 @@ const lowlight = createLowlight({
   go,
   javascript,
   json,
+  latex,
   markdown,
   php,
   plaintext,
@@ -216,7 +218,7 @@ export function highlightCode(params: string, code: string): readonly CodeToken[
 const tokenCache = new WeakMap<ProseMirrorNode, readonly CodeToken[]>();
 
 /**
- * Memoised per code_block node. ProseMirror shares node instances across
+ * Memoised per code_block or math_block node. ProseMirror shares node instances across
  * transactions that leave them untouched, so an edit anywhere in the document
  * re-runs lowlight only for the block whose text actually changed.
  */
@@ -227,9 +229,16 @@ export function codeBlockTokens(node: ProseMirrorNode): readonly CodeToken[] {
   const tokens =
     text.length > MAX_HIGHLIGHT_LENGTH
       ? NO_TOKENS
-      : highlightCode(String(node.attrs.params ?? ""), text);
+      : highlightCode(
+          node.type.name === "math_block" ? "latex" : String(node.attrs.params ?? ""),
+          text,
+        );
   tokenCache.set(node, tokens);
   return tokens;
+}
+
+function isHighlighted(node: ProseMirrorNode): boolean {
+  return node.type.name === "code_block" || node.type.name === "math_block";
 }
 
 function blockDecorations(node: ProseMirrorNode, pos: number): Decoration[] {
@@ -242,7 +251,7 @@ function blockDecorations(node: ProseMirrorNode, pos: number): Decoration[] {
 export function codeHighlightDecorations(doc: ProseMirrorNode): Decoration[] {
   const decorations: Decoration[] = [];
   doc.descendants((node, pos) => {
-    if (node.type.name !== "code_block") return node.isBlock;
+    if (!isHighlighted(node)) return node.isBlock;
     for (const decoration of blockDecorations(node, pos)) decorations.push(decoration);
     return false;
   });
@@ -263,7 +272,7 @@ function initialCodeHighlight(doc: ProseMirrorNode): CodeHighlightState {
   const pending: number[] = [];
   const started = performance.now();
   doc.descendants((node, pos) => {
-    if (node.type.name !== "code_block") return node.isBlock;
+    if (!isHighlighted(node)) return node.isBlock;
     if (tokenCache.has(node) || performance.now() - started < INIT_BUDGET_MS) {
       for (const decoration of blockDecorations(node, pos)) decorations.push(decoration);
     } else {
@@ -281,7 +290,7 @@ function rehighlightBlock(
   pos: number,
 ): DecorationSet {
   const cleared = set.remove(set.find(pos + 1, pos + node.nodeSize - 1));
-  return node.type.name === "code_block" ? cleared.add(doc, blockDecorations(node, pos)) : cleared;
+  return isHighlighted(node) ? cleared.add(doc, blockDecorations(node, pos)) : cleared;
 }
 
 function refreshPending(previous: CodeHighlightState, doc: ProseMirrorNode): CodeHighlightState {
@@ -289,7 +298,7 @@ function refreshPending(previous: CodeHighlightState, doc: ProseMirrorNode): Cod
   let set = previous.decorations;
   for (const pos of previous.pending) {
     const node = doc.nodeAt(pos);
-    if (node?.type.name === "code_block") set = rehighlightBlock(set, doc, node, pos);
+    if (node && isHighlighted(node)) set = rehighlightBlock(set, doc, node, pos);
   }
   return { decorations: set, pending: [] };
 }
@@ -326,7 +335,7 @@ export function nextCodeHighlight(
       if (!node.isTextblock) return node.isBlock;
       if (handled.has(pos)) return false;
       handled.add(pos);
-      if (node.type.name === "code_block" && !tokenCache.has(node)) {
+      if (isHighlighted(node) && !tokenCache.has(node)) {
         pending.add(pos);
         return false;
       }

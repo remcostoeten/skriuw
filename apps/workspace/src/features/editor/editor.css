@@ -1199,59 +1199,59 @@ dialog.mermaid-expand .mermaid-expand-canvas svg {
   margin: 0 auto;
 }
 
-.prosemirror-host .ProseMirror pre .hljs-comment,
-.prosemirror-host .ProseMirror pre .hljs-quote {
+.prosemirror-host .ProseMirror :is(pre, .math-inline-highlight) .hljs-comment,
+.prosemirror-host .ProseMirror :is(pre, .math-inline-highlight) .hljs-quote {
   color: hsl(var(--muted-foreground));
   font-style: italic;
 }
 
-.prosemirror-host .ProseMirror pre .hljs-keyword,
-.prosemirror-host .ProseMirror pre .hljs-selector-tag,
-.prosemirror-host .ProseMirror pre .hljs-literal {
+.prosemirror-host .ProseMirror :is(pre, .math-inline-highlight) .hljs-keyword,
+.prosemirror-host .ProseMirror :is(pre, .math-inline-highlight) .hljs-selector-tag,
+.prosemirror-host .ProseMirror :is(pre, .math-inline-highlight) .hljs-literal {
   color: hsl(var(--project-purple));
 }
 
-.prosemirror-host .ProseMirror pre .hljs-string,
-.prosemirror-host .ProseMirror pre .hljs-addition,
-.prosemirror-host .ProseMirror pre .hljs-regexp {
+.prosemirror-host .ProseMirror :is(pre, .math-inline-highlight) .hljs-string,
+.prosemirror-host .ProseMirror :is(pre, .math-inline-highlight) .hljs-addition,
+.prosemirror-host .ProseMirror :is(pre, .math-inline-highlight) .hljs-regexp {
   color: hsl(var(--project-green));
 }
 
-.prosemirror-host .ProseMirror pre .hljs-number,
-.prosemirror-host .ProseMirror pre .hljs-symbol,
-.prosemirror-host .ProseMirror pre .hljs-bullet {
+.prosemirror-host .ProseMirror :is(pre, .math-inline-highlight) .hljs-number,
+.prosemirror-host .ProseMirror :is(pre, .math-inline-highlight) .hljs-symbol,
+.prosemirror-host .ProseMirror :is(pre, .math-inline-highlight) .hljs-bullet {
   color: hsl(var(--project-orange));
 }
 
-.prosemirror-host .ProseMirror pre .hljs-title,
-.prosemirror-host .ProseMirror pre .hljs-section,
-.prosemirror-host .ProseMirror pre .hljs-function .hljs-title {
+.prosemirror-host .ProseMirror :is(pre, .math-inline-highlight) .hljs-title,
+.prosemirror-host .ProseMirror :is(pre, .math-inline-highlight) .hljs-section,
+.prosemirror-host .ProseMirror :is(pre, .math-inline-highlight) .hljs-function .hljs-title {
   color: hsl(var(--project-blue));
 }
 
-.prosemirror-host .ProseMirror pre .hljs-attr,
-.prosemirror-host .ProseMirror pre .hljs-attribute,
-.prosemirror-host .ProseMirror pre .hljs-variable,
-.prosemirror-host .ProseMirror pre .hljs-template-variable {
+.prosemirror-host .ProseMirror :is(pre, .math-inline-highlight) .hljs-attr,
+.prosemirror-host .ProseMirror :is(pre, .math-inline-highlight) .hljs-attribute,
+.prosemirror-host .ProseMirror :is(pre, .math-inline-highlight) .hljs-variable,
+.prosemirror-host .ProseMirror :is(pre, .math-inline-highlight) .hljs-template-variable {
   color: hsl(var(--project-teal));
 }
 
-.prosemirror-host .ProseMirror pre .hljs-built_in,
-.prosemirror-host .ProseMirror pre .hljs-type,
-.prosemirror-host .ProseMirror pre .hljs-class .hljs-title,
-.prosemirror-host .ProseMirror pre .hljs-meta {
+.prosemirror-host .ProseMirror :is(pre, .math-inline-highlight) .hljs-built_in,
+.prosemirror-host .ProseMirror :is(pre, .math-inline-highlight) .hljs-type,
+.prosemirror-host .ProseMirror :is(pre, .math-inline-highlight) .hljs-class .hljs-title,
+.prosemirror-host .ProseMirror :is(pre, .math-inline-highlight) .hljs-meta {
   color: hsl(var(--project-amber));
 }
 
-.prosemirror-host .ProseMirror pre .hljs-deletion {
+.prosemirror-host .ProseMirror :is(pre, .math-inline-highlight) .hljs-deletion {
   color: hsl(var(--project-red));
 }
 
-.prosemirror-host .ProseMirror pre .hljs-emphasis {
+.prosemirror-host .ProseMirror :is(pre, .math-inline-highlight) .hljs-emphasis {
   font-style: italic;
 }
 
-.prosemirror-host .ProseMirror pre .hljs-strong {
+.prosemirror-host .ProseMirror :is(pre, .math-inline-highlight) .hljs-strong {
   font-weight: 600;
 }
 
@@ -3027,15 +3027,54 @@ dialog.mermaid-expand .mermaid-expand-canvas svg {
   cursor: auto;
 }
 
+.prosemirror-host .ProseMirror .math-inline-field {
+  position: relative;
+  display: block;
+  border-radius: var(--radius);
+  background: hsl(var(--background));
+}
+
+.prosemirror-host .ProseMirror .math-inline-highlight,
 .prosemirror-host .ProseMirror .math-inline-input {
-  width: 100%;
   padding: 4px 6px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius);
-  background: hsl(var(--background));
-  color: hsl(var(--foreground));
   font-family: var(--font-mono);
   font-size: 13px;
+  font-style: normal;
+  font-weight: 400;
+  font-variant-ligatures: none;
+  letter-spacing: normal;
+  line-height: 20px;
+  text-indent: 0;
+  text-transform: none;
+}
+
+.prosemirror-host .ProseMirror .math-inline-highlight {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-color: transparent;
+  color: hsl(var(--foreground));
+  white-space: pre;
+  pointer-events: none;
+}
+
+.prosemirror-host .ProseMirror .math-inline-highlight > span {
+  display: inline-block;
+}
+
+.prosemirror-host .ProseMirror .math-inline-input {
+  position: relative;
+  display: block;
+  width: 100%;
+  background: transparent;
+  color: transparent;
+  caret-color: hsl(var(--foreground));
+}
+
+.prosemirror-host .ProseMirror .math-inline-input::placeholder {
+  color: hsl(var(--muted-foreground));
 }
 
 .prosemirror-host .ProseMirror .math-inline-input:focus-visible {

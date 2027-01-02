@@ -31,6 +31,7 @@ class FakeElement {
   selectionEnd = 0;
   contentEditable = "inherit";
   dataset: Record<string, string> = {};
+  style: Record<string, string> = {};
   children: FakeElement[] = [];
   parentElement: FakeElement | null = null;
   private attributes = new Map<string, string>();
@@ -53,6 +54,11 @@ class FakeElement {
       child.parentElement = this;
       this.children.push(child);
     }
+  }
+
+  replaceChildren(...nodes: (FakeElement | string)[]): void {
+    this.children = [];
+    this.append(...nodes.filter((node) => node instanceof FakeElement));
   }
 
   contains(other: FakeElement | null): boolean {
@@ -217,7 +223,7 @@ function mountInline(tex: string, results: Record<string, MathRenderResult> = {}
     dom.dispatchEvent(new FakeEvent(MATH_EDIT_EVENT));
     const editor = dom.children[1];
     assert.ok(editor, "the popover editor opened");
-    return editor.children[0]!;
+    return editor.children[0]!.children[1]!;
   }
   function key(input: FakeElement, name: string, shiftKey = false): FakeEvent {
     const event = new FakeEvent("keydown", name, shiftKey);

@@ -1,6 +1,7 @@
 import type { Node as ProseMirrorNode } from "prosemirror-model";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
+import { highlightCode } from "../code-blocks/highlight";
 import { MATH_EDIT_EVENT } from "./commands";
 import { cachedMathRender, renderMath, type MathRenderResult, type MathRenderer } from "./render";
 import { t } from "@/shared/i18n/translate";
@@ -198,6 +199,20 @@ export function createMathBlockNodeView(
 
 type InlineExit = "before" | "after" | "stay";
 
+function paintTex(target: HTMLElement, value: string): void {
+  const parts: (Node | string)[] = [];
+  let cursor = 0;
+  for (const token of highlightCode("latex", value)) {
+    const span = document.createElement("span");
+    span.className = token.className;
+    span.textContent = value.slice(token.from, token.to);
+    parts.push(value.slice(cursor, token.from), span);
+    cursor = token.to;
+  }
+  parts.push(value.slice(cursor));
+  target.replaceChildren(...parts);
+}
+
 /**
  * @name createMathInlineNodeView
  * @description Inline math: an atom that shows its KaTeX rendering. Enter on
@@ -334,6 +349,17 @@ export function createMathInlineNodeView(
     field.value = tex();
     field.placeholder = t("editor.texPlaceholder");
     field.setAttribute("aria-label", t("editor.inlineMathTex"));
+    const fieldBox = document.createElement("span");
+    fieldBox.className = "math-inline-field";
+    const highlight = document.createElement("span");
+    highlight.className = "math-inline-highlight";
+    highlight.setAttribute("aria-hidden", "true");
+    const highlightText = document.createElement("span");
+    highlight.append(highlightText);
+    fieldBox.append(highlight, field);
+    function syncScroll(): void {
+      highlightText.style.transform = `translateX(${-field.scrollLeft}px)`;
+    }
     const message = document.createElement("span");
     message.className = "math-error";
     message.id = `math-inline-status-${++inlineEditorSequence}`;
@@ -342,18 +368,27 @@ export function createMathInlineNodeView(
     hint.className = "math-inline-hint";
     hint.textContent = t("editor.enterToApply");
     field.setAttribute("aria-describedby", message.id);
-    container.append(field, message, hint);
+    container.append(fieldBox, message, hint);
     field.addEventListener("keydown", onKeyDown);
-    field.addEventListener("input", () => paint(field.value, false));
+    field.addEventListener("input", () => {
+      paintTex(highlightText, field.value);
+      syncScroll();
+      paint(field.value, false);
+    });
+    for (const type of ["keyup", "mouseup", "select", "scroll"]) {
+      field.addEventListener(type, syncScroll);
+    }
     field.addEventListener("blur", () => close("stay"));
     popover = container;
     input = field;
     status = message;
     dom.dataset.editing = "true";
     dom.append(container);
+    paintTex(highlightText, field.value);
     paint(field.value, true);
     field.focus();
     field.setSelectionRange(field.value.length, field.value.length);
+    syncScroll();
   }
 
   function selectAndOpen(event: MouseEvent): void {
