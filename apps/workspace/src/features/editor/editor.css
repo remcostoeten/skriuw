@@ -2,6 +2,7 @@
   outline: none;
   min-height: 60dvh;
   line-height: 1.7;
+  color: hsl(var(--theme-text-body));
   white-space: pre-wrap;
   word-wrap: break-word;
 }
@@ -203,6 +204,7 @@
 .prosemirror-host .ProseMirror h4,
 .prosemirror-host .ProseMirror h5,
 .prosemirror-host .ProseMirror h6 {
+  color: hsl(var(--foreground));
   font-weight: 650;
   line-height: 1.3;
   margin: 0.9em 0 0.3em;
@@ -462,6 +464,7 @@
 
 .prosemirror-host .ProseMirror th {
   background: hsl(var(--theme-bg-active));
+  color: hsl(var(--foreground));
   font-weight: 650;
 }
 

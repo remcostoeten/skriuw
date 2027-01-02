@@ -9,7 +9,7 @@ import { useT } from "@/shared/i18n/use-t";
  * rather than restating the size, weight, tracking, or colour.
  */
 export const sectionLabelClass =
-  "text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70";
+  "text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground";
 
 /**
  * The clickable row of a collapsible section header. Pair it with
@@ -24,20 +24,26 @@ type SectionLabelProps = {
   title: string;
   /** Item count shown after the title; omitted when undefined. */
   count?: number;
+  /** Overrides the weight and ink where the label must stay below nearby content. */
+  className?: string;
 };
 
 /**
  * The label half of a section header: title plus an optional `(n)` badge.
- * Deliberately quieter than `sectionLabelClass` — collapsible headers sit a
- * step below their content in size and ink so they read as structure, not
- * as another content row.
+ * Carries full ink and more weight than the rows below it, so the header
+ * reads as structure without extra height or uppercase.
  */
-export function SectionLabel({ title, count }: SectionLabelProps) {
+export function SectionLabel({ title, count, className }: SectionLabelProps) {
   return (
-    <span className="flex min-w-0 items-center gap-2 text-[11px] font-medium text-muted-foreground/60">
+    <span
+      className={cn(
+        "flex min-w-0 items-center gap-2 text-xs font-semibold text-foreground",
+        className,
+      )}
+    >
       <span className="truncate">{title}</span>
       {count !== undefined && (
-        <span className="font-normal tabular-nums text-muted-foreground/40">({count})</span>
+        <span className="font-normal tabular-nums text-muted-foreground/70">({count})</span>
       )}
     </span>
   );

@@ -14,7 +14,7 @@ import { selectSpaceNoteCounts } from "./note-counts";
 import { activateNote, renameNode } from "./operations";
 
 const rowBaseClass =
-  "sidebar-tree-row relative flex h-7 w-full items-center overflow-hidden rounded-md border border-transparent text-left text-[12.5px] font-medium outline-none active:scale-[0.985] focus-visible:bg-foreground/[0.16] focus-visible:text-foreground";
+  "sidebar-tree-row relative flex h-7 w-full items-center overflow-hidden rounded-md border border-transparent text-left text-[12.5px] outline-none active:scale-[0.985] focus-visible:bg-foreground/[0.16] focus-visible:text-foreground";
 
 function rowIndentStyle(depth: number, metrics: TreeMetrics): CSSProperties {
   const indent = visualTreeIndent(
@@ -127,7 +127,7 @@ export const SidebarRow = memo(function SidebarRow({
       : isSelected
         ? "border-foreground/[0.24] bg-foreground/[0.1] text-foreground"
         : isFolder
-          ? "text-foreground/70 hover:bg-muted hover:text-foreground/88"
+          ? "text-foreground/90 hover:bg-muted hover:text-foreground"
           : "text-foreground/60 hover:bg-muted hover:text-foreground/85";
   return (
     <div
@@ -136,7 +136,7 @@ export const SidebarRow = memo(function SidebarRow({
     >
       {isEditing ? (
         <div
-          className={`sidebar-tree-row relative flex h-7 w-full items-center overflow-hidden rounded-md border border-border bg-muted text-left text-[12.5px] font-medium text-foreground${isFolder ? " justify-between" : ""}`}
+          className={`sidebar-tree-row relative flex h-7 w-full items-center overflow-hidden rounded-md border border-border bg-muted text-left text-[12.5px] text-foreground ${isFolder ? "justify-between font-semibold" : "font-normal"}`}
           style={rowIndentStyle(rowDepthLevel, metrics)}
         >
           <RowLabel
@@ -153,7 +153,7 @@ export const SidebarRow = memo(function SidebarRow({
         <button
           type="button"
           id={`treeitem-${id}`}
-          className={`${rowBaseClass} ${isFolder ? "justify-between " : ""}${stateClass}${moving ? " opacity-45" : ""}`}
+          className={`${rowBaseClass} ${isFolder ? "justify-between font-semibold " : "font-normal "}${stateClass}${moving ? " opacity-45" : ""}`}
           style={rowIndentStyle(rowDepthLevel, metrics)}
           role="treeitem"
           aria-level={rowDepthLevel}
@@ -247,7 +247,7 @@ function RenameInput({ store, id, initialTitle }: RenameProps) {
     <input
       ref={inputRef}
       aria-label={t("sidebar.renameNamed", { title: initialTitle })}
-      className="m-0 h-[18px] w-full border-none bg-transparent p-0 text-[12.5px] font-medium text-foreground caret-foreground outline-none selection:bg-primary/30"
+      className="m-0 h-[18px] w-full border-none bg-transparent p-0 text-[12.5px] text-foreground caret-foreground outline-none selection:bg-primary/30"
       defaultValue={initialTitle}
       onBlur={(event) => submitRename(event.currentTarget.value)}
       onKeyDown={(event) => {

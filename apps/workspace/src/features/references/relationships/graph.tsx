@@ -114,10 +114,7 @@ export function RelationshipGraphView({ store, graph }: Props) {
 
   return (
     <section className="px-2 pb-1 pt-2" aria-labelledby="relationship-local-graph">
-      <p
-        id="relationship-local-graph"
-        className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70"
-      >
+      <p id="relationship-local-graph" className="mb-2 text-xs font-semibold text-foreground">
         {t("references.localGraph")}
       </p>
       <div

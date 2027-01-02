@@ -39,7 +39,8 @@ const PinnedRow = memo(function PinnedRow({ store, id, onSelect }: PinnedRowProp
   if (!node) {
     return null;
   }
-  const Icon = node.kind === "folder" ? FolderIcon : PinIcon;
+  const isFolder = node.kind === "folder";
+  const Icon = isFolder ? FolderIcon : PinIcon;
   return (
     <button
       type="button"
@@ -47,10 +48,12 @@ const PinnedRow = memo(function PinnedRow({ store, id, onSelect }: PinnedRowProp
       data-row-key={id}
       title={node.title}
       onClick={() => onSelect(id)}
-      className={`flex h-7 w-full min-w-0 items-center gap-1.5 rounded-md px-2 text-left text-[12.5px] font-medium outline-none transition-colors duration-100 focus-visible:bg-foreground/[0.16] focus-visible:text-foreground active:scale-[0.985] pointer-coarse:h-11 ${
+      className={`flex h-7 w-full min-w-0 items-center gap-1.5 rounded-md px-2 text-left text-[12.5px] outline-none transition-colors duration-100 focus-visible:bg-foreground/[0.16] focus-visible:text-foreground active:scale-[0.985] pointer-coarse:h-11 ${isFolder ? "font-semibold" : "font-normal"} ${
         isActive
           ? "bg-muted text-foreground"
-          : "text-foreground/65 hover:bg-muted hover:text-foreground/90"
+          : isFolder
+            ? "text-foreground/90 hover:bg-muted hover:text-foreground"
+            : "text-foreground/65 hover:bg-muted hover:text-foreground/90"
       }`}
     >
       <Icon size={13} className="shrink-0 text-theme-dim" />

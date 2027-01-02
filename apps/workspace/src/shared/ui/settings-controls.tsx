@@ -19,7 +19,7 @@ export const settingsRow =
   "flex min-h-12 items-center justify-between gap-5 border-b border-theme-divider/85 py-2.5 text-[13px] last:border-b-0 max-[620px]:flex-wrap max-[620px]:gap-y-3";
 export const settingsInputRow = "max-[620px]:flex-col max-[620px]:items-start";
 export const settingsRowLabel =
-  "flex min-w-0 max-w-[420px] flex-col gap-[3px] font-[450] max-[620px]:flex-[1_1_220px]";
+  "flex min-w-0 max-w-[420px] flex-col gap-[3px] font-normal text-theme-body max-[620px]:flex-[1_1_220px]";
 export const settingsRowDescription = "text-xs font-normal leading-[1.5] text-theme-secondary";
 export const settingsRowDetail =
   "font-mono text-[11px] font-normal text-theme-secondary [overflow-wrap:anywhere]";
@@ -106,7 +106,7 @@ export function SettingsGroup({ id, title, hint, preview, tone, children }: Grou
         <h2
           id={headingId}
           className={cn(
-            "m-0 text-[13px] font-medium tracking-[-0.005em]",
+            "m-0 text-base leading-snug font-semibold tracking-[-0.01em] text-foreground",
             tone === "danger" && "text-destructive",
           )}
         >

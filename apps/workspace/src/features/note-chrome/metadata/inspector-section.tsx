@@ -44,7 +44,7 @@ export function InspectorSection({
       aria-labelledby={inspectorHeadingId(section)}
       className={cn("border-t border-border/60", hidden && "hidden")}
     >
-      <h2 className="sticky top-10 z-[2] m-0 flex h-9 items-center gap-1 bg-background px-2 text-[12.5px] font-medium">
+      <h2 className="sticky top-10 z-[2] m-0 flex h-9 items-center gap-1 bg-background px-2 text-sm font-semibold">
         <button
           type="button"
           id={inspectorHeadingId(section)}
@@ -52,7 +52,7 @@ export function InspectorSection({
           aria-controls={bodyId}
           onClick={onToggle}
           className={cn(
-            "flex h-7 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md bg-transparent px-2 text-left text-muted-foreground hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+            "flex h-7 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md bg-transparent px-2 text-left text-foreground hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
             inspectorTransition,
           )}
         >

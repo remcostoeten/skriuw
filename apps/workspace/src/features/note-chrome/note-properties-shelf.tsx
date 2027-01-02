@@ -69,7 +69,11 @@ const PropertiesShelf = memo(function PropertiesShelf({ store, noteId }: ShelfPr
         className="-ml-1 mb-0.5 inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-md px-1 py-0.5 outline-none transition-colors hover:bg-muted/50"
       >
         <SectionChevron open={open} />
-        <SectionLabel title={t("noteChrome.properties")} count={propertyCount} />
+        <SectionLabel
+          title={t("noteChrome.properties")}
+          count={propertyCount}
+          className="font-medium text-muted-foreground"
+        />
       </button>
       <div
         id={bodyId}

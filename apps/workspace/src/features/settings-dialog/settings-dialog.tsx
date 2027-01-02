@@ -557,7 +557,7 @@ export function SettingsDialog({
               <>
                 <div
                   role="presentation"
-                  className="px-[9px] pb-[5px] text-[11px] text-theme-dim max-[620px]:hidden"
+                  className="px-[9px] pb-[5px] text-xs font-semibold text-theme-body max-[620px]:hidden"
                 >
                   {SECTION_GROUP_LABELS.top}
                 </div>
@@ -565,7 +565,7 @@ export function SettingsDialog({
                 {sectionGroups.bottom.length > 0 && (
                   <div
                     role="presentation"
-                    className="px-[9px] pt-2.5 pb-[5px] text-[11px] text-theme-dim max-[620px]:hidden"
+                    className="px-[9px] pt-2.5 pb-[5px] text-xs font-semibold text-theme-body max-[620px]:hidden"
                   >
                     {SECTION_GROUP_LABELS.bottom}
                   </div>
@@ -608,7 +608,7 @@ export function SettingsDialog({
             ref={barRef}
             className="flex h-12 flex-none items-center gap-3 border-b border-transparent bg-background pr-12 pl-7 transition-[border-color] duration-150 data-[scrolled]:border-theme-divider max-[620px]:pl-[18px]"
           >
-            <h1 className="m-0 flex-none text-[15px] leading-none font-medium tracking-[-0.01em]">
+            <h1 className="m-0 flex-none text-lg leading-none font-semibold tracking-[-0.015em]">
               {searching ? t("settings.results") : activeMeta.label}
             </h1>
             <p className="m-0 min-w-0 truncate text-[12.5px] text-theme-secondary">
