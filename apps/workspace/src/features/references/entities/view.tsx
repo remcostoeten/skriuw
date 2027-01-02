@@ -95,9 +95,9 @@ import { useT } from "@/shared/i18n/use-t";
 
 const swatchBaseClass =
   "inline-flex shrink-0 items-center justify-center rounded-full font-bold tracking-[0.02em] text-background transition-[background-color,border-color] duration-[240ms] ease-[cubic-bezier(0.16,1,0.3,1)] data-empty:border data-empty:border-dashed data-empty:border-border data-empty:bg-transparent data-empty:text-theme-dim";
-const rowSwatchClass = cn(swatchBaseClass, "h-[22px] w-[22px] text-[9px]");
-const heroSwatchClass = cn(swatchBaseClass, "h-11 w-11 text-[14px]");
-const chipSwatchClass = cn(swatchBaseClass, "h-[14px] w-[14px] text-[7px]");
+const rowSwatchClass = cn(swatchBaseClass, "h-[22px] w-[22px] text-xs");
+const heroSwatchClass = cn(swatchBaseClass, "h-11 w-11 text-sm");
+const chipSwatchClass = cn(swatchBaseClass, "h-5 w-5 text-xs");
 const focusRingClass = "focus-visible:bg-muted focus-visible:text-foreground";
 const inlinePressClass =
   "transition-transform duration-[140ms] ease-out enabled:active:scale-[0.97]";
@@ -417,7 +417,7 @@ export function EntityView({ store, kind }: Props) {
           <span className="mb-3.5 inline-flex text-theme-dim" aria-hidden="true">
             {entityGlyph(kind, 22)}
           </span>
-          <h2 className="text-[15px] font-[620] text-foreground">
+          <h2 className="text-base font-[620] text-foreground">
             {kind === "tag" ? t("references.noTagsYet") : t("references.noPeopleYet")}
           </h2>
           <p className="mt-1.5 text-xs leading-[1.45]">
@@ -477,7 +477,7 @@ export function EntityView({ store, kind }: Props) {
                 <kbd
                   className={cn(
                     "inline-flex shrink-0 items-center rounded-md border border-border bg-muted/45 px-[5px] py-0.5",
-                    "font-mono text-[10px] leading-none text-theme-dim group-focus-within:hidden",
+                    "font-mono text-xs leading-none text-theme-dim group-focus-within:hidden",
                   )}
                   aria-hidden="true"
                 >
@@ -494,7 +494,7 @@ export function EntityView({ store, kind }: Props) {
           </div>
 
           {viewRows.length === 0 ? (
-            <p className="px-4 py-6 text-center text-[12px] leading-[1.5] text-theme-dim">
+            <p className="px-4 py-6 text-center text-xs leading-[1.5] text-theme-dim">
               {filter.trim().length > 0
                 ? t(kind === "tag" ? "references.noTagsMatch" : "references.noPeopleMatch", {
                     query: filter,
@@ -547,7 +547,7 @@ export function EntityView({ store, kind }: Props) {
                 label={kind === "tag" ? t("references.backToTags") : t("references.backToPeople")}
                 onClick={() => setCreating(false)}
               />
-              <h2 className="mb-3.5 mt-3 text-[15px] font-[620] tracking-[-0.01em] text-foreground">
+              <h2 className="mb-3.5 mt-3 text-base font-[620] tracking-[-0.01em] text-foreground">
                 {kind === "tag" ? t("references.newTag") : t("references.newPerson")}
               </h2>
               <EntityForm
@@ -595,7 +595,7 @@ export function EntityView({ store, kind }: Props) {
                 >
                   {entityGlyph(kind, 17)}
                 </span>
-                <p className="text-[13px] font-[600] text-foreground">
+                <p className="text-sm font-[600] text-foreground">
                   {kind === "tag" ? t("references.selectTag") : t("references.selectSomeone")}
                 </p>
                 <p className="mt-1 text-xs leading-[1.5]">
@@ -640,12 +640,12 @@ function EntityTopBar({
       </span>
       <h1
         id="entity-title"
-        className="shrink-0 text-[13px] font-[650] tracking-[-0.01em] text-foreground"
+        className="shrink-0 text-sm font-[650] tracking-[-0.01em] text-foreground"
       >
         {titleFor(kind)}
       </h1>
       {summary !== null && summary.total > 0 && (
-        <p className="hidden min-w-0 truncate text-[11px] text-theme-secondary sm:block">
+        <p className="hidden min-w-0 truncate text-xs text-theme-secondary sm:block">
           <span className="tabular-nums text-foreground/70">{summary.total}</span>{" "}
           {t(kind === "tag" ? "references.tagNoun" : "references.personNoun", {
             count: summary.total,
@@ -670,7 +670,7 @@ function EntityTopBar({
         >
           {kind === "tag" ? t("references.newTag") : t("references.newPerson")}
           <kbd
-            className="inline-flex items-center gap-px rounded-md border border-border bg-background/60 px-[5px] py-0.5 font-mono text-[10px] leading-none tracking-[0.02em] text-foreground/70"
+            className="inline-flex items-center gap-px rounded-md border border-border bg-background/60 px-[5px] py-0.5 font-mono text-xs leading-none tracking-[0.02em] text-foreground/70"
             aria-hidden="true"
           >
             {formatShortcut(createCombo)}
@@ -700,7 +700,7 @@ function BackToList({ label, onClick }: BackToListProps) {
     <button
       type="button"
       onClick={onClick}
-      className="-ml-1 flex h-7 cursor-pointer items-center gap-1 rounded-[var(--radius)] px-1 pr-2 text-[12px] font-[560] text-theme-secondary transition-colors hover:bg-theme-hover hover:text-foreground md:hidden"
+      className="-ml-1 flex h-7 cursor-pointer items-center gap-1 rounded-[var(--radius)] px-1 pr-2 text-xs font-[560] text-theme-secondary transition-colors hover:bg-theme-hover hover:text-foreground md:hidden"
     >
       <ChevronLeftIcon size={15} />
       {label}
@@ -876,7 +876,7 @@ function EntityListRow({
               </span>
               <span className="grid min-w-0 flex-1 gap-[2px]">
                 <span className="flex min-w-0 items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate text-[13px] font-[560] leading-[1.35]">
+                  <span className="min-w-0 flex-1 truncate text-sm font-[560] leading-[1.35]">
                     {kind === "tag" && (
                       <span className="text-theme-dim" aria-hidden="true">
                         #
@@ -887,7 +887,7 @@ function EntityListRow({
                   <UsageBar share={share} color={row.color} />
                   <span
                     className={cn(
-                      "w-[14px] shrink-0 text-right font-mono text-[10px] tabular-nums",
+                      "w-4 shrink-0 text-right font-mono text-xs tabular-nums",
                       row.noteCount === 0 ? "text-theme-dim/60" : "text-theme-dim",
                     )}
                   >
@@ -895,9 +895,7 @@ function EntityListRow({
                   </span>
                 </span>
                 {kind === "person" && row.note !== null && (
-                  <span className="truncate text-[11px] leading-[1.35] text-theme-dim">
-                    {row.note}
-                  </span>
+                  <span className="truncate text-xs leading-[1.35] text-theme-dim">{row.note}</span>
                 )}
               </span>
             </button>
@@ -1116,7 +1114,7 @@ function EntityDetailPane({
           {renaming ? (
             <InlineEdit
               className="-ml-1.5 px-0"
-              inputClassName="text-[19px] font-[650] tracking-[-0.02em]"
+              inputClassName="text-xl font-[650] tracking-[-0.02em]"
               defaultValue={row.name}
               ariaLabel={t(
                 kind === "tag" ? "references.renameTagNamed" : "references.renamePersonNamed",
@@ -1135,7 +1133,7 @@ function EntityDetailPane({
                 { name: row.name },
               )}
             >
-              <span className="min-w-0 truncate text-[19px] font-[650] leading-[1.25] tracking-[-0.02em] text-foreground">
+              <span className="min-w-0 truncate text-xl font-[650] leading-[1.25] tracking-[-0.02em] text-foreground">
                 {kind === "tag" && (
                   <span className="text-theme-dim" aria-hidden="true">
                     #
@@ -1150,7 +1148,7 @@ function EntityDetailPane({
               />
             </button>
           )}
-          <p className="mt-1 flex flex-wrap items-center text-[11px] leading-[1.5] text-theme-secondary">
+          <p className="mt-1 flex flex-wrap items-center text-xs leading-[1.5] text-theme-secondary">
             <span className="tabular-nums text-foreground/70">{row.noteCount}</span>
             <span className="pl-1">{t("references.noteNoun", { count: row.noteCount })}</span>
             {row.createdAt > 0 && (
@@ -1243,7 +1241,7 @@ function EntityDetailPane({
       </AnimatePresence>
 
       {kind === "person" && row.note !== null && (
-        <p className="mt-4 border-l-2 border-theme-divider pl-3 text-[13px] leading-[1.6] text-foreground/80">
+        <p className="mt-4 border-l-2 border-theme-divider pl-3 text-sm leading-[1.6] text-foreground/80">
           {row.note}
         </p>
       )}
@@ -1269,7 +1267,7 @@ function EntityDetailPane({
                 <button
                   type="button"
                   className={cn(
-                    "flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-background py-1 pl-1.5 pr-2.5 text-[11px] font-[560] text-foreground/85 transition-colors hover:border-foreground/25 hover:bg-theme-hover",
+                    "flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-background py-1 pl-1.5 pr-2.5 text-xs font-[560] text-foreground/85 transition-colors hover:border-foreground/25 hover:bg-theme-hover",
                     focusRingClass,
                   )}
                   onClick={() => onOpenRelated(entry)}
@@ -1287,7 +1285,7 @@ function EntityDetailPane({
                     {entry.kind === "tag" ? "#" : ""}
                     {entry.name}
                   </span>
-                  <span className="font-mono text-[10px] tabular-nums text-theme-dim">
+                  <span className="font-mono text-xs tabular-nums text-theme-dim">
                     {entry.sharedNotes}
                   </span>
                 </button>
@@ -1299,7 +1297,7 @@ function EntityDetailPane({
 
       <DetailSection title={t("references.notes")} count={detail.notes.length}>
         {detail.notes.length === 0 ? (
-          <p className="text-[12px] leading-[1.5] text-theme-dim">
+          <p className="text-xs leading-[1.5] text-theme-dim">
             {t(kind === "tag" ? "references.noNotesForTag" : "references.noNotesForPerson", {
               name: row.name,
             })}
@@ -1322,15 +1320,15 @@ function EntityDetailPane({
                       className="shrink-0 translate-y-0.5 text-theme-dim"
                       aria-hidden="true"
                     />
-                    <span className="min-w-0 flex-1 truncate text-[13px] font-[560] text-foreground">
+                    <span className="min-w-0 flex-1 truncate text-sm font-[560] text-foreground">
                       {entry.title}
                     </span>
-                    <span className="shrink-0 text-[10px] tabular-nums text-theme-dim">
+                    <span className="shrink-0 text-xs tabular-nums text-theme-dim">
                       {formatRelativeTime(entry.updatedAt)}
                     </span>
                   </span>
                   {entry.snippet !== null && (
-                    <span className="line-clamp-2 pl-[21px] text-[11.5px] leading-[1.5] text-theme-secondary">
+                    <span className="line-clamp-2 pl-[21px] text-xs leading-[1.5] text-theme-secondary">
                       {entry.snippet}
                     </span>
                   )}
@@ -1416,7 +1414,7 @@ function MergePanel({ kind, source, targets, onMerge, onCancel }: MergePanelProp
       <div className="mt-4 rounded-xl border border-border bg-foreground/[0.02] p-2">
         <div className="flex items-baseline justify-between gap-3 px-1.5 pb-2 pt-1">
           <h3 className={sectionLabelClass}>{t("references.mergeIntoHeading")}</h3>
-          <span className="truncate text-[11px] text-theme-dim">
+          <span className="truncate text-xs text-theme-dim">
             {t("references.removedAfterwards", { name: label(source) })}
           </span>
         </div>
@@ -1462,7 +1460,7 @@ function MergePanel({ kind, source, targets, onMerge, onCancel }: MergePanelProp
           className="mt-1.5 flex max-h-[216px] flex-col gap-px overflow-y-auto"
         >
           {candidates.length === 0 ? (
-            <p className="px-2 py-3 text-[12px] text-theme-dim">
+            <p className="px-2 py-3 text-xs text-theme-dim">
               {t(kind === "tag" ? "references.noTagsMatch" : "references.noPeopleMatch", { query })}
             </p>
           ) : (
@@ -1493,7 +1491,7 @@ function MergePanel({ kind, source, targets, onMerge, onCancel }: MergePanelProp
                   >
                     {swatchInitials(kind, target)}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-[13px] font-[560] leading-[1.35]">
+                  <span className="min-w-0 flex-1 truncate text-sm font-[560] leading-[1.35]">
                     {kind === "tag" && (
                       <span className="text-theme-dim" aria-hidden="true">
                         #
@@ -1501,7 +1499,7 @@ function MergePanel({ kind, source, targets, onMerge, onCancel }: MergePanelProp
                     )}
                     {target.name}
                   </span>
-                  <span className="shrink-0 font-mono text-[10px] tabular-nums text-theme-dim">
+                  <span className="shrink-0 font-mono text-xs tabular-nums text-theme-dim">
                     {target.noteCount}
                   </span>
                   <CheckIcon
@@ -1516,7 +1514,7 @@ function MergePanel({ kind, source, targets, onMerge, onCancel }: MergePanelProp
         </div>
 
         <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-theme-divider px-1.5 pt-2">
-          <p className="min-w-0 text-[12px] leading-[1.4] text-theme-secondary" aria-live="polite">
+          <p className="min-w-0 text-xs leading-[1.4] text-theme-secondary" aria-live="polite">
             {chosen === null
               ? t("references.pickTarget", { name: label(source) })
               : t("references.willReference", { count: source.noteCount, name: label(chosen) })}
@@ -1575,9 +1573,9 @@ type EntityFormProps = {
 };
 
 const fieldInputClass =
-  "min-w-0 rounded-lg border border-border bg-background px-[9px] py-[6px] text-[13px] text-foreground outline-none transition-colors duration-[130ms] ease-out placeholder:text-theme-dim focus:border-ring focus:bg-theme-hover";
+  "min-w-0 rounded-lg border border-border bg-background px-[9px] py-[6px] text-sm text-foreground outline-none transition-colors duration-[130ms] ease-out placeholder:text-theme-dim focus:border-ring focus:bg-theme-hover";
 
-const fieldLabelClass = "shrink-0 text-[11px] font-[560] tracking-[0.01em] text-theme-secondary";
+const fieldLabelClass = "shrink-0 text-xs font-[560] tracking-[0.01em] text-theme-secondary";
 
 const formShell: Variants = {
   hidden: { opacity: 0, transform: "translateY(6px)" },
@@ -1760,7 +1758,7 @@ function PersonFormFields({
       <motion.div className="flex items-start gap-3" variants={rowVariants}>
         <span
           data-color-sample
-          className={cn(swatchBaseClass, "h-9 w-9 text-[12px]")}
+          className={cn(swatchBaseClass, "h-9 w-9 text-xs")}
           style={{ background: color ?? "transparent" }}
           data-empty={color === null ? "" : undefined}
           aria-hidden="true"
