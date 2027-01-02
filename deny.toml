@@ -15,7 +15,6 @@ ignore = [
     { id = "RUSTSEC-2026-0546", reason = "zip 4 inside tauri-plugin-updater, which only extracts signed updates" },
     { id = "RUSTSEC-2026-0547", reason = "zip 4 inside tauri-plugin-updater, which only extracts signed updates" },
     { id = "RUSTSEC-2026-0548", reason = "zip 4 inside tauri-plugin-updater, which only extracts signed updates" },
-    { id = "RUSTSEC-2026-0724", reason = "zbus 5 in the Tauri opener, single-instance and notification plugins and notify-rust, zbus 4 in secret-service; a program on the same session bus can cut the app off from D-Bus. The fix is zbus 6.9, which the plugins cannot use yet; check all these paths before removing this" },
 ]
 
 [licenses]
