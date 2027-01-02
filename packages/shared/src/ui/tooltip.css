@@ -65,6 +65,21 @@
   }
 }
 
+.tooltip.tooltip-pop[data-state="delayed-open"] {
+  animation: tooltip-pop-in 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes tooltip-pop-in {
+  from {
+    opacity: 0;
+    transform: translate(
+        calc(var(--tooltip-slide-x) * 1.5),
+        calc(var(--tooltip-slide-y) * 1.5)
+      )
+      scale(0.8);
+  }
+}
+
 @keyframes tooltip-fade-in {
   from {
     opacity: 0;

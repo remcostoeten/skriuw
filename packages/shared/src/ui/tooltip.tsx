@@ -9,6 +9,20 @@ const CLOSE_DURATION_MS = 100;
 
 let lastCloseAt = 0;
 
+function stampClose() {
+  lastCloseAt = Date.now();
+}
+
+let pointerDriven = false;
+let trackingInput = false;
+
+function trackInputModality() {
+  if (trackingInput) return;
+  trackingInput = true;
+  window.addEventListener("pointerdown", () => (pointerDriven = true), true);
+  window.addEventListener("keydown", () => (pointerDriven = false), true);
+}
+
 type TooltipState = "closed" | "delayed-open" | "instant-open" | "closing";
 
 type TriggerProps = {
@@ -31,6 +45,8 @@ type TooltipProps = {
   sideOffset?: number;
   /** Minimum distance kept from the viewport edge, in pixels. */
   collisionPadding?: number;
+  /** Extra class on the tooltip, for a surface that styles its own. */
+  className?: string;
   /** Single trigger element; it receives pointer, focus and `aria-describedby` props. */
   children: ReactElement<TriggerProps>;
 };
@@ -38,7 +54,8 @@ type TooltipProps = {
 /**
  * Dependency-free tooltip primitive. Renders nothing while closed (no portal,
  * no timers, no listeners), measures once per open before paint, and animates
- * only compositor-friendly opacity/transform. Skip-delay is shared across all
+ * only compositor-friendly opacity/transform. Focus opens it only when the last
+ * input was a key. Skip-delay is shared across all
  * instances: moving between triggers within a short window opens the next
  * tooltip instantly with no entry animation, so hovering along an icon rail
  * feels continuous.
@@ -49,6 +66,7 @@ export function Tooltip({
   side = "top",
   sideOffset = 6,
   collisionPadding = 8,
+  className,
   children,
 }: TooltipProps) {
   const [state, setState] = useState<TooltipState>("closed");
@@ -67,20 +85,24 @@ export function Tooltip({
 
   function beginClose() {
     cancelTimers();
+    // Stamped outside the updater: the next trigger's focus handler reads it
+    // right after this blur, possibly before React runs the updater.
+    if (open) {
+      stampClose();
+    }
     setState((current) => {
       if (current === "closed" || current === "closing") {
         return current;
       }
-      lastCloseAt = Date.now();
       closeTimer.current = window.setTimeout(() => setState("closed"), CLOSE_DURATION_MS);
       return "closing";
     });
   }
 
-  function beginOpen(trigger: HTMLElement) {
+  function beginOpen(trigger: HTMLElement, delayMs: number) {
     cancelTimers();
     triggerRef.current = trigger;
-    const timing = resolveOpenTiming(Date.now(), lastCloseAt, OPEN_DELAY_MS, SKIP_DELAY_MS);
+    const timing = resolveOpenTiming(Date.now(), lastCloseAt, delayMs, SKIP_DELAY_MS);
     if (timing.waitMs === 0) {
       setState(timing.state);
       return;
@@ -88,7 +110,10 @@ export function Tooltip({
     openTimer.current = window.setTimeout(() => setState(timing.state), timing.waitMs);
   }
 
-  useEffect(() => cancelTimers, []);
+  useEffect(() => {
+    trackInputModality();
+    return cancelTimers;
+  }, []);
 
   useLayoutEffect(() => {
     const trigger = triggerRef.current;
@@ -137,7 +162,7 @@ export function Tooltip({
     onPointerEnter: (event: PointerEvent<HTMLElement>) => {
       childProps.onPointerEnter?.(event);
       if (event.pointerType !== "touch") {
-        beginOpen(event.currentTarget);
+        beginOpen(event.currentTarget, OPEN_DELAY_MS);
       }
     },
     onPointerLeave: (event: PointerEvent<HTMLElement>) => {
@@ -154,9 +179,14 @@ export function Tooltip({
       // Focus returned to a control after a sheet or dialog closes reads as
       // keyboard focus, but on a screen without hover nothing can dismiss the
       // tooltip except another tap, so it would sit over the toolbar.
-      if (event.currentTarget.matches(":focus-visible") && !matchMedia("(hover: none)").matches) {
-        triggerRef.current = event.currentTarget;
-        setState("instant-open");
+      // A script focusing a button after a mouse click can match :focus-visible
+      // too, when focus came from an editor.
+      if (
+        !pointerDriven &&
+        event.currentTarget.matches(":focus-visible") &&
+        !matchMedia("(hover: none)").matches
+      ) {
+        beginOpen(event.currentTarget, 0);
       }
     },
     onBlur: (event: FocusEvent<HTMLElement>) => {
@@ -174,7 +204,7 @@ export function Tooltip({
             ref={tooltipRef}
             id={id}
             role="tooltip"
-            className="tooltip"
+            className={className ? `tooltip ${className}` : "tooltip"}
             data-state={state}
             data-side={side}
           >

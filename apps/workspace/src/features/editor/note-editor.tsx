@@ -90,6 +90,7 @@ function selectStoreActiveNote(state: RendererState): string | null {
 }
 
 const LINK_MENU_SHORTCUT_IDS = ["openLink"] as const;
+const BUBBLE_MENU_SHORTCUT_IDS = ["commentOnSelection"] as const;
 
 function selectSettingsDocument(state: RendererState) {
   return state.settings;
@@ -196,6 +197,7 @@ export function NoteEditor({
   const editorSettings = projectSettings(settingsDocument);
   const blockDragHandle = editorSettings.blockDragHandle;
   const linkHints = useShortcutHints(store, LINK_MENU_SHORTCUT_IDS);
+  const bubbleHints = useShortcutHints(store, BUBBLE_MENU_SHORTCUT_IDS);
 
   const jump = useJumpToLine(runtime);
   const getSearchTarget = useMemo(() => createSearchTarget(runtime), [runtime]);
@@ -523,6 +525,7 @@ export function NoteEditor({
         onLink={editorMenus.link.openEditor}
         onComment={editorMenus.annotation.open}
         onAskAi={assistant && assistantEnabled ? assistant.ask : null}
+        commentShortcut={bubbleHints.commentOnSelection}
         onDismiss={editorMenus.bubble.close}
         onCancel={() => {
           const view = session.view;

@@ -69,6 +69,7 @@ import {
   markInputRule,
 } from "./input-rules";
 import { autolinkInputRule, linkInputRule } from "./links";
+import { MARK_KEYS } from "./mark-keys";
 import { productSchema } from "./product-schema";
 import { createSlashMenuPlugin } from "./slash-menu";
 import { createToggleListPlugin, toggleItemAtSelection, toggleListInputRule } from "./toggle-items";
@@ -259,11 +260,11 @@ export function createProductPlugins(): Plugin[] {
       "Mod-z": undo,
       "Shift-Mod-z": redo,
       "Mod-y": redo,
-      "Mod-b": toggleMark(strong),
-      "Mod-i": toggleMark(em),
-      "Mod-e": toggleMark(code),
-      "Mod-Shift-x": toggleMark(strikethrough),
-      "Mod-u": toggleMark(underline),
+      [MARK_KEYS.bold]: toggleMark(strong),
+      [MARK_KEYS.italic]: toggleMark(em),
+      [MARK_KEYS.code]: toggleMark(code),
+      [MARK_KEYS.strikethrough]: toggleMark(strikethrough),
+      [MARK_KEYS.underline]: toggleMark(underline),
       "Mod-a": selectBlockThenDocument(),
       "Alt-ArrowUp": moveSelectedBlock(-1),
       "Alt-ArrowDown": moveSelectedBlock(1),

@@ -19,6 +19,9 @@ import {
   TextQuoteIcon,
 } from "@/shared/icons/static";
 import { AppIcon } from "@/shared/icons/app-icon";
+import { detectPlatform } from "@remcostoeten/use-shortcut/constants";
+import { formatShortcut } from "@remcostoeten/use-shortcut/formatter";
+import { Tooltip } from "@skriuw/shared/ui/tooltip";
 import { LiquidMetalButton } from "./liquid-metal-button";
 import { rangeMenuAnchor } from "./anchor";
 import { COMPACT_VIEWPORT_QUERY } from "@/shared/viewport/queries";
@@ -26,6 +29,7 @@ import { useMediaQuery } from "@/shared/viewport/use-media-query";
 import { highlightColors, productSchema, type HighlightColor, type TextAlignment } from "../schema";
 import { t } from "@/shared/i18n/translate";
 import { useT } from "@/shared/i18n/use-t";
+import { MARK_KEYS } from "../schema/mark-keys";
 
 const BUBBLE_MENU_WIDTH = 340;
 
@@ -270,6 +274,7 @@ type BubbleAction = {
   label: string;
   active: boolean;
   content: ReactNode;
+  shortcut?: string;
   command: Command;
   onPress?: () => void;
   /** Draws a rule above this row, separating it from the choices before it. */
@@ -406,6 +411,10 @@ function blockActions(headingLevel: number | null, blockquote: boolean): BubbleA
   ];
 }
 
+function markKeyHint(keys: string): string {
+  return formatShortcut(keys.toLowerCase().replaceAll("-", "+"), detectPlatform());
+}
+
 /**
  * Builds the toolbar. Highlight, alignment, and block type each collapse into a
  * submenu: they are exclusive choices the writer makes rarely, and laid out flat
@@ -415,6 +424,7 @@ function bubbleEntries(state: BubbleMenuState, handlers: EntryHandlers): BubbleE
   const entries: BubbleEntry[] = [
     {
       id: "bold",
+      shortcut: markKeyHint(MARK_KEYS.bold),
       label: t("editor.bold"),
       active: state.bold,
       group: "marks",
@@ -423,6 +433,7 @@ function bubbleEntries(state: BubbleMenuState, handlers: EntryHandlers): BubbleE
     },
     {
       id: "italic",
+      shortcut: markKeyHint(MARK_KEYS.italic),
       label: t("editor.italic"),
       active: state.italic,
       group: "marks",
@@ -431,6 +442,7 @@ function bubbleEntries(state: BubbleMenuState, handlers: EntryHandlers): BubbleE
     },
     {
       id: "strikethrough",
+      shortcut: markKeyHint(MARK_KEYS.strikethrough),
       label: t("editor.strikethrough"),
       active: state.strikethrough,
       group: "marks",
@@ -439,6 +451,7 @@ function bubbleEntries(state: BubbleMenuState, handlers: EntryHandlers): BubbleE
     },
     {
       id: "underline",
+      shortcut: markKeyHint(MARK_KEYS.underline),
       label: t("editor.underline"),
       active: state.underline,
       group: "marks",
@@ -447,6 +460,7 @@ function bubbleEntries(state: BubbleMenuState, handlers: EntryHandlers): BubbleE
     },
     {
       id: "code",
+      shortcut: markKeyHint(MARK_KEYS.code),
       label: t("editor.inlineCode"),
       active: state.code,
       group: "marks",
@@ -469,6 +483,7 @@ function bubbleEntries(state: BubbleMenuState, handlers: EntryHandlers): BubbleE
       group: "marks",
       content: <MessageSquareIcon size={14} />,
       command: () => true,
+      shortcut: handlers.commentShortcut,
       onPress: handlers.onComment,
     },
     {
@@ -530,6 +545,7 @@ type EntryHandlers = {
   onLink: () => void;
   onComment: () => void;
   onAskAi: (() => void) | null;
+  commentShortcut: string | undefined;
 };
 
 type Props = {
@@ -539,6 +555,7 @@ type Props = {
   onComment: () => void;
   /** Null keeps the AI entry out of the toolbar entirely while AI is opted out. */
   onAskAi: (() => void) | null;
+  commentShortcut: string | undefined;
   onDismiss: () => void;
   onCancel: () => void;
   containerRef: RefObject<HTMLDivElement | null>;
@@ -550,6 +567,7 @@ export function BubbleMenu({
   onLink,
   onComment,
   onAskAi,
+  commentShortcut,
   onDismiss,
   onCancel,
   containerRef,
@@ -578,7 +596,7 @@ export function BubbleMenu({
 
   if (!state.open) return null;
 
-  const entries = bubbleEntries(state, { onLink, onComment, onAskAi });
+  const entries = bubbleEntries(state, { onLink, onComment, onAskAi, commentShortcut });
 
   function moveFocus(next: number): void {
     const wrapped = (next + entries.length) % entries.length;
@@ -678,35 +696,42 @@ export function BubbleMenu({
               {entry.content}
             </LiquidMetalButton>
           ) : (
-            <button
-              ref={(element) => {
-                buttonsRef.current[index] = element;
-              }}
-              type="button"
-              title={entry.label}
-              aria-label={entry.label}
-              {...(entry.menu === undefined
-                ? { "aria-pressed": entry.active }
-                : { "aria-haspopup": "true" as const, "aria-expanded": openMenuId === entry.id })}
-              tabIndex={index === focusIndex ? 0 : -1}
-              className={entry.active ? "is-active" : ""}
-              onFocus={() => setFocusIndex(index)}
-              onMouseDown={(event) => {
-                event.preventDefault();
-              }}
-              onClick={(event) => {
-                pressEntry(entry, index, event.detail !== 0);
-              }}
+            <Tooltip
+              className="tooltip-pop"
+              label={entry.label}
+              shortcut={entry.shortcut}
+              side={!docked && state.below ? "bottom" : "top"}
             >
-              {entry.content}
-              {entry.menu !== undefined && (
-                <ChevronDownIcon size={9} className="bubble-menu-caret" aria-hidden="true" />
-              )}
-            </button>
+              <button
+                ref={(element) => {
+                  buttonsRef.current[index] = element;
+                }}
+                type="button"
+                aria-label={entry.label}
+                {...(entry.menu === undefined
+                  ? { "aria-pressed": entry.active }
+                  : { "aria-haspopup": "true" as const, "aria-expanded": openMenuId === entry.id })}
+                tabIndex={index === focusIndex ? 0 : -1}
+                className={entry.active ? "is-active" : ""}
+                onFocus={() => setFocusIndex(index)}
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                }}
+                onClick={(event) => {
+                  pressEntry(entry, index, event.detail !== 0);
+                }}
+              >
+                {entry.content}
+                {entry.menu !== undefined && (
+                  <ChevronDownIcon size={9} className="bubble-menu-caret" aria-hidden="true" />
+                )}
+              </button>
+            </Tooltip>
           )}
           {entry.menu !== undefined && openMenuId === entry.id && (
             <BubbleSubmenu
               label={entry.label}
+              side={!docked && state.below ? "top" : "bottom"}
               actions={entry.menu}
               onActivate={(action, returnFocus) => {
                 activate(action, returnFocus);
@@ -724,6 +749,8 @@ export function BubbleMenu({
 type SubmenuProps = {
   label: string;
   actions: readonly BubbleAction[];
+  /** Tooltip side, away from the toolbar the submenu hangs off. */
+  side: "top" | "bottom";
   onActivate: (action: BubbleAction, returnFocus: boolean) => void;
   onClose: () => void;
 };
@@ -734,7 +761,7 @@ type SubmenuProps = {
  * toolbar's own position underneath it. Tab does not walk the items: it closes
  * the submenu without activating anything and returns focus to its trigger.
  */
-function BubbleSubmenu({ label, actions, onActivate, onClose }: SubmenuProps) {
+function BubbleSubmenu({ label, side, actions, onActivate, onClose }: SubmenuProps) {
   const [initialIndex] = useState(() =>
     Math.max(
       actions.findIndex((action) => action.active),
@@ -782,28 +809,29 @@ function BubbleSubmenu({ label, actions, onActivate, onClose }: SubmenuProps) {
       {actions.map((action, index) => (
         <span key={action.id} className="bubble-submenu-row">
           {action.detached === true && <span className="bubble-submenu-sep" />}
-          <button
-            ref={(element) => {
-              buttonsRef.current[index] = element;
-            }}
-            type="button"
-            role="menuitemradio"
-            aria-checked={action.active}
-            aria-label={action.label}
-            title={action.label}
-            autoFocus={index === initialIndex}
-            tabIndex={index === focusIndex ? 0 : -1}
-            className={action.active ? "is-active" : ""}
-            onFocus={() => setFocusIndex(index)}
-            onMouseDown={(event) => {
-              event.preventDefault();
-            }}
-            onClick={(event) => {
-              onActivate(action, event.detail !== 0);
-            }}
-          >
-            {action.content}
-          </button>
+          <Tooltip className="tooltip-pop" label={action.label} side={side}>
+            <button
+              ref={(element) => {
+                buttonsRef.current[index] = element;
+              }}
+              type="button"
+              role="menuitemradio"
+              aria-checked={action.active}
+              aria-label={action.label}
+              autoFocus={index === initialIndex}
+              tabIndex={index === focusIndex ? 0 : -1}
+              className={action.active ? "is-active" : ""}
+              onFocus={() => setFocusIndex(index)}
+              onMouseDown={(event) => {
+                event.preventDefault();
+              }}
+              onClick={(event) => {
+                onActivate(action, event.detail !== 0);
+              }}
+            >
+              {action.content}
+            </button>
+          </Tooltip>
         </span>
       ))}
     </div>
